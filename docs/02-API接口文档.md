@@ -1,28 +1,34 @@
 # MyLife API 接口文档
 
+> **V1.3进度（2026-11-11）**：S1连续缩放与一屏回顾已改造并完成部分本机验证，结果及限制见[S1连续时间线交付记录](implementation/沉浸时间线与心路交付记录.md)；S2年度心路仍待实施。目标细则见[14实现方案](14-沉浸式连续时间线与心路编辑实现方案.md)。旧V1.2证据保留原含义，不代替新验收。
+
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | V1.0 |
+| 文档版本 | V1.3目标补充（2026-11-11）；§16心路待实施，§11.7沿用已实施代表摘要 |
 | 接口前缀 | /api/v1 |
 | 接口风格 | RESTful |
 | 数据格式 | JSON |
+
+> 首版范围按 PRD §1.4；本文保留后续接口蓝图，接口列出不表示已实现。首版只交付认证、三类记录、年度资料、基础媒体、四级时间线与 JSON 导出。公开虚构演示使用独立静态数据，不复用私人查询鉴权。
 
 ## 目录
 
 - [1. 全局约定](#1-全局约定)
 - [2. 用户认证接口](#2-用户认证接口)
-- [3. 人生阶段接口](#3-人生阶段接口)
+- [3. 人生阶段接口（后续完整管理）](#3-人生阶段接口后续完整管理)
 - [4. 日记接口](#4-日记接口)
-- [5. 知识分类接口](#5-知识分类接口)
-- [6. 知识笔记接口](#6-知识笔记接口)
+- [5. 知识分类接口（后续）](#5-知识分类接口后续)
+- [6. 知识笔记接口（后续）](#6-知识笔记接口后续)
 - [7. 学习记录接口](#7-学习记录接口)
 - [8. 重要事件接口](#8-重要事件接口)
 - [9. 照片接口](#9-照片接口)
 - [10. 年度资料接口](#10-年度资料接口)
-- [11. 时间线接口](#11-时间线接口)
-- [12. 搜索接口](#12-搜索接口)
-- [13. 数据导出接口](#13-数据导出接口)
+- [11. 时间线接口（首版核心）](#11-时间线接口首版核心)
+- [12. 搜索接口（后续）](#12-搜索接口后续)
+- [13. 数据导出与备份](#13-数据导出与备份)
 - [14. API 统一开发要求](#14-api-统一开发要求)
+- [15. V1.1 契约修订与实施边界](#15-v11-契约修订与实施边界)
+- [16. V1.3 年度心路接口（待实施）](#16-v13-年度心路接口待实施)
 
 ## 1. 全局约定
 
@@ -70,7 +76,7 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 2026-11-06T10:30:00Z
 ```
 
-业务日期使用 `LocalDate`，时间戳使用 UTC。
+业务日期使用 `LocalDate`，时间戳使用 UTC。日期格式为有效 YYYY-MM-DD，年份 1000—9999；不要把业务日期转 UTC 后截断。from/to 均含边界且 from ≤ to，允许分别省略。未来日期允许保存但前端须标注未来，不代表已经发生；不提供计划状态。
 
 ### 1.5 统一响应格式
 
@@ -121,9 +127,9 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 
 | 状态码 | 含义 |
 | --- | --- |
-| 200 | 请求成功 |
+| 200 | 请求成功；现有删除接口返回统一 JSON，data 为 null |
 | 201 | 创建成功 |
-| 204 | 删除成功 |
+| 204 | 无响应体的成功；仅端点明确采用时使用，不包装 JSON |
 | 400 | 参数错误 |
 | 401 | 未登录 |
 | 403 | 无权操作或 CSRF 校验失败 |
@@ -132,6 +138,12 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 | 413 | 文件过大 |
 | 415 | 文件类型不支持 |
 | 500 | 服务端异常 |
+
+### 1.7 请求与分页通则
+
+分页 page 默认 1、pageSize 默认 20，范围分别 ≥1、1—100；不合法返回 400。PUT 完整替换可编辑字段，必填字段不能省略；可空关联必须显式传 null 清空，数组传 [] 清空，不能靠省略保留旧值。ID 只能引用当前用户资源。创建三类记录返回 201 + data:{id}，更新/删除成功返回 200 + data:null；详情返回业务 VO。
+
+首版标题上限 200（学习标题可空），年度标题 120，年度简介 10000，标签名 50。正文、事件描述、学习理解和问题各最多 100000 字符，标签最多 20 个。编辑界面最多追加至 20 张照片，API 保留已有 50 张上限，以便编辑旧记录时保留全部关联。字段超限返回 400，不允许静默截断。所有个人资源跨用户返回 404。
 
 ## 2. 用户认证接口
 
@@ -175,7 +187,19 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 }
 ```
 
-## 3. 人生阶段接口
+### 2.1 认证行为
+
+GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录携带 X-XSRF-TOKEN。Session Cookie 为 HttpOnly，XSRF-TOKEN 是另一个前端可读 Cookie。生产 Session 使用 Secure 与适当 SameSite。
+
+注册 201 + UserVO，不自动登录；登录 200 + UserVO 并建立 Session；登出 200 + data:null。登录/登出后重新获取 CSRF；401 清理认证、私人缓存及旧请求再跳登录。403 的 CSRF 失败采用 code=40302；其他拒绝为 40301。
+
+修改密码 PUT /auth/password 请求 {oldPassword,newPassword}，成功 200 + data:null 并使当前会话失效。注销账号 DELETE /account 在前端明确确认后执行，成功 200 + data:null，清理该用户数据与媒体并失效会话。是否增加近期密码复核和多设备会话政策，在面向公开注册前单独收敛，不能只依赖确认弹窗提高认证强度。
+
+首版采用受控注册/测试账号；关闭注册时 POST /auth/register 返回 403、code=40303，界面不提供无效注册入口。
+
+本机开发使用环境变量开启注册。登录轮换既有 Session ID，并使上一次 CSRF Cookie 失效。再次登录会使旧会话失效，旧会话请求返回 401。
+
+## 3. 人生阶段接口（后续完整管理）
 
 | 方法 | 接口 | 功能 |
 | --- | --- | --- |
@@ -247,7 +271,7 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 
 `tagNames` 和 `mediaIds` 在 PUT 时表示完整替换对应关联集合。
 
-## 5. 知识分类接口
+## 5. 知识分类接口（后续）
 
 | 方法 | 接口 | 功能 |
 | --- | --- | --- |
@@ -270,7 +294,7 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 
 存在子分类或知识笔记时返回 409。
 
-## 6. 知识笔记接口
+## 6. 知识笔记接口（后续）
 
 | 方法 | 接口 | 功能 |
 | --- | --- | --- |
@@ -366,7 +390,9 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 | POST | /media | 上传照片 |
 | GET | /media | 照片列表 |
 | GET | /media/{id} | 照片详情 |
-| GET | /media/{id}/content | 获取照片原图 |
+| GET | /media/{id}/content | 获取照片原图（首版） |
+| PUT | /media/{id} | 修改描述与拍摄日期（后续） |
+| GET | /media/{id}/thumbnail | 鉴权缩略图（后续） |
 | DELETE | /media/{id} | 删除照片 |
 
 上传使用 `multipart/form-data`。
@@ -387,7 +413,19 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 }
 ```
 
-删除仍被引用的照片时返回 409。
+删除仍被引用的照片时返回 409，包括阶段/年度封面。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。
+
+上传格式为 JPEG、PNG、GIF 或 WebP。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。超限返回 413，不能解码的文件返回 415。原图响应禁止缓存。
+
+后续 PUT /media/{id} 请求：
+
+```json
+{"description":"毕业合影","takenDate":"2026-06-20"}
+```
+
+两字段必须出现，均允许 null；description 最多 500 字符，takenDate 为合法 LocalDate。成功 200 + MediaVO。列表/详情及上传响应同时扩展 takenDate；未知拍摄日为 null，不拿上传日期代替。需先完成数据库迁移。
+
+后续缩略图 GET /media/{id}/thumbnail?size=small，size 仅 small/medium，最长边目标分别 320/960px，保比例且不放大小图；输出 image/jpeg 或 image/png，去掉派生图元数据，GIF 使用首帧。校验像素数和解码资源上限，鉴权与原图相同。原始资源不存在/跨用户 404；派生图生成失败可重试，不公开原图路径。
 
 ## 10. 年度资料接口
 
@@ -409,155 +447,189 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 
 年度资料通过 `user_id + year` 唯一确定。
 
-## 11. 时间线接口
+年份范围为 1000 至 9999。重复 PUT 更新同一年度资料，省略封面或显式传 null 清除封面。删除年度资料保留当年的业务记录。
 
-| 方法 | 接口 | 功能 |
+## 11. 时间线接口（首版核心）
+
+| 方法 | 接口 | data 形状 |
 | --- | --- | --- |
-| GET | /timeline/years | 年份总览 |
-| GET | /timeline/years/{year} | 年度详情 |
-| GET | /timeline/months/{year}/{month} | 月份详情 |
-| GET | /timeline/days/{date} | 日期详情 |
+| GET | /timeline/years | 年份摘要数组 |
+| GET | /timeline/years/{year} | 年度资料、12 月统计、事件摘要分页 |
+| GET | /timeline/months/{year}/{month} | 有匹配记录日期的稀疏统计数组 |
+| GET | /timeline/days/{date} | 当日三类摘要与独立分页元数据 |
 
-年份总览示例：
+### 11.1 公共统计规则
 
-```text
-GET /timeline/years?fromYear=2020&toYear=2030
-```
+四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。后续支持 stageId/tag，统计和明细必须应用相同条件。首版若未实现这两项，不展示相应筛选入口。
 
-返回每年的：
+日记用 recordDate，学习用 studyDate，事件用 eventDate。各业务对象分别计一条，事件关联日记仍为不同类型；UI 不把总数说成发生了几件事。筛选未选中的类型数量为 0、数组为空。hasRecords 等于筛选后数量之和大于 0，年度资料不计数。
 
-- 年份。
-- 年度标题。
-- 年度简介。
-- 日记数量。
-- 学习记录数量。
-- 重要事件数量。
-- 是否有记录。
+合法空日期返回 200 空数组/零计数，非法年月日 400。月份稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段/标签筛选必须加入缓存键。
 
-月份详情：
+### 11.2 年份总览
 
-```text
-GET /timeline/months/2026/11
-```
-
-每一天返回：
+fromYear/toYear 必须同时提供或同时省略，显式范围含边界且跨度 ≤200 年。省略时返回当前用户所有有业务记录或年度资料的年份，不固定演示年份；响应只含这些年份，空节点由前端补。只有年度资料的年份仍返回，但 hasRecords=false。
 
 ```json
 {
-  "date": "2026-11-06",
-  "diaryCount": 2,
-  "studyCount": 3,
-  "eventCount": 1,
-  "hasRecords": true
+  "code":0,"message":"success","data":[
+    {"year":2025,"title":"慢慢找到方向","summary":"这一年的回顾","coverMediaId":null,
+     "diaryCount":3,"studyCount":2,"eventCount":1,"hasRecords":true,
+     "preview":{"type":"diary","id":"100","date":"2025-11-09","title":"开始记录自己","snippet":"今天想把这些日子留住。","stageId":null,"tagNames":[],"coverMediaId":null,"createdAt":"2025-11-09T08:00:00Z","updatedAt":"2025-11-09T08:00:00Z"}}
+  ]
 }
 ```
 
-日期详情：
+### 11.3 年度详情
+
+参数 types、eventPage（默认 1）、eventPageSize（默认 20、最大 100）。data 为：
 
 ```text
-GET /timeline/days/2026-11-06
+{year,title,summary,coverMediaId,
+ months:[{month,diaryCount,studyCount,eventCount,hasRecords,preview:TimelineEntrySummary|null}],
+ events:[TimelineEntrySummary],
+ eventPagination:{page,pageSize,total,pages}}
 ```
 
-返回：
+事件按 eventDate 升序、数值 ID 升序；全年所有匹配事件参与统计，但摘要只返回当前页，禁止偷偷截断。筛选不含 event 时 events=[]、total/pages=0。
+
+### 11.4 月份详情
 
 ```json
-{
-  "date": "2026-11-06",
-  "diaries": [],
-  "studyRecords": [],
-  "events": []
-}
+{"date":"2025-11-09","diaryCount":2,"studyCount":1,"eventCount":0,"hasRecords":true,
+ "preview":{"type":"diary","id":"100","date":"2025-11-09","title":"开始记录自己","snippet":"今天想把这些日子留住。","stageId":null,"tagNames":[],"coverMediaId":null,"createdAt":"2025-11-09T08:00:00Z","updatedAt":"2025-11-09T08:00:00Z"}}
 ```
 
-可选筛选参数：
+以上为 data 数组中的一项。只返回当月有匹配记录的日期，空月 data=[]。不是分页，不含正文，不加载图片文件。
+
+### 11.5 日期详情与摘要
+
+参数：types；diaryPage/studyPage/eventPage 各默认 1；pageSize 默认 20、最大 100，分别作用于三类分组。
 
 ```text
-types=diary,study,event
+{date,
+ diaries:[TimelineEntrySummary],studyRecords:[TimelineEntrySummary],events:[TimelineEntrySummary],
+ counts:{diaryCount,studyCount,eventCount},
+ pagination:{diary:{page,pageSize,total,pages},study:{page,pageSize,total,pages},event:{page,pageSize,total,pages}}}
 ```
 
-## 12. 搜索接口
+counts 是当日所有匹配记录数，不能用当前页数组长度计算当日总数。未选择的类型 total/pages 为 0；超出页码返回空数组但保留真实 total/pages。
 
-| 方法 | 接口 | 功能 |
+统一 TimelineEntrySummary：
+
+```json
+{"type":"diary","id":"100","date":"2025-11-09","title":"开始记录自己",
+ "snippet":"今天想把这些日子留住。","stageId":null,"tagNames":[],
+ "coverMediaId":null,"createdAt":"2025-11-09T08:00:00Z","updatedAt":"2025-11-09T08:00:00Z"}
+```
+
+snippet 为不超过 160 Unicode 字符的纯文本摘要，无 HTML；学习无标题时允许 null，由 UI 显示“学习记录”。coverMediaId 为可空的关联照片 ID，不返回文件路径。点击后调用 /diaries/{id}、/study-records/{id}、/events/{id} 获取完整 VO。
+
+该摘要/分页设计改变早期日期详情整篇正文的假设。前端类型、Mock 和后端需一并升级；当前没有消费者完成声明，不宣称向旧前端完全兼容。
+
+### 11.6 后续月内片段
+
+新增 GET /timeline/entries，参数 from/to（必填，范围不超过 366 天）、types、stageId、tag、page/pageSize，返回标准 PageResponse<TimelineEntrySummary>；按 date、type（diary/study/event 顺序）、数值 ID 升序。首版长廊使用 §11.7 的单条代表摘要，无需完整混合片段接口，不因规范保留而提前实现。
+
+### 11.7 V1.2 长廊代表记录扩展
+
+2026-11-11 新增目标契约。§11.2—11.4 示例中的 `preview` 已在本次代码改造中实现，本机验证与未运行项见 [长廊交付记录](implementation/曲折长廊改造交付记录.md)。URL 仍为 `/api/v1`，统计、事件分页、日期分页和已有字段含义保持不变；实施时同步后端 DTO、查询、前端类型和 Mock。
+
+| 返回位置 | 扩展字段 | 上限与空值 |
 | --- | --- | --- |
-| GET | /search | 跨模块搜索 |
+| `/timeline/years` 每个年份项 | `preview: TimelineEntrySummary` 或 null | 每年最多 1 条；只有年度资料或筛选无匹配时 null |
+| `/timeline/years/{year}` 的 `months[]` 每项 | `preview: TimelineEntrySummary` 或 null | 每月最多 1 条；12 个月均保留，空月 null |
+| `/timeline/months/{year}/{month}` 每个日期项 | `preview: TimelineEntrySummary` 或 null | 每个返回日期最多 1 条；前端补的空日为 null |
 
-参数：
+代表记录在该时间桶内应用当前用户、业务日期和 `types` 等已支持筛选后，按 `date ASC → type(diary,study,event) → createdAt ASC → 数值 id ASC` 选第一条。它是一条明确来源的真实记录，不是 AI 总结、情绪评分或人工精选。日期同类分页原有排序不改。
 
-- `q`
-- `types`
-- `from`
-- `to`
-- `stageId`
-- `tag`
-- `page`
-- `pageSize`
+复用 §11.5 摘要定义，`snippet` 最多 160 Unicode 字符；封面只取所选记录已有合法关联照片，无图为 null，不跨记录找装饰图，不为学习记录新增媒体模型。显示正文仍请求对应业务详情接口，禁止将代表摘要当作完整内容。
 
-支持搜索：
+年度 `title/summary/coverMediaId` 仍是用户维护的年度资料，各字段显示时可在缺失处回退到 `preview`，并标为“记录片段”；筛选不改写年度资料。月份不新增可编辑 title/summary 字段、月份资料表或保存接口。前端基于 `preview` 展示月度代表片段；旧响应缺失该字段时可暂按 null 做兼容显示，但不能把正式新能力标为已通过。
 
-- 日记。
-- 知识笔记。
-- 学习记录。
-- 重要事件。
+统计与代表记录读取使用相同筛选，但不因摘要关联照片或标签而重复计数；禁止循环调用每个月/每天的详情接口或逐桶 SQL。实现用批量查询/分桶选取并检查实际查询次数和计划。年份代表摘要按显式 `fromYear/toYear` 窗口获取（既有上限 200 年）；客户端只请求当前所需范围，不因首屏展示四个年份就拉取全部历史摘要/原图。省略范围时仍保留既有“所有有资料年份”契约，调用者须控制使用场景。
 
-返回统一结果：
+代表记录无匹配时为 null；删除、日期迁移、照片引用改变后，失效原/新年、月、日的统计与代表摘要缓存。所有媒体仍走鉴权读取。切层与手势坐标属于前端状态，不增加“缩放”“惯性”或像素位置后端接口。
+
+### 11.8 已实现：浏览定位范围
+
+`GET /timeline/bounds?types=diary,study`，沿用登录及类型校验规则。types可省略，不接受客户端指定用户归属。成功200，data为：
 
 ```json
-{
-  "type": "diary",
-  "id": "100",
-  "title": "今天的记录",
-  "date": "2026-11-06",
-  "snippet": "今天学习了..."
-}
+{"firstDate":"2021-01-01","lastDate":"2027-01-01","recentDate":"2026-11-11"}
 ```
 
-## 13. 数据导出接口
+firstDate/lastDate为当前用户、当前筛选下的业务记录日期及年度资料锚点的最小/最大值。年度资料以该年1月1日作时间锚，不计入业务记录数。recentDate仅取筛选后、不晚于服务端业务今日（Asia/Shanghai）的最近业务日期，不使用preview的最早代表记录，也不把未来记录当成“最近已发生”。没有匹配时对应字段显式null；只有年度资料时范围可有值，recentDate仍为null。
 
-| 方法 | 接口 | 功能 |
+服务端按类型做日期MIN/MAX聚合，另查年度资料年份界限，不返回正文、标题、用户ID或全部记录。公开静态demo和显式Mock采用同样语义。写入、删除、改期、筛选和身份变化后，定位操作须读取新范围；迟到响应不可改变另一身份/筛选的镜头。
+
+“查看全部记录”按真实范围拟合；前端单个视口最多200年，更长跨度明确提示分段定位，不假装已经显示全部。宽范围按20年桶加载摘要，普通范围按4年桶；不是在每个滚轮事件请求bounds。“回到最近记录”在recentDate为null时提示当前筛选没有已发生记录，失败不跳到今天代替。
+
+## 12. 搜索接口（后续）
+
+GET /search，参数 q、types、from、to、stageId、tag、page/pageSize。q 去首尾空白后 1—100 字符；types 为 diary,note,study,event，省略全部，未知/空值 400。
+
+使用参数化 MySQL LIKE，按字面处理用户输入的百分号和下划线，不拼接 SQL。搜索日记/笔记标题和正文、学习标题/内容/理解/问题、事件标题/描述。
+
+有业务日期的类型按业务日期筛选；笔记按 createdAt 的 UTC 日期筛选，dateKind=created，界面显示“创建于”；不能把修改日期当学习日期。指定 stageId 时排除没有阶段字段的 note，不通过关联学习间接扩大结果。类型/标签/日期筛选组合使用 AND。
+
+返回标准分页，records 每项：
+
+```json
+{"type":"diary","id":"100","title":"今天的记录","date":"2025-11-09","dateKind":"record","snippet":"今天学习了..."}
+```
+
+dateKind 可为 record/study/event/created。全结果按 date 降序，再 type（diary/note/study/event）、数值 ID 降序稳定排序；首版不承诺相关性排名。snippet 纯文本最多 160 字符，高亮由前端安全构建，不返回未净化 HTML。
+
+## 13. 数据导出与备份
+
+### 13.1 首版 JSON 导出
+
+POST /exports，请求：
+
+```json
+{"format":"json","include":["diaries","studyRecords","events","yearProfiles"]}
+```
+
+首版只接受 format=json 及上述四类的非空子集，未知类型或未开放格式返回 400；不支持日期/分类筛选时明确返回 400，不能忽略参数。成功为 200 application/json 文件下载，Content-Disposition: attachment；这份文件不套 ApiResponse。错误仍返回 JSON ApiResponse 与相应非 2xx 状态。
+
+文件包含 schemaVersion、exportedAt、scope、各选中类型数组，以及 limitations:["不含媒体原文件，不可作为完整备份"]。保留现有可选关联 ID 与标签文本，媒体仅 ID 引用；不含密码、会话、服务器路径。导出数据必须来自当前用户。
+
+同步导出最多 5000 条且最多 16 MiB，超限返回 413。单实例同时生成一个导出文件，忙时返回 409，等待后可重试或按类型分批导出。
+
+### 13.2 后续普通导出扩展
+
+增加 markdown/json/zip，include 增加 knowledge/stages，from/to 可空且含边界，categoryId 只作用于 knowledge（含其子分类）。diaries/studyRecords/events 按业务日期，knowledge 按 UTC 创建日期，stages 按阶段与区间相交，yearProfiles 按年份区间相交。没有选中 knowledge 却传 categoryId 返回 400。
+
+markdown 为一个文本文件，json 为结构化文件，zip 为各模块 Markdown + 索引 JSON + 明确选入的媒体；includeMedia 只对 zip 有效，默认 false。以上均是后续协议，首版不实现这些选择器。
+
+### 13.3 AI 分析资料包（后续）
+
+POST /exports/ai-package，使用 §13.2 的 include/from/to/categoryId 范围参数，不接受任意文件路径。返回 ZIP，包含所选记录、照片描述和分析提示词；默认且本阶段不含原图。下载前显示选择范围及隐私提示，服务端不调用外部 AI、不自动发送资料。
+
+### 13.4 完整备份与恢复（后续自助能力）
+
+| 方法 | 路径 | 约定 |
 | --- | --- | --- |
-| POST | /exports | 普通数据导出 |
-| POST | /exports/ai-package | AI 分析资料包 |
-| POST | /backups/export | 完整备份 |
-| POST | /backups/validate | 备份文件预校验 |
-| POST | /backups/restore | 恢复备份 |
+| POST | /backups/export | 当前用户全量业务数据和原图 ZIP，不覆盖账号凭据 |
+| POST | /backups/validate | multipart file，私有暂存并预校验 |
+| POST | /backups/restore | JSON validationId + confirmReplace |
 
-普通导出请求：
+ZIP 包含 manifest.json（schemaVersion、exportedAt）、data.json、checksums.sha256 和 files/。校验字段、关系、格式版本及文件 SHA-256；不把摘要当作来源可信证明。
+
+预校验成功 200 + data:{valid:true,validationId,fileSha256,expiresAt,summary}。summary 为各模块计数及媒体数量/字节数；无效文件 400，不生成可恢复凭据。凭据绑定当前用户和同一暂存文件，服务器配置有效期。
+
+恢复请求：
 
 ```json
-{
-  "format": "markdown",
-  "include": [
-    "diaries",
-    "knowledge",
-    "studyRecords",
-    "events",
-    "stages"
-  ],
-  "from": "2026-01-01",
-  "to": "2026-12-31"
-}
+{"validationId":"opaque-token","confirmReplace":true}
 ```
 
-格式支持：
+confirmReplace 必须为 true。执行前重新校验同一文件，持有同用户操作互斥；禁止信任浏览器的 valid 字段或备份中的 user_id。成功 200 + data:null；资源/他人凭据 404；过期、重复使用或操作冲突 409；过大 413，不支持格式 415。
 
-- `markdown`
-- `json`
-- `zip`
+预校验不改现有数据；恢复映射旧 ID，重新绑定当前用户；先持久化新文件再事务替换关系，提交后才清理旧文件。进程故障与重试策略见 07。容量/时限未验证前不开放此端点；同步操作不能超过明确配置，未来改异步须另补任务 API，不能突然返回 202 而前端仍按完成处理。
 
-完整备份 ZIP 结构：
-
-```text
-MyLife-Backup.zip
-├── manifest.json
-├── data.json
-├── checksums.sha256
-└── files/
-    ├── image1.jpg
-    ├── image2.png
-    └── image3.webp
-```
-
-恢复必须先完成预校验，再允许用户确认替换数据。
+首版只要求部署者完成数据库与媒体的运维备份恢复验证，不要求用户自助恢复页面。
 
 ## 14. API 统一开发要求
 
@@ -573,3 +645,87 @@ MyLife-Backup.zip
 10. 任何接口都不能返回密码哈希或服务器绝对路径。
 
 **接口文档是前后端共同遵守的契约。接口发生变化时，必须同步修改本文档。**
+
+## 15. V1.1 契约修订与实施边界
+
+| 修订 | 影响 | 阶段 |
+| --- | --- | --- |
+| 注册不自动登录、删除 200 JSON、CSRF 生命周期 | 前端认证流程和 Mock 同步 | 首版 |
+| 时间线明确 types、计数、空日期和范围 | 四级查询与缓存键统一 | 首版 |
+| 日期/年度事件摘要分页 | 改变原整篇数组假设，正文改走详情 API | 首版 |
+| JSON 导出精简范围 | 不把文件响应套 JSON 包装、不误称完整备份 | 首版 |
+| PUT 媒体元数据、takenDate | 需新增字段及迁移 | 后续 |
+| 鉴权缩略图 | 固定尺寸和生命周期 | 后续 |
+| 搜索笔记日期与阶段语义 | 统一搜索不能误当学习时间 | 后续 |
+| 恢复 validationId 协议 | 修改早期前端直接重复上传的形状 | 后续 |
+
+双主题仅本地外观状态，不新增接口。年度心路的 V1.3 待实施协议见 §16；追加回望、精选、模糊日期仍未冻结结构，不添加“占位可调用”的 API。文档有接口不等于服务器支持。
+
+详情 VO 需在模块实施时补齐 OpenAPI，至少覆盖 ID、所有公开业务字段、tagNames/mediaIds、createdAt/updatedAt 和可空关联；不得返回 Entity 的内部字段。尚待实施时收敛的内容：全模块完整 VO 字段表、多设备会话政策、账号资料修改、近期密码复核、后台长任务协议与部署资源上限。公开功能前补齐对应契约和测试，不猜测兼容性。
+
+## 16. V1.3 年度心路接口（待实施）
+
+2026-11-11 仅确定目标协议，当前服务器不因此自动支持这些端点。S1 连续缩放复用 §11，不新增缩放请求、不传鼠标坐标。S2 年度心路的交互及分期见 [14 实现方案](14-沉浸式连续时间线与心路编辑实现方案.md)，数据库见 [03 §10](03-数据库设计文档.md#10-v13-年度心路存储待实施)。本节覆盖的未来扩展启用前，§13.1 仍只接受原有四类导出。
+
+### 16.1 范围读取
+
+`GET /year-reflections?fromYear=2021&toYear=2025`，沿用 `/api/v1` 前缀及 ApiResponse 包装；要求已登录。两个整数参数都必填，1000—9999，含边界，fromYear≤toYear 且 `toYear-fromYear+1≤200`，非法返回 400。不得接受 userId、types 或任意排序；心路属于当前用户，与生活/学习/事件筛选无关。
+
+成功 200，data 示例：
+
+```json
+{
+  "fromYear": 2021,
+  "toYear": 2025,
+  "items": [
+    {"year":2021,"position":-420,"note":"那一年很难，但我开始学会照顾自己。","version":"1","updatedAt":"2026-11-11T03:00:00Z"},
+    {"year":2023,"position":0,"note":null,"version":"2","updatedAt":"2026-11-11T03:01:00Z"},
+    {"year":2025,"position":null,"note":null,"version":"3","updatedAt":"2026-11-11T03:02:00Z"}
+  ]
+}
+```
+
+items 按 year 升序，只返回已存在的本用户行，包含恢复未设置后的空值行；从未创建的年份不返回，前端按 position=null、note=null、expectedVersion="0" 解释。实际存在的空行必须保留其非零版本。version 为十进制正整数字符串，不用 JS number 参与计算；updatedAt 为 UTC 时间戳。未来年度遵循 §1.4 的未来标记，不能当成已发生经历。
+
+### 16.2 原子批量保存
+
+`PUT /year-reflections/batch`，登录态及 CSRF 必须有效。一次统一保存本次改动的 1—50 个年份；只包含脏项，禁止重复年份与未知字段。每个对象所有字段均必填，可空值必须显式传 null：
+
+```json
+{
+  "changes": [
+    {"year":2021,"position":-300,"note":"现在回看，我仍记得当时的勇气。","expectedVersion":"1"},
+    {"year":2022,"position":0,"note":null,"expectedVersion":"0"},
+    {"year":2025,"position":null,"note":null,"expectedVersion":"3"}
+  ]
+}
+```
+
+position 为 [-1000,1000] 的整数或 null；负数显示在下方、正数在上方，仅是布局值，不在 UI 显示得分。0 是明确设在中间，null 是未设置；null 位置要求 note=null。note 为纯文本或 null，trim 后空串归一化 null，最多 280 Unicode 码点（前端不能仅按 UTF-16 length 校验）。year 为 1000—9999 的整数。expectedVersion 为无前导零的十进制非负字符串，需在服务端有符号 BIGINT 安全范围内；"0" 专用于预期从未创建。
+
+服务端从会话获取 user_id，对 changes 按年份排序，在一个事务中校验版本并全部应用：
+
+- 期望 0 且行不存在：插入 version=1；行已存在（即使 position=null）为冲突。
+- 期望 >0：要求该用户该年存在且版本相等；条件更新成功后 version+1，并更新 updated_at。不存在或版本不同为冲突。
+- 清除位置用本接口的 null 更新，保留行与版本；不提供物理删除端点，避免旧页面凭版本 0 重新创建覆盖新状态。
+- 任一项冲突/失败则整批回滚；只对本业务唯一键竞争转为版本冲突。并发同版本提交必须至多一个成功；不能以“最后写入赢”默默覆盖。
+
+成功 200，data 为 `{"items":[...]}`，items 采用 §16.1 的完整对象、按年份升序，恰好对应提交年份，包含归一化值和新版本。后端没有修改后也要遵守统一的版本更新规则，不能依赖 MySQL changed-rows 偶然判定冲突；前端无变化则不提交。
+
+401 未登录、403 CSRF 无效、400 参数非法；版本冲突为 HTTP 409，标准响应形状如下（示例年份不涉及其他用户）：
+
+```json
+{"code":409,"message":"年度心路已发生变化，请核对后重试","data":{"reason":"YEAR_REFLECTION_CONFLICT","years":[2021]}}
+```
+
+years 至少含已检测到的冲突年份，不能承诺一次发现全部并发冲突；不得返回他人行内容。前端保留本次草稿，重新读取提交范围，展示对比后由用户决定重新应用或放弃，不能自动换版本重放。未知 5xx 不伪装 409。
+
+网络中断并不证明服务端没提交：先读回本批年份，值一致才确认已保存；否则提示核对并保留草稿。首批不额外建设通用幂等任务表。保存中冻结编辑和重复提交，避免收到成功响应后清除用户后续修改。
+
+### 16.3 与其他接口及导出的关系
+
+年度资料 PUT/DELETE 不触碰 year_reflection；日记等删除、改期、类型过滤不改变心路。只存在心路的年份不强行改变 §11.2 年度计数/年份返回规则，前端按视口补齐历法节点并独立读取心路；日期定位可访问任意合法年份。
+
+S2 开放真实保存时，`POST /exports` 的 include 同步增加 `yearReflections`，允许它单独导出或与原四类组合；原四类请求继续可用。界面的“全部文字记录”必须选入新类型。包含新类型的文件增加 `yearReflections` 数组，每项含 year/position/note/updatedAt，省略 position=null 的清除行、userId、内部主键和并发版本；未知年份不补0。
+
+新格式的 schemaVersion 相对实际已发布导出格式升级一个版本，并在编码时核对现有值后记录最终字面量；本轮未检查导出实现，不猜测原值。原四类请求保持原格式兼容。原有 5000 条/16 MiB 限额、身份隔离、文件响应和“不含媒体原文件”提示仍适用，心路计入记录及字节上限。新增类型保存、导出与契约验证必须同批完成，不承诺自动导入或用户自助恢复。

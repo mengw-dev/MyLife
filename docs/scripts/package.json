@@ -1,0 +1,7 @@
+{
+  "name": "mylife-documentation",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build-docs.mjs", "check": "node check-docs.mjs" },
+  "dependencies": { "marked": "15.0.6" }
+}

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MyLife · 实现方案</title><link rel="stylesheet" href="assets/site.css"></head>
+<body><header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html">MyLife <span class="brand-sub">项目文档</span></a><button class="nav-toggle" aria-label="展开文档导航" aria-controls="doc-navigation" aria-expanded="false" type="button">目录</button><nav class="topnav" id="doc-navigation" aria-label="文档导航"><a href="index.html">首页</a><a href="00-guide.html">阅读指南</a>
+<a href="01-prd.html">产品需求</a>
+<a href="02-api.html">API 契约</a>
+<a href="03-database.html">数据库</a>
+<a href="04-standards.html">开发规范</a>
+<a href="05-review.html">历史评审</a>
+<a href="06-ui-design.html">UI 与主题</a>
+<a href="07-implementation.html" class="active" aria-current="page">实现方案</a>
+<a href="08-roadmap.html">分期与决策</a>
+<a href="09-ai-execution.html">AI 改造任务</a>
+<a href="10-acceptance.html">首版验收</a>
+<a href="11-delivery.html">交付记录</a>
+<a href="12-journey.html">曲折时间长廊</a>
+<a href="13-journey-delivery.html">长廊交付记录</a>
+<a href="14-immersive-journey.html">连续缩放与心路</a>
+<a href="15-life-forks.html">未来：人生岔路</a>
+<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-架构与实施边界">1. 架构与实施边界</a>
+<a class="toc-link toc-h2" href="#2-时间线查询与性能">2. 时间线查询与性能</a>
+<a class="toc-link toc-h3" href="#21-查询模型">2.1 查询模型</a>
+<a class="toc-link toc-h3" href="#22-层级加载">2.2 层级加载</a>
+<a class="toc-link toc-h3" href="#23-缓存与失效">2.3 缓存与失效</a>
+<a class="toc-link toc-h3" href="#24-证据">2.4 证据</a>
+<a class="toc-link toc-h2" href="#3-编辑预览与保存状态">3. 编辑预览与保存状态</a>
+<a class="toc-link toc-h3" href="#31-状态机">3.1 状态机</a>
+<a class="toc-link toc-h3" href="#32-预计统计算法">3.2 预计统计算法</a>
+<a class="toc-link toc-h3" href="#33-并发编辑增强阶段">3.3 并发编辑（增强阶段）</a>
+<a class="toc-link toc-h2" href="#4-私有媒体生命周期">4. 私有媒体生命周期</a>
+<a class="toc-link toc-h3" href="#41-上传">4.1 上传</a>
+<a class="toc-link toc-h3" href="#42-引用与删除">4.2 引用与删除</a>
+<a class="toc-link toc-h3" href="#43-缩略图后续">4.3 缩略图（后续）</a>
+<a class="toc-link toc-h2" href="#5-备份导出与恢复">5. 备份导出与恢复</a>
+<a class="toc-link toc-h3" href="#51-普通导出与备份不同">5.1 普通导出与备份不同</a>
+<a class="toc-link toc-h3" href="#52-恢复步骤">5.2 恢复步骤</a>
+<a class="toc-link toc-h3" href="#53-长任务演进">5.3 长任务演进</a>
+<a class="toc-link toc-h2" href="#6-真实-web-体验环境">6. 真实 Web 体验环境</a>
+<a class="toc-link toc-h2" href="#7-前端组织与主题实现">7. 前端组织与主题实现</a>
+<a class="toc-link toc-h2" href="#8-测试运行与长期维护">8. 测试、运行与长期维护</a>
+<a class="toc-link toc-h2" href="#9-技术亮点与可交付证据">9. 技术亮点与可交付证据</a>
+<a class="toc-link toc-h2" href="#10-中间件引入门槛">10. 中间件引入门槛</a>
+<a class="toc-link toc-h2" href="#11-技术依据">11. 技术依据</a>
+<a class="toc-link toc-h2" href="#12-v13-实现补充与技术价值">12. V1.3 实现补充与技术价值</a></nav></details>
+<div class="layout"><aside class="toc"><p class="toc-title">本页目录</p><nav id="toc-desktop" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-架构与实施边界">1. 架构与实施边界</a>
+<a class="toc-link toc-h2" href="#2-时间线查询与性能">2. 时间线查询与性能</a>
+<a class="toc-link toc-h3" href="#21-查询模型">2.1 查询模型</a>
+<a class="toc-link toc-h3" href="#22-层级加载">2.2 层级加载</a>
+<a class="toc-link toc-h3" href="#23-缓存与失效">2.3 缓存与失效</a>
+<a class="toc-link toc-h3" href="#24-证据">2.4 证据</a>
+<a class="toc-link toc-h2" href="#3-编辑预览与保存状态">3. 编辑预览与保存状态</a>
+<a class="toc-link toc-h3" href="#31-状态机">3.1 状态机</a>
+<a class="toc-link toc-h3" href="#32-预计统计算法">3.2 预计统计算法</a>
+<a class="toc-link toc-h3" href="#33-并发编辑增强阶段">3.3 并发编辑（增强阶段）</a>
+<a class="toc-link toc-h2" href="#4-私有媒体生命周期">4. 私有媒体生命周期</a>
+<a class="toc-link toc-h3" href="#41-上传">4.1 上传</a>
+<a class="toc-link toc-h3" href="#42-引用与删除">4.2 引用与删除</a>
+<a class="toc-link toc-h3" href="#43-缩略图后续">4.3 缩略图（后续）</a>
+<a class="toc-link toc-h2" href="#5-备份导出与恢复">5. 备份导出与恢复</a>
+<a class="toc-link toc-h3" href="#51-普通导出与备份不同">5.1 普通导出与备份不同</a>
+<a class="toc-link toc-h3" href="#52-恢复步骤">5.2 恢复步骤</a>
+<a class="toc-link toc-h3" href="#53-长任务演进">5.3 长任务演进</a>
+<a class="toc-link toc-h2" href="#6-真实-web-体验环境">6. 真实 Web 体验环境</a>
+<a class="toc-link toc-h2" href="#7-前端组织与主题实现">7. 前端组织与主题实现</a>
+<a class="toc-link toc-h2" href="#8-测试运行与长期维护">8. 测试、运行与长期维护</a>
+<a class="toc-link toc-h2" href="#9-技术亮点与可交付证据">9. 技术亮点与可交付证据</a>
+<a class="toc-link toc-h2" href="#10-中间件引入门槛">10. 中间件引入门槛</a>
+<a class="toc-link toc-h2" href="#11-技术依据">11. 技术依据</a>
+<a class="toc-link toc-h2" href="#12-v13-实现补充与技术价值">12. V1.3 实现补充与技术价值</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-核心业务实现方案与技术亮点">MyLife 核心业务实现方案与技术亮点</h1>
+<blockquote>
+<p><strong>V1.3进度（2026-11-11）</strong>：S1连续缩放与一屏回顾已改造并完成部分本机验证，结果及限制见<a href="16-immersive-delivery.html">S1连续时间线交付记录</a>；S2年度心路仍待实施。目标细则见<a href="14-immersive-journey.html">14实现方案</a>。旧V1.2证据保留原含义，不代替新验收。</p>
+</blockquote>
+<blockquote>
+<p>V1.2｜2026-11-11｜面向 Web 的目标实现，新增长廊与代表摘要约定。本文不是代码审计，不声明已有系统完成以下能力。</p>
+</blockquote>
+<blockquote>
+<p>分期约束：首版只实施 PRD §1.4 的轻量范围。知识库、阶段管理、搜索、相册、缩略图、自助恢复、并发版本控制与复杂任务机制均后移。完整方案保留为后续蓝图，不得一次全部开发；预览先完成日记。</p>
+</blockquote>
+<h2 id="1-架构与实施边界">1. 架构与实施边界</h2>
+<p>Vue 3 + TypeScript + Vue Router + Pinia + Element Plus；Java 21 + Spring Boot 3 + Spring Security 6 + MyBatis-Plus + MySQL 8 + Flyway。单体应用，私有媒体存储，HTTPS 反向代理，配置区分开发/测试/生产。</p>
+<p>前端负责页面、交互、草稿和缓存；后端是正式数据及统计的权威来源。服务端模块按业务组织，Controller → Service → Mapper；时间线是读取聚合能力，不再存一份业务记录。不为草稿预览引入 WebSocket。</p>
+<p>核心链路：登录 → 创建记录 → 本地预览 → 正式保存 → 失效受影响视图 → 按时间回顾 → 搜索找回 → 导出/备份。</p>
+<h2 id="2-时间线查询与性能">2. 时间线查询与性能</h2>
+<h3 id="21-查询模型">2.1 查询模型</h3>
+<p>日记按 recordDate，学习按 studyDate，事件按 eventDate。知识笔记不直接进入人生时间统计。年度资料独立，不能把有封面误认为有一条日记。</p>
+<p>每个类型先按用户、日期范围和筛选条件聚合，再合并结果。标签筛选使用存在性条件或去重后的记录集合，避免照片/标签的一对多 JOIN 使数量相乘。</p>
+<p>日期范围优先使用可利用索引的边界条件，避免对每行日期函数运算后筛选。以 <code>(user_id, record_date, id)</code> 等复合索引为起点；新增索引须说明读取收益与写入成本。</p>
+<h3 id="22-层级加载">2.2 层级加载</h3>
+<p>年份只读计数、年度资料及可空代表记录；年度读 12 月统计/代表记录及事件摘要分页；月份读日期计数与可空代表记录；日期按三组摘要独立分页；正文由原业务详情接口读取。V1.2 的代表记录按 API §11.7 批量派生，已在本轮实现，不按每个节点发请求。后续完整月内片段才使用 <code>/timeline/entries</code>，首版不要求该接口。</p>
+<p>三层曲折长廊复用同一视口/手势容器，以年、月、日适配不同节点密度；路径坐标、代表摘要、导航状态分别组织。具体边界见 <a href="12-journey.html">12 长廊约定</a>。代表摘要不存新表，曲线不存业务字段；动画不把四级聚合替换成无限画布接口。</p>
+<p>第一次实现先使用稳定排序的页码分页；不声称它能提供并发写入下的快照。若深分页实测成为问题，再设计与筛选绑定的游标协议，不同时维护两套未经验证的分页。</p>
+<h3 id="23-缓存与失效">2.3 缓存与失效</h3>
+<p>前端缓存键至少包含认证代次、年月日、types、stageId、tag、分页。缓存正式结果，预览只派生不直接修改缓存。</p>
+<p>变更后失效原、新日期及所属月、年、年份总览和受影响的列表/搜索，同时失效代表摘要；年度封面变更更新相关年度展示。退出账号清除全部私人缓存并增加认证代次。响应回来时校验代次与请求序号，旧请求不得回填新账号或新筛选视图。位置恢复绑定用户和认证代次，不缓存跨用户的照片或标题。</p>
+<p>先通过查询形状和索引解决性能问题，不默认加服务端缓存。后续确需缓存时说明用户隔离、键、有效期和变更失效机制。</p>
+<h3 id="24-证据">2.4 证据</h3>
+<p>建立空用户、稀疏多年、密集单日、大量标签和多照片等模拟数据。记录 EXPLAIN ANALYZE、查询次数、响应大小、P50/P95/P99、错误率和数据库资源，注明设备、版本、数据量、并发与冷热状态。不得把模拟压测量写成真实用户规模。</p>
+<h2 id="3-编辑预览与保存状态">3. 编辑预览与保存状态</h2>
+<h3 id="31-状态机">3.1 状态机</h3>
+<pre><code class="language-text">clean → dirty → saving → saved
+                  ├─ 明确写失败 → dirty（保留草稿）
+                  └─ 响应不明 → uncertain（先核实，不能盲目重建）
+saved → refreshing → clean
+                 └─ 刷新失败 → saved-stale（已保存，允许重试读取）
+dirty → cancel → clean
+</code></pre>
+<p>禁用重复提交按钮不等于服务器幂等。第一版不自动重试创建；网络超时不能断言写入失败，应提示结果待确认并刷新列表核实。若以后实现幂等键，必须服务端持久化同一用户请求摘要和结果，不能只缓存浏览器按钮状态。</p>
+<h3 id="32-预计统计算法">3.2 预计统计算法</h3>
+<p>输入：正式聚合、原记录快照、草稿、当前筛选。</p>
+<ol>
+<li>新建仅在草稿满足当前筛选且日期合法时 +1。</li>
+<li>编辑先从原记录所在日期扣除它原有的贡献，再加入草稿在新位置的贡献；同日且筛选归属不变时总量为零变化。</li>
+<li>不在当前页的记录也不能凭空扣成负数；正式总量与当前分页数组分开计算，未加载上下文先请求或显示“预计变化”而不编造绝对数。</li>
+<li>修改阶段/标签可能使记录移出当前筛选，也应处理。</li>
+<li>迁移提示不是业务记录，不计数。取消编辑完全撤销派生层。</li>
+</ol>
+<p>把计算提取为纯函数，以同日改标题、跨日、跨月、跨年、筛选进出和取消操作测试。正式数量最终以服务端返回为准。</p>
+<h3 id="33-并发编辑增强阶段">3.3 并发编辑（增强阶段）</h3>
+<p>第一阶段明确最后写入覆盖的限制；公开长期使用前评估并优先引入 version 条件更新，避免多个标签页互相覆盖。增强时读取返回 version，更新带 expectedVersion，条件不符返回 409 并保留草稿。新增字段、请求体、备份兼容一起升级，不能只在 UI 显示冲突提示。</p>
+<p>冲突检测不等于保留完整历史；回收站、版本历史是独立功能。相关 HTTP 条件请求也可选，但本项目不要同时实现两种冲突协议。</p>
+<h2 id="4-私有媒体生命周期">4. 私有媒体生命周期</h2>
+<h3 id="41-上传">4.1 上传</h3>
+<p>鉴权 → 配额检查 → 私有暂存 → 扩展名/签名/可解码性及像素资源限制 → 生成服务端存储键 → 文件持久化 → 元数据事务 → 返回媒体 ID。</p>
+<p>顺序须确保元数据指向已持久化文件；中途失败清理暂存，无主文件通过可重复执行的核对清理。原始文件名仅作展示，不能用于路径拼接。重复上传不承诺自动去重；同一 mediaId 的多次引用不复制原图。</p>
+<h3 id="42-引用与删除">4.2 引用与删除</h3>
+<p>引用检查覆盖日记、知识笔记、事件、阶段相册、阶段封面和年度封面。添加引用与删除媒体要遵循一致的并发策略：在事务中锁定媒体元数据，再验证归属和引用状态；所有建立引用路径使用同一规则，不能靠无锁“先查再删”。多媒体按 ID 顺序加锁以减少死锁。</p>
+<p>数据库提交后再删物理文件；失败可重试。第一阶段可用确定规则的孤儿扫描和隔离期，增强阶段再增加持久化清理任务。仅 after-commit 回调不足以覆盖提交后进程退出的情况。</p>
+<h3 id="43-缩略图后续">4.3 缩略图（后续）</h3>
+<p>列表和年度封面使用派生缩略图，阅读时按需原图；派生图依然校验用户归属，接口见 API §9。服务端固定尺寸档位，不允许客户端提交任意尺寸耗尽资源。缩略图可再生，不必纳入完整备份；原图必须纳入。文件清理同时清理派生图。</p>
+<h2 id="5-备份导出与恢复">5. 备份导出与恢复</h2>
+<h3 id="51-普通导出与备份不同">5.1 普通导出与备份不同</h3>
+<p>普通导出服务阅读与迁移，可以选择范围；完整备份用于恢复，需要全量业务对象、关联、原图、格式版本和摘要。不得把仅有 Markdown 的下载按钮称为完整备份。</p>
+<p>完整备份采用一致的逻辑快照。导出期间使用统一的每用户操作互斥机制阻止该用户写入；媒体物理清理不得删掉快照引用的文件。该锁必须被所有写入口、恢复和注销共同遵循，单进程内存锁不能冒充多实例保证。第一阶段明确单实例部署。</p>
+<h3 id="52-恢复步骤">5.2 恢复步骤</h3>
+<p>上传私有暂存 → 校验版本、数据结构、文件摘要和关联 → 返回记录数量及 validationId → 用户确认替换 → 获取每用户互斥 → 重新验证 → 持久化新文件 → 事务替换业务关系 → 提交 → 释放互斥 → 清理旧文件。</p>
+<p>旧 ID 仅用于备份内引用映射，新归属由当前会话决定。不得覆盖登录账号、密码或其他用户数据。失败时未提交的数据库变更回滚，新暂存文件可清理，旧文件不得已被删掉。</p>
+<p>校验要防路径穿越、符号链接、重复路径、压缩炸弹及媒体伪装；限制压缩体积、解压总量、条目数和处理时间。配额是部署配置，未确定配置时不开放公网恢复入口。</p>
+<p>validationId 与用户、摘要、版本、过期时间绑定；不得接受浏览器传来的 valid=true 作为信任依据。精确协议见 API §13。</p>
+<h3 id="53-长任务演进">5.3 长任务演进</h3>
+<p>导出及后续自助备份功能首次实施时，仅允许容量与耗时经过测量的同步范围，超出明确拒绝，不返回假成功。若恢复/导出超过可接受请求时间，再增加数据库任务表与有界执行器：queued/running/succeeded/failed，记录租约、心跳、尝试次数和安全错误摘要。首版不建设自助恢复中心或任务中心。</p>
+<p>任务必须定义重启后的恢复、重复执行、取消边界、归属和产物过期清理；不能认为 @Async 自动可靠。进入该阶段前补任务状态/下载 API 与迁移，当前不预先加入 RabbitMQ。</p>
+<h2 id="6-真实-web-体验环境">6. 真实 Web 体验环境</h2>
+<p>公开入口浏览独立虚构档案；第一批真实写入采用受控测试账号，每个账号独立隔离。不要使用大家都能改的公共账号。</p>
+<p>配置注册是否开放、保留周期、用户容量、单次上传、请求频率、导出并发。体验说明在用户录入前展示，并提供导出/删除入口。清理规则不能只写“可能清理”；开放时必须公布具体规则，变更规则需让已有用户知晓。</p>
+<p>体验端的技术完整性来自真实保存、校验、隔离、查询和恢复，并不依赖永久云托管承诺。登录、CSRF、Markdown 净化、下载鉴权、缓存清理都必须完整；不因“体验版”跳过。</p>
+<h2 id="7-前端组织与主题实现">7. 前端组织与主题实现</h2>
+<p>按业务组织 modules；views 组合组件，api 封装网络，composables 管理编辑流程，store 保存必要共享状态，shared 放真正跨模块能力。300 行只是复核职责的提醒，不机械切碎组件。</p>
+<p>主题集中映射语义色：page/surface/text/muted/accent/border/focus/danger。保存 light/dark/system，系统偏好只在 system 下生效；挂载前应用偏好。无需主题写接口，不上传草稿来实现预览。</p>
+<p>路由状态描述浏览位置与筛选；认证代次防止旧请求污染；图片按需加载；摘要页面不下载全部原图；响应式按可用编辑宽度决定折叠。动画尊重减少动态效果。</p>
+<h2 id="8-测试运行与长期维护">8. 测试、运行与长期维护</h2>
+<p>优先测试用户可感知的失败：跨账号资源替换、会话过期、Markdown 危险内容、旧请求晚返回、写成功读失败、数据库失败而文件已写入、删除与引用竞争、恢复失败与重试。</p>
+<p>API 契约测试验证字段、状态码、日期、ID 字符串和分页；核心聚合与权限在真实 MySQL 隔离测试库验证。UI 测试覆盖双主题、窄屏和键盘；文档更新只跑文档检查，不启动清库型业务测试。</p>
+<p>运行至少记录请求关联 ID、耗时、错误类别、慢查询、备份/恢复结果与容量趋势，不记录正文、密码或敏感文件内容。区分应用故障、数据库、文件 IO 和容量限制。Flyway 只增加迁移；发布先备份、验证迁移、保留回滚/修复方案，破坏性迁移不能假设降级应用即能恢复。</p>
+<h2 id="9-技术亮点与可交付证据">9. 技术亮点与可交付证据</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方向</th>
+<th>真实问题</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>时间线聚合</td>
+<td>多类型、筛选、年月日统计与性能</td>
+<td>可重复测试数据、查询计划、前后性能对比</td>
+</tr>
+<tr>
+<td>草稿与保存</td>
+<td>日期移动、乱序请求、失败重试</td>
+<td>状态机、纯函数测试、故障演示</td>
+</tr>
+<tr>
+<td>私有媒体</td>
+<td>文件与事务不一致、引用竞争</td>
+<td>故障注入、清理核对、越权测试</td>
+</tr>
+<tr>
+<td>备份恢复</td>
+<td>版本、关联、旧 ID、进程中断</td>
+<td>往返校验、兼容样本、恢复演练</td>
+</tr>
+<tr>
+<td>安全隔离</td>
+<td>登录不等于每条关联都安全</td>
+<td>权限矩阵和跨账号客户端残留测试</td>
+</tr>
+<tr>
+<td>维护演进</td>
+<td>升级、排障与长期数据</td>
+<td>发布记录、迁移验证、真实问题复盘</td>
+</tr>
+</tbody></table></div>
+<p>一个项目不能直接等同几年工作经验。简历只写实际完成与验证的内容，说明方案取舍、故障处理和测量条件；不要虚构高并发用户数。前三项是优先打造的主要亮点，安全与维护是贯穿全部模块的保障。</p>
+<h2 id="10-中间件引入门槛">10. 中间件引入门槛</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>技术</th>
+<th>当前决定</th>
+<th>重新评估条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Redis</td>
+<td>不引入</td>
+<td>实测重复查询瓶颈或需要多实例共享状态</td>
+</tr>
+<tr>
+<td>MQ</td>
+<td>不引入</td>
+<td>跨进程可靠任务交付及独立扩容需求超过数据库任务机制</td>
+</tr>
+<tr>
+<td>Elasticsearch</td>
+<td>不引入</td>
+<td>中文检索质量、相关性或规模已成为实际瓶颈</td>
+</tr>
+<tr>
+<td>微服务</td>
+<td>模块化单体</td>
+<td>有明确独立部署、团队或扩容边界</td>
+</tr>
+<tr>
+<td>WebSocket</td>
+<td>不用于草稿预览</td>
+<td>跨设备协作或实时推送成为正式需求</td>
+</tr>
+<tr>
+<td>分库分表 / Kubernetes</td>
+<td>不引入</td>
+<td>真实规模与运维条件证明必要</td>
+</tr>
+</tbody></table></div>
+<h2 id="11-技术依据">11. 技术依据</h2>
+<ul>
+<li><a href="https://dev.mysql.com/doc/refman/8.0/en/explain.html">MySQL：EXPLAIN</a></li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9110.html#name-if-match">HTTP：If-Match 与覆盖冲突</a></li>
+<li><a href="https://docs.spring.io/spring-security/reference/6.5/servlet/authentication/session-management.html">Spring Security 6.5：Session</a></li>
+<li><a href="https://docs.spring.io/spring-security/reference/6.5/servlet/exploits/csrf.html">Spring Security 6.5：CSRF</a></li>
+<li><a href="https://marked.js.org/">Marked：HTML 净化边界</a></li>
+<li><a href="https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html">OWASP：文件上传</a></li>
+</ul>
+<p>资料于 2026-11-09 讨论时查证；落地时按项目实际锁定版本核对。</p>
+<h2 id="12-v13-实现补充与技术价值">12. V1.3 实现补充与技术价值</h2>
+<p>以 <a href="14-immersive-journey.html">14-沉浸式连续时间线与心路编辑实现方案</a> 的坐标公式、职责拆分及施工顺序为准。S1复用后端聚合，替换前端镜头控制与标签布局；不每帧发请求、不逐日期读全文。S2采用独立年度自述表、原子批量保存和仅本模块的版本检查，避免年度封面接口误覆盖心路。协议见02 §16，存储见03 §10。</p>
+<p>可展示的工程深度是指针锚定的连续语义缩放、有界渲染及加载、可中断手势、URL恢复、账号隔离和可证明的事务冲突处理。必须附实测设备、数据规模、请求量及失败验证；不凭功能名承诺帧率、性能或工作年限。V1.2证据不能转移成Z/H新验收通过。</p>
+<!-- content:end --></main></div>
+<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

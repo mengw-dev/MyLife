@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MyLife · 历史评审</title><link rel="stylesheet" href="assets/site.css"></head>
+<body><header class="topbar"><div class="topbar-inner"><a class="brand" href="index.html">MyLife <span class="brand-sub">项目文档</span></a><button class="nav-toggle" aria-label="展开文档导航" aria-controls="doc-navigation" aria-expanded="false" type="button">目录</button><nav class="topnav" id="doc-navigation" aria-label="文档导航"><a href="index.html">首页</a><a href="00-guide.html">阅读指南</a>
+<a href="01-prd.html">产品需求</a>
+<a href="02-api.html">API 契约</a>
+<a href="03-database.html">数据库</a>
+<a href="04-standards.html">开发规范</a>
+<a href="05-review.html" class="active" aria-current="page">历史评审</a>
+<a href="06-ui-design.html">UI 与主题</a>
+<a href="07-implementation.html">实现方案</a>
+<a href="08-roadmap.html">分期与决策</a>
+<a href="09-ai-execution.html">AI 改造任务</a>
+<a href="10-acceptance.html">首版验收</a>
+<a href="11-delivery.html">交付记录</a>
+<a href="12-journey.html">曲折时间长廊</a>
+<a href="13-journey-delivery.html">长廊交付记录</a>
+<a href="14-immersive-journey.html">连续缩放与心路</a>
+<a href="15-life-forks.html">未来：人生岔路</a>
+<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-总体判断">1. 总体判断</a>
+<a class="toc-link toc-h2" href="#2-已发现的问题与优先级">2. 已发现的问题与优先级</a>
+<a class="toc-link toc-h2" href="#3-时间线应当怎么设计">3. 时间线应当怎么设计</a>
+<a class="toc-link toc-h3" href="#31-四级导航保留但不要让每次记录都点四次">3.1 四级导航保留，但不要让每次记录都点四次</a>
+<a class="toc-link toc-h3" href="#32-后台需要预览但要围绕修改影响组织">3.2 后台需要预览，但要围绕修改影响组织</a>
+<a class="toc-link toc-h3" href="#33-年月日不是唯一理解人生的方式">3.3 年、月、日不是唯一理解人生的方式</a>
+<a class="toc-link toc-h3" href="#34-必须验收的体验">3.4 必须验收的体验</a>
+<a class="toc-link toc-h2" href="#4-需求上值得继续讨论的取舍">4. 需求上值得继续讨论的取舍</a>
+<a class="toc-link toc-h2" href="#5-文档放在哪里">5. 文档放在哪里</a>
+<a class="toc-link toc-h2" href="#6-查证资料">6. 查证资料</a></nav></details>
+<div class="layout"><aside class="toc"><p class="toc-title">本页目录</p><nav id="toc-desktop" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-总体判断">1. 总体判断</a>
+<a class="toc-link toc-h2" href="#2-已发现的问题与优先级">2. 已发现的问题与优先级</a>
+<a class="toc-link toc-h2" href="#3-时间线应当怎么设计">3. 时间线应当怎么设计</a>
+<a class="toc-link toc-h3" href="#31-四级导航保留但不要让每次记录都点四次">3.1 四级导航保留，但不要让每次记录都点四次</a>
+<a class="toc-link toc-h3" href="#32-后台需要预览但要围绕修改影响组织">3.2 后台需要预览，但要围绕修改影响组织</a>
+<a class="toc-link toc-h3" href="#33-年月日不是唯一理解人生的方式">3.3 年、月、日不是唯一理解人生的方式</a>
+<a class="toc-link toc-h3" href="#34-必须验收的体验">3.4 必须验收的体验</a>
+<a class="toc-link toc-h2" href="#4-需求上值得继续讨论的取舍">4. 需求上值得继续讨论的取舍</a>
+<a class="toc-link toc-h2" href="#5-文档放在哪里">5. 文档放在哪里</a>
+<a class="toc-link toc-h2" href="#6-查证资料">6. 查证资料</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-产品与时间线设计评审">MyLife 产品与时间线设计评审</h1>
+<blockquote>
+<p><strong>历史评审快照，保留不删除。</strong> 下文记录的是本轮早期的静态检查，不是当前完成状态；本次后续整理没有再次检查业务代码。后续确定的轻量 Web 首版范围、私人年鉴、双主题和分期方案以 <a href="00-guide.html">00 当前基线</a>、01—04、06—08 为准。旧“待讨论”项不能覆盖已收敛的新决策，旧问题也不因更新文档视为已修复。</p>
+</blockquote>
+<blockquote>
+<p>日期：2026-11-09。依据：四份基线文档、前后端源码、引用的《MyLife产品设计建议》聊天和官方资料。
+本次是静态评审与文档补充，没有修改业务代码、数据库或提交 Git；没有进行浏览器视觉验收、真实数据库联调或安全攻击验证。
+本文中的“缺陷”有源码依据；“建议”是产品判断；“待讨论”不自动成为已批准的功能。01—04 的新增章节是后续实现与验收依据，不表示功能已完成。</p>
+</blockquote>
+<h2 id="1-总体判断">1. 总体判断</h2>
+<p>项目方向合理，值得继续。最有价值的闭环是：<strong>方便地记录 → 按时间找回 → 看见经历与学习的变化 → 能完整带走自己的数据</strong>。</p>
+<p>应保留：单体架构、Session、业务模块拆分、时间线按源数据聚合、知识笔记与学习记录分离、照片独立引用。当前没有证据支持引入微服务、消息队列、搜索集群或另一套时间线数据库。</p>
+<p>主要问题是范围偏大、契约不完整、演示完成度高于真实链路完成度。前端有时间线、搜索、导出和恢复界面，不代表后端已经提供这些能力；当前后端业务目录尚无对应实现。HANDOFF 中“只需切换 Mock”的说法不能作为联调通过的证据。</p>
+<p>建议开发顺序：先修登录与数据安全问题，再贯通日记/学习/事件的真实保存和四级时间线，随后补照片与搜索，最后完成导出恢复。备份恢复在正式存放不可替代的个人数据前必须验收；可以后开发，不能用一个模拟成功提示交付。</p>
+<h2 id="2-已发现的问题与优先级">2. 已发现的问题与优先级</h2>
+<p>P0 表示应在存放真实私人数据前处理；P1 表示核心流程或契约问题；P2 表示体验及规模优化。以下位置均相对于仓库根目录。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>问题与触发条件</th>
+<th>源码或文档依据</th>
+<th>修正方向与验收</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>P0</td>
+<td>切换账号可能仍显示上个账号的时间线缓存</td>
+<td><code>frontend/src/stores/auth.ts</code> 登出只清 <code>user</code>；<code>modules/timeline/stores/timeline.ts</code> 缓存不按账号区分；年份页面有缓存就不加载</td>
+<td>退出、401、账号变化清除所有私人状态；隔离并作废旧请求。A 浏览后退出，B 登录同一页面不得看到 A 的年份、正文或草稿。不是已证实的后端越权，而是客户端残留泄露风险</td>
+</tr>
+<tr>
+<td>P0</td>
+<td>Markdown 原始 HTML 未净化就进入页面</td>
+<td><code>frontend/src/modules/knowledge/components/MarkdownEditor.vue</code> 的 <code>marked.parse</code> 直接交给 <code>v-html</code></td>
+<td>统一安全渲染入口，净化 HTML、过滤危险链接；验证事件属性等不执行。Marked 官方明确不负责净化输出 [S1]</td>
+</tr>
+<tr>
+<td>P0</td>
+<td>自定义登录未调用会话认证策略</td>
+<td><code>backend/.../module/auth/service/impl/AuthServiceImpl.java</code> 的 <code>login</code> 只认证并保存上下文；<code>SecurityConfig</code> 的配置不能替代该路径的调用</td>
+<td>执行并验证会话固定防护、会话登记及 CSRF 生命周期。通过预先建立的匿名 Session 验证登录后 ID 轮换。Spring Security 6 的认证机制负责调用策略 [S2]</td>
+</tr>
+<tr>
+<td>P0</td>
+<td>注销时物理文件删除仍在数据库事务提交前执行</td>
+<td><code>backend/.../module/auth/service/impl/UserCleanupServiceImpl.java</code> 的 <code>cleanupAllUserData</code> 在事务方法内直接 <code>deleteQuietly</code>，注释“事务外”不成立</td>
+<td>数据库最终提交失败时文件不能已丢失；提交后清理配合可重试清单/孤儿文件核对。数据库事务不能回滚磁盘删除</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>注册被前端当成自动登录，后端仅创建用户</td>
+<td><code>frontend/src/stores/auth.ts</code> 的 <code>register</code> 赋值 <code>user</code>；<code>RegisterView.vue</code> 跳时间线；后端 <code>register</code> 未建立 Session</td>
+<td>按现有后端行为明确注册后进入登录页，或以后统一改成显式登录；不能只凭返回 UserVO 判断登录成功</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>401 跳登录可能被守卫送回首页</td>
+<td><code>frontend/src/router/index.ts</code> 回调只跳路由；<code>guards.ts</code> 看到缓存 <code>user</code> 非空就认为已登录</td>
+<td>401 先失效认证状态和私人缓存，再跳登录；验证会话过期后可重新登录且草稿不会交给下一账号</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>草稿预览把编辑算成新增</td>
+<td><code>TimelinePreview.vue</code> 的 <code>draftCountFor</code> 在目标日期直接 +1，不扣原记录</td>
+<td>同日改标题计数不变；跨日期编辑旧位置 -1、新位置 +1；原位置提示只用于解释迁移，不计入预计统计</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>保存后日历仍可能使用旧缓存</td>
+<td>时间线 store 的 <code>refreshCurrent</code> 刷新日、年、年份，不刷新 <code>monthDays/monthKey</code></td>
+<td>保存/删除后使受影响的旧、新日期及所在月、年失效；重新进入月份不能命中旧数据</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>保存成功但聚合刷新失败被混成“保存失败”</td>
+<td><code>DiaryEditorView.vue</code> 将写接口与 <code>refreshCurrent</code> 放在同一 try 中，成功后先清草稿</td>
+<td>显示“已保存，视图刷新失败”，只重试读取，不能再次创建相同日记</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>预览日期页尚是占位，跳转未传所选日期</td>
+<td><code>TimelinePreview.vue</code> 的 <code>day-placeholder</code> 与 <code>emit(&#39;open-full&#39;)</code>；只监听月份锚点，没有跟随草稿日期定位</td>
+<td>预览展示相关记录，明确定位按钮，并把日期传给完整时间线入口</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>时间线筛选尚未贯通</td>
+<td>API 文档有 <code>types</code>；前端四个时间线 API 方法未传此参数，Mock 忽略它</td>
+<td>统一类型枚举、筛选后的统计和缓存键；不能只隐藏卡片却保留所有类型数量</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>照片描述修改和拍摄日期缺少闭环</td>
+<td>PRD §9；API §9 无更新接口；数据库 <code>media_file</code> 无拍摄日期；后端控制器也无更新入口</td>
+<td>见 API §15 的待实现契约及数据库 §9，新增迁移后联调</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>删除状态约定不一致</td>
+<td>API §1.6 写 204；已读日记/照片等控制器返回 200 + <code>ApiResponse&lt;Void&gt;</code></td>
+<td>明确现有 JSON 删除接口使用 200；204 必须无响应体，禁止同时承诺统一 JSON</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>备份预校验与恢复没有绑定同一文件的契约</td>
+<td>API §13 只列路径；前端分别上传文件，无服务端确认票据</td>
+<td>绑定当前用户、文件摘要、过期时间与一次性确认；恢复时重新校验，见 API §15</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>年度事件和单日正文可能无界返回</td>
+<td>时间线类型包含全年事件、当天完整记录数组；文档无上限或分页契约</td>
+<td>实现前确定摘要/分页方案，不能静默截断；首屏不得读取全年正文及原图</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>快速换月存在旧请求覆盖新请求风险</td>
+<td>时间线 store 单槽缓存，异步响应无请求序号/取消检查</td>
+<td>按用户和查询键缓存，或忽略过时响应；模拟后发请求先返回</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>知识笔记搜索日期语义缺失</td>
+<td>笔记无业务日期/阶段，但统一搜索有 <code>from/to/stageId</code></td>
+<td>见下方待讨论项，勿直接拿修改时间冒充学习日期</td>
+</tr>
+</tbody></table></div>
+<h2 id="3-时间线应当怎么设计">3. 时间线应当怎么设计</h2>
+<h3 id="31-四级导航保留但不要让每次记录都点四次">3.1 四级导航保留，但不要让每次记录都点四次</h3>
+<pre><code class="language-text">年份总览 → 年度概览 → 月历 → 当日记录
+    └──── 今天 / 日期跳转 / 搜索 ────┘
+                         当日新增 → 编辑 → 保存 → 回到原位置
+</code></pre>
+<p>“缩放”采用信息层级变化：年份展示章节、月份展示分布、日期展示内容。第一版用路由和轻过渡即可，不做无限画布或滚轮物理缩放。MOJ 的时间线模式支持按日期呈现事件，但不能替我们证明某个视觉布局必然适合私人日记 [S3]。</p>
+<p>首页保留暖白、低饱和暖棕、醒目年份和适度照片。年度节点重点是标题、简介、封面，统计作为辅助信息。重要事件摘要若要加到年份节点，先补接口，不在前端拉全年内容拼出来。不要用连续打卡天数或鲜艳热力图主导这个产品。</p>
+<p>空年份是“没有留下记录”，不是“这一年没有生活”。未来空节点可浏览，但不隐含任务管理、计划完成状态等新模块。只需选择日期即可跳转，不应预先创建几十年的空记录。</p>
+<h3 id="32-后台需要预览但要围绕修改影响组织">3.2 后台需要预览，但要围绕修改影响组织</h3>
+<p>建议默认显示“当前编辑日期附近的预览”，而不是微缩整个首页。展示日期、标题、类型、相关照片和保存状态；年月切换作为辅助。宽屏编辑页展开，窄屏按需打开抽屉；普通列表和数据管理页默认折叠。</p>
+<p>典型案例：一篇日记从 11 月 6 日改到 11 月 8 日，提示“将从 6 日移到 8 日”；预计统计在旧日减一、新日加一。若仅改正文，两个日期都不应增加记录。保存前是本地模拟结果，保存后以服务端为准。</p>
+<p>不要在每次键入时把视口重新拉回草稿；初次定位或用户点“定位当前记录”再移动。取消编辑恢复正式视图；请求失败保留编辑内容。查看完整时间线前处理未保存提醒。</p>
+<h3 id="33-年月日不是唯一理解人生的方式">3.3 年、月、日不是唯一理解人生的方式</h3>
+<p>人生阶段应成为跨年份的背景与筛选维度，不能强制把重叠阶段排成互斥时间段。现有数据结构是一条记录最多关联一个阶段；界面须明确这是“主要关联阶段”。自动按日期归类、多阶段关联都属于新产品取舍，不应悄悄加入。</p>
+<h3 id="34-必须验收的体验">3.4 必须验收的体验</h3>
+<ul>
+<li>返回上层保留筛选、排序与位置；刷新 URL 可以恢复当前年月日。Vue Router 提供滚动恢复机制 [S4]，当前浏览器后退与显式“返回上层”还需分别验证。</li>
+<li>日期按钮可键盘操作，重要事件不能只用颜色表示；触控区域和间距参考 WCAG 2.2 [S5]。本项目建议主要触控按钮尽量达到 44×44 CSS px，这不是声称 WCAG AA 一律要求 44px。</li>
+<li>减少动态效果开启时停用非必要缩放；减少动画是项目体验要求，相关 WCAG 2.3.3 为 AAA [S6]。</li>
+<li>加载、请求失败、空数据分开；失败要能重试，不能当作“今天没记录”。</li>
+<li>用空用户、跨年、闰日、一天多条、只含年度介绍、跨月移动、慢网络和换账号场景验收。</li>
+</ul>
+<h2 id="4-需求上值得继续讨论的取舍">4. 需求上值得继续讨论的取舍</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>议题</th>
+<th>我的建议</th>
+<th>影响</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>首先服务谁</td>
+<td>先把“自己长期使用”做好，保留后端多用户隔离</td>
+<td>暂不扩展公开主页、运营、分享权限</td>
+</tr>
+<tr>
+<td>历史事件只记得年份怎么办</td>
+<td>后续支持日期精度（年/月/日），不强迫编造 1 月 1 日</td>
+<td>涉及事件字段、排序、聚合和导出，先不改表</td>
+</tr>
+<tr>
+<td>未来记录</td>
+<td>未来年份允许浏览；未来日期录入是否允许仍待明确</td>
+<td>不能把计划混成已经发生的经历；不要仅靠前端禁选</td>
+</tr>
+<tr>
+<td>知识笔记是否直接上时间线</td>
+<td>推荐只通过学习记录进入</td>
+<td>避免改个笔记错显为“今天学习了”，同时支持无笔记的随手学习记录</td>
+</tr>
+<tr>
+<td>学习记录关联几篇笔记</td>
+<td>先保留最多一篇</td>
+<td>多篇需要关联表、界面与备份结构同步变化，不为扩展性先加</td>
+</tr>
+<tr>
+<td>记录是否必须标题</td>
+<td>第一版可保留现有校验；后续考虑正文必填、标题自动生成</td>
+<td>直接涉及降低记录成本，不必强求分类和标签</td>
+</tr>
+<tr>
+<td>回收站与编辑冲突</td>
+<td>长期真实使用前优先评估，而非先加 AI</td>
+<td>误删恢复、多标签页覆盖会损害信任；需要明确保留期与版本条件</td>
+</tr>
+<tr>
+<td>搜索中的笔记日期</td>
+<td>推荐使用创建时间并明确标签“创建于”，有阶段筛选时排除无阶段笔记</td>
+<td>与业务日期筛选不同，必须正式写进契约后实现</td>
+</tr>
+<tr>
+<td>部署与注册方式</td>
+<td>自用部署建议关闭任意公开注册；多人服务另定配额和注册策略</td>
+<td>不是取消多用户隔离；尚未修改现有注册功能</td>
+</tr>
+<tr>
+<td>备份/照片规模</td>
+<td>明确实际预计记录数与媒体总量再定上限</td>
+<td>大文件可能超过同步请求时限；不必为此立刻引入队列</td>
+</tr>
+</tbody></table></div>
+<h2 id="5-文档放在哪里">5. 文档放在哪里</h2>
+<ul>
+<li><code>01</code>：用户可感知的时间线、草稿规则、验收场景。</li>
+<li><code>02</code>：请求响应、统计含义、认证行为、缺失接口与恢复流程草案。</li>
+<li><code>03</code>：需要迁移的字段和数据一致性约束；不直接修改已执行的 V1 SQL。</li>
+<li><code>04</code>：前端模块边界、安全渲染、缓存清理、真实联调验收。</li>
+<li><code>05</code>（本文）：评审依据、优先级、取舍与待讨论事项。不要把尚未决定的功能伪装成实现状态。</li>
+</ul>
+<h2 id="6-查证资料">6. 查证资料</h2>
+<p>以下来源用于核对技术机制和交互可访问性；产品范围与布局建议是本次评审判断。</p>
+<ul>
+<li><a href="https://marked.js.org/">S1 Marked：输出 HTML 不会自动净化</a></li>
+<li><a href="https://docs.spring.io/spring-security/reference/6.5/servlet/authentication/session-management.html">S2 Spring Security 6.5：会话认证及持久化</a></li>
+<li><a href="https://design-patterns.service.justice.gov.uk/components/timeline/">S3 MOJ：Timeline</a></li>
+<li><a href="https://router.vuejs.org/guide/advanced/scroll-behavior">S4 Vue Router：滚动行为</a></li>
+<li><a href="https://www.w3.org/TR/WCAG22/">S5 WCAG 2.2</a></li>
+<li><a href="https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions">S6 WCAG：交互动画</a></li>
+<li><a href="https://docs.spring.io/spring-security/reference/6.5/servlet/exploits/csrf.html">S7 Spring Security 6.5：CSRF 与单页应用</a></li>
+<li><a href="https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html">S8 OWASP：文件上传与解压限制</a></li>
+</ul>
+<p>查证日期：2026-11-09。没有以网上案例代替本项目实际用户验证，也没有将本次静态检查描述成完整安全审计。</p>
+<!-- content:end --></main></div>
+<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

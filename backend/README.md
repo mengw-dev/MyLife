@@ -1,48 +1,30 @@
 # MyLife 后端
 
-MyLife 后端工程（Java 21 · Spring Boot 3），与根目录 `frontend/` 的 Web 前端配对。接口契约见根目录 `../docs/02-API接口文档.md`。
+Java 21、Spring Boot 3、Spring Security、MyBatis-Plus、MySQL 8 与 Flyway。日记、学习、事件、年度资料和媒体沿用业务模块。时间线模块从三类业务记录读取聚合、摘要和分页。JSON 导出复用已有业务查询和字段映射。
 
-## 技术栈
+启动参数和本机账号准备见 [项目首页](../README.md)。开发数据库账号通过 `DB_USERNAME` 和 `DB_PASSWORD` 注入。可用 `DB_HOST`、`DB_PORT` 和 `DB_NAME` 调整连接，开发 HTTP 默认绑定本机。
 
-Java 21 · Spring Boot 3.5 · Spring Security 6（Session + CSRF）· MyBatis-Plus 3.5 · MySQL 8 · Flyway · springdoc-openapi 2.8（Swagger UI）· JUnit 5
+## 接口与存储
 
-## 目录结构
-
-```text
-backend/src/main/java/cn/mengw21/mylife/
-├── common/      # 统一响应（code 0/40001 体系）、异常处理、公共服务
-├── config/      # Security / Jackson / MyBatis-Plus / OpenAPI / CORS
-├── security/    # Session 认证、CSRF、防暴力登录
-└── module/      # auth / stage / diary / knowledge / study / event / media / tag / yearprofile
-```
-
-数据库迁移：`backend/src/main/resources/db/migration/`（V1→V3，禁止回改已执行文件）。
-
-## 快速开始
-
-```bash
-# 需 JDK 21 + MySQL 8（默认 root/1234，可用环境变量覆盖）
-mvnw.cmd spring-boot:run      # Windows
-./mvnw spring-boot:run        # Linux / macOS
-```
-
-- 应用：http://localhost:8080 ｜ Swagger：http://localhost:8080/swagger-ui.html
-- Session Cookie 认证；写请求需先 `GET /api/v1/auth/csrf` 获取 CSRF Token 放入 `X-XSRF-TOKEN` 头
-- 前端联调：frontend 的 vite dev 已代理 `/api` → `http://localhost:8080`
+- [API 契约](../docs/02-API接口文档.md) 记录认证、时间线分页和导出字段。
+- 私有记录、文件读取和导出都需要 Session。写操作携带 CSRF Token。媒体原图按归属读取并返回禁止缓存的响应。
+- 媒体目录可通过 `MYLIFE_UPLOAD_DIR` 设置，默认位于进程工作目录下的 `uploads`。部署时将它放在私有路径。
+- 上传上限为单张 10 MiB、2000 万像素，每账号 256 MiB。容量可通过 `MYLIFE_MEDIA_QUOTA_BYTES` 调整。实际支持 JPEG、PNG、GIF、WebP。
+- Flyway 使用现有 V1 至 V3。首版时间线使用现有用户和业务日期索引，无新增迁移。
 
 ## 测试
 
-```bash
-mvnw.cmd clean verify   # 34 个集成测试，独立测试库 mylife_test
+使用仅供测试的 MySQL 实例或独立数据库和受限账号。数据库名须为 `mylife_test` 或 `mylife_test_*`，连接到本机。集成测试会清理该库的业务表，并使用每次运行独立的媒体目录。
+
+```powershell
+$env:MYLIFE_TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3306/mylife_test_local'
+$env:MYLIFE_TEST_DB_USERNAME = Read-Host '隔离测试库用户名'
+$env:MYLIFE_TEST_DB_PASSWORD = Read-Host '隔离测试库密码' -MaskInput
+.\mvnw.cmd verify
 ```
 
-## 统一响应协议
+测试覆盖业务增改删查、认证、权限、时间线聚合和分页、照片引用竞争、上传回滚与导出。测试和恢复证据见 [交付记录](../docs/implementation/首版改造交付记录.md)。
 
-`{ code, message, data }`：成功 `0`；参数错误 `40001`（含 `data.fieldErrors`）；未登录 `40101`；无权/CSRF `40301`；不存在或不属于当前用户 `40401`；冲突 `40901`；文件过大 `41301`；类型不支持 `41501`。ID 一律字符串，时间戳 UTC ISO-8601。
+## 运维备份
 
-## 踩坑记录
-
-1. springdoc 3.x 面向 Spring Boot 4，Boot 3.5 必须用 2.8.x。
-2. MyBatis-Plus `updateById` 默认忽略 null 字段，可空关联字段需 `@TableField(updateStrategy = FieldStrategy.ALWAYS)`。
-3. Flyway 建表时被外键引用的表必须已存在（MySQL 1824），media/tag 表建在最前。
-4. 迁移失败会在 `flyway_schema_history` 留下记录，重建测试库（`DROP DATABASE mylife_test`）即可。
+暂停应用写入后，备份同一时点的 MySQL 数据库和整个私有媒体目录。恢复演练要使用新库和新目录，逐表比对记录和关系，再比对媒体文件数量与 SHA-256。启动恢复副本后，验证私人照片仍能通过会话读取。文字 JSON 导出用于带走记录，完整恢复依赖数据库及原图备份。
