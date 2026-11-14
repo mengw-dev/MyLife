@@ -15,6 +15,9 @@ public interface YearProfileService {
     /** 年度资料列表（按年份倒序） */
     List<YearProfileVO> list();
 
+    /** Read only the requested inclusive range; identity always comes from the current session. */
+    List<YearProfileVO> list(int fromYear, int toYear);
+
     /** 创建或修改指定年份的资料（upsert） */
     YearProfileVO upsert(Integer year, YearProfileSaveRequest request);
 

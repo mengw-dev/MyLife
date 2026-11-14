@@ -14,6 +14,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -45,8 +47,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Sql(scripts = "classpath:sql/cleanup.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
 public abstract class BaseIntegrationTest {
 
-    /** 测试上传目录（与 application-test.yaml 的 mylife.upload-dir 一致） */
-    protected static final String TEST_UPLOAD_DIR = "target/test-uploads";
+    protected static final String TEST_UPLOAD_DIR = "target/test-uploads-" + UUID.randomUUID();
+
+    @DynamicPropertySource
+    static void isolatedDataSource(DynamicPropertyRegistry properties) {
+        String url = System.getenv("MYLIFE_TEST_DB_URL");
+        if (url == null || !url.matches("jdbc:mysql://(?:127\\.0\\.0\\.1|localhost):[0-9]+/mylife_test(?:_[a-zA-Z0-9_]+)?(?:\\?[^;]*)?")) {
+            throw new IllegalStateException("请配置本机独立 MySQL 测试库（mylife_test 或 mylife_test_*）");
+        }
+        properties.add("spring.datasource.url", () -> url);
+        properties.add("mylife.upload-dir", () -> TEST_UPLOAD_DIR);
+    }
 
     @Autowired
     protected MockMvc mockMvc;

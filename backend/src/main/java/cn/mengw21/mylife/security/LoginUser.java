@@ -51,4 +51,14 @@ public class LoginUser implements UserDetails {
     public String getUsername() {
         return username;
     }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof LoginUser login && id.equals(login.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
+    }
 }

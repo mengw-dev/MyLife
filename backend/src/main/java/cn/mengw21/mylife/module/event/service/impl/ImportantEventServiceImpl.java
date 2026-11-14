@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.event.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.common.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.common.service.TagService;
 import cn.mengw21.mylife.module.diary.entity.Diary;
@@ -54,6 +55,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     @Override
     public PageResponse<ImportantEventVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
                                                Long stageId, String tag) {
+        RecordDates.validateRange(from, to);
         Long userId = requireLogin();
 
         var query = Wrappers.<ImportantEvent>lambdaQuery().eq(ImportantEvent::getUserId, userId);

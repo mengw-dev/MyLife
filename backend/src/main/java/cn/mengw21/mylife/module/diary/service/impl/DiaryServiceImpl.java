@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.diary.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.common.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.common.service.TagService;
 import cn.mengw21.mylife.module.diary.dto.DiarySaveRequest;
@@ -56,6 +57,7 @@ public class DiaryServiceImpl implements DiaryService {
     @Override
     public PageResponse<DiaryVO> page(long pageNo, long pageSize, String keyword, LocalDate from,
                                       LocalDate to, Long stageId, String tag) {
+        RecordDates.validateRange(from, to);
         Long userId = requireLogin();
 
         var query = Wrappers.<Diary>lambdaQuery().eq(Diary::getUserId, userId);

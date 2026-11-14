@@ -6,6 +6,7 @@ server:
       cookie:
         name: MYLIFE_SESSION
         http-only: true
+        same-site: lax
         path: /
 
 spring:
@@ -35,3 +36,4 @@ mybatis-plus:
 
 mylife:
   upload-dir: ./uploads
+  registration-enabled: ${MYLIFE_REGISTRATION_ENABLED:false}

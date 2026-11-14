@@ -94,6 +94,13 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- WebP 解码与尺寸校验 -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>3.15.3</version>
+        </dependency>
+
         <!-- 测试 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

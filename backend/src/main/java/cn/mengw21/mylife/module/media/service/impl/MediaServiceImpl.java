@@ -3,6 +3,8 @@ package cn.mengw21.mylife.module.media.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.common.service.MediaOwnershipGuard;
+import cn.mengw21.mylife.module.auth.mapper.UserMapper;
 import cn.mengw21.mylife.module.diary.entity.DiaryMedia;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMediaMapper;
 import cn.mengw21.mylife.module.event.entity.EventMedia;
@@ -27,13 +29,14 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -63,6 +66,7 @@ public class MediaServiceImpl implements MediaService {
 
     /** 单张最大体积（字节），与 spring.servlet.multipart.max-file-size 保持一致 */
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
+    private static final long MAX_PIXELS = 20_000_000;
 
     /**
      * 扩展名 → 魔数前缀（文件真实签名校验）
@@ -80,12 +84,17 @@ public class MediaServiceImpl implements MediaService {
 
     private final MediaFileMapper mediaFileMapper;
     private final MediaStorageService mediaStorageService;
+    private final MediaOwnershipGuard mediaOwnershipGuard;
+    private final UserMapper userMapper;
     private final DiaryMediaMapper diaryMediaMapper;
     private final LifeStageMediaMapper lifeStageMediaMapper;
     private final KnowledgeNoteMediaMapper knowledgeNoteMediaMapper;
     private final EventMediaMapper eventMediaMapper;
     private final LifeStageMapper lifeStageMapper;
     private final YearProfileMapper yearProfileMapper;
+
+    @Value("${mylife.media-quota-bytes:268435456}")
+    private long mediaQuotaBytes;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -122,18 +131,21 @@ public class MediaServiceImpl implements MediaService {
         // 3. 归一出 MIME（以真实签名判定，不信任客户端 Content-Type）
         String mimeType = resolveMimeType(ext);
 
-        // 4. 落盘（私有目录，服务端 UUID 文件名）
-        String storageKey = mediaStorageService.store(bytes, userId, ext);
-
-        // 5. 写入元数据
         MediaFile media = new MediaFile();
+        validateImage(bytes, media);
+        if (userMapper.lockUser(userId) == null) {
+            throw new BusinessException(ApiResponse.UNAUTHORIZED, "账号已失效，请重新登录");
+        }
+        if (mediaFileMapper.usedBytes(userId) > mediaQuotaBytes - bytes.length) {
+            throw new BusinessException(ApiResponse.PAYLOAD_TOO_LARGE, "照片存储空间已用完");
+        }
+        String storageKey = mediaStorageService.store(bytes, userId, ext);
         media.setUserId(userId);
         media.setStorageKey(storageKey);
         media.setOriginalName(file.getOriginalFilename());
         media.setMimeType(mimeType);
         media.setSizeBytes((long) bytes.length);
         media.setSha256(sha256(bytes));
-        extractImageSize(bytes, ext, media);
         mediaFileMapper.insert(media);
 
         return MediaVO.from(media);
@@ -171,7 +183,7 @@ public class MediaServiceImpl implements MediaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        MediaFile media = requireOwned(id);
+        MediaFile media = mediaOwnershipGuard.requireOwnedOne(requireLogin(), id);
 
         // 引用检查：任一引用存在即拒绝删除（409）
         long refCount = diaryMediaMapper.selectCount(
@@ -190,11 +202,9 @@ public class MediaServiceImpl implements MediaService {
             throw new BusinessException(ApiResponse.CONFLICT, "照片仍被引用，无法删除");
         }
 
-        // 先删数据库记录，再尽力删除物理文件（文件系统失败只记日志）
+        // 事务提交后才删除物理文件。
         mediaFileMapper.deleteById(media.getId());
-        if (!mediaStorageService.deleteQuietly(media.getStorageKey())) {
-            log.warn("照片删除：物理文件删除失败，storageKey={}", media.getStorageKey());
-        }
+        mediaStorageService.deleteAfterCommit(media.getStorageKey());
     }
 
     // ---- 内部辅助 ----
@@ -294,19 +304,28 @@ public class MediaServiceImpl implements MediaService {
         }
     }
 
-    /**
-     * 解析图片宽高（Java 内置 ImageIO 不支持 WebP，解析失败时置 null 不影响入库）
-     */
-    private void extractImageSize(byte[] bytes, String ext, MediaFile media) {
-        try (ByteArrayInputStream in = new ByteArrayInputStream(bytes)) {
-            BufferedImage image = ImageIO.read(in);
-            if (image != null) {
-                media.setWidth(image.getWidth());
-                media.setHeight(image.getHeight());
+    private void validateImage(byte[] bytes, MediaFile media) {
+        try (var in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+            var readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                throw new BusinessException(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "照片无法解码");
+            }
+            var reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width < 1 || height < 1 || (long) width * height > MAX_PIXELS) {
+                    throw new BusinessException(ApiResponse.PAYLOAD_TOO_LARGE, "照片像素超过 2000 万");
+                }
+                reader.read(0);
+                media.setWidth(width);
+                media.setHeight(height);
+            } finally {
+                reader.dispose();
             }
         } catch (IOException e) {
-            // 宽高只是附加信息，解析失败不阻断上传
-            log.debug("图片尺寸解析失败，extension={}", ext);
+            throw new BusinessException(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "照片无法解码");
         }
     }
 }

@@ -77,13 +77,8 @@ public class UserCleanupServiceImpl implements UserCleanupService {
         mediaFileMapper.delete(Wrappers.<MediaFile>lambdaQuery().eq(MediaFile::getUserId, userId));
         tagMapper.delete(Wrappers.<Tag>lambdaQuery().eq(Tag::getUserId, userId));
 
-        // 4. 物理文件（事务外尽力而为，失败只记日志不影响注销）
-        mediaFiles.forEach(media -> {
-            boolean deleted = mediaStorageService.deleteQuietly(media.getStorageKey());
-            if (!deleted) {
-                log.warn("注销清理：媒体文件删除失败，storageKey={}", media.getStorageKey());
-            }
-        });
+        // 外层注销事务提交后才清理物理文件。
+        mediaFiles.forEach(media -> mediaStorageService.deleteAfterCommit(media.getStorageKey()));
 
         log.info("用户数据清理完成，userId={}，mediaFiles={}", userId, mediaFiles.size());
     }

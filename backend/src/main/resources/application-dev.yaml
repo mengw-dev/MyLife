@@ -2,11 +2,12 @@
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/${DB_NAME:mylife}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:mylife}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:1234}
 
 server:
+  address: 127.0.0.1
   servlet:
     session:
       cookie:
@@ -15,6 +16,5 @@ server:
 logging:
   level:
     root: INFO
-    # 打开后 MyBatis 的 SQL 会以 DEBUG 级别输出到控制台
-    cn.mengw21.mylife: DEBUG
+    cn.mengw21.mylife: INFO
     org.springframework.security: INFO

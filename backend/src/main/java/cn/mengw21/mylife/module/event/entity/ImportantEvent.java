@@ -34,6 +34,7 @@ public class ImportantEvent extends BaseEntity {
     private String title;
 
     /** 事件描述 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String description;
 
     /** 事件日期 */

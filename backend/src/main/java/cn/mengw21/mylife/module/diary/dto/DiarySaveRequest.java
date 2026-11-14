@@ -30,6 +30,7 @@ public record DiarySaveRequest(
 
     @Schema(description = "正文", example = "今天学习了 Spring Boot。")
     @NotBlank(message = "正文不能为空")
+    @Size(max = 100000, message = "正文最长 100000 字")
     String content,
 
     @Schema(description = "记录日期", example = "2026-11-06")

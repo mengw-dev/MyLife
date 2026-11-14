@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.media.entity.MediaFile;
 import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -34,11 +35,16 @@ public class MediaOwnershipGuard {
         if (mediaIds == null || mediaIds.isEmpty()) {
             return Collections.emptyList();
         }
-        List<Long> distinctIds = mediaIds.stream().filter(id -> id != null).distinct().toList();
-        List<MediaFile> files = mediaFileMapper.selectBatchIds(distinctIds);
-        boolean allOwned = files.size() == distinctIds.size()
-            && files.stream().allMatch(file -> file.getUserId().equals(userId));
-        if (!allOwned) {
+        if (mediaIds.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "照片 ID 无效");
+        }
+        List<Long> distinctIds = mediaIds.stream().distinct().sorted().toList();
+        List<MediaFile> files = mediaFileMapper.selectList(Wrappers.<MediaFile>lambdaQuery()
+            .eq(MediaFile::getUserId, userId)
+            .in(MediaFile::getId, distinctIds)
+            .orderByAsc(MediaFile::getId)
+            .last("FOR UPDATE"));
+        if (files.size() != distinctIds.size()) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "照片不存在");
         }
         return files;
@@ -53,10 +59,6 @@ public class MediaOwnershipGuard {
         if (mediaId == null) {
             return null;
         }
-        MediaFile file = mediaFileMapper.selectById(mediaId);
-        if (file == null || !file.getUserId().equals(userId)) {
-            throw new BusinessException(ApiResponse.NOT_FOUND, "照片不存在");
-        }
-        return file;
+        return requireOwnedList(userId, List.of(mediaId)).getFirst();
     }
 }

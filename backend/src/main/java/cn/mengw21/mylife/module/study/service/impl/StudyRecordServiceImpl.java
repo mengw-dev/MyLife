@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.study.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.common.service.TagService;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNote;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMapper;
@@ -49,6 +50,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     @Override
     public PageResponse<StudyRecordVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
                                             Long noteId, Long stageId, String keyword, String tag) {
+        RecordDates.validateRange(from, to);
         Long userId = requireLogin();
 
         var query = Wrappers.<StudyRecord>lambdaQuery().eq(StudyRecord::getUserId, userId);

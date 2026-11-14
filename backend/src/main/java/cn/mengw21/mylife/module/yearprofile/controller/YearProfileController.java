@@ -44,7 +44,7 @@ public class YearProfileController {
     @Operation(summary = "创建或修改年度资料", description = "同一 (用户, 年份) 唯一，重复 PUT 为修改")
     @PutMapping("/{year}")
     public ApiResponse<YearProfileVO> upsert(
-        @PathVariable @Min(1900) @Max(3000) Integer year,
+        @PathVariable @Min(1000) @Max(9999) Integer year,
         @Valid @RequestBody YearProfileSaveRequest request) {
         return ApiResponse.success(yearProfileService.upsert(year, request));
     }
@@ -52,7 +52,7 @@ public class YearProfileController {
     /** 删除年度资料 */
     @Operation(summary = "删除年度资料", description = "不存在时删除 0 行，幂等成功")
     @DeleteMapping("/{year}")
-    public ApiResponse<Void> delete(@PathVariable @Min(1900) @Max(3000) Integer year) {
+    public ApiResponse<Void> delete(@PathVariable @Min(1000) @Max(9999) Integer year) {
         yearProfileService.delete(year);
         return ApiResponse.success("年度资料已删除", null);
     }

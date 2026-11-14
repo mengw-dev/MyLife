@@ -2,12 +2,15 @@ package cn.mengw21.mylife.module.media.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
 /**
@@ -20,6 +23,7 @@ import java.util.UUID;
  * </ul>
  */
 @Service
+@Slf4j
 public class MediaStorageService {
 
     /** 私有存储根目录 */
@@ -41,20 +45,36 @@ public class MediaStorageService {
         String dir = userId.toString();
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         Path dest = rootDir.resolve(dir).resolve(fileName).normalize();
+        Path temp = dest.resolveSibling(fileName + ".part");
         try {
             Files.createDirectories(dest.getParent());
-            Files.write(dest, bytes);
+            Files.write(temp, bytes);
+            Files.move(temp, dest, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
+            deleteQuietly(dir + "/" + temp.getFileName());
             throw new IllegalStateException("文件保存失败", e);
         }
-        return dir + "/" + fileName;
+        String key = dir + "/" + fileName;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    removeFile(key);
+                }
+            }
+        });
+        return key;
     }
 
     /**
      * 解析 storageKey 对应的绝对路径
      */
     public Path resolve(String storageKey) {
-        return rootDir.resolve(storageKey).normalize();
+        Path path = rootDir.resolve(storageKey).normalize();
+        if (!path.startsWith(rootDir) || path.equals(rootDir)) {
+            throw new IllegalArgumentException("无效的媒体存储位置");
+        }
+        return path;
     }
 
     /**
@@ -64,10 +84,26 @@ public class MediaStorageService {
      */
     public boolean deleteQuietly(String storageKey) {
         try {
-            return Files.deleteIfExists(resolve(storageKey));
+            Files.deleteIfExists(resolve(storageKey));
+            return true;
         } catch (IOException e) {
             // 文件系统与数据库不是同一个事务：失败只记日志
             return false;
+        }
+    }
+
+    public void deleteAfterCommit(String key) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                removeFile(key);
+            }
+        });
+    }
+
+    private void removeFile(String key) {
+        if (!deleteQuietly(key)) {
+            log.warn("媒体文件待清理，storageKey={}", key);
         }
     }
 }

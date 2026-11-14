@@ -1,6 +1,8 @@
 package cn.mengw21.mylife.common.service.impl;
 
 import cn.mengw21.mylife.common.service.TagService;
+import cn.mengw21.mylife.common.api.ApiResponse;
+import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.tag.entity.Tag;
 import cn.mengw21.mylife.module.tag.mapper.TagMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -29,6 +31,9 @@ public class TagServiceImpl implements TagService {
     public Map<String, Tag> loadOrCreate(Long userId, List<String> names) {
         if (names == null || names.isEmpty()) {
             return Collections.emptyMap();
+        }
+        if (names.stream().anyMatch(name -> name == null || name.trim().length() > 50)) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "标签名无效或超过 50 字");
         }
 
         // 归一化：trim、去空、去重（保持传入顺序）

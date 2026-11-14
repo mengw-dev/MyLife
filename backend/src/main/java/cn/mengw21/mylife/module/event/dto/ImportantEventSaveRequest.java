@@ -34,6 +34,7 @@ public record ImportantEventSaveRequest(
     LocalDate eventDate,
 
     @Schema(description = "事件描述", example = "完成个人生活记录系统的设计。")
+    @Size(max = 100000, message = "事件描述最长 100000 字")
     String description,
 
     @Schema(description = "所属人生阶段 ID", example = "1")

@@ -18,11 +18,20 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.ConcurrentSessionControlAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.RegisterSessionAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+
+import java.util.List;
 
 /**
  * Spring Security 基础配置
@@ -58,14 +67,15 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            SecurityContextRepository securityContextRepository,
-                                           SessionRegistry sessionRegistry) throws Exception {
+                                           SessionRegistry sessionRegistry,
+                                           CookieCsrfTokenRepository csrfTokens) throws Exception {
         http
             // 跨域：交给 CorsConfig 中的规则处理
             .cors(Customizer.withDefaults())
 
             // CSRF：Cookie 模式（前端从 XSRF-TOKEN Cookie 取值，放到 X-XSRF-TOKEN 请求头）
             .csrf(csrf -> csrf
-                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrfTokenRepository(csrfTokens)
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
             )
 
@@ -78,8 +88,9 @@ public class SecurityConfig {
 
             // Session：防固定攻击 + 单账号单会话
             .sessionManagement(session -> {
-                session.sessionFixation().migrateSession();
-                session.maximumSessions(1).sessionRegistry(sessionRegistry);
+                session.maximumSessions(1).sessionRegistry(sessionRegistry)
+                    .expiredSessionStrategy(event -> writeJson(event.getResponse(), 401,
+                        ApiResponse.UNAUTHORIZED, "会话已失效，请重新登录"));
             })
 
             // 请求授权
@@ -92,11 +103,33 @@ public class SecurityConfig {
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((request, response, authException) ->
                     writeJson(response, HttpStatus.UNAUTHORIZED.value(), ApiResponse.UNAUTHORIZED, "未登录或登录已过期"))
-                .accessDeniedHandler((request, response, accessDeniedException) ->
-                    writeJson(response, HttpStatus.FORBIDDEN.value(), ApiResponse.FORBIDDEN, "没有访问权限"))
+                .accessDeniedHandler((request, response, exception) -> {
+                    if (exception instanceof CsrfException) {
+                        writeJson(response, 403, ApiResponse.CSRF_INVALID, "安全令牌已失效，请重试");
+                    } else {
+                        writeJson(response, 403, ApiResponse.FORBIDDEN, "没有访问权限");
+                    }
+                })
             );
 
         return http.build();
+    }
+
+    @Bean
+    public CookieCsrfTokenRepository csrfTokens() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    }
+
+    @Bean
+    public SessionAuthenticationStrategy sessionAuthenticationStrategy(SessionRegistry registry,
+                                                                         CookieCsrfTokenRepository csrfTokens) {
+        var concurrency = new ConcurrentSessionControlAuthenticationStrategy(registry);
+        concurrency.setMaximumSessions(1);
+        var csrf = new CsrfAuthenticationStrategy(csrfTokens);
+        csrf.setRequestHandler(new CsrfTokenRequestAttributeHandler());
+        return new CompositeSessionAuthenticationStrategy(List.of(
+            concurrency, new ChangeSessionIdAuthenticationStrategy(),
+            new RegisterSessionAuthenticationStrategy(registry), csrf));
     }
 
     /**

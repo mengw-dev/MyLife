@@ -18,6 +18,7 @@ public record YearProfileSaveRequest(
     String title,
 
     @Schema(description = "年度简介", example = "这一年开始系统学习 Java。")
+    @Size(max = 10000, message = "年度简介最长 10000 字")
     String summary,
 
     @Schema(description = "代表照片 ID", example = "100")

@@ -17,6 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -26,7 +27,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.authentication.session.SessionAuthenticationException;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfLogoutHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,10 +59,18 @@ public class AuthServiceImpl implements AuthService {
     private final SecurityContextRepository securityContextRepository;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final UserCleanupService userCleanupService;
+    private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
+    private final CookieCsrfTokenRepository csrfTokens;
+
+    @Value("${mylife.registration-enabled:false}")
+    private boolean registrationEnabled;
 
     @Override
     @Transactional
     public UserVO register(RegisterRequest request) {
+        if (!registrationEnabled) {
+            throw new BusinessException(ApiResponse.REGISTRATION_CLOSED, "注册暂未开放，请使用已分配的账号");
+        }
         // 用户名唯一性校验
         Long exists = userMapper.selectCount(
             Wrappers.<User>lambdaQuery().eq(User::getUsername, request.username())
@@ -90,6 +102,7 @@ public class AuthServiceImpl implements AuthService {
             Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.username(), request.password())
             );
+            sessionAuthenticationStrategy.onAuthentication(authentication, httpRequest, httpResponse);
 
             // Spring Security 6 必须手动保存 SecurityContext 到 Session，
             // 否则下一个请求就"失忆"了
@@ -119,6 +132,7 @@ public class AuthServiceImpl implements AuthService {
             // 官方推荐：清理 SecurityContext 并注销 Session
             new SecurityContextLogoutHandler().logout(httpRequest, httpResponse, authentication);
         }
+        new CsrfLogoutHandler(csrfTokens).logout(httpRequest, httpResponse, authentication);
     }
 
     @Override
@@ -149,16 +163,19 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void deleteAccount(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        User user = requireUser();
+        Long userId = requireLogin();
+        if (userMapper.lockUser(userId) == null) {
+            throw new BusinessException(ApiResponse.UNAUTHORIZED, "账号已失效，请重新登录");
+        }
 
         // 先按依赖顺序清理全部个人数据与媒体文件
-        userCleanupService.cleanupAllUserData(user.getId());
+        userCleanupService.cleanupAllUserData(userId);
 
         // 再删除用户本体并注销会话
-        userMapper.deleteById(user.getId());
+        userMapper.deleteById(userId);
         logout(httpRequest, httpResponse);
 
-        log.info("账号已注销: username={}, userId={}", user.getUsername(), user.getId());
+        log.info("账号已注销: userId={}", userId);
     }
 
     // ---- 内部辅助 ----

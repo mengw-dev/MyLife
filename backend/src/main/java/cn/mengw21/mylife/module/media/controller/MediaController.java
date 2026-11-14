@@ -12,10 +12,13 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
-import org.springframework.http.HttpHeaders;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+
+import java.nio.charset.StandardCharsets;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -75,7 +78,9 @@ public class MediaController {
         MediaContent content = mediaService.getContent(id);
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(content.mimeType()))
-            .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + content.originalName() + "\"")
+            .cacheControl(CacheControl.noStore())
+            .headers(headers -> headers.setContentDisposition(ContentDisposition.inline()
+                .filename(content.originalName(), StandardCharsets.UTF_8).build()))
             .body(content.resource());
     }
 

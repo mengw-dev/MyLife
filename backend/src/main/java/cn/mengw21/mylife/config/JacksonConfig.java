@@ -76,7 +76,17 @@ public class JacksonConfig {
         @Override
         public LocalDate deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
             String text = p.getText();
-            return text == null || text.isBlank() ? null : LocalDate.parse(text, DateTimeFormatter.ofPattern(DATE_PATTERN));
+            if (text == null || text.isBlank()) {
+                return null;
+            }
+            if (!text.matches("[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}")) {
+                return (LocalDate) ctxt.handleWeirdStringValue(LocalDate.class, text, "日期应为 YYYY-MM-DD");
+            }
+            try {
+                return LocalDate.parse(text);
+            } catch (DateTimeParseException e) {
+                return (LocalDate) ctxt.handleWeirdStringValue(LocalDate.class, text, "日期不存在");
+            }
         }
     }
 

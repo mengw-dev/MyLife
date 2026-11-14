@@ -1,6 +1,7 @@
 package cn.mengw21.mylife.common.api;
 
 import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * 全局统一响应封装（对齐《02-API接口文档》1.5 统一响应格式）
@@ -30,8 +31,10 @@ public class ApiResponse<T> {
     /** 未登录或登录已过期（HTTP 401） */
     public static final int UNAUTHORIZED = 40101;
 
-    /** 无权操作或 CSRF 校验失败（HTTP 403） */
+    /** 无权操作（HTTP 403） */
     public static final int FORBIDDEN = 40301;
+    public static final int CSRF_INVALID = 40302;
+    public static final int REGISTRATION_CLOSED = 40303;
 
     /** 资源不存在或不属于当前用户（HTTP 404） */
     public static final int NOT_FOUND = 40401;
@@ -55,6 +58,7 @@ public class ApiResponse<T> {
     private String message;
 
     /** 业务数据，失败时可为 null */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     private T data;
 
     // ---- 成功 ----

@@ -11,7 +11,6 @@ import cn.mengw21.mylife.module.yearprofile.vo.YearProfileVO;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,10 +30,20 @@ public class YearProfileServiceImpl implements YearProfileService {
 
     @Override
     public List<YearProfileVO> list() {
+        return list(1000, 9999);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<YearProfileVO> list(int fromYear, int toYear) {
         Long userId = requireLogin();
+        if (fromYear < 1000 || toYear > 9999 || fromYear > toYear) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "年度资料查询范围无效");
+        }
         return yearProfileMapper.selectList(
                 Wrappers.<YearProfile>lambdaQuery()
                     .eq(YearProfile::getUserId, userId)
+                    .between(YearProfile::getYear, fromYear, toYear)
                     .orderByDesc(YearProfile::getYear)
             ).stream()
             .map(this::toVO)
@@ -48,44 +57,15 @@ public class YearProfileServiceImpl implements YearProfileService {
         // 封面照片归属校验（可选引用）
         mediaOwnershipGuard.requireOwnedOne(userId, request.coverMediaId());
 
-        YearProfile existing = yearProfileMapper.selectOne(
-            Wrappers.<YearProfile>lambdaQuery()
-                .eq(YearProfile::getUserId, userId)
-                .eq(YearProfile::getYear, year)
-        );
-        if (existing != null) {
-            existing.setTitle(request.title());
-            existing.setSummary(request.summary());
-            existing.setCoverMediaId(request.coverMediaId());
-            yearProfileMapper.updateById(existing);
-            return toVO(existing);
-        }
-
         YearProfile profile = new YearProfile();
         profile.setUserId(userId);
         profile.setYear(year);
         profile.setTitle(request.title());
         profile.setSummary(request.summary());
         profile.setCoverMediaId(request.coverMediaId());
-        try {
-            yearProfileMapper.insert(profile);
-        } catch (DuplicateKeyException e) {
-            // 并发插入撞上 (user_id, year) 唯一索引 → 重查后按更新处理
-            YearProfile raced = yearProfileMapper.selectOne(
-                Wrappers.<YearProfile>lambdaQuery()
-                    .eq(YearProfile::getUserId, userId)
-                    .eq(YearProfile::getYear, year)
-            );
-            if (raced == null) {
-                throw new BusinessException(ApiResponse.SYSTEM_ERROR, "年度资料保存失败，请重试");
-            }
-            raced.setTitle(request.title());
-            raced.setSummary(request.summary());
-            raced.setCoverMediaId(request.coverMediaId());
-            yearProfileMapper.updateById(raced);
-            return toVO(raced);
-        }
-        return toVO(profile);
+        yearProfileMapper.upsert(profile);
+        return toVO(yearProfileMapper.selectOne(Wrappers.<YearProfile>lambdaQuery()
+            .eq(YearProfile::getUserId, userId).eq(YearProfile::getYear, year)));
     }
 
     @Override

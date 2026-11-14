@@ -79,7 +79,7 @@ class YearProfileFlowTest extends BaseIntegrationTest {
     void invalidYear() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
         CsrfToken csrf = fetchCsrfToken();
-        mockMvc.perform(withCsrf(put("/api/v1/year-profiles/1800"), csrf)
+        mockMvc.perform(withCsrf(put("/api/v1/year-profiles/999"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"远古\"}"))
             .andExpect(status().isBadRequest());
