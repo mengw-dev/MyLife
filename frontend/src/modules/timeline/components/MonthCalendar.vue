@@ -32,7 +32,7 @@ function marks(date: string | null): TimelineDayStat | undefined {
 </script>
 
 <template>
-  <div class="month-calendar" role="grid" aria-label="月份日历">
+  <div class="month-calendar" aria-label="月份日历">
     <div class="week-head">
       <span v-for="w in WEEK" :key="w" class="week-cell">周{{ w }}</span>
     </div>
@@ -43,11 +43,12 @@ function marks(date: string | null): TimelineDayStat | undefined {
         type="button"
         class="day-cell"
         :class="{ outside: !cell.inMonth, empty: !marks(cell.date) }"
-        :disabled="!cell.date"
+        :disabled="!cell.inMonth"
+        :aria-label="cell.inMonth ? cell.date + '，生活 ' + (marks(cell.date)?.diaryCount || 0) + '，学习 ' + (marks(cell.date)?.studyCount || 0) + '，事件 ' + (marks(cell.date)?.eventCount || 0) : undefined"
         @click="cell.date && emit('select', cell.date)"
       >
         <span class="day-num">{{ cell.day }}</span>
-        <span v-if="cell.date && marks(cell.date)" class="day-marks">
+        <span v-if="cell.date && marks(cell.date)" class="day-marks" aria-hidden="true">
           <i v-if="marks(cell.date)!.diaryCount" class="mk mk-diary" :aria-label="`日记 ${marks(cell.date)!.diaryCount} 篇`"></i>
           <i v-if="marks(cell.date)!.studyCount" class="mk mk-study" :aria-label="`学习 ${marks(cell.date)!.studyCount} 条`"></i>
           <i v-if="marks(cell.date)!.eventCount" class="mk mk-event" :aria-label="`事件 ${marks(cell.date)!.eventCount} 件`"></i>
@@ -125,6 +126,7 @@ function marks(date: string | null): TimelineDayStat | undefined {
   border-radius: 2px;
 }
 @media (max-width: 640px) {
+  .month-calendar { padding: 4px; }
   .day-cell { min-height: 52px; }
 }
 </style>

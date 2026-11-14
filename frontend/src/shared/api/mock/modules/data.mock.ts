@@ -16,6 +16,10 @@ function serialize(include: string[]): Record<string, unknown> {
   if (include.includes('study')) out.studyRecords = mockDb.records
   if (include.includes('event')) out.events = mockDb.events
   if (include.includes('stage')) out.stages = mockDb.stages
+  if (include.includes('diaries')) out.diaries = mockDb.diaries
+  if (include.includes('studyRecords')) out.studyRecords = mockDb.records
+  if (include.includes('events')) out.events = mockDb.events
+  if (include.includes('yearProfiles')) out.yearProfiles = mockDb.yearProfiles
   return out
 }
 
@@ -50,7 +54,10 @@ export function registerDataMock(): void {
     const { format = 'markdown', include = [] } = (body ?? {}) as ExportPayload
     const sel = serialize(include)
     if (format === 'json') {
-      const content = JSON.stringify(sel, null, 2)
+      const content = JSON.stringify({
+        schemaVersion: 1, exportedAt: new Date().toISOString(), scope: include,
+        limitations: ['不含媒体原文件，不可作为完整备份'], ...sel,
+      }, null, 2)
       return ok({ fileName: 'myLife-export.json', sizeBytes: textSize(content), content })
     }
     if (format === 'zip') {

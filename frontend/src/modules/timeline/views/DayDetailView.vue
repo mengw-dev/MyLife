@@ -1,212 +1,75 @@
 <script setup lang="ts">
-/**
- * 日期详情：人生时间线 / {日期} —— 今日生活 / 今日学习 / 今日事件。
- */
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useTimelineStore } from '../stores/timeline'
-import AppLoading from '@/shared/components/AppLoading.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
-import { parseDateKey, toDateKey } from '@/shared/utils/date'
-import { PATHS } from '@/shared/constants/paths'
+import ResourceState from '@/shared/components/ResourceState.vue'
+import { parseDateKey, toDateKey, todayKey } from '@/shared/utils/date'
+import TimelineBreadcrumb from '../components/TimelineBreadcrumb.vue'
+import TimelineFilter from '../components/TimelineFilter.vue'
+import EntrySummary from '../components/EntrySummary.vue'
+import TimelinePager from '../components/TimelinePager.vue'
+import { useTimeline } from '../composables/useTimeline'
+import { ENTRY_LABELS, ENTRY_TYPES, type EntryType } from '../types/timeline'
 
 const route = useRoute()
 const router = useRouter()
-const timeline = useTimelineStore()
-
+const timeline = useTimeline()
 const date = computed(() => String(route.params.date))
+const year = computed(() => Number(date.value.slice(0, 4)))
+const month = computed(() => Number(date.value.slice(5, 7)))
+const { data, error, loading, retry } = timeline.load(() => timeline.day(date.value))
+const groupKey = { diary: 'diaries', study: 'studyRecords', event: 'events' } as const
+const groups = computed(() => ENTRY_TYPES.filter(type => !timeline.types.value || timeline.types.value.split(',').includes(type)))
+const isEmpty = computed(() => !!data.value && groups.value.every(type => data.value!.pagination[type].total === 0))
 
-watch(date, (d) => { if (d) timeline.loadDay(d) }, { immediate: true })
-
-function shiftDay(delta: number) {
-  const d = parseDateKey(date.value)
-  d.setDate(d.getDate() + delta)
-  router.push(PATHS.timelineDay(toDateKey(d)))
+function shift(delta: number) {
+  const day = parseDateKey(date.value)
+  day.setDate(day.getDate() + delta)
+  if (day.getFullYear() >= 1000 && day.getFullYear() <= 9999) {
+    void router.push(timeline.dayLink(toDateKey(day)))
+  }
 }
 
-const totalRecords = computed(() => {
-  const day = timeline.day
-  if (!day) return 0
-  return day.diaries.length + day.studyRecords.length + day.events.length
-})
-
-function newDiary() {
-  router.push({ path: PATHS.diaryNew, query: { recordDate: date.value } })
+function paginate(type: EntryType, page: number) {
+  timeline.paginate(type + 'Page', page)
 }
 </script>
 
 <template>
-  <div class="app-page">
-    <nav class="crumbs" aria-label="面包屑">
-      <RouterLink :to="PATHS.timeline">人生时间线</RouterLink>
-      <span class="sep">/</span>
-      <span class="current">{{ date }}</span>
-    </nav>
-
-    <header class="day-head">
-      <div>
-        <h1 class="day-title">{{ date }}</h1>
-        <p class="day-sub">
-          {{ timeline.day ? `这一天有 ${totalRecords} 条记录` : '' }}
-        </p>
+  <div class="app-page folio-page">
+    <TimelineBreadcrumb v-if="year && month" :year="year" :month="month" :date="date" />
+    <p class="folio-kicker">{{ date > todayKey() ? '未来日期' : '当日记录' }}</p>
+    <h1 class="folio-title">{{ date }}</h1>
+    <div class="folio-tools">
+      <TimelineFilter :types="timeline.types.value" @change="timeline.filter" />
+      <div class="folio-navigation">
+        <button type="button" class="quiet-button" :disabled="date === '1000-01-01'" @click="shift(-1)">‹ 前一天</button>
+        <button type="button" class="quiet-button" :disabled="date === '9999-12-31'" @click="shift(1)">后一天 ›</button>
       </div>
-      <div class="day-nav">
-        <button type="button" @click="shiftDay(-1)">‹ 前一天</button>
-        <button v-if="totalRecords === 0" type="button" class="new-diary" @click="newDiary">写点什么</button>
-        <button type="button" @click="shiftDay(1)">后一天 ›</button>
-      </div>
-    </header>
-
-    <AppLoading v-if="timeline.dayLoading || timeline.day?.date !== date" text="正在展开这一天…" />
-    <AppEmpty v-else-if="totalRecords === 0" text="这一天没有留下记录，但它依然属于你" />
-
-    <template v-else-if="timeline.day">
-      <section class="day-section">
-        <h2 class="section-title">今日生活</h2>
-        <div v-if="timeline.day.diaries.length" class="record-list">
-          <article v-for="d in timeline.day.diaries" :key="d.id" class="diary-item">
-            <h3 class="diary-title">{{ d.title }}</h3>
-            <p class="diary-body">{{ d.content }}</p>
-            <p v-if="d.tagNames?.length" class="diary-tags">
-              <span v-for="t in d.tagNames" :key="t" class="tag"># {{ t }}</span>
-            </p>
-          </article>
+    </div>
+    <ResourceState :loading="loading" :error="error" label="正在打开这一天…" @retry="retry">
+      <template v-if="data">
+        <section v-if="isEmpty" class="empty-day">
+          <h2>这一天没有匹配的记录</h2>
+          <p>有些日子安静地留在了记忆里。</p>
+          <RouterLink v-if="!timeline.demo.value" class="primary-link" :to="{ path: '/manage/diaries/new', query: { recordDate: date } }">补写这一天</RouterLink>
+        </section>
+        <div v-else class="record-groups">
+          <section v-for="type in groups" :key="type" class="record-group">
+            <h2>{{ ENTRY_LABELS[type] }} <span>{{ data.pagination[type].total }}</span></h2>
+            <EntrySummary v-for="entry in data[groupKey[type]]" :key="entry.id" :entry="entry" />
+            <p v-if="!data[groupKey[type]].length" class="text-muted">这一页没有记录。</p>
+            <TimelinePager :page="data.pagination[type]" :label="ENTRY_LABELS[type] + '分页'" @change="paginate(type, $event)" />
+          </section>
         </div>
-        <p v-else class="none-tip">今天没有写日记</p>
-      </section>
-
-      <section class="day-section">
-        <h2 class="section-title">今日学习</h2>
-        <div v-if="timeline.day.studyRecords.length" class="record-list">
-          <article v-for="r in timeline.day.studyRecords" :key="r.id" class="study-item">
-            <h3 class="study-title">{{ r.title || '学习记录' }}</h3>
-            <p class="study-body">{{ r.content }}</p>
-            <p v-if="r.understanding" class="study-meta"><em>当时理解：</em>{{ r.understanding }}</p>
-            <p v-if="r.questions" class="study-meta"><em>待解答：</em>{{ r.questions }}</p>
-            <p v-if="r.noteTitleSnapshot" class="study-meta"><em>关联笔记：</em>{{ r.noteTitleSnapshot }}</p>
-          </article>
-        </div>
-        <p v-else class="none-tip">今天没有学习记录</p>
-      </section>
-
-      <section class="day-section">
-        <h2 class="section-title">今日重要事件</h2>
-        <div v-if="timeline.day.events.length" class="record-list">
-          <article v-for="ev in timeline.day.events" :key="ev.id" class="event-item">
-            <h3 class="event-title">{{ ev.title }}</h3>
-            <p v-if="ev.description" class="event-desc">{{ ev.description }}</p>
-            <p v-if="ev.tagNames?.length" class="diary-tags">
-              <span v-for="t in ev.tagNames" :key="t" class="tag"># {{ t }}</span>
-            </p>
-          </article>
-        </div>
-        <p v-else class="none-tip">今天没有重要事件</p>
-      </section>
-    </template>
+      </template>
+    </ResourceState>
   </div>
 </template>
 
 <style scoped>
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-  margin-bottom: 18px;
-}
-.sep { color: var(--line-strong); }
-.current { color: var(--ink-2); font-weight: 500; }
-.day-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.day-title {
-  font-family: var(--font-serif);
-  font-size: 34px;
-  font-weight: 500;
-}
-.day-sub {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.day-nav {
-  display: flex;
-  gap: 8px;
-}
-.day-nav button {
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 5px 14px;
-  color: var(--ink-2);
-  font-size: 12.5px;
-}
-.day-nav button:hover { border-color: var(--accent); color: var(--accent-deep); }
-.new-diary {
-  background: var(--accent-soft) !important;
-  color: var(--accent-deep) !important;
-  border-color: var(--accent) !important;
-}
-.day-section {
-  margin-top: 30px;
-}
-.section-title {
-  font-size: 14px;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 10px;
-}
-.record-list {
-  display: flex;
-  flex-direction: column;
-}
-.diary-item,
-.study-item,
-.event-item {
-  padding: 14px 2px;
-  border-bottom: 1px dashed var(--line);
-}
-.diary-title, .study-title, .event-title {
-  font-size: 15px;
-}
-.diary-body, .study-body, .event-desc {
-  margin-top: 6px;
-  color: var(--ink-2);
-  font-size: 13.5px;
-  white-space: pre-wrap;
-}
-.study-meta {
-  margin-top: 6px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.study-meta em { font-style: normal; color: var(--accent-deep); }
-.event-item {
-  border-left: 3px solid var(--mark-event);
-  padding-left: 12px;
-}
-.diary-tags {
-  margin-top: 8px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.tag {
-  font-size: 11.5px;
-  color: var(--accent-blue);
-  background: var(--bg-soft);
-  border-radius: 999px;
-  padding: 1px 10px;
-}
-.none-tip {
-  color: var(--muted);
-  font-size: 13px;
-  padding: 12px 2px;
-}
+.record-groups { display: grid; gap: 19px; }
+.record-group, .empty-day { padding: clamp(16px, 3vw, 25px); border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-card); }
+.record-group h2, .empty-day h2 { font: 600 23px var(--font-serif); margin-bottom: 6px; }
+.record-group h2 span { color: var(--muted); font: 14px var(--font-sans); margin-left: 6px; }
+.empty-day p { margin-bottom: 14px; color: var(--muted); }
 </style>

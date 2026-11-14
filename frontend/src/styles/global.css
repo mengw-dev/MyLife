@@ -2,7 +2,7 @@
 .app-page {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 28px 24px 64px;
+  padding: 28px clamp(12px, 4vw, 32px) 64px;
 }
 
 .app-page--wide {
@@ -62,3 +62,36 @@
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.quiet-button, .primary-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 38px; padding: 6px 13px; border: 1px solid var(--line-strong);
+  border-radius: 7px; color: var(--accent-deep); background: var(--surface);
+  font: 13px/1.4 var(--font-sans); text-align: center;
+}
+.quiet-button:hover:not(:disabled) { background: var(--accent-soft); }
+.primary-link { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.primary-link:hover:not(:disabled) { background: var(--accent-deep); color: var(--on-accent); }
+.quiet-button:disabled, .primary-link:disabled { opacity: .55; cursor: not-allowed; }
+.folio-page { max-width: 1050px; }
+.folio-kicker { color: var(--warm); font-size: 11px; font-weight: 600; letter-spacing: .16em; }
+.folio-title { font: 600 clamp(27px, 5vw, 46px)/1.3 var(--font-serif); margin: 7px 0 19px; overflow-wrap: anywhere; }
+.folio-description { color: var(--ink-2); line-height: 1.8; margin-top: 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.timeline-crumbs { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; color: var(--muted); margin-bottom: 22px; font-size: 13px; }
+.timeline-crumbs a { color: var(--accent-deep); }
+.timeline-crumbs a:hover { text-decoration: underline; }
+.folio-tools, .folio-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.folio-tools { justify-content: space-between; margin: 18px 0; }
+.folio-section { margin-top: 26px; }
+.folio-section > h2 { font: 600 23px var(--font-serif); margin-bottom: 10px; }
+.editor-fields fieldset { display: grid; gap: 13px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.editor-fields fieldset label { display: grid; gap: 5px; color: var(--ink-2); font-weight: 600; }
+.editor-fields fieldset :is(input, textarea) { width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 8px 10px; color: var(--ink); background: var(--bg); font: 16px/1.6 var(--font-sans); }
+.editor-fields fieldset textarea { resize: vertical; }
+.editor-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.editor-error { color: var(--danger); margin-top: 8px; }
+@media (max-width: 600px) { .app-page { padding-top: 18px; } .folio-tools { gap: 9px; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}

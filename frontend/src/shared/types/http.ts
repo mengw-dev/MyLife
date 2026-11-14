@@ -8,10 +8,13 @@ export interface ApiResponse<T> {
 }
 
 /** 分页响应（page/pageSize/total/pages + records） */
-export interface PageResponse<T> {
-  records: T[]
+export interface Pagination {
   page: number
   pageSize: number
   total: number
   pages: number
+}
+
+export interface PageResponse<T> extends Pagination {
+  records: T[]
 }

@@ -1,0 +1,91 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript'
+
+// Load pure TS math without adding a test framework/runtime to the production application.
+const source = await readFile(new URL('../src/modules/timeline/utils/journeyTime.ts', import.meta.url), 'utf8')
+const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText
+const time = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)
+
+test('calendar days preserve leap days and reject invalid dates at business boundaries', () => {
+  for (const date of ['1000-01-01', '2024-02-29', '2024-03-10', '2024-11-03', '9999-12-31']) assert.equal(time.dateKey(time.dayNumber(date)), date)
+  for (const date of ['2023-02-29', '2024-02-30', '2024-13-01', '2024-00-01', '0999-01-01', '2024-2-01']) assert.ok(Number.isNaN(time.dayNumber(date)))
+  const february = time.period(time.dayNumber('2024-02-15'), 'month')
+  assert.equal(february.end - february.start, 29)
+  assert.equal(time.dayNumber('2024-03-11') - time.dayNumber('2024-03-10'), 1)
+})
+
+test('zoom keeps an off-center pointer date fixed throughout intermediate scales', () => {
+  for (const width of [320, 1366, 1920]) for (const pointer of [30, width * .32, width - 30]) {
+    const camera = { center: time.dayNumber('2023-04-16') + .375, scale: .65 }
+    const anchor = time.timeAt(pointer, camera, width)
+    for (const scale of [.4, 1.2, 3.5, 12, 32, 80, 100]) {
+      const next = time.anchoredZoom(camera, scale, pointer, width)
+      assert.ok(Math.abs(time.screenX(anchor, next, width) - pointer) < .000001)
+    }
+  }
+})
+
+test('calendar bounds and minimum scale keep the whole viewport within allowed time', () => {
+  for (const center of [time.MIN_DAY - 5000, time.MIN_DAY, time.MAX_DAY, time.MAX_DAY + 5000]) {
+    const c = time.constrain({ center, scale: .0001 }, 3840)
+    assert.ok(time.timeAt(0, c, 3840) >= time.MIN_DAY - .000001)
+    assert.ok(time.timeAt(3840, c, 3840) <= time.MAX_DAY + .000001)
+    assert.ok(3840 / c.scale <= 366 * 200 + .001)
+  }
+})
+
+const measure = (text, size) => [...text].reduce((sum, c) => sum + size * (c.charCodeAt(0) > 255 ? 1 : .6), 0)
+test('labels keep their lane and font across interaction thresholds', () => {
+  for (const scale of [2.49,2.5,2.51,31.99,32,32.01,41.99,42,42.01,60,60.01]) {
+    const camera = { center: time.dayNumber('2024-01-01'), scale }
+    const labels = time.layoutLabels(time.visibleTicks(camera,1366),camera,1366,500,measure)
+    for (const label of labels) {
+      const lane = label.y - time.pathY(label.day,scale,500)
+      assert.ok(Math.abs(lane - (label.level==='year'?-62:label.level==='month'?46:-38))<.0001)
+      assert.equal(label.fontSize,label.level==='year'?28:label.level==='month'?20:17)
+    }
+  }
+})
+
+test('cross-year/date labels with readable opacity never overlap', () => {
+  for (const width of [320,390,1366,1920]) for (const center of ['2024-01-01','2024-02-29']) {
+    for (let scale=1.4;scale<=80;scale+=.23) {
+      const camera={center:time.dayNumber(center),scale}
+      const labels=time.layoutLabels(time.visibleTicks(camera,width),camera,width,500,measure).filter(t=>t.labelOpacity>.05)
+      for(let a=0;a<labels.length;a++) for(let b=a+1;b<labels.length;b++) {
+        const x=labels[a],y=labels[b]
+        assert.ok(Math.abs(x.x-y.x)>=(x.width+y.width)/2 || Math.abs(x.y-y.y)>=(x.height+y.height)/2,`${center}, ${width}, ${scale}: ${x.key}/${y.key}`)
+      }
+    }
+  }
+})
+
+test('daily labels fade in gradually and cross-year context describes both sides', () => {
+  const day=time.dayNumber('2024-01-02')
+  const alpha=scale=>time.visibleTicks({center:day,scale},1366).find(t=>t.key==='2024-01-02').labelOpacity
+  assert.equal(alpha(42),0)
+  assert.ok(alpha(60)>0 && alpha(60)<1)
+  assert.ok(Math.abs(alpha(60.01)-alpha(60))<.002)
+  assert.match(time.viewportCaption({center:day,scale:40},1366),/2023.*2024/)
+})
+
+test('visible ticks stay bounded, unique and valid across all zoom scales', () => {
+  for (const width of [320, 1366, 3840]) for (const scale of [.4, 1.6, 2.5, 12, 20, 32, 60, 100]) {
+    const camera = time.constrain({ center: time.dayNumber('2024-02-29'), scale }, width)
+    const ticks = time.visibleTicks(camera, width)
+    assert.ok(ticks.length < 400, `${ticks.length} ticks at ${width}/${scale}`)
+    assert.equal(new Set(ticks.map(t => t.level + t.key)).size, ticks.length)
+    for (const tick of ticks) { assert.ok(tick.opacity >= 0 && tick.opacity <= 1); assert.ok(tick.day >= time.MIN_DAY && tick.day <= time.MAX_DAY) }
+  }
+})
+
+test('coarse and fine labels blend rather than replace the scene at a threshold', () => {
+  const ticks = time.visibleTicks({ center: time.dayNumber('2024-02-15'), scale: 2.5 }, 1366)
+  assert.ok(ticks.some(t => t.level === 'year' && t.opacity > 0))
+  assert.ok(ticks.some(t => t.level === 'month' && t.opacity > 0 && t.opacity < 1))
+  const a = time.pathY(time.dayNumber('2024-02-15'), 20, 400)
+  const b = time.pathY(time.dayNumber('2024-02-15'), 20.001, 400)
+  assert.ok(Math.abs(a - b) < .01)
+})

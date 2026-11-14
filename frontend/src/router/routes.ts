@@ -6,6 +6,22 @@ import type { RouteRecordRaw } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
 import ManageLayout from '@/layouts/ManageLayout.vue'
 
+function timelineRoutes(demo: boolean): RouteRecordRaw {
+  const prefix = demo ? 'demo' : 'timeline'
+  return {
+    path: '/' + prefix,
+    component: MainLayout,
+    meta: { demo },
+    children: [
+      { path: '', name: prefix, component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: demo ? '示例年鉴' : '人生时间线', depth: 1 } },
+      { path: 'year/:year', name: prefix + '-year', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '年度章节', depth: 2 } },
+      { path: 'year/:year/month/:month', name: prefix + '-month', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '月份长廊', depth: 3 } },
+      { path: 'day/:date', name: prefix + '-day', component: () => import('@/modules/timeline/views/DayDetailView.vue'), meta: { title: '当日记录', depth: 4 } },
+      { path: 'day/:date/:type/:id', name: prefix + '-entry', component: () => import('@/modules/timeline/views/EntryReadingView.vue'), meta: { title: '阅读记录', depth: 5 } },
+    ],
+  }
+}
+
 export const routes: RouteRecordRaw[] = [
   {
     path: '/login',
@@ -23,43 +39,8 @@ export const routes: RouteRecordRaw[] = [
     path: '/',
     redirect: '/timeline',
   },
-  // ---- 主时间线 ----
-  {
-    path: '/timeline',
-    component: MainLayout,
-    children: [
-      {
-        path: '',
-        name: 'timeline',
-        component: () => import('@/modules/timeline/views/TimelineOverviewView.vue'),
-        meta: { title: '人生时间线', depth: 1 },
-      },
-      {
-        path: 'year/:year',
-        name: 'timeline-year',
-        component: () => import('@/modules/timeline/views/YearDetailView.vue'),
-        meta: { title: '年度详情', depth: 2, transition: 'zoom-in' },
-      },
-      {
-        path: 'year/:year/month/:month',
-        name: 'timeline-month',
-        component: () => import('@/modules/timeline/views/MonthDetailView.vue'),
-        meta: { title: '月份详情', depth: 3, transition: 'zoom-in' },
-      },
-    ],
-  },
-  {
-    path: '/timeline/day/:date',
-    name: 'timeline-day',
-    component: MainLayout,
-    children: [
-      {
-        path: '',
-        component: () => import('@/modules/timeline/views/DayDetailView.vue'),
-        meta: { title: '日子', depth: 3 },
-      },
-    ],
-  },
+  timelineRoutes(false),
+  timelineRoutes(true),
   {
     path: '/search',
     name: 'search',
@@ -90,7 +71,8 @@ export const routes: RouteRecordRaw[] = [
       { path: 'stages', name: 'manage-stages', component: () => import('@/modules/life-stage/views/LifeStageListView.vue'), meta: { title: '人生阶段' } },
       { path: 'events', name: 'manage-events', component: () => import('@/modules/event/views/EventListView.vue'), meta: { title: '重要事件' } },
       { path: 'albums', name: 'manage-albums', component: () => import('@/modules/media/views/AlbumView.vue'), meta: { title: '相册' } },
-      { path: 'data', name: 'manage-data', component: () => import('@/modules/data-management/views/DataManagementView.vue'), meta: { title: '数据管理' } },
+      { path: 'years', name: 'manage-years', component: () => import('@/modules/timeline/views/YearProfilesView.vue'), meta: { title: '年度资料' } },
+      { path: 'data', name: 'manage-data', component: () => import('@/modules/data-management/views/TextExportView.vue'), meta: { title: '导出记录' } },
       { path: 'settings', name: 'manage-settings', component: () => import('@/modules/settings/views/SettingsView.vue'), meta: { title: '设置' } },
     ],
   },

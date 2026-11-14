@@ -3,7 +3,7 @@
  * Markdown 编辑器：左侧编辑 + 右侧预览（marked 渲染）。
  */
 import { computed } from 'vue'
-import { marked } from 'marked'
+import { renderMarkdown } from '@/shared/utils/markdown'
 
 const props = defineProps<{
   modelValue: string
@@ -13,7 +13,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
 }>()
 
-const previewHtml = computed(() => marked.parse(props.modelValue || '') as string)
+const previewHtml = computed(() => renderMarkdown(props.modelValue || ''))
 
 function onInput(event: Event) {
   emit('update:modelValue', (event.target as HTMLTextAreaElement).value)

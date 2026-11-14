@@ -1,0 +1,105 @@
+import { computed, onBeforeUnmount, ref, shallowReactive, watch, type Ref } from 'vue'
+import { useTimeline } from './useTimeline'
+import { calendar, clamp, MAX_DAY, MIN_DAY, period, timeAt, type CameraPosition, type JourneyLevel } from '../utils/journeyTime'
+import type { JourneyMemory } from '../types/journey'
+import type { TimelineYearSummary, TimelineYearDetail, TimelineDayStat, TimelineStats } from '../types/timeline'
+import { todayKey } from '@/shared/utils/date'
+
+type BucketValue = TimelineYearSummary[] | TimelineYearDetail | TimelineDayStat[]
+interface Bucket { status: 'loading' | 'ready' | 'error'; value?: BucketValue; error?: string }
+interface Job { key: string; generation: number; load: () => Promise<BucketValue> }
+const MAX_BUCKETS = 48, CONCURRENCY = 3
+/** Scope-local bounded cache. Pending/empty/failed are deliberately different states. */
+export function useJourneyData(scope: Ref<string>) {
+  const timeline = useTimeline()
+  const buckets = shallowReactive(new Map<string, Bucket>())
+  const pending = ref(0)
+  let generation = 0, active = 0, disposed = false
+  let queue: Job[] = [], wanted = new Set<string>()
+  let lastView: { camera: CameraPosition; width: number } | undefined
+  function trim() {
+    for (const key of buckets.keys()) {
+      if (buckets.size <= MAX_BUCKETS) break
+      if (!wanted.has(key) && buckets.get(key)?.status !== 'loading') buckets.delete(key)
+    }
+  }
+  function pump() {
+    if (disposed) return
+    while (active < CONCURRENCY && queue.length) {
+      const job = queue.shift()!
+      if (job.generation !== generation || !wanted.has(job.key)) { if (job.generation === generation) buckets.delete(job.key); continue }
+      active++; pending.value = active
+      void job.load().then(value => {
+        if (!disposed && job.generation === generation) buckets.set(job.key, { status: 'ready', value })
+      }).catch(cause => {
+        if (!disposed && job.generation === generation) buckets.set(job.key, { status: 'error', error: cause instanceof Error ? cause.message : '暂时无法读取回忆' })
+      }).finally(() => { active--; pending.value = active; trim(); pump() })
+    }
+  }
+  function request(key: string, load: Job['load']) {
+    wanted.add(key)
+    const old = buckets.get(key)
+    if (old) { buckets.delete(key); buckets.set(key, old); return }
+    buckets.set(key, { status: 'loading' })
+    queue.push({ key, generation, load })
+  }
+  function loadView(camera: CameraPosition, width: number) {
+    if (disposed) return
+    lastView = { camera: { ...camera }, width }
+    wanted = new Set()
+    // Read the visible range plus a small buffer, never all years or every date's full record.
+    const left = calendar(clamp(timeAt(-100, camera, width), MIN_DAY, MAX_DAY))
+    const right = calendar(clamp(timeAt(width + 100, camera, width), MIN_DAY, MAX_DAY))
+    for (let y = left.year; y <= right.year; y++) {
+      const span = camera.scale < .16 ? 20 : 4
+      const start = Math.max(1000, Math.floor(y / span) * span), end = Math.min(9999, start + span - 1)
+      request(`years:${start}:${span}`, () => timeline.years(start, end))
+      if (camera.scale >= 1.55) request(`months:${y}`, () => timeline.year(y))
+      if (camera.scale >= 12) for (let m = 1; m <= 12; m++) {
+        if ((y === left.year && m < left.month) || (y === right.year && m > right.month)) continue
+        request(`days:${y}-${String(m).padStart(2, '0')}`, () => timeline.month(y, m))
+      }
+    }
+    // A queued but obsolete bucket must not stay permanently in "loading" when revisited.
+    queue = queue.filter(job => {
+      if (job.generation === generation && wanted.has(job.key)) return true
+      if (job.generation === generation) buckets.delete(job.key)
+      return false
+    })
+    trim(); pump()
+  }
+  function memory(day: number, level: JourneyLevel): JourneyMemory {
+    const p = period(day, level), { year, month } = calendar(p.start)
+    const from = Math.max(1000, Math.floor(year / 4) * 4)
+    const coarse = buckets.get(`years:${Math.max(1000, Math.floor(year / 20) * 20)}:20`)
+    const fine = buckets.get(`years:${from}:4`)
+    const annual = fine?.status === 'ready' ? fine : coarse?.status === 'ready' ? coarse : fine || coarse
+    const bucket = level === 'year' ? annual : buckets.get(level === 'month' ? `months:${year}` : `days:${p.key.slice(0, 7)}`)
+    const status = bucket?.status ?? 'loading'
+    let row: TimelineStats | undefined, profile: TimelineYearSummary | undefined
+    if (status === 'ready') {
+      if (level === 'year') { profile = (bucket!.value as TimelineYearSummary[]).find(r => r.year === year); row = profile }
+      else if (level === 'month') row = (bucket!.value as TimelineYearDetail).months.find(r => r.month === month)
+      else row = (bucket!.value as TimelineDayStat[]).find(r => r.date === p.key)
+    }
+    const preview = row?.preview, own = !!(profile?.title || profile?.summary || profile?.coverMediaId)
+    const id = profile?.coverMediaId || preview?.coverMediaId
+    return {
+      key: p.key, day: p.start, level, status,
+      label: level === 'year' ? `${year} 年` : level === 'month' ? `${year} 年 ${month} 月` : p.key,
+      title: status === 'loading' ? '正在找回这段回忆…' : status === 'error' ? '这段回忆暂时未能打开' : profile?.title || preview?.title || (preview ? '这一段的记录' : '时间仍然在这里'),
+      summary: status === 'error' ? bucket?.error || '请稍后重试' : profile?.summary || preview?.snippet || (status === 'ready' ? '这里还没有留下记录。' : '时间刻度已展开，记录正在加载。'),
+      cover: id ? timeline.cover(id) : null,
+      count: row ? row.diaryCount + row.studyCount + row.eventCount : 0,
+      source: own ? 'profile' : preview ? 'entry' : 'empty',
+      future: p.key > todayKey().slice(0, p.key.length),
+    }
+  }
+  function retry() {
+    for (const [key, bucket] of buckets) if (bucket.status === 'error') buckets.delete(key)
+    if (lastView) loadView(lastView.camera, lastView.width)
+  }
+  watch(scope, () => { generation++; queue = []; buckets.clear(); if (lastView) loadView(lastView.camera, lastView.width) }, { flush: 'sync' })
+  onBeforeUnmount(() => { disposed = true; generation++; queue = []; buckets.clear() })
+  return { loadView, memory, retry, pending, errors: computed(() => [...wanted].filter(k => buckets.get(k)?.status === 'error').length) }
+}

@@ -5,6 +5,7 @@ interface ImportMetaEnv {
   readonly VITE_USE_MOCK: string
   /** 接口基础路径 */
   readonly VITE_API_BASE: string
+  readonly VITE_ALLOW_REGISTRATION: string
 }
 
 interface ImportMeta {

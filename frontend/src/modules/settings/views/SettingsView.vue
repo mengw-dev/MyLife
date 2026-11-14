@@ -27,13 +27,7 @@ const pwdRules: FormRules = {
 }
 
 /** 清除本地登录态（成功后统一跳登录，忽略二次登出错误） */
-async function clearSession() {
-  try {
-    await auth.logout()
-  } catch {
-    // 会话可能已失效，忽略
-  }
-}
+function clearSession() { auth.setSession(null) }
 
 async function changePassword() {
   const valid = await pwdFormRef.value?.validate().catch(() => false)

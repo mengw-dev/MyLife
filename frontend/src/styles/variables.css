@@ -1,68 +1,86 @@
-/* MyLife 设计令牌 —— 「个人数字档案馆」风格：暖白纸感、低饱和、轻边界 */
 :root {
-  /* 色板 */
-  --bg: #faf8f3;            /* 页面底色：暖白 */
-  --bg-soft: #f3efe7;       /* 次级底色 */
-  --surface: #ffffff;       /* 卡片表面 */
-  --ink: #2d2b26;           /* 主文字：近黑暖灰 */
-  --ink-2: #57534a;         /* 次级文字 */
-  --muted: #8d877b;         /* 辅助文字 */
-  --line: #e6e0d3;          /* 轻边界 */
-  --line-strong: #d6cfbe;   /* 强调边界 */
-
-  --accent: #7d6b4f;        /* 强调：暖棕 */
-  --accent-deep: #63543c;   /* 强调深 */
-  --accent-soft: #ede5d6;   /* 强调浅底 */
-  --accent-green: #5f7a5e;  /* 次级强调：低饱和绿 */
-  --accent-blue: #5b7590;   /* 次级强调：低饱和蓝 */
-
-  --danger: #a4554a;
-  --warning: #a97e3f;
-
-  /* 语义色（时间线标记） */
-  --mark-diary: #7d6b4f;
-  --mark-study: #5f7a5e;
-  --mark-event: #b06a4e;
-
-  /* 字体 */
-  --font-sans: -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', sans-serif;
-  --font-serif: Georgia, 'Nimbus Roman', 'Songti SC', 'SimSun', serif;
-
-  /* 尺寸 */
+  color-scheme: light;
+  --bg: #f8f7f3;
+  --bg-soft: #eeebe3;
+  --surface: #ffffff;
+  --ink: #293a35;
+  --ink-2: #465149;
+  --muted: #68756e;
+  --line: #dcded3;
+  --line-strong: #818b7f;
+  --accent: #376b57;
+  --accent-deep: #365343;
+  --accent-soft: #e3e9df;
+  --on-accent: #fffdf9;
+  --accent-green: var(--accent);
+  --accent-blue: #41627d;
+  --warm: #8a6147;
+  --danger: #9d4037;
+  --warning: #80562d;
+  --mark-diary: var(--warm);
+  --mark-study: var(--accent);
+  --mark-event: var(--danger);
+  --font-sans: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-serif: 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+  --font-numeral: Georgia, 'Times New Roman', serif;
   --radius: 8px;
   --radius-card: 12px;
-  --shadow-card: 0 1px 3px rgba(80, 68, 46, 0.06), 0 4px 14px rgba(80, 68, 46, 0.05);
-  --shadow-panel: 0 2px 6px rgba(80, 68, 46, 0.07);
-
-  --sidebar-w: 212px;
-  --preview-w: 320px;
-
-  /* 动效 */
-  --dur: 220ms;
+  --shadow-card: 0 8px 28px #293a3508;
+  --shadow-panel: 0 2px 8px #293a3510;
+  --sidebar-w: 196px;
+  --preview-w: 304px;
+  --dur: 210ms;
   --ease: cubic-bezier(0.25, 0.6, 0.3, 1);
-
-  /* Element Plus 主题覆写 */
-  --el-color-primary: #7d6b4f;
-  --el-color-primary-light-3: #9c8c70;
-  --el-color-primary-light-5: #b5a88f;
-  --el-color-primary-light-7: #d0c7b4;
-  --el-color-primary-light-8: #ded7c8;
-  --el-color-primary-light-9: #ece7dc;
-  --el-color-primary-dark-2: #63543c;
-  --el-border-radius-base: 6px;
-  --el-border-color: #e6e0d3;
-  --el-border-color-lighter: #ece7dc;
-  --el-text-color-primary: #2d2b26;
-  --el-text-color-regular: #57534a;
-  --el-text-color-secondary: #8d877b;
-  --el-bg-color: #ffffff;
-  --el-fill-color-light: #f6f2ea;
 }
 
-:root[data-widget-theme='dark'] {
-  --bg: #1e1d1a;
-  --surface: #262420;
-  --ink: #e8e4da;
-  --muted: #8d877b;
-  --line: #3a3730;
+:root.dark {
+  color-scheme: dark;
+  --bg: #1c2124;
+  --bg-soft: #262923;
+  --surface: #252c30;
+  --ink: #e6eee9;
+  --ink-2: #d4d9cf;
+  --muted: #acbbb2;
+  --line: #4b5248;
+  --line-strong: #929e8f;
+  --accent: #a6d7b9;
+  --accent-deep: #c0d9c2;
+  --accent-soft: #36443a;
+  --on-accent: #242c25;
+  --accent-blue: #a9c7dd;
+  --warm: #d4ae8d;
+  --danger: #efaaa0;
+  --warning: #edc28e;
+  --shadow-card: 0 8px 28px #0002;
+  --shadow-panel: 0 2px 8px #0002;
+}
+
+:root, :root.dark {
+  --el-color-primary: var(--accent);
+  --el-color-primary-light-3: color-mix(in srgb, var(--accent), var(--surface) 26%);
+  --el-color-primary-light-5: color-mix(in srgb, var(--accent), var(--surface) 45%);
+  --el-color-primary-light-7: color-mix(in srgb, var(--accent), var(--surface) 64%);
+  --el-color-primary-light-8: color-mix(in srgb, var(--accent), var(--surface) 76%);
+  --el-color-primary-light-9: var(--accent-soft);
+  --el-color-primary-dark-2: var(--accent-deep);
+  --el-color-danger: var(--danger);
+  --el-color-warning: var(--warning);
+  --el-border-color: var(--line-strong);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line);
+  --el-text-color-primary: var(--ink);
+  --el-text-color-regular: var(--ink-2);
+  --el-text-color-secondary: var(--muted);
+  --el-text-color-placeholder: var(--muted);
+  --el-bg-color: var(--surface);
+  --el-bg-color-page: var(--bg);
+  --el-bg-color-overlay: var(--surface);
+  --el-fill-color-blank: var(--surface);
+  --el-fill-color-light: var(--bg-soft);
+}
+
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
+  --el-button-text-color: var(--on-accent);
+  --el-button-hover-text-color: var(--on-accent);
+  --el-button-active-text-color: var(--on-accent);
 }

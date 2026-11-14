@@ -1,61 +1,83 @@
-/**
- * 时间线统一数据结构（DEV-NOTES §4）：所有展示组件复用本类型，不做二次聚合。
- */
-import type { Diary, ImportantEvent, StudyRecord } from '@/shared/types/entities'
+import type { Pagination } from '@/shared/types/http'
 
-/** 年份总览节点（GET /timeline/years） */
-export interface TimelineYearSummary {
+export interface TimelineBounds { firstDate: string | null; lastDate: string | null; recentDate: string | null }
+
+export type EntryType = 'diary' | 'study' | 'event'
+export const ENTRY_TYPES: EntryType[] = ['diary', 'study', 'event']
+export const ENTRY_LABELS: Record<EntryType, string> = { diary: '生活', study: '学习', event: '重要事件' }
+
+export interface Counts {
+  diaryCount: number
+  studyCount: number
+  eventCount: number
+}
+
+export interface TimelineStats extends Counts {
+  preview?: TimelineEntrySummary | null
+  hasRecords: boolean
+}
+
+export interface TimelineYearSummary extends TimelineStats {
   year: number
   title: string | null
   summary: string | null
   coverMediaId: string | null
-  diaryCount: number
-  studyCount: number
-  eventCount: number
-  hasRecords: boolean
 }
 
-/** 年度详情中的单月统计（GET /timeline/years/{year}） */
-export interface YearMonthStat {
+export interface YearMonthStat extends TimelineStats {
   month: number
-  diaryCount: number
-  studyCount: number
-  eventCount: number
-  hasRecords: boolean
 }
 
-/** 年度详情（含全年重要事件） */
 export interface TimelineYearDetail {
   year: number
   title: string | null
   summary: string | null
   coverMediaId: string | null
   months: YearMonthStat[]
-  events: ImportantEvent[]
+  events: TimelineEntrySummary[]
+  eventPagination: Pagination
 }
 
-/** 月份日历中的单日统计（GET /timeline/months/{year}/{month}） */
-export interface TimelineDayStat {
+export interface TimelineDayStat extends TimelineStats {
   date: string
-  diaryCount: number
-  studyCount: number
-  eventCount: number
-  hasRecords: boolean
 }
 
-/** 日期详情（GET /timeline/days/{date}） */
+export interface TimelineEntrySummary {
+  type: EntryType
+  id: string
+  date: string
+  title: string | null
+  snippet: string
+  stageId: string | null
+  tagNames: string[]
+  coverMediaId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export interface TimelineDay {
   date: string
-  diaries: Diary[]
-  studyRecords: StudyRecord[]
-  events: ImportantEvent[]
+  diaries: TimelineEntrySummary[]
+  studyRecords: TimelineEntrySummary[]
+  events: TimelineEntrySummary[]
+  counts: Counts
+  pagination: Record<EntryType, Pagination>
 }
 
-/** 年份筛选参数（时间线总览） */
-export interface YearsQuery {
-  fromYear?: number
-  toYear?: number
+export interface DayQuery {
+  types?: string
+  diaryPage?: number
+  studyPage?: number
+  eventPage?: number
+  pageSize?: number
 }
 
-/** 时间线层级（用于面包屑与转场方向判断） */
-export type TimelineDepth = 'overview' | 'year' | 'month' | 'day'
+export interface ReadingEntry {
+  title: string
+  date: string
+  content: string
+  mediaIds: string[]
+  tagNames: string[]
+  understanding?: string | null
+  questions?: string | null
+}

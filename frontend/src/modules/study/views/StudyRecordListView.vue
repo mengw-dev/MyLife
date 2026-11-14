@@ -88,6 +88,7 @@ function closeDialog() {
 }
 
 async function onSubmit(payload: StudyRecordPayload) {
+  if (submitting.value) return
   submitting.value = true
   preview.markSaving()
   try {
@@ -117,6 +118,7 @@ async function removeRecord(r: StudyRecord) {
   }
   try {
     await studyApi.remove(r.id)
+    timeline.refreshCurrent()
     ElMessage.success('已删除')
     if (list.value.length === 1 && page.value > 1) page.value -= 1
     load()

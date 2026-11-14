@@ -1,23 +1,44 @@
-/**
- * 时间线 API：真实后端就绪后与 Mock 行为一致（均为 docs/02 §11 契约）。
- */
 import { get } from '@/shared/api/http'
-import type { TimelineDay, TimelineDayStat, TimelineYearDetail, TimelineYearSummary } from '../types/timeline'
+import type { Diary, ImportantEvent, StudyRecord } from '@/shared/types/entities'
+import type { DayQuery, EntryType, ReadingEntry, TimelineBounds, TimelineDay, TimelineDayStat, TimelineYearDetail, TimelineYearSummary } from '../types/timeline'
 
-const BASE = '/timeline'
+const quiet = { quiet: true }
 
-export function fetchTimelineYears(fromYear?: number, toYear?: number): Promise<TimelineYearSummary[]> {
-  return get<TimelineYearSummary[]>(`${BASE}/years`, { fromYear, toYear })
+export function fetchTimelineBounds(types?: string) {
+  return get<TimelineBounds>('/timeline/bounds', { types }, quiet)
 }
 
-export function fetchYearDetail(year: number): Promise<TimelineYearDetail> {
-  return get<TimelineYearDetail>(`${BASE}/years/${year}`)
+export function fetchTimelineYears(types?: string, fromYear?: number, toYear?: number) {
+  return get<TimelineYearSummary[]>('/timeline/years', { types, fromYear, toYear }, quiet)
 }
 
-export function fetchMonthDetail(year: number, month: number): Promise<TimelineDayStat[]> {
-  return get<TimelineDayStat[]>(`${BASE}/months/${year}/${month}`)
+export function fetchYearDetail(year: number, types?: string, eventPage = 1) {
+  return get<TimelineYearDetail>(`/timeline/years/${year}`, { types, eventPage }, quiet)
 }
 
-export function fetchDayDetail(date: string): Promise<TimelineDay> {
-  return get<TimelineDay>(`${BASE}/days/${date}`)
+export function fetchMonthDetail(year: number, month: number, types?: string) {
+  return get<TimelineDayStat[]>(`/timeline/months/${year}/${month}`, { types }, quiet)
+}
+
+export function fetchDayDetail(date: string, params: DayQuery = {}) {
+  return get<TimelineDay>(`/timeline/days/${date}`, params, quiet)
+}
+
+export async function fetchEntry(type: EntryType, id: string): Promise<ReadingEntry> {
+  const encodedId = encodeURIComponent(id)
+  if (type === 'diary') return diaryReading(await get<Diary>(`/diaries/${encodedId}`, undefined, quiet))
+  if (type === 'study') return studyReading(await get<StudyRecord>(`/study-records/${encodedId}`, undefined, quiet))
+  return eventReading(await get<ImportantEvent>(`/events/${encodedId}`, undefined, quiet))
+}
+
+export function diaryReading(record: Diary): ReadingEntry {
+  return { ...record, date: record.recordDate }
+}
+
+export function studyReading(record: StudyRecord): ReadingEntry {
+  return { ...record, date: record.studyDate, title: record.title || '学习记录', mediaIds: [] }
+}
+
+export function eventReading(record: ImportantEvent): ReadingEntry {
+  return { ...record, date: record.eventDate, content: record.description ?? '' }
 }

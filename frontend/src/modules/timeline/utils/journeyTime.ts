@@ -1,0 +1,106 @@
+/** Pure calendar/camera math. One unit is a calendar day, independent of timezone/DST. */
+export const DAY_MS = 86_400_000
+export const MIN_DAY = Date.UTC(1000, 0, 1) / DAY_MS
+export const MAX_DAY = Date.UTC(9999, 11, 31) / DAY_MS
+export const MAX_SCALE = 100
+export type JourneyLevel = 'year' | 'month' | 'day'
+export interface CameraPosition { center: number; scale: number }
+export interface TimeTick { key: string; day: number; level: JourneyLevel; label: string; opacity: number; labelOpacity: number; priority: number }
+
+export function dayNumber(key: string): number {
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(key)) return NaN
+  const [y, m, d] = key.split('-').map(Number)
+  const n = Date.UTC(y, m - 1, d) / DAY_MS
+  return dateKey(n) === key ? n : NaN
+}
+export function dateKey(day: number): string {
+  return new Date(Math.floor(day) * DAY_MS).toISOString().slice(0, 10)
+}
+export function calendar(day: number) {
+  const date = new Date(Math.floor(day) * DAY_MS)
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() }
+}
+export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+// Global overview remains bounded to 200 years; only visible buckets/ticks are constructed.
+export const minScale = (width: number) => Math.max(.001, width / (366 * 200))
+export function constrain(camera: CameraPosition, width: number): CameraPosition {
+  const scale = clamp(camera.scale, minScale(width), MAX_SCALE)
+  const half = width / (2 * scale)
+  return { scale, center: clamp(camera.center, MIN_DAY + half, MAX_DAY - half) }
+}
+export const screenX = (day: number, camera: CameraPosition, width: number) => width / 2 + (day - camera.center) * camera.scale
+export const timeAt = (x: number, camera: CameraPosition, width: number) => camera.center + (x - width / 2) / camera.scale
+export function anchoredZoom(camera: CameraPosition, scale: number, x: number, width: number): CameraPosition {
+  const next = clamp(scale, minScale(width), MAX_SCALE)
+  return constrain({ center: timeAt(x, camera, width) - (x - width / 2) / next, scale: next }, width)
+}
+export function detailLevel(scale: number): JourneyLevel { return scale >= 32 ? 'day' : scale >= 2.5 ? 'month' : 'year' }
+export function period(day: number, level: JourneyLevel) {
+  const { year, month } = calendar(clamp(day, MIN_DAY, MAX_DAY))
+  const start = level === 'year' ? Date.UTC(year, 0, 1) / DAY_MS : level === 'month' ? Date.UTC(year, month - 1, 1) / DAY_MS : Math.floor(day)
+  const end = level === 'year' ? Date.UTC(year + 1, 0, 1) / DAY_MS : level === 'month' ? Date.UTC(year, month, 1) / DAY_MS : start + 1
+  return { start, end, key: dateKey(start).slice(0, level === 'year' ? 4 : level === 'month' ? 7 : 10) }
+}
+export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+/** Visible ticks only; blending happens in one coordinate system, never by replacing scenes. */
+export function visibleTicks(camera: CameraPosition, width: number): TimeTick[] {
+  const left = clamp(timeAt(-140, camera, width), MIN_DAY, MAX_DAY)
+  const right = clamp(timeAt(width + 140, camera, width), MIN_DAY, MAX_DAY)
+  const first = calendar(left), last = calendar(right), ticks: TimeTick[] = []
+  const monthAlpha = smooth(48, 96, camera.scale * 30)
+  const dayAlpha = smooth(12, 36, camera.scale)
+  const yearAlpha = 1 - smooth(1.4, 3.2, camera.scale)
+  for (let y = first.year; y <= last.year; y++) {
+    const tier = y % 20 === 0 ? 20 : y % 10 === 0 ? 10 : y % 5 === 0 ? 5 : 1
+    const density = smooth(55, 115, camera.scale * 365 * tier)
+    ticks.push({ key: String(y), day: Date.UTC(y, 0, 1) / DAY_MS, level: 'year', label: `${y} 年`, opacity: yearAlpha, labelOpacity: yearAlpha * density, priority: tier })
+    if (monthAlpha > 0) for (let m = 1; m <= 12; m++) {
+      const day = Date.UTC(y, m - 1, 1) / DAY_MS
+      if (day >= left - 32 && day <= right) ticks.push({ key: `${y}-${String(m).padStart(2, '0')}`, day, level: 'month', label: `${m} 月`, opacity: monthAlpha * (1 - dayAlpha * .72), labelOpacity: monthAlpha * (1 - dayAlpha * .72), priority: 2 })
+    }
+  }
+  if (dayAlpha > 0) for (let day = Math.ceil(left); day <= right; day++) {
+    const c = calendar(day)
+    const major = c.day === 1 || c.day % 5 === 0
+    const density = major ? smooth(12, 26, camera.scale) : smooth(48, 72, camera.scale)
+    const label = c.day === 1 ? `${c.month}月1日` : `${c.day} 日`
+    ticks.push({ key: dateKey(day), day, level: 'day', label, opacity: dayAlpha, labelOpacity: dayAlpha * density, priority: c.day === 1 ? 4 : major ? 3 : 1 })
+  }
+  return ticks
+}
+
+export interface TickLabel extends TimeTick { x: number; y: number; width: number; height: number; fontSize: number }
+/** Label lanes never depend on the active interaction level. Fade into available space. */
+export function layoutLabels(ticks: TimeTick[], camera: CameraPosition, width: number, height: number,
+  measure: (text: string, fontSize: number) => number): TickLabel[] {
+  const placed: TickLabel[] = []
+  for (const tick of [...ticks].sort((a, b) => b.priority - a.priority || a.day - b.day)) {
+    if (tick.labelOpacity <= .001) continue
+    const fontSize = tick.level === 'year' ? 28 : tick.level === 'month' ? 20 : 17
+    const lane = tick.level === 'year' ? -62 : tick.level === 'month' ? 46 : -38
+    const label: TickLabel = { ...tick, x: screenX(tick.day, camera, width), y: pathY(tick.day, camera.scale, height) + lane,
+      width: measure(tick.label, fontSize), height: fontSize * 1.3, fontSize }
+    if (label.x - label.width / 2 < 8 || label.x + label.width / 2 > width - 8) continue
+    for (const other of placed) {
+      if (Math.abs(label.y - other.y) < (label.height + other.height) / 2 + 6) {
+        const clearance = Math.abs(label.x - other.x) - (label.width + other.width) / 2
+        label.labelOpacity *= smooth(2, 16, clearance)
+      }
+    }
+    if (label.labelOpacity > .001) placed.push(label)
+  }
+  return placed
+}
+
+export function viewportCaption(camera: CameraPosition, width: number): string {
+  const a = calendar(clamp(timeAt(24, camera, width), MIN_DAY, MAX_DAY))
+  const b = calendar(clamp(timeAt(width - 24, camera, width), MIN_DAY, MAX_DAY))
+  if (camera.scale < 2.5) return a.year === b.year ? `${a.year} 年` : `${a.year}—${b.year} 年`
+  if (a.year === b.year && a.month === b.month) return `${a.year} 年 ${a.month} 月`
+  if (a.year === b.year) return `${a.year} 年 ${a.month}—${b.month} 月`
+  return `${a.year} 年 ${a.month} 月 — ${b.year} 年 ${b.month} 月`
+}
+export function pathY(day: number, scale: number, height: number) {
+  return height * .48 + Math.sin(day / 170) * 24 + Math.sin(day / 17) * 18 * smooth(1, 5, scale)
+    + Math.sin(day / 2.5) * 10 * smooth(18, 50, scale)
+}

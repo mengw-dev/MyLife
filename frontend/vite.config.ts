@@ -15,7 +15,7 @@ export default defineConfig({
     // 后端联调时代理 /api 到本地服务，保持 Session Cookie 同源
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: process.env.MYLIFE_DEV_API_TARGET || 'http://127.0.0.1:8080',
         changeOrigin: false,
       },
     },
@@ -26,7 +26,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           vue: ['vue', 'vue-router', 'pinia'],
-          element: ['element-plus'],
           axios: ['axios'],
         },
       },

@@ -1,160 +1,49 @@
 <script setup lang="ts">
-/**
- * 年份节点：时间线上的一个独立单元（数字档案馆式的年份条目）。
- */
+import type { RouteLocationRaw } from 'vue-router'
 import AppImage from '@/shared/components/AppImage.vue'
-import { mediaUrl } from '@/shared/utils/media'
 import type { TimelineYearSummary } from '../types/timeline'
 
-defineProps<{
-  year: TimelineYearSummary
-}>()
-
-const emit = defineEmits<{
-  (e: 'select', year: number): void
-}>()
+defineProps<{ year: TimelineYearSummary; to: RouteLocationRaw; cover?: string | null; index: number }>()
 </script>
 
 <template>
-  <article
-    class="year-card"
-    :class="{ empty: !year.hasRecords }"
-    role="button"
-    tabindex="0"
-    @click="emit('select', year.year)"
-    @keydown.enter="emit('select', year.year)"
-  >
-    <div class="year-rail" aria-hidden="true">
-      <span class="rail-dot" :class="{ dim: !year.hasRecords }"></span>
+  <article :id="'chapter-' + year.year" class="year-card">
+    <div class="year-heading">
+      <span class="chapter-number">CHAPTER {{ String(index + 1).padStart(2, '0') }}</span>
+      <span class="year-number">{{ year.year }}<span class="year-unit">年</span></span>
     </div>
-
-    <div class="year-num">{{ year.year }}</div>
-
-    <div class="year-body">
-      <h2 class="year-title">{{ year.title || (year.hasRecords ? `${year.year} 年` : '空白的一年') }}</h2>
-      <p v-if="year.summary" class="year-summary">{{ year.summary }}</p>
-      <div v-if="year.hasRecords" class="year-meta">
-        <span class="meta-item"><i class="dot dot-diary"></i>日记 {{ year.diaryCount }}</span>
-        <span class="meta-item"><i class="dot dot-study"></i>学习 {{ year.studyCount }}</span>
-        <span class="meta-item"><i class="dot dot-event"></i>事件 {{ year.eventCount }}</span>
+    <div class="chapter" :class="{ 'has-cover': cover }">
+      <div class="chapter-copy">
+        <h2>{{ year.title || '这一年的记录' }}</h2>
+        <p v-if="year.summary" class="chapter-summary">{{ year.summary }}</p>
+        <p v-else class="chapter-summary">{{ year.hasRecords ? '翻开这一章，看看那些日子留下了什么。' : '这里可以写下这一年的回顾。' }}</p>
+        <ul v-if="year.hasRecords" class="counts" aria-label="记录数量">
+          <li v-if="year.diaryCount">生活 {{ year.diaryCount }}</li>
+          <li v-if="year.studyCount">学习 {{ year.studyCount }}</li>
+          <li v-if="year.eventCount">事件 {{ year.eventCount }}</li>
+        </ul>
+        <RouterLink :to="to" class="chapter-link" :aria-label="'翻开 ' + year.year + ' 年'">翻开这一年 <span aria-hidden="true">↗</span></RouterLink>
       </div>
-      <span v-else class="year-empty-tip">尚未写下任何记录</span>
-    </div>
-
-    <div v-if="year.coverMediaId" class="year-cover">
-      <AppImage :src="mediaUrl(year.coverMediaId)" alt="年度代表照片" ratio="16 / 10" />
+      <AppImage v-if="cover" class="chapter-cover" :src="cover" :alt="year.year + ' 年度封面'" ratio="16 / 10" />
     </div>
   </article>
 </template>
 
 <style scoped>
-.year-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: 18px 128px minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: start;
-  padding: 26px 4px 34px;
-  cursor: pointer;
-  border-radius: var(--radius);
-  transition: background var(--dur) ease;
-}
-.year-card:hover {
-  background: rgba(255, 255, 255, 0.55);
-}
-.year-card.empty {
-  opacity: 0.55;
-}
-.year-rail {
-  position: relative;
-  align-self: stretch;
-}
-.year-rail::before {
-  content: '';
-  position: absolute;
-  left: 7px;
-  top: -26px;
-  bottom: -34px;
-  width: 1px;
-  background: var(--line-strong);
-}
-.year-card:first-child .year-rail::before {
-  top: 8px;
-}
-.year-card:last-child .year-rail::before {
-  bottom: auto;
-  height: 100%;
-}
-.rail-dot {
-  position: absolute;
-  left: 4px;
-  top: 10px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--bg);
-}
-.rail-dot.dim {
-  background: var(--line-strong);
-}
-.year-num {
-  font-family: var(--font-serif);
-  font-size: 44px;
-  line-height: 1.1;
-  color: var(--ink);
-  letter-spacing: 0.02em;
-}
-.year-title {
-  font-size: 17px;
-  margin-top: 6px;
-}
-.year-summary {
-  margin-top: 6px;
-  color: var(--ink-2);
-  font-size: 13.5px;
-  max-width: 46em;
-}
-.year-meta {
-  margin-top: 10px;
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  display: inline-block;
-}
-.dot-diary { background: var(--mark-diary); }
-.dot-study { background: var(--mark-study); }
-.dot-event { background: var(--mark-event); }
-.year-empty-tip {
-  display: inline-block;
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--muted);
-  border: 1px dashed var(--line-strong);
-  border-radius: 999px;
-  padding: 2px 10px;
-}
-.year-cover {
-  width: 150px;
-  align-self: center;
-}
-@media (max-width: 760px) {
-  .year-card {
-    grid-template-columns: 14px 76px minmax(0, 1fr);
-  }
-  .year-num { font-size: 32px; }
-  .year-cover { display: none; }
-}
+.year-card { display: grid; grid-template-columns: clamp(104px, 14vw, 176px) minmax(0, 1fr); gap: clamp(14px, 3vw, 32px); position: relative; scroll-margin-top: 90px; padding: 8px 0 38px 25px; border-left: 1px solid var(--line-strong); }
+.year-card::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); position: absolute; top: 23px; left: -5px; box-shadow: 0 0 0 5px var(--bg); }
+.year-card:last-child { border-image: linear-gradient(var(--line-strong), transparent) 1; }
+.year-heading { display: grid; align-content: start; gap: 6px; }
+.chapter-number { color: var(--warm); font-size: 10px; letter-spacing: .16em; }
+.year-number { display: block; color: var(--accent-deep); font: 400 clamp(37px, 5.5vw, 62px)/1 var(--font-numeral); }
+.year-unit { margin-left: 5px; color: var(--muted); font: 13px var(--font-sans); }
+.chapter { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); padding: clamp(17px, 3vw, 30px); min-width: 0; box-shadow: var(--shadow-card); }
+.chapter.has-cover { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(140px, .85fr); gap: clamp(14px, 2vw, 24px); }
+.chapter h2 { margin: 0; color: var(--ink); font: 600 clamp(20px, 2.5vw, 31px)/1.35 var(--font-serif); overflow-wrap: anywhere; }
+.chapter-summary { margin: 10px 0 12px; color: var(--ink-2); line-height: 1.8; overflow-wrap: anywhere; }
+.counts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 15px; color: var(--muted); font-size: 12px; }
+.chapter-link { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; min-height: 40px; color: var(--accent-deep); font-weight: 600; }
+.chapter-link:hover { text-decoration: underline; text-underline-offset: .3em; }
+@media (max-width: 820px) { .chapter.has-cover { grid-template-columns: minmax(0, 1fr); } .chapter-cover { max-width: 340px; } }
+@media (max-width: 580px) { .year-card { grid-template-columns: 1fr; padding-left: 14px; gap: 10px; padding-bottom: 25px; } .year-card::before { top: 22px; } .year-heading { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: 10px; } .chapter-number { font-size: 9px; } }
 </style>

@@ -16,7 +16,7 @@ const emit = defineEmits<{
   <ElDialog
     :model-value="visible"
     :title="title"
-    :width="width ?? '560px'"
+    :width="'min(' + (width || '560px') + ', calc(100vw - 24px))'"
     align-center
     destroy-on-close
     @update:model-value="(v: boolean) => !v && emit('close')"

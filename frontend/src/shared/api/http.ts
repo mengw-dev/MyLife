@@ -1,114 +1,121 @@
-/**
- * HTTP 客户端统一封装（DEV-NOTES §3）
- * - Session Cookie 自动携带，CSRF Token 自动附加（写请求）
- * - 响应统一解包 ApiResponse，code!=0 自动提示并 reject
- * - 401 统一跳登录（通过 onUnauthorized 回调解耦路由依赖）
- * - VITE_USE_MOCK=true 时切换到 Mock 适配器
- */
-import axios, { type AxiosRequestConfig } from 'axios'
+import axios, { CanceledError, type AxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
-import { mockAdapter } from './mock/adapter'
 import type { ApiResponse } from '@/shared/types/http'
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    mylifeGeneration?: number
+    quiet?: boolean
+  }
+}
 
+const useMock = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true'
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || '/api/v1',
   withCredentials: true,
   timeout: 20000,
 })
 
-if (USE_MOCK) {
-  http.defaults.adapter = mockAdapter
-}
-
-// ---- CSRF（真实后端专用；Mock 模式跳过） ----
-let csrfToken: string | null = null
+let generation = 0
+let session = new AbortController()
 let csrfPending: Promise<string> | null = null
+let onUnauthorized = () => {}
+const safeMethods = new Set(['get', 'head', 'options'])
 
-function readXsrfCookie(): string | null {
-  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
-  return m ? decodeURIComponent(m[1]) : null
+export function resetSessionRequests() {
+  generation++
+  session.abort()
+  session = new AbortController()
+  csrfPending = null
 }
 
-async function fetchCsrfToken(): Promise<string> {
-  const raw = axios.get(`${http.defaults.baseURL}/auth/csrf`, { withCredentials: true })
-  const res = await raw
-  csrfToken = (res.data as ApiResponse<{ token: string }>).data.token
-  return csrfToken
+export function setOnUnauthorized(handler: () => void) {
+  onUnauthorized = handler
 }
 
-async function ensureCsrfToken(): Promise<string | null> {
-  const fromCookie = readXsrfCookie()
-  if (fromCookie) return fromCookie
-  if (csrfToken) return csrfToken
-  if (!csrfPending) {
-    csrfPending = fetchCsrfToken().finally(() => { csrfPending = null })
-  }
-  return csrfPending
+function readXsrfCookie() {
+  const cookie = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1]
+  return cookie ? decodeURIComponent(cookie) : null
+}
+
+function ensureCsrfToken() {
+  const cookie = readXsrfCookie()
+  if (cookie) return Promise.resolve(cookie)
+  if (csrfPending) return csrfPending
+  const activeSession = session
+  const pending = axios.get<ApiResponse<{ token: string }>>(`${http.defaults.baseURL}/auth/csrf`, {
+    withCredentials: true, timeout: 15000, signal: activeSession.signal,
+  }).then((res) => res.data.data.token)
+    .finally(() => { if (csrfPending === pending) csrfPending = null })
+  csrfPending = pending
+  return pending
 }
 
 http.interceptors.request.use(async (config) => {
-  const method = (config.method ?? 'get').toUpperCase()
-  const isWrite = !['GET', 'HEAD', 'OPTIONS'].includes(method)
-  if (isWrite && !USE_MOCK) {
-    const token = await ensureCsrfToken()
-    if (token) config.headers.set('X-XSRF-TOKEN', token)
+  config.mylifeGeneration = generation
+  config.signal = config.signal ? AbortSignal.any([config.signal as AbortSignal, session.signal]) : session.signal
+  if (!useMock && !safeMethods.has((config.method ?? 'get').toLowerCase())) {
+    try {
+      const token = await ensureCsrfToken()
+      config.headers.set('X-XSRF-TOKEN', token)
+    } catch (error) {
+      if (axios.isCancel(error)) throw error
+      throw new ApiError(40302, '暂时无法取得安全令牌，请重试')
+    }
   }
   return config
 })
 
-// ---- 响应统一处理 ----
-let onUnauthorized: () => void = () => {}
-
-export function setOnUnauthorized(handler: () => void): void {
-  onUnauthorized = handler
+function rejectOldResponse(config?: AxiosRequestConfig) {
+  if (config?.mylifeGeneration !== undefined && config.mylifeGeneration !== generation) {
+    throw new CanceledError('会话已切换')
+  }
 }
 
 http.interceptors.response.use(
   (response) => {
+    rejectOldResponse(response.config)
     const payload = response.data as ApiResponse<unknown>
-    // Mock 适配器返回的就是 ApiResponse；真实后端同样
     if (payload && typeof payload.code === 'number') {
-      if (payload.code !== 0) {
-        ElMessage.error(payload.message || '操作失败')
-        if (payload.code === 40101) onUnauthorized()
-        return Promise.reject(new ApiError(payload.code, payload.message))
-      }
-      return payload.data as never
+      if (payload.code === 0) return payload.data as never
+      if (!response.config.quiet) ElMessage.error(payload.message || '操作失败')
+      throw new ApiError(payload.code, payload.message)
     }
     return response.data
   },
-  (error) => {
+  async (error) => {
+    if (axios.isCancel(error)) throw error
+    if (error instanceof ApiError) {
+      ElMessage.error(error.message)
+      throw error
+    }
+    const config: AxiosRequestConfig | undefined = error?.config
+    rejectOldResponse(config)
     const status: number | undefined = error?.response?.status
-    const body = error?.response?.data as ApiResponse<unknown> | undefined
-    const message = body?.message ?? friendlyMessage(status)
-    ElMessage.error(message)
-    if (status === 401) onUnauthorized()
-    return Promise.reject(new ApiError(body?.code ?? status ?? -1, message))
+    let body = error?.response?.data
+    if (body instanceof Blob && body.type.includes('json')) {
+      try { body = JSON.parse(await body.text()) } catch { body = null }
+      rejectOldResponse(config)
+    }
+    const message = body?.message || (status === 401 ? '登录已失效，请重新登录'
+      : status === 403 ? '没有访问权限' : '请求失败，请稍后重试')
+    const isMe = config?.url === '/auth/me'
+    const isLogin = config?.url === '/auth/login'
+    if (!config?.quiet && !isMe) ElMessage.error(message)
+    if (status === 401 && !isMe && !isLogin) onUnauthorized()
+    throw new ApiError(body?.code ?? status ?? -1, message, status)
   },
 )
 
-function friendlyMessage(status?: number): string {
-  switch (status) {
-    case 401: return '未登录或登录已过期'
-    case 403: return '没有访问权限'
-    case 413: return '文件大小超过限制'
-    case 415: return '文件类型不支持'
-    default: return '网络异常，请稍后重试'
-  }
-}
-
-/** 业务/网络错误统一异常类型 */
 export class ApiError extends Error {
-  readonly code: number
-  constructor(code: number, message: string) {
+  constructor(readonly code: number, message: string, readonly status?: number) {
     super(message)
-    this.code = code
+  }
+  get writeUncertain() {
+    return this.code === -1 || (this.status !== undefined && this.status >= 500)
   }
 }
 
-/** 类型化请求方法 */
 export function get<T>(url: string, params?: object, config?: AxiosRequestConfig): Promise<T> {
   return http.get(url, { params, ...config }) as Promise<T>
 }

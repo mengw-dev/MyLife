@@ -19,6 +19,8 @@ export interface TimelineDraft {
   endDate?: string | null
   /** 展示用标题 */
   title?: string
+  content?: string
+  mediaIds?: string[]
   /** 用户临时选取的人生阶段 id */
   stageId?: string | null
 }

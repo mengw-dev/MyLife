@@ -1,151 +1,81 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { ElDropdown, ElDropdownMenu, ElDropdownItem, ElAvatar } from 'element-plus'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { PATHS } from '@/shared/constants/paths'
+import { usePreviewStore } from '@/stores/preview'
 import { ElMessageBox } from 'element-plus'
+import ThemeSelect from './ThemeSelect.vue'
 
-const router = useRouter()
-const route = useRoute()
+defineProps<{ managing?: boolean }>()
+
 const auth = useAuthStore()
+const preview = usePreviewStore()
+const route = useRoute()
+const router = useRouter()
+const demo = computed(() => route.meta.demo === true)
+const home = computed(() => demo.value || !auth.isLoggedIn ? '/demo' : '/timeline')
 
-const initials = computed(() => auth.displayName.slice(0, 1).toUpperCase())
-
-function go(path: string) {
-  router.push(path)
-}
-
-async function onCommand(cmd: string) {
-  if (cmd === 'settings') return go(PATHS.settings)
-  if (cmd === 'logout') {
-    await ElMessageBox.confirm('确定退出登录吗？', '退出登录', { type: 'warning' })
+async function logout() {
+  try {
+    if (preview.hasDraft) {
+      await ElMessageBox.confirm('退出会丢弃当前未保存的草稿。', '退出登录', {
+        confirmButtonText: '退出', cancelButtonText: '继续编辑', type: 'warning',
+      })
+    }
     await auth.logout()
-    router.push(PATHS.login)
-  }
+    await router.replace('/demo')
+  } catch { /* The request layer displays the error. */ }
 }
-
-const active = computed(() => {
-  if (route.path.startsWith('/manage')) return 'manage'
-  if (route.path.startsWith('/search')) return 'search'
-  return 'timeline'
-})
 </script>
 
 <template>
   <header class="app-header">
     <div class="header-inner">
-      <button class="brand" type="button" aria-label="回到人生时间线" @click="go(PATHS.timeline)">
-        <span class="brand-mark">MyLife</span>
-      </button>
-
-      <nav class="header-nav" aria-label="主导航">
-        <button
-          type="button"
-          class="nav-item"
-          :class="{ active: active === 'timeline' }"
-          @click="go(PATHS.timeline)"
-        >人生时间线</button>
-        <button
-          type="button"
-          class="nav-item"
-          :class="{ active: active === 'search' }"
-          @click="go(PATHS.search)"
-        >搜索</button>
-        <button
-          type="button"
-          class="nav-item"
-          :class="{ active: active === 'manage' }"
-          @click="go(PATHS.manage)"
-        >管理我的记录</button>
-      </nav>
-
-      <ElDropdown trigger="click" @command="onCommand">
-        <button type="button" class="avatar-btn" aria-label="用户菜单">
-          <ElAvatar :size="28" class="avatar">{{ initials }}</ElAvatar>
-          <span class="avatar-name">{{ auth.displayName }}</span>
-        </button>
-        <template #dropdown>
-          <ElDropdownMenu>
-            <ElDropdownItem command="settings">个人设置</ElDropdownItem>
-            <ElDropdownItem command="logout" divided>退出登录</ElDropdownItem>
-          </ElDropdownMenu>
+      <RouterLink class="brand" :to="home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v13"/>
+          </svg>
+        </span>
+        <span>MyLife</span>
+      </RouterLink>
+      <nav class="header-actions" aria-label="主导航">
+        <ThemeSelect />
+        <RouterLink v-if="demo" class="header-link" :to="auth.isLoggedIn ? '/timeline' : '/login'">我的年鉴 ↗</RouterLink>
+        <template v-else-if="auth.isLoggedIn">
+          <RouterLink v-if="managing" class="header-link" to="/timeline">← 返回年鉴</RouterLink>
+          <RouterLink v-else class="header-link" to="/manage">整理我的记录</RouterLink>
+          <details class="account">
+            <summary :aria-label="auth.displayName + '的账号菜单'">{{ auth.displayName.slice(0, 1).toUpperCase() }}</summary>
+            <div class="account-menu">
+              <span>{{ auth.displayName }}</span>
+              <RouterLink to="/demo">查看示例</RouterLink>
+              <button type="button" @click="logout">退出登录</button>
+            </div>
+          </details>
         </template>
-      </ElDropdown>
+      </nav>
     </div>
   </header>
 </template>
 
 <style scoped>
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  background: rgba(250, 248, 243, 0.86);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line);
-}
-.header-inner {
-  max-width: 1080px;
-  margin: 0 auto;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 0 24px;
-}
-.brand {
-  background: none;
-  border: none;
-  padding: 0;
-}
-.brand-mark {
-  font-family: var(--font-serif);
-  font-size: 19px;
-  letter-spacing: 0.04em;
-  color: var(--ink);
-}
-.header-nav {
-  display: flex;
-  gap: 4px;
-  margin-left: 8px;
-}
-.nav-item {
-  background: none;
-  border: none;
-  color: var(--ink-2);
-  font-size: 13.5px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  transition: background var(--dur) ease, color var(--dur) ease;
-}
-.nav-item:hover {
-  color: var(--accent-deep);
-  background: var(--accent-soft);
-}
-.nav-item.active {
-  color: var(--accent-deep);
-  background: var(--accent-soft);
-  font-weight: 600;
-}
-.avatar-btn {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: none;
-  border: none;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-.avatar {
-  background: var(--accent);
-  font-size: 12px;
-}
-.avatar-name {
-  max-width: 96px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.app-header { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+.header-inner { max-width: 1240px; padding: 0 clamp(14px, 4vw, 38px); min-height: 66px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.brand { display: inline-flex; align-items: center; gap: 9px; font: 600 24px/1 var(--font-numeral); color: var(--ink); }
+.brand-icon { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-deep); }
+.header-actions { display: flex; align-items: center; gap: clamp(8px, 2vw, 20px); font-size: 13px; }
+.header-link { border: 1px solid var(--line-strong); border-radius: 999px; min-height: 38px; display: inline-flex; align-items: center; padding: 4px 13px; color: var(--accent-deep); white-space: nowrap; }
+.header-link:hover { background: var(--accent-soft); }
+.account { position: relative; }
+summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-deep); }
+summary::-webkit-details-marker { display: none; }
+.account-menu { position: absolute; right: 0; top: calc(100% + 8px); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-panel); min-width: 150px; display: grid; padding: 10px; gap: 5px; }
+.account-menu > * { padding: 7px; text-align: left; overflow-wrap: anywhere; }
+.account-menu button { background: none; border: 0; color: var(--ink-2); }
+@media (max-width: 400px) { .brand { font-size: 20px; gap: 5px; } .brand-icon { width: 28px; height: 28px; } .header-link { padding-inline: 8px; } .header-actions { font-size: 12px; } }
+@media (max-width: 420px) {
+  .header-inner:has(.account) { flex-wrap: wrap; padding-block: 8px; gap: 6px; }
+  .header-actions:has(.account) { flex: 1 1 auto; justify-content: flex-end; flex-wrap: wrap; }
 }
 </style>

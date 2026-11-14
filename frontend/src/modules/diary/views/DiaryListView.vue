@@ -11,9 +11,11 @@ import AppPagination from '@/shared/components/AppPagination.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { diaryApi } from '../api/diary.api'
 import { lifeStageApi } from '@/modules/life-stage/api/life-stage.api'
+import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import type { Diary, LifeStage } from '@/shared/types/entities'
 
 const router = useRouter()
+const timeline = useTimelineStore()
 
 const loading = ref(false)
 const error = ref(false)
@@ -88,6 +90,7 @@ async function removeDiary(d: Diary) {
   }
   try {
     await diaryApi.remove(d.id)
+    timeline.refreshCurrent()
     ElMessage.success('已删除')
     if (list.value.length === 1 && page.value > 1) page.value -= 1
     load()

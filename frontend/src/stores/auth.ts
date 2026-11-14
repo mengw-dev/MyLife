@@ -1,53 +1,47 @@
-/**
- * 用户状态：登录态 / 当前用户 / 登录注册退出（真实与 Mock 共用）。
- */
 import { defineStore } from 'pinia'
 import { authApi } from '@/modules/auth/api/auth.api'
+import { resetSessionRequests } from '@/shared/api/http'
+import { usePreviewStore } from './preview'
 import type { User } from '@/shared/types/entities'
 
-interface AuthState {
-  user: User | null
-  initialized: boolean
-}
+let restoring: Promise<void> | undefined
 
 export const useAuthStore = defineStore('auth', {
-  state: (): AuthState => ({
-    user: null,
-    initialized: false,
-  }),
-
+  state: () => ({ user: null as User | null, initialized: false, generation: 0 }),
   getters: {
     isLoggedIn: (state) => state.user !== null,
     displayName: (state) => state.user?.nickname || state.user?.username || '',
   },
-
   actions: {
-    /** 应用启动/刷新时静默恢复登录态（401 不弹全局提示由调用方处理） */
     async init() {
       if (this.initialized) return
-      try {
-        this.user = await authApi.me()
-      } catch {
-        this.user = null
-      } finally {
-        this.initialized = true
-      }
+      const generation = this.generation
+      restoring ??= authApi.me()
+        .then((user) => { if (this.generation === generation) this.user = user })
+        .catch(() => { if (this.generation === generation) this.user = null })
+        .finally(() => {
+          if (this.generation === generation) this.initialized = true
+          restoring = undefined
+        })
+      await restoring
     },
-
+    setSession(user: User | null) {
+      resetSessionRequests()
+      usePreviewStore().$reset()
+      this.generation++
+      this.user = user
+      this.initialized = true
+    },
     async login(username: string, password: string) {
-      this.user = await authApi.login({ username, password })
+      const user = await authApi.login({ username, password })
+      this.setSession(user)
     },
-
     async register(username: string, password: string, nickname?: string) {
-      this.user = await authApi.register({ username, password, nickname })
+      await authApi.register({ username, password, nickname })
     },
-
     async logout() {
-      try {
-        await authApi.logout()
-      } finally {
-        this.user = null
-      }
+      await authApi.logout()
+      this.setSession(null)
     },
   },
 })

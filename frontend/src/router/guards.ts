@@ -1,40 +1,23 @@
-/**
- * 全局路由守卫：登录校验集中在此处，页面内不得重复检查（DEV-NOTES §2）。
- */
 import type { Router } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { PATHS } from '@/shared/constants/paths'
 
-/** 无需登录的路径 */
-const PUBLIC_PATHS: string[] = [PATHS.login, PATHS.register]
+export const registrationOpen = import.meta.env.DEV &&
+  (import.meta.env.VITE_ALLOW_REGISTRATION === 'true' || import.meta.env.VITE_USE_MOCK === 'true')
 
-export function setupGuards(router: Router): void {
+export function setupGuards(router: Router) {
   router.beforeEach(async (to) => {
+    if (to.meta.demo) return true
     const auth = useAuthStore()
     await auth.init()
-
-    if (!auth.isLoggedIn && !PUBLIC_PATHS.includes(to.path)) {
-      return { path: PATHS.login, query: to.fullPath !== PATHS.timeline ? { redirect: to.fullPath } : {} }
-    }
-    if (auth.isLoggedIn && PUBLIC_PATHS.includes(to.path)) {
-      return { path: PATHS.timeline }
-    }
-
-    // 管理中心 → 时间线的跳转携带“回到管理”信息时，保留原路由回跳能力
-    if (to.query.redirect && auth.isLoggedIn && PUBLIC_PATHS.includes(to.path)) {
-      const target = String(to.query.redirect)
-      if (target.startsWith('/')) return { path: target }
-    }
-    return true
+    const isAuthPage = to.name === 'login' || to.name === 'register'
+    if (auth.isLoggedIn) return isAuthPage ? { path: '/timeline' } : true
+    if (to.name === 'register' && !registrationOpen) return { path: '/login' }
+    if (isAuthPage) return true
+    if (to.redirectedFrom?.path === '/') return { path: '/demo' }
+    return { path: '/login', query: { redirect: to.fullPath } }
   })
 
   router.afterEach((to) => {
-    if (import.meta.env.DEV && to.name) {
-      document.title = `${String(to.meta.title ?? 'MyLife')} · MyLife`
-    }
+    document.title = `${String(to.meta.title ?? '我的年鉴')} · MyLife`
   })
-
-  // 供 http 拦截器在 401 时跳转登录
-  void ElMessage
 }

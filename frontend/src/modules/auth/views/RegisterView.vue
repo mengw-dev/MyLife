@@ -37,8 +37,8 @@ async function submit() {
   submitting.value = true
   try {
     await auth.register(form.username, form.password, form.nickname || undefined)
-    ElMessage.success('注册成功，欢迎加入 MyLife')
-    router.push(PATHS.timeline)
+    ElMessage.success('账号已创建，请登录')
+    router.push(PATHS.login)
   } catch {
     // 统一拦截器已提示
   } finally {

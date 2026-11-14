@@ -1,197 +1,78 @@
 <script setup lang="ts">
-/**
- * 年度详情：人生时间线 / {年} —— 年度资料 + 全年事件 + 12 个月概览。
- */
-import { computed, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useTimelineStore } from '../stores/timeline'
-import AppLoading from '@/shared/components/AppLoading.vue'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import AppImage from '@/shared/components/AppImage.vue'
-import { mediaUrl } from '@/shared/utils/media'
-import { PATHS } from '@/shared/constants/paths'
+import ResourceState from '@/shared/components/ResourceState.vue'
+import EntrySummary from '../components/EntrySummary.vue'
+import TimelineBreadcrumb from '../components/TimelineBreadcrumb.vue'
+import TimelineFilter from '../components/TimelineFilter.vue'
+import TimelinePager from '../components/TimelinePager.vue'
+import { useTimeline } from '../composables/useTimeline'
 
 const route = useRoute()
-const router = useRouter()
-const timeline = useTimelineStore()
-
+const timeline = useTimeline()
 const year = computed(() => Number(route.params.year))
-
-watch(year, (y) => { if (y) timeline.loadYear(y) }, { immediate: true })
-
-function openMonth(month: number) {
-  router.push(PATHS.timelineMonth(year.value, month))
-}
-
-function go(yearOffset: number) {
-  router.push(PATHS.timelineYear(year.value + yearOffset))
-}
+const { data, error, loading, retry } = timeline.load(() => timeline.year(year.value))
 </script>
 
 <template>
-  <div class="app-page">
-    <nav class="crumbs" aria-label="面包屑">
-      <RouterLink :to="PATHS.timeline">人生时间线</RouterLink>
-      <span class="sep">/</span>
-      <span class="current">{{ year }} 年</span>
-    </nav>
-
-    <AppLoading v-if="timeline.yearLoading || timeline.yearDetail?.year !== year" text="正在打开这一年…" />
-
-    <template v-else-if="timeline.yearDetail">
-      <header class="year-head">
-        <div class="year-head-text">
-          <h1 class="year-big">{{ year }}</h1>
-          <h2 class="year-title">{{ timeline.yearDetail.title || `${year} 年` }}</h2>
-          <p v-if="timeline.yearDetail.summary" class="year-summary">{{ timeline.yearDetail.summary }}</p>
+  <div class="app-page folio-page">
+    <TimelineBreadcrumb :year="year" />
+    <ResourceState :loading="loading" :error="error" label="正在打开这一年…" @retry="retry">
+      <template v-if="data">
+        <header class="year-feature">
+          <div>
+            <p class="folio-kicker">年度章节</p>
+            <p class="folio-number">{{ year }}</p>
+            <h1>{{ data.title || '这一年的记录' }}</h1>
+            <p v-if="data.summary" class="folio-description">{{ data.summary }}</p>
+          </div>
+          <AppImage v-if="data.coverMediaId" class="year-cover" :src="timeline.cover(data.coverMediaId)" alt="这一年的封面" ratio="16 / 10" />
+        </header>
+        <div class="folio-tools">
+          <TimelineFilter :types="timeline.types.value" @change="timeline.filter" />
+          <div class="folio-navigation">
+            <RouterLink v-if="year > 1000" class="quiet-button" :to="timeline.yearLink(year - 1)">‹ 上一年</RouterLink>
+            <RouterLink v-if="year < 9999" class="quiet-button" :to="timeline.yearLink(year + 1)">下一年 ›</RouterLink>
+          </div>
         </div>
-        <div v-if="timeline.yearDetail.coverMediaId" class="year-cover">
-          <AppImage :src="mediaUrl(timeline.yearDetail.coverMediaId)" alt="年度代表照片" ratio="16 / 10" />
-        </div>
-      </header>
-
-      <div class="year-nav">
-        <button type="button" @click="go(-1)">← {{ year - 1 }} 年</button>
-        <button type="button" @click="go(1)">{{ year + 1 }} 年 →</button>
-      </div>
-
-      <section v-if="timeline.yearDetail.events.length" class="year-events">
-        <h3 class="section-title">这一年的大事</h3>
-        <ul>
-          <li v-for="ev in timeline.yearDetail.events" :key="ev.id" class="event-row">
-            <span class="event-date">{{ ev.eventDate.slice(5) }}</span>
-            <span class="event-title">{{ ev.title }}</span>
-          </li>
-        </ul>
-      </section>
-
-      <section class="year-months">
-        <h3 class="section-title">月份</h3>
-        <div class="month-grid">
-          <button v-for="m in timeline.yearDetail.months" :key="m.month" type="button"
-            class="month-tile" :class="{ empty: !m.hasRecords }"
-            @click="openMonth(m.month)">
-            <span class="month-name">{{ m.month }} 月</span>
-            <span class="month-counts">
-              <span v-if="m.diaryCount">日记 {{ m.diaryCount }}</span>
-              <span v-if="m.studyCount">学习 {{ m.studyCount }}</span>
-              <span v-if="m.eventCount">事件 {{ m.eventCount }}</span>
-              <span v-if="!m.hasRecords" class="no-record">空白</span>
-            </span>
-          </button>
-        </div>
-      </section>
-    </template>
+        <section class="folio-section">
+          <h2>翻到某个月</h2>
+          <div class="month-grid">
+            <RouterLink v-for="month in data.months" :key="month.month" :to="timeline.monthLink(year, month.month)"
+              class="month-tile" :class="{ marked: month.hasRecords }">
+              <span class="month-name">{{ month.month }}<small> 月</small></span>
+              <span v-if="month.hasRecords" class="month-counts">
+                <span v-if="month.diaryCount">生活 {{ month.diaryCount }}</span>
+                <span v-if="month.studyCount">学习 {{ month.studyCount }}</span>
+                <span v-if="month.eventCount">事件 {{ month.eventCount }}</span>
+              </span>
+              <span v-else class="month-counts">未记下</span>
+            </RouterLink>
+          </div>
+        </section>
+        <section v-if="data.eventPagination.total || data.eventPagination.page > 1" class="folio-section">
+          <h2>这一年的重要时刻</h2>
+          <EntrySummary v-for="entry in data.events" :key="entry.id" :entry="entry" show-date />
+          <p v-if="!data.events.length" class="text-muted">这一页没有记录。</p>
+          <TimelinePager :page="data.eventPagination" label="年度事件分页" @change="timeline.paginate('eventPage', $event)" />
+        </section>
+      </template>
+    </ResourceState>
   </div>
 </template>
 
 <style scoped>
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-  margin-bottom: 18px;
-}
-.crumbs a:hover { color: var(--accent-deep); }
-.sep { color: var(--line-strong); }
-.current { color: var(--ink-2); font-weight: 500; }
-.year-head {
-  display: flex;
-  gap: 28px;
-  align-items: center;
-  justify-content: space-between;
-}
-.year-big {
-  font-family: var(--font-serif);
-  font-size: 76px;
-  font-weight: 400;
-  line-height: 1;
-  color: var(--ink);
-}
-.year-title {
-  font-size: 20px;
-  margin-top: 10px;
-}
-.year-summary {
-  margin-top: 6px;
-  color: var(--ink-2);
-  font-size: 14px;
-  max-width: 42em;
-}
-.year-cover { width: 240px; flex: none; }
-.year-nav {
-  display: flex;
-  justify-content: space-between;
-  margin: 22px 0 6px;
-}
-.year-nav button {
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 5px 14px;
-  color: var(--ink-2);
-  font-size: 12.5px;
-  transition: border-color var(--dur) ease;
-}
-.year-nav button:hover { border-color: var(--accent); color: var(--accent-deep); }
-.section-title {
-  font-size: 15px;
-  margin: 26px 0 12px;
-  color: var(--ink-2);
-  letter-spacing: 0.04em;
-}
-.year-events ul {
-  border-left: 1px solid var(--line-strong);
-  padding-left: 16px;
-}
-.event-row {
-  display: flex;
-  gap: 12px;
-  padding: 5px 0;
-  font-size: 13.5px;
-}
-.event-date {
-  color: var(--muted);
-  font-family: var(--font-serif);
-  width: 52px;
-  flex: none;
-}
-.month-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.month-tile {
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 14px;
-  box-shadow: var(--shadow-card);
-  transition: transform var(--dur) ease, border-color var(--dur) ease;
-}
-.month-tile:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent);
-}
-.month-tile.empty { opacity: 0.55; }
-.month-name {
-  font-size: 15px;
-  font-weight: 600;
-}
-.month-counts {
-  margin-top: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.no-record { border: 1px dashed var(--line-strong); border-radius: 999px; padding: 0 8px; }
-@media (max-width: 900px) {
-  .month-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .year-big { font-size: 56px; }
-  .year-cover { display: none; }
-}
+.year-feature { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 22px; padding: clamp(20px, 4vw, 40px); border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-card); }
+.year-feature:has(.year-cover) { grid-template-columns: minmax(0, 1fr) minmax(200px, .8fr); }
+.folio-number { font: 400 clamp(50px, 8vw, 90px)/1 var(--font-numeral); color: var(--accent-deep); margin: 10px 0; }
+.year-feature h1 { font: 600 clamp(23px, 3vw, 35px)/1.35 var(--font-serif); overflow-wrap: anywhere; }
+.month-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.month-tile { padding: 12px 14px; min-height: 80px; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); color: var(--ink-2); }
+.month-tile.marked { border-color: var(--accent); }
+.month-tile:hover { background: var(--accent-soft); }
+.month-name { font: 24px var(--font-numeral); }
+.month-name small, .month-counts { font: 12px var(--font-sans); color: var(--muted); }
+.month-counts { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+@media (max-width: 610px) { .year-feature:has(.year-cover) { grid-template-columns: 1fr; } .month-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .month-tile { padding-inline: 8px; } }
 </style>

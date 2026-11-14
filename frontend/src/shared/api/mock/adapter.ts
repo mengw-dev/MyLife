@@ -30,7 +30,9 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
 
 function extractQuery(config: InternalAxiosRequestConfig): Record<string, string> {
   const out: Record<string, string> = {}
-  if (!config.url?.includes('?')) return out
-  for (const [k, v] of new URLSearchParams(config.url.split('?')[1])) out[k] = v
+  for (const [k, v] of new URLSearchParams(config.url?.split('?')[1] ?? '')) out[k] = v
+  for (const [key, value] of Object.entries(config.params ?? {})) {
+    if (value !== undefined && value !== null) out[key] = String(value)
+  }
   return out
 }

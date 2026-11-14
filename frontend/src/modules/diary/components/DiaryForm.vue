@@ -1,191 +1,79 @@
 <script setup lang="ts">
-/**
- * 日记编辑表单：标题 / 正文 / 日期 / 阶段 / 标签 / 照片多选。
- * 父组件传入 mode 与 initial，表单变更即时写入时间线草稿预览。
- */
-import { onMounted, reactive, ref, watch } from 'vue'
-import { ElButton, ElDatePicker, ElForm, ElFormItem, ElInput, ElOption, ElSelect } from 'element-plus'
-import type { FormInstance, FormRules } from 'element-plus'
-import AppImage from '@/shared/components/AppImage.vue'
-import { mediaUrl } from '@/shared/utils/media'
+import { reactive, ref, watch } from 'vue'
+import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import { usePreviewStore } from '@/stores/preview'
-import { lifeStageApi } from '@/modules/life-stage/api/life-stage.api'
-import { fetchMediaFirstPage, type DiaryFormValue, type DiaryPayload } from '../api/diary.api'
-import type { LifeStage, MediaFile } from '@/shared/types/entities'
+import { validDateKey } from '@/shared/utils/date'
+import type { DiaryFormValue, DiaryPayload } from '../api/diary.api'
 
 const props = defineProps<{
   mode: 'create' | 'edit'
-  initial: DiaryFormValue | null
+  initial: DiaryFormValue
   submitting?: boolean
+  locked?: boolean
 }>()
-
-const emit = defineEmits<{
-  (e: 'submit', payload: DiaryPayload): void
-  (e: 'cancel'): void
-}>()
-
+const emit = defineEmits<{ submit: [payload: DiaryPayload]; cancel: [] }>()
 const preview = usePreviewStore()
-const formRef = ref<FormInstance>()
-const stageOptions = ref<LifeStage[]>([])
-const mediaOptions = ref<MediaFile[]>([])
+const form = reactive({ ...props.initial, tagNames: [...props.initial.tagNames], mediaIds: [...props.initial.mediaIds] })
+const uploading = ref(false)
+const validation = ref('')
 
-const form = reactive<DiaryFormValue>({
-  id: props.initial?.id,
-  title: props.initial?.title ?? '',
-  content: props.initial?.content ?? '',
-  recordDate: props.initial?.recordDate ?? '',
-  stageId: props.initial?.stageId ?? '',
-  tagNames: props.initial?.tagNames ? [...props.initial.tagNames] : [],
-  mediaIds: props.initial?.mediaIds ? [...props.initial.mediaIds] : [],
-})
+watch(() => [form.title, form.content, form.recordDate, form.mediaIds.join(',')], () => {
+  if (props.locked || props.submitting) return
+  const changed = form.title !== props.initial.title || form.content !== props.initial.content
+    || form.recordDate !== props.initial.recordDate || form.mediaIds.join(',') !== props.initial.mediaIds.join(',')
+  preview.setDraft(changed ? {
+    kind: 'diary', mode: props.mode, id: form.id, date: form.recordDate,
+    originDate: props.mode === 'edit' ? props.initial.recordDate : undefined,
+    title: form.title, content: form.content, mediaIds: [...form.mediaIds],
+  } : null)
+}, { immediate: true })
 
-const rules: FormRules = {
-  title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
-  recordDate: [{ required: true, message: '请选择记录日期', trigger: 'change' }],
-}
-
-function updateDraft() {
-  preview.setDraft({
-    kind: 'diary',
-    mode: props.mode,
-    id: props.mode === 'edit' ? form.id : undefined,
-    date: form.recordDate || undefined,
-    originDate: props.mode === 'edit' ? props.initial?.recordDate : undefined,
-    title: form.title || undefined,
-    stageId: form.stageId || null,
-  })
-}
-
-watch([() => form.recordDate, () => form.title, () => form.stageId], updateDraft)
-
-onMounted(async () => {
-  updateDraft()
-  const [stages, media] = await Promise.all([
-    lifeStageApi.list().catch(() => [] as LifeStage[]),
-    fetchMediaFirstPage().catch(() => [] as MediaFile[]),
-  ])
-  stageOptions.value = stages
-  mediaOptions.value = media
-})
-
-function toggleMedia(id: string) {
-  const i = form.mediaIds.indexOf(id)
-  if (i >= 0) form.mediaIds.splice(i, 1)
-  else form.mediaIds.push(id)
-}
-
-async function submit() {
-  const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
+function submit() {
+  if (props.locked || props.submitting || uploading.value) return
+  validation.value = ''
+  if (!form.title.trim() || !form.content.trim() || !validDateKey(form.recordDate)) {
+    validation.value = '请填写标题、正文和有效的记录日期。'
+    return
+  }
   emit('submit', {
-    title: form.title,
-    content: form.content,
-    recordDate: form.recordDate,
-    stageId: form.stageId || null,
-    tagNames: form.tagNames,
-    mediaIds: form.mediaIds,
+    title: form.title.trim(), content: form.content, recordDate: form.recordDate,
+    stageId: form.stageId || null, tagNames: [...form.tagNames], mediaIds: [...form.mediaIds],
   })
 }
 </script>
 
 <template>
-  <div class="diary-form">
-    <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
-      <ElFormItem label="标题" prop="title">
-        <ElInput v-model="form.title" placeholder="这一天发生了什么？" maxlength="80" />
-      </ElFormItem>
-      <ElFormItem label="记录日期" prop="recordDate">
-        <ElDatePicker v-model="form.recordDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width: 100%" />
-      </ElFormItem>
-      <ElFormItem label="人生阶段">
-        <ElSelect v-model="form.stageId" clearable placeholder="选择所属阶段" style="width: 100%">
-          <ElOption v-for="s in stageOptions" :key="s.id" :label="s.name" :value="s.id" />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem label="正文">
-        <ElInput v-model="form.content" type="textarea" :rows="6" placeholder="写下此刻…" />
-      </ElFormItem>
-      <ElFormItem label="标签">
-        <ElSelect
-          v-model="form.tagNames"
-          multiple
-          filterable
-          allow-create
-          default-first-option
-          :reserve-keyword="false"
-          placeholder="输入标签后回车"
-          style="width: 100%"
-        >
-          <ElOption v-for="t in form.tagNames" :key="t" :label="t" :value="t" />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem label="照片">
-        <div v-if="mediaOptions.length" class="media-picker">
-          <button
-            v-for="m in mediaOptions"
-            :key="m.id"
-            type="button"
-            class="media-option"
-            :class="{ selected: form.mediaIds.includes(m.id) }"
-            @click="toggleMedia(m.id)"
-          >
-            <AppImage :src="mediaUrl(m.id)" :alt="m.originalName" ratio="1 / 1" />
-            <span class="media-check" aria-hidden="true">{{ form.mediaIds.includes(m.id) ? '✓' : '' }}</span>
-          </button>
-        </div>
-        <p v-else class="form-hint">暂无照片可选</p>
-      </ElFormItem>
-    </ElForm>
-
+  <form class="diary-form" @submit.prevent="submit">
+    <fieldset :disabled="submitting || locked">
+      <div class="diary-heading">
+        <label>标题<input v-model="form.title" required maxlength="200" placeholder="这一天发生了什么？"></label>
+        <label>记录日期<input v-model="form.recordDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
+      </div>
+      <label class="writing-field">正文<textarea v-model="form.content" required maxlength="100000" rows="9" placeholder="写下一件你愿意在以后想起的事。"></textarea></label>
+      <div class="photo-field">
+        <span class="field-label">照片</span>
+        <AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked" @uploading="uploading = $event" />
+      </div>
+      <p v-if="form.stageId || form.tagNames.length" class="kept-note">原有阶段和标签会随记录保留。</p>
+    </fieldset>
+    <p v-if="validation" class="validation" role="alert">{{ validation }}</p>
     <div class="form-actions">
-      <ElButton :disabled="submitting" @click="emit('cancel')">取消</ElButton>
-      <ElButton type="primary" :loading="submitting" @click="submit">{{ mode === 'edit' ? '保存' : '创建' }}</ElButton>
+      <button type="button" class="quiet-button" :disabled="submitting || uploading" @click="emit('cancel')">返回日记列表</button>
+      <button type="submit" class="primary-link" :disabled="submitting || locked || uploading">{{ submitting ? '正在保存…' : '保存日记' }}</button>
     </div>
-  </div>
+  </form>
 </template>
 
 <style scoped>
-.diary-form {
-  width: 100%;
-}
-.media-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 8px;
-}
-.media-option {
-  position: relative;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: var(--radius);
-  background: none;
-  overflow: hidden;
-  cursor: pointer;
-}
-.media-option.selected {
-  border-color: var(--accent);
-}
-.media-check {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--surface);
-  font-size: 12px;
-  line-height: 18px;
-  text-align: center;
-}
-.form-hint {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
-}
+.diary-form { padding: clamp(16px, 3vw, 26px); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.diary-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, auto); gap: 14px; }
+label { display: grid; gap: 6px; color: var(--ink-2); font-size: 14px; font-weight: 600; min-width: 0; }
+input, textarea { width: 100%; padding: 10px 11px; border: 1px solid var(--line-strong); background: var(--bg); border-radius: var(--radius); font: 16px/1.6 var(--font-sans); color: var(--ink); }
+textarea { resize: vertical; line-height: 1.85; }
+.writing-field, .photo-field { margin-top: 18px; }
+.kept-note { margin-top: 10px; color: var(--muted); font-size: 12px; }
+.form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 21px; }
+.validation { margin-top: 10px; color: var(--danger); }
+@media (max-width: 620px) { .diary-heading { grid-template-columns: 1fr; } }
 </style>

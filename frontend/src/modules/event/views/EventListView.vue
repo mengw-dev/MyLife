@@ -86,6 +86,7 @@ function closeDialog() {
 }
 
 async function onSubmit(payload: EventPayload) {
+  if (submitting.value) return
   submitting.value = true
   preview.markSaving()
   try {
@@ -115,6 +116,7 @@ async function removeEvent(e: ImportantEvent) {
   }
   try {
     await eventApi.remove(e.id)
+    timeline.refreshCurrent()
     ElMessage.success('已删除')
     if (list.value.length === 1 && page.value > 1) page.value -= 1
     load()

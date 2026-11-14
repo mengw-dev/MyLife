@@ -1,22 +1,32 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import AppHeader from '@/shared/components/AppHeader.vue'
+
+const route = useRoute()
+const immersive = computed(() => Number(route.meta.depth) >= 1 && Number(route.meta.depth) <= 3)
+const transition = ref('fade')
+watch(() => Number(route.meta.depth ?? 1), (to, from) => {
+  transition.value = to > from ? 'zoom-in' : to < from ? 'zoom-out' : 'fade'
+})
 </script>
 
 <template>
-  <div class="main-layout">
-    <AppHeader />
-    <main class="main-body">
-      <RouterView />
-    </main>
+  <div class="main-shell" :class="{ immersive }">
+  <AppHeader />
+  <main class="main-body">
+    <RouterView v-slot="{ Component, route: current }">
+      <Transition :name="transition" mode="out-in">
+        <component :is="Component" :key="Number(current.meta.depth) <= 3 ? (current.meta.demo ? 'demo-journey' : 'private-journey') : current.path" />
+      </Transition>
+    </RouterView>
+  </main>
   </div>
 </template>
 
 <style scoped>
-.main-layout {
-  min-height: 100vh;
-  background: radial-gradient(1200px 500px at 50% -8%, rgba(125, 107, 79, 0.045), transparent 60%), var(--bg);
-}
-.main-body {
-  min-height: calc(100vh - 56px);
-}
+.main-body { min-height: calc(100dvh - 66px); }
+.main-shell.immersive { display:grid; grid-template-rows:auto minmax(0,1fr); height:100dvh; min-height:620px; }
+.immersive .main-body { display:flex; min-height:0; }
+@media(max-width:600px), (max-height:620px) { .main-shell.immersive { height:auto; min-height:100dvh; }.immersive .main-body { min-height:540px; } }
 </style>

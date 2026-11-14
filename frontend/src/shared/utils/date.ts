@@ -13,6 +13,10 @@ export function parseDateKey(key: string): Date {
   return new Date(y, m - 1, d)
 }
 
+export function validDateKey(key: string): boolean {
+  return /^[1-9]\d{3}-\d{2}-\d{2}$/.test(key) && toDateKey(parseDateKey(key)) === key
+}
+
 /** 今天（YYYY-MM-DD） */
 export function todayKey(): string {
   return toDateKey(new Date())
