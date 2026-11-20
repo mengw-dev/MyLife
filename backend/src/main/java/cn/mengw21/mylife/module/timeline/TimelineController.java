@@ -1,5 +1,7 @@
 package cn.mengw21.mylife.module.timeline;
 
+import cn.mengw21.mylife.common.api.PageResponse;
+
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import jakarta.validation.constraints.Max;
@@ -24,6 +26,15 @@ import static cn.mengw21.mylife.module.timeline.TimelineData.*;
 @RequestMapping("/api/v1/timeline")
 public class TimelineController {
     private final TimelineService service;
+
+    @GetMapping("/records")
+    public ApiResponse<PageResponse<LibraryItem>> records(
+        @RequestParam(required = false) String types,
+        @RequestParam(defaultValue = "") @jakarta.validation.constraints.Size(max = 200) String q,
+        @RequestParam(defaultValue = "1") @Min(1) int page,
+        @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize) {
+        return ApiResponse.success(service.records(types, q.strip(), page, pageSize));
+    }
 
     @GetMapping("/bounds")
     public ApiResponse<Bounds> bounds(@RequestParam(required = false) String types) {

@@ -7,6 +7,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public final class TimelineData {
+    public record LibraryItem(String type, String id, LocalDate date, String title, String snippet) {
+        public LibraryItem {
+            snippet = normalizeSnippet(snippet);
+        }
+    }
+
     private TimelineData() {}
 
     @JsonInclude(JsonInclude.Include.ALWAYS)
@@ -41,5 +47,13 @@ public final class TimelineData {
 
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Entry(String type, String id, LocalDate date, String title, String snippet, String stageId,
-                        List<String> tagNames, String coverMediaId, LocalDateTime createdAt, LocalDateTime updatedAt) {}
+                        String coverMediaId, LocalDateTime createdAt, LocalDateTime updatedAt) {
+        public Entry {
+            snippet = normalizeSnippet(snippet);
+        }
+    }
+
+    private static String normalizeSnippet(String snippet) {
+        return snippet == null ? "" : snippet.replace('<', '‹').replace('>', '›').replaceAll("\\s+", " ").strip();
+    }
 }

@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.mengw21.mylife.module.timeline.TimelineReadMapper">
+    <resultMap id="boundsResult" type="cn.mengw21.mylife.module.timeline.TimelineData$Bounds">
+        <constructor>
+            <arg column="first_date" javaType="java.time.LocalDate"/>
+            <arg column="last_date" javaType="java.time.LocalDate"/>
+            <arg column="recent_date" javaType="java.time.LocalDate"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="bucketCountResult" type="cn.mengw21.mylife.module.timeline.TimelineReadMapper$BucketCount">
+        <constructor>
+            <arg column="bucket" javaType="_int"/>
+            <arg column="record_count" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="entryResult" type="cn.mengw21.mylife.module.timeline.TimelineData$Entry">
+        <constructor>
+            <arg column="kind" javaType="String"/>
+            <arg column="id" javaType="String"/>
+            <arg column="record_date" javaType="java.time.LocalDate"/>
+            <arg column="title" javaType="String"/>
+            <arg column="snippet" javaType="String"/>
+            <arg column="stage_id" javaType="String"/>
+            <arg column="cover_media_id" javaType="String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+            <arg column="updated_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="libraryItemResult" type="cn.mengw21.mylife.module.timeline.TimelineData$LibraryItem">
+        <constructor>
+            <arg column="kind" javaType="String"/>
+            <arg column="id" javaType="String"/>
+            <arg column="day_key" javaType="java.time.LocalDate"/>
+            <arg column="title" javaType="String"/>
+            <arg column="snippet" javaType="String"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="recordTable">
+        <choose>
+            <when test='type == "diary"'>diary</when>
+            <when test='type == "study"'>study_record</when>
+            <when test='type == "event"'>important_event</when>
+            <when test='type == "note"'>knowledge_note</when>
+        </choose>
+    </sql>
+
+    <sql id="recordDate">
+        <choose>
+            <when test='type == "diary"'>r.record_date</when>
+            <when test='type == "study"'>r.study_date</when>
+            <when test='type == "event"'>r.event_date</when>
+            <when test='type == "note"'>DATE(r.created_at)</when>
+        </choose>
+    </sql>
+
+    <sql id="recordBody">
+        <choose>
+            <when test='type == "event"'>r.description</when>
+            <when test='type == "note"'>r.content_markdown</when>
+            <otherwise>r.content</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="bucketDate">
+        <choose>
+            <when test='bucket.name() == "YEAR"'>YEAR(<include refid="recordDate"/>)</when>
+            <when test='bucket.name() == "MONTH"'>MONTH(<include refid="recordDate"/>)</when>
+            <otherwise>DAYOFMONTH(<include refid="recordDate"/>)</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="dateRange">
+        r.user_id = #{userId} AND <include refid="recordDate"/> BETWEEN #{start} AND #{end}
+    </sql>
+
+    <sql id="coverMediaId">
+        <choose>
+            <when test='type == "diary" or type == "event"'>
+                (SELECT m.media_id
+                 FROM
+                 <choose>
+                     <when test='type == "diary"'>diary_media</when>
+                     <otherwise>event_media</otherwise>
+                 </choose>
+                 m JOIN media_file f ON f.id = m.media_id AND f.user_id = #{userId}
+                 WHERE
+                 <choose>
+                     <when test='type == "diary"'>m.diary_id</when>
+                     <otherwise>m.event_id</otherwise>
+                 </choose>
+                 = r.id
+                 ORDER BY m.id LIMIT 1)
+            </when>
+            <otherwise>NULL</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="entryColumns">
+        #{type} AS kind, r.id, <include refid="recordDate"/> AS record_date, r.title,
+        LEFT(<include refid="recordBody"/>, 160) AS snippet,
+        r.stage_id, <include refid="coverMediaId"/> AS cover_media_id, r.created_at, r.updated_at
+    </sql>
+
+    <sql id="searchText">
+        CONCAT_WS(' ', r.title, <include refid="recordBody"/>
+        <if test='type == "study"'>, r.understanding, r.questions</if>)
+    </sql>
+
+    <sql id="searchMatch">
+        LOCATE(#{keyword}, <include refid="searchText"/>)
+    </sql>
+
+    <sql id="librarySource">
+        FROM <include refid="recordTable"/> r
+        WHERE r.user_id = #{userId}
+        <if test="keyword != ''">
+            AND <include refid="searchMatch"/> &gt; 0
+        </if>
+    </sql>
+
+    <select id="countRecords" resultType="long">
+        SELECT SUM(record_count) FROM (
+        <foreach collection="types" item="type" separator=" UNION ALL ">
+            SELECT COUNT(*) AS record_count <include refid="librarySource"/>
+        </foreach>
+        ) counts
+    </select>
+
+    <select id="selectRecords" resultMap="libraryItemResult">
+        <foreach collection="types" item="type" separator=" UNION ALL ">
+            SELECT #{type} AS kind, r.id, <include refid="recordDate"/> AS day_key, r.title,
+            <choose>
+                <when test="keyword != ''">
+                    SUBSTRING(<include refid="searchText"/>, GREATEST(1, <include refid="searchMatch"/> - 24), 160)
+                </when>
+                <otherwise>LEFT(<include refid="recordBody"/>, 160)</otherwise>
+            </choose>
+            AS snippet <include refid="librarySource"/>
+        </foreach>
+        ORDER BY day_key DESC, kind ASC, id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="bounds" resultMap="boundsResult">
+        SELECT MIN(<include refid="recordDate"/>) AS first_date,
+               MAX(<include refid="recordDate"/>) AS last_date,
+               MAX(CASE WHEN <include refid="recordDate"/> &lt;= #{today}
+                   THEN <include refid="recordDate"/> END) AS recent_date
+        FROM <include refid="recordTable"/> r
+        WHERE r.user_id = #{userId}
+    </select>
+
+    <select id="profileBounds" resultMap="boundsResult">
+        SELECT MAKEDATE(MIN(year), 1) AS first_date, MAKEDATE(MAX(year), 1) AS last_date, NULL AS recent_date
+        FROM year_profile
+        WHERE user_id = #{userId}
+    </select>
+
+    <select id="group" resultMap="bucketCountResult">
+        SELECT <include refid="bucketDate"/> AS bucket, COUNT(*) AS record_count
+        FROM <include refid="recordTable"/> r
+        WHERE <include refid="dateRange"/>
+        GROUP BY bucket
+    </select>
+
+    <select id="entries" resultMap="entryResult">
+        SELECT <include refid="entryColumns"/>
+        FROM <include refid="recordTable"/> r
+        WHERE <include refid="dateRange"/>
+        ORDER BY
+        <choose>
+            <when test="byDate"><include refid="recordDate"/></when>
+            <otherwise>r.created_at</otherwise>
+        </choose>
+        , r.id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="previews" resultMap="entryResult">
+        WITH ranked AS (
+            SELECT r.id, ROW_NUMBER() OVER (
+                PARTITION BY <include refid="bucketDate"/>
+                ORDER BY <include refid="recordDate"/>, r.created_at, r.id
+            ) AS rn
+            FROM <include refid="recordTable"/> r
+            WHERE <include refid="dateRange"/>
+        )
+        SELECT <include refid="entryColumns"/>
+        FROM <include refid="recordTable"/> r
+        JOIN ranked k ON k.id = r.id AND k.rn = 1
+        WHERE r.user_id = #{userId}
+    </select>
+</mapper>

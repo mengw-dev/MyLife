@@ -1,7 +1,9 @@
 package cn.mengw21.mylife.module.timeline;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
+import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.module.timeline.TimelineReadMapper.BucketCount;
 import cn.mengw21.mylife.module.yearprofile.service.YearProfileService;
 import cn.mengw21.mylife.module.yearprofile.vo.YearProfileVO;
 import cn.mengw21.mylife.security.CurrentUser;
@@ -14,6 +16,7 @@ import java.time.YearMonth;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -29,12 +32,36 @@ public class TimelineService {
     private final TimelineReadMapper mapper;
     private final YearProfileService profiles;
 
+    public PageResponse<LibraryItem> records(String types, String q, int page, int size) {
+        var codes = EntryType.parse(types).stream().map(type -> type.code).collect(Collectors.toSet());
+        return recordPage(codes, userId(), q, page, size);
+    }
+
+    public PageResponse<LibraryItem> search(String types, String q, int page, int size) {
+        Set<String> supported = Set.of("diary", "note", "study", "event");
+        Set<String> selected = types == null ? supported : new java.util.HashSet<>(List.of(types.split(",", -1)));
+        if (!supported.containsAll(selected) || q.isBlank()) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "请输入关键词并选择有效的记录类型");
+        }
+        return recordPage(selected, userId(), q, page, size);
+    }
+
+    private PageResponse<LibraryItem> recordPage(Set<String> types, long userId, String keyword, int page, int size) {
+        long total = mapper.countRecords(types, userId, keyword);
+        long offset = ((long) page - 1) * size;
+        List<LibraryItem> records = offset < total
+            ? mapper.selectRecords(types, userId, keyword, offset, size)
+            : List.of();
+        return new PageResponse<>(records, page, size, total, Math.ceilDiv(total, size));
+    }
+
     public Bounds bounds(String types) {
         long userId = userId();
         var values = new java.util.ArrayList<Bounds>();
         LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
-        for (EntryType type : EntryType.parse(types)) values.add(mapper.bounds(type, userId, today));
+        for (EntryType type : EntryType.parse(types)) values.add(mapper.bounds(type.code, userId, today));
         values.add(mapper.profileBounds(userId));
+        values.removeIf(Objects::isNull);
         return new Bounds(values.stream().map(Bounds::firstDate).filter(java.util.Objects::nonNull).min(LocalDate::compareTo).orElse(null),
             values.stream().map(Bounds::lastDate).filter(java.util.Objects::nonNull).max(LocalDate::compareTo).orElse(null),
             values.stream().map(Bounds::recentDate).filter(java.util.Objects::nonNull).max(LocalDate::compareTo).orElse(null));
@@ -107,7 +134,9 @@ public class TimelineService {
                                                       long userId, LocalDate start, LocalDate end) {
         Map<EntryType, Map<Integer, Long>> result = new EnumMap<>(EntryType.class);
         for (EntryType type : selected) {
-            result.put(type, mapper.group(type, bucket, userId, start, end));
+            var counts = mapper.group(type.code, bucket, userId, start, end).stream()
+                .collect(Collectors.toMap(BucketCount::bucket, BucketCount::count));
+            result.put(type, counts);
         }
         return result;
     }
@@ -126,17 +155,18 @@ public class TimelineService {
         if (pagination.page() > pagination.pages()) {
             return List.of();
         }
-        return mapper.entries(type, userId, start, end, (pagination.page() - 1) * pagination.pageSize(),
+        return mapper.entries(type.code, userId, start, end, (pagination.page() - 1) * pagination.pageSize(),
             pagination.pageSize(), byDate);
     }
 
     private Map<Integer, Entry> previews(String types, TimelineReadMapper.Bucket bucket, long userId, LocalDate start, LocalDate end) {
         Map<Integer, Entry> result = new java.util.HashMap<>();
-        var order = java.util.Comparator.comparing(Entry::date)
+        var order = java.util.Comparator.comparing((Entry e) -> !e.type().equals("event"))
+            .thenComparing(Entry::date)
             .thenComparingInt(e -> switch(e.type()) { case "diary" -> 0; case "study" -> 1; default -> 2; })
             .thenComparing(Entry::createdAt).thenComparing(e -> new java.math.BigInteger(e.id()));
         for (var type : EntryType.parse(types)) {
-            for (var entry : mapper.previews(type,bucket,userId,start,end)) {
+            for (var entry : mapper.previews(type.code, bucket, userId, start, end)) {
                 int key = switch(bucket) { case YEAR -> entry.date().getYear(); case MONTH -> entry.date().getMonthValue(); case DAY -> entry.date().getDayOfMonth(); };
                 result.merge(key,entry,(a,b) -> order.compare(a,b) <= 0 ? a : b);
             }

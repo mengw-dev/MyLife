@@ -1,0 +1,31 @@
+package cn.mengw21.mylife.module.timeline;
+
+import cn.mengw21.mylife.common.api.ApiResponse;
+import cn.mengw21.mylife.common.api.PageResponse;
+import cn.mengw21.mylife.module.timeline.TimelineData.LibraryItem;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@Validated
+@RequiredArgsConstructor
+@RequestMapping("/api/v1/search")
+public class RecordSearchController {
+    private final TimelineService timeline;
+
+    @GetMapping
+    public ApiResponse<PageResponse<LibraryItem>> search(
+        @RequestParam @Size(max = 100) String q,
+        @RequestParam(required = false) String types,
+        @RequestParam(defaultValue = "1") @Min(1) int page,
+        @RequestParam(defaultValue = "10") @Min(1) @Max(100) int pageSize) {
+        return ApiResponse.success(timeline.search(types, q.strip(), page, pageSize));
+    }
+}

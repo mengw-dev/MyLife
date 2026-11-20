@@ -31,6 +31,111 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
     @Autowired PlatformTransactionManager transactions;
 
     @Test
+    void libraryPagesAreOrderedScopedAndMatchLiteralText() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        createDiary(other, "2025-01-01", List.of());
+        createDiary(owner, "2024-01-01", List.of());
+        createDiary(owner, "2024-02-01", List.of());
+        mockMvc.perform(get(TIMELINE + "/records?pageSize=1&page=2").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+            .andExpect(jsonPath("$.data.records[0].date").value("2024-01-01"));
+        mockMvc.perform(get(TIMELINE + "/records").param("q", "%_").session(owner))
+            .andExpect(jsonPath("$.data.total").value(0));
+        mockMvc.perform(get(TIMELINE + "/records?types=event").session(owner)).andExpect(jsonPath("$.data.total").value(0));
+        mockMvc.perform(get(TIMELINE + "/records?types=invalid").session(owner)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(TIMELINE + "/records")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void searchFindsNoteBodyAndStudyQuestionsWithoutLeakingOtherUsers() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        var csrf = fetchCsrfToken();
+        var category = mockMvc.perform(withCsrf(post("/api/v1/knowledge/categories"), csrf)
+                .session(owner).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"name":"搜索类别"}
+                    """))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long categoryId = idOf(category, "$.data.id");
+        mockMvc.perform(withCsrf(post("/api/v1/knowledge/notes"), csrf)
+                .session(owner).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(java.util.Map.of(
+                    "title", "知识片段", "categoryId", categoryId,
+                    "contentMarkdown", "前文".repeat(120) + "片段%_命中"))))
+            .andExpect(status().isCreated());
+
+        String study = """
+            {"content":"实践","questions":"怎样查找片段%_命中？","studyDate":"2026-03-16"}
+            """;
+        for (var session : List.of(owner, other)) {
+            mockMvc.perform(withCsrf(post("/api/v1/study-records"), csrf)
+                    .session(session).contentType(MediaType.APPLICATION_JSON).content(study))
+                .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/api/v1/search").param("q", "%_").session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(2));
+        mockMvc.perform(get("/api/v1/search").param("q", "片段%_").param("types", "note").session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].snippet",
+                org.hamcrest.Matchers.containsString("片段%_命中")));
+        mockMvc.perform(get(TIMELINE + "/records").param("q", "片段%_").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        mockMvc.perform(get("/api/v1/search").param("q", " ").session(owner)).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/search").param("q", "片段").param("types", "").session(owner))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/search").param("q", "片段")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void crossYearEditMovesSearchAndTimelineAndRollsBackFailedPhotoReplacement() throws Exception {
+        var session = registerAndLogin(randomUsername(), "a-long-test-password");
+        long originalPhoto = uploadPng(session);
+        long newPhoto = uploadPng(session);
+        long id = createDiary(session, "2024-12-31", List.of(originalPhoto));
+        String update = diaryJson("2025-01-01", List.of(newPhoto));
+
+        // Force the failure after the record UPDATE and after deletion of the old association.
+        jdbc.execute("""
+            CREATE TRIGGER reject_diary_photo_for_test BEFORE INSERT ON diary_media FOR EACH ROW
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'simulated association failure'
+            """);
+        try {
+            mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), fetchCsrfToken()).session(session)
+                    .contentType(MediaType.APPLICATION_JSON).content(update))
+                .andExpect(status().isInternalServerError());
+        } finally {
+            jdbc.execute("DROP TRIGGER reject_diary_photo_for_test");
+        }
+        mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
+            .andExpect(jsonPath("$.data.recordDate").value("2024-12-31"))
+            .andExpect(jsonPath("$.data.mediaIds[0]").value(Long.toString(originalPhoto)));
+
+        mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), fetchCsrfToken()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(update))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(TIMELINE + "/days/2024-12-31").session(session))
+            .andExpect(jsonPath("$.data.counts.diaryCount").value(0));
+        mockMvc.perform(get(TIMELINE + "/years/2024").session(session))
+            .andExpect(jsonPath("$.data.months[11].diaryCount").value(0));
+        mockMvc.perform(get(TIMELINE + "/years/2025").session(session))
+            .andExpect(jsonPath("$.data.months[0].diaryCount").value(1))
+            .andExpect(jsonPath("$.data.months[0].preview.coverMediaId").value(Long.toString(newPhoto)));
+        mockMvc.perform(get("/api/v1/search").param("q", "日记标题").session(session))
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].id").value(Long.toString(id)))
+            .andExpect(jsonPath("$.data.records[0].date").value("2025-01-01"));
+        mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
+            .andExpect(jsonPath("$.data.mediaIds", hasSize(1)))
+            .andExpect(jsonPath("$.data.mediaIds[0]").value(Long.toString(newPhoto)));
+        mockMvc.perform(get("/api/v1/media/{id}/content", newPhoto).session(session))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void navigationBoundsRespectTypesOwnershipAndFutureDates() throws Exception {
         var owner = registerAndLogin(randomUsername(), "a-long-test-password");
         var other = registerAndLogin(randomUsername(), "a-long-test-password");
@@ -186,12 +291,12 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
         mockMvc.perform(withCsrf(post("/api/v1/study-records"), fetchCsrfToken()).session(first)
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
-                {"content":"复盘","studyDate":"2024-12-31","noteId":null,"stageId":null,"tagNames":[]}
+                {"content":"复盘","studyDate":"2024-12-31","noteId":null,"stageId":null}
                 """)).andExpect(status().isCreated());
         mockMvc.perform(withCsrf(post("/api/v1/events"), fetchCsrfToken()).session(first)
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
-                {"title":"新年","eventDate":"2025-01-01","description":"新的一页","mediaIds":[],"tagNames":[]}
+                {"title":"新年","eventDate":"2025-01-01","description":"新的一页","mediaIds":[]}
                 """)).andExpect(status().isCreated());
         mockMvc.perform(withCsrf(put("/api/v1/year-profiles/2023"), fetchCsrfToken()).session(first)
             .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"封面年\"}"))
@@ -209,7 +314,6 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data[0].studyCount").value(0));
         mockMvc.perform(get(TIMELINE + "/days/2024-12-31").session(first))
             .andExpect(jsonPath("$.data.diaries[0].id").value(Long.toString(id)))
-            .andExpect(jsonPath("$.data.diaries[0].tagNames[0]").value("测试"))
             .andExpect(jsonPath("$.data.diaries[0].coverMediaId").value(Long.toString(mediaA)))
             .andExpect(jsonPath("$.data.diaries[0].content").doesNotExist());
         mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), fetchCsrfToken()).session(first)
@@ -292,7 +396,7 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
 
     private String diaryJson(String date, List<Long> media) throws Exception {
         return objectMapper.writeValueAsString(java.util.Map.of(
-            "title", "日记标题", "content", "日记正文", "recordDate", date, "tagNames", List.of("测试"),
+            "title", "日记标题", "content", "日记正文", "recordDate", date,
             "mediaIds", media.stream().map(String::valueOf).toList()));
     }
 }
