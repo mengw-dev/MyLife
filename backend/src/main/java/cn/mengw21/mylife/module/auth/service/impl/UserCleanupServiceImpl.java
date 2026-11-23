@@ -16,8 +16,6 @@ import cn.mengw21.mylife.module.stage.entity.LifeStage;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
 import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import cn.mengw21.mylife.module.study.mapper.StudyRecordMapper;
-import cn.mengw21.mylife.module.tag.entity.Tag;
-import cn.mengw21.mylife.module.tag.mapper.TagMapper;
 import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
 import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -34,7 +32,7 @@ import java.util.List;
  * 删除顺序严格遵守外键依赖：
  * <ol>
  *     <li>先删关联业务（学习、事件、日记、笔记、分类、阶段、年度资料），关联表随外键级联清理；</li>
- *     <li>再删媒体记录与素材文件、标签；</li>
+ *     <li>再删媒体记录与素材文件；</li>
  *     <li>最后删除用户本体（由调用方执行）。</li>
  * </ol>
  */
@@ -51,7 +49,6 @@ public class UserCleanupServiceImpl implements UserCleanupService {
     private final LifeStageMapper lifeStageMapper;
     private final YearProfileMapper yearProfileMapper;
     private final MediaFileMapper mediaFileMapper;
-    private final TagMapper tagMapper;
     private final MediaStorageService mediaStorageService;
 
     @Override
@@ -73,9 +70,8 @@ public class UserCleanupServiceImpl implements UserCleanupService {
         lifeStageMapper.delete(Wrappers.<LifeStage>lambdaQuery().eq(LifeStage::getUserId, userId));
         yearProfileMapper.delete(Wrappers.<YearProfile>lambdaQuery().eq(YearProfile::getUserId, userId));
 
-        // 3. 媒体记录与标签（media_tag 随媒体 / 标签外键级联删除）
+        // 3. 媒体记录
         mediaFileMapper.delete(Wrappers.<MediaFile>lambdaQuery().eq(MediaFile::getUserId, userId));
-        tagMapper.delete(Wrappers.<Tag>lambdaQuery().eq(Tag::getUserId, userId));
 
         // 外层注销事务提交后才清理物理文件。
         mediaFiles.forEach(media -> mediaStorageService.deleteAfterCommit(media.getStorageKey()));

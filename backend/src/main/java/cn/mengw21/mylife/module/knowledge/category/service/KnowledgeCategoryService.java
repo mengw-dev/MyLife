@@ -6,7 +6,7 @@ import cn.mengw21.mylife.module.knowledge.category.vo.KnowledgeCategoryVO;
 import java.util.List;
 
 /**
- * 知识分类服务（对齐《01-产品需求说明书》7.1 + 《02-API接口文档》第 5 节）
+ * 知识分类服务
  * <p>
  * 支持多级嵌套与排序；存在子分类或知识笔记时禁止删除（返回 409）。
  */

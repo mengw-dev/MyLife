@@ -2,7 +2,7 @@ package cn.mengw21.mylife.module.yearprofile.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
-import cn.mengw21.mylife.common.service.MediaOwnershipGuard;
+import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.yearprofile.dto.YearProfileSaveRequest;
 import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
 import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
@@ -36,7 +36,7 @@ public class YearProfileServiceImpl implements YearProfileService {
     @Override
     @Transactional(readOnly = true)
     public List<YearProfileVO> list(int fromYear, int toYear) {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         if (fromYear < 1000 || toYear > 9999 || fromYear > toYear) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "年度资料查询范围无效");
         }
@@ -53,9 +53,9 @@ public class YearProfileServiceImpl implements YearProfileService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public YearProfileVO upsert(Integer year, YearProfileSaveRequest request) {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         // 封面照片归属校验（可选引用）
-        mediaOwnershipGuard.requireOwnedOne(userId, request.coverMediaId());
+        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
 
         YearProfile profile = new YearProfile();
         profile.setUserId(userId);
@@ -71,21 +71,11 @@ public class YearProfileServiceImpl implements YearProfileService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Integer year) {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         // 不存在时删除 0 行，幂等成功
         yearProfileMapper.delete(Wrappers.<YearProfile>lambdaQuery()
             .eq(YearProfile::getUserId, userId)
             .eq(YearProfile::getYear, year));
-    }
-
-    // ---- 内部辅助 ----
-
-    private Long requireLogin() {
-        Long userId = CurrentUser.getUserId();
-        if (userId == null) {
-            throw new BusinessException(ApiResponse.UNAUTHORIZED, "未登录或登录已过期");
-        }
-        return userId;
     }
 
     private YearProfileVO toVO(YearProfile profile) {

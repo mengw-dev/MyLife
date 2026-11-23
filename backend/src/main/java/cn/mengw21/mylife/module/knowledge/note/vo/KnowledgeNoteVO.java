@@ -7,18 +7,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 知识笔记视图
- *
- * @param id            笔记 ID（字符串）
- * @param title         标题
- * @param contentMarkdown Markdown 正文
- * @param categoryId    所属分类 ID
- * @param tagNames      标签名集合
- * @param mediaIds      相关照片 ID 集合
- * @param createdAt     创建时间（UTC）
- * @param updatedAt     修改时间（UTC）
- */
 @Schema(description = "知识笔记视图")
 public record KnowledgeNoteVO(
 
@@ -36,8 +24,6 @@ public record KnowledgeNoteVO(
     @JsonSerialize(using = ToStringSerializer.class)
     Long categoryId,
 
-    @Schema(description = "标签名集合")
-    List<String> tagNames,
 
     @Schema(description = "相关照片 ID 集合")
     @JsonSerialize(contentUsing = ToStringSerializer.class)

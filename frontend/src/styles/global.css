@@ -1,4 +1,24 @@
 /* 全局通用样式 */
+@media (min-width:721px) and (min-height:620px) {
+  .scroll-page {
+    display:flex;
+    flex-direction:column;
+    width:100%;
+    min-height:0;
+    max-height:100%;
+    overflow:auto;
+  }
+  .scroll-page > :not(.scroll-content) { flex-shrink:0; }
+  .scroll-content {
+    min-height:0;
+    overflow:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-gutter:stable;
+    scroll-padding:8px;
+  }
+  .scroll-page.app-page { padding-bottom:16px; }
+  .scroll-page.editor-page { margin-block:0; }
+}
 .app-page {
   max-width: 1080px;
   margin: 0 auto;
@@ -95,3 +115,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+.timeline-crumbs { flex-wrap: wrap; }.reading-page,.reading-sheet {min-width:0}
+
+@media(max-width:500px){.reading-page.app-page,.folio-page.app-page{width:100%;min-width:0}.timeline-crumbs{gap:5px}}

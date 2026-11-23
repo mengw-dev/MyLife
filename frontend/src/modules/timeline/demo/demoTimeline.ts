@@ -6,11 +6,11 @@ import riverCover from './river.svg'
 import studioCover from './studio.svg'
 
 const stamp = { createdAt: '2025-06-12T08:00:00Z', updatedAt: '2025-06-12T08:00:00Z' }
-const personal = { ...stamp, stageId: null, tagNames: [] }
+const personal = { ...stamp, stageId: null }
 const diaries: Diary[] = [
   { ...personal, id: '1', recordDate: '2021-09-04', title: '沿着河走回家',
     content: '搬来这座城的第一周，我还没认全街名。傍晚，我绕过车站，一直沿河走。水面有一道很长的光，风里有一点桂花味。回家后我在纸上画了一张歪歪扭扭的地图，把那条安静的路圈了起来。',
-    mediaIds: ['river'], tagNames: ['新城市'] },
+    mediaIds: ['river'] },
   { ...personal, id: '2', recordDate: '2023-04-16', title: '桌上的第一只杯子',
     content: '杯口不太圆，把手也有一点斜。我还是把它放在桌上，用它喝早上的第一杯水。原来做一件事，可以只是因为喜欢。',
     mediaIds: ['studio'] },

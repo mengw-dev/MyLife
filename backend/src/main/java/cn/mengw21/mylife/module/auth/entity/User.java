@@ -7,9 +7,6 @@ import lombok.EqualsAndHashCode;
 
 import java.time.LocalDateTime;
 
-/**
- * 用户实体，对应表 {@code t_user}（对齐《03-数据库设计文档》3.1）
- */
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("t_user")
@@ -27,7 +24,6 @@ public class User extends BaseEntity {
     /** BCrypt 密文，任何接口都不允许返回 */
     private String passwordHash;
 
-    /** 昵称 */
     private String nickname;
 
     /** 邮箱（扩展字段） */

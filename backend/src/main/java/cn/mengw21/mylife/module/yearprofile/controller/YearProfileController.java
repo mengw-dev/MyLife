@@ -21,9 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 年度资料接口（对齐《02-API接口文档》第 10 节，全部需要登录）
- */
 @Tag(name = "年度资料", description = "年度资料列表 / 创建或修改 / 删除")
 @Validated
 @RestController

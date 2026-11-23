@@ -33,24 +33,11 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 import java.util.List;
 
-/**
- * Spring Security 基础配置
- * <p>
- * 策略：Session 登录认证 + BCrypt 密码编码 + CSRF Cookie 模式（对齐《04-项目开发规范》第 5 节）
- * <ul>
- *     <li>匿名可访问：健康检查、CSRF 端点、注册、登录、API 文档</li>
- *     <li>其余所有接口都需要认证</li>
- *     <li>未登录 → 401 JSON；已登录但无权限 → 403 JSON（业务 code 40101 / 40301）</li>
- *     <li>CSRF：前端从 {@code XSRF-TOKEN} Cookie 取值放入 {@code X-XSRF-TOKEN} 请求头</li>
- * </ul>
- */
+/** 会话认证和 CSRF 校验。 */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
-    /**
-     * 免认证路径（对齐《02-API接口文档》第 2 节 + API 文档页面）
-     */
     private static final String[] PUBLIC_PATHS = {
         "/actuator/health",
         "/error",
@@ -89,7 +76,7 @@ public class SecurityConfig {
             // Session：防固定攻击 + 单账号单会话
             .sessionManagement(session -> {
                 session.maximumSessions(1).sessionRegistry(sessionRegistry)
-                    .expiredSessionStrategy(event -> writeJson(event.getResponse(), 401,
+                    .expiredSessionStrategy(event -> writeSecurityErrorResponse(event.getResponse(), 401,
                         ApiResponse.UNAUTHORIZED, "会话已失效，请重新登录"));
             })
 
@@ -102,12 +89,12 @@ public class SecurityConfig {
             // 异常：401 / 403 统一 JSON
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((request, response, authException) ->
-                    writeJson(response, HttpStatus.UNAUTHORIZED.value(), ApiResponse.UNAUTHORIZED, "未登录或登录已过期"))
+                    writeSecurityErrorResponse(response, HttpStatus.UNAUTHORIZED.value(), ApiResponse.UNAUTHORIZED, "未登录或登录已过期"))
                 .accessDeniedHandler((request, response, exception) -> {
                     if (exception instanceof CsrfException) {
-                        writeJson(response, 403, ApiResponse.CSRF_INVALID, "安全令牌已失效，请重试");
+                        writeSecurityErrorResponse(response, 403, ApiResponse.CSRF_INVALID, "安全令牌已失效，请重试");
                     } else {
-                        writeJson(response, 403, ApiResponse.FORBIDDEN, "没有访问权限");
+                        writeSecurityErrorResponse(response, 403, ApiResponse.FORBIDDEN, "没有访问权限");
                     }
                 })
             );
@@ -178,10 +165,7 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    /**
-     * 把认证失败原因写成统一响应体（对齐全局响应格式）
-     */
-    private static void writeJson(HttpServletResponse response, int httpStatus, int code, String message)
+    private static void writeSecurityErrorResponse(HttpServletResponse response, int httpStatus, int code, String message)
         throws java.io.IOException {
         response.setStatus(httpStatus);
         response.setContentType("application/json;charset=UTF-8");

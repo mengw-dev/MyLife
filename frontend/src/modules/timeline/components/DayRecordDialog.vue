@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { ElDialog, ElMessageBox } from 'element-plus'
+import '@/styles/dialog.css'
+import { useAuthStore } from '@/stores/auth'
+import { usePreviewStore } from '@/stores/preview'
+import { ApiError } from '@/shared/api/http'
+import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
+import { useResource } from '@/shared/composables/useResource'
+import ResourceState from '@/shared/components/ResourceState.vue'
+import DiaryForm from '@/modules/diary/components/DiaryForm.vue'
+import { diaryApi } from '@/modules/diary/api/diary.api'
+import { draftKey, forgetDraft } from '@/modules/diary/draft'
+import StudyRecordForm from '@/modules/study/components/StudyRecordForm.vue'
+import { studyApi } from '@/modules/study/api/study.api'
+import EventForm from '@/modules/event/components/EventForm.vue'
+import { eventApi } from '@/modules/event/api/event.api'
+import { ENTRY_LABELS, type EntryType } from '../types/timeline'
+
+const props = defineProps<{ type: EntryType; date: string; dayLabel: string; recordId?: string }>()
+const emit = defineEmits<{ close: []; saved: [entry: { id: string; date: string; type: EntryType }]; recheck: [] }>()
+const auth = useAuthStore()
+const preview = usePreviewStore()
+const id = props.recordId
+const mode = id ? 'edit' : 'create'
+const title = (id ? '编辑' : '添加') + ENTRY_LABELS[props.type]
+const returnLabel = id ? '返回记录' : '返回' + props.dayLabel
+const key = draftKey(String(auth.user?.id), id ? 'edit.' + id : 'new.' + props.date)
+const { data: initial, loading, error: loadError, retry } = useResource(async () => {
+  const common = { title: '', stageId: '' }
+  if (props.type === 'diary') {
+    const row = id ? await diaryApi.get(id) : { ...common, recordDate: props.date, content: '', mediaIds: [] }
+    return { type: 'diary' as const, value: { ...row, stageId: row.stageId ?? '' } }
+  }
+  if (props.type === 'study') {
+    const row = id ? await studyApi.get(id)
+      : { ...common, studyDate: props.date, content: '', understanding: '', questions: '', noteId: '' }
+    return { type: 'study' as const, value: { ...row, title: row.title ?? '', stageId: row.stageId ?? '',
+      understanding: row.understanding ?? '', questions: row.questions ?? '', noteId: row.noteId ?? '' } }
+  }
+  const row = id ? await eventApi.get(id)
+    : { ...common, eventDate: props.date, description: '', diaryId: '', mediaIds: [] }
+  return { type: 'event' as const, value: { ...row, stageId: row.stageId ?? '',
+    description: row.description ?? '', diaryId: row.diaryId ?? '' } }
+})
+const saving = ref(false)
+const uploading = ref(false)
+const uncertain = ref(false)
+const error = ref('')
+const edited = ref(false)
+const dirty = computed(() => props.type === 'diary' ? preview.hasDraft : edited.value)
+useUnsavedGuard(() => dirty.value || saving.value || uploading.value)
+onBeforeUnmount(() => { if (props.type === 'diary') preview.discard() })
+
+async function closeRecordEditor() {
+  if (saving.value || uploading.value) return
+  if (dirty.value && !uncertain.value) {
+    try {
+      await ElMessageBox.confirm('放弃这次未保存的修改？', '返回当天', {
+        confirmButtonText: '放弃修改', cancelButtonText: '继续写',
+      })
+    } catch { return }
+  }
+  if (props.type === 'diary' && !uncertain.value) forgetDraft(key)
+  if (uncertain.value) emit('recheck')
+  emit('close')
+}
+
+async function saveRecord(date: string, write: () => Promise<{ id: string } | void>) {
+  if (saving.value || uploading.value || uncertain.value) return
+  saving.value = true
+  error.value = ''
+  const generation = auth.generation
+  try {
+    const saved = await write()
+    if (auth.generation !== generation) return
+    if (props.type === 'diary') forgetDraft(key)
+    const savedId = id ?? saved?.id
+    if (savedId) emit('saved', { id: savedId, date, type: props.type })
+  } catch (cause) {
+    uncertain.value = cause instanceof ApiError && cause.writeUncertain
+    error.value = uncertain.value ? '保存结果待确认，请返回核对记录。' : '保存失败，内容已保留，可以重试。'
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <ElDialog :model-value="true" class="app-scroll-dialog day-record-dialog" append-to-body align-center
+    width="min(660px, calc(100vw - 24px))" :title="title"
+    :before-close="closeRecordEditor" :close-on-click-modal="false">
+    <template #header="{ titleId }">
+      <button class="return-day" type="button" :disabled="saving || uploading" @click="closeRecordEditor">← {{ returnLabel }}</button>
+      <h2 :id="titleId">{{ title }}</h2>
+    </template>
+    <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
+    <ResourceState :loading="loading" :error="loadError" label="正在读取记录…" @retry="retry">
+      <div v-if="initial" @input="edited = true" @change="edited = true">
+        <DiaryForm v-if="initial.type === 'diary'" :initial="initial.value" :mode="mode" :draft-key="key" :locked="uncertain"
+          :submitting="saving" @uploading="uploading = $event" @cancel="closeRecordEditor"
+          @submit="payload => saveRecord(payload.recordDate, () => id ? diaryApi.update(id, payload) : diaryApi.create(payload))" />
+        <StudyRecordForm v-else-if="initial.type === 'study'" :initial="initial.value" :mode="mode" :submitting="saving || uncertain"
+          @cancel="closeRecordEditor" @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyApi.create(payload))" />
+        <EventForm v-else :initial="initial.value" :mode="mode" :submitting="saving || uncertain"
+          @uploading="uploading = $event" @media-changed="edited = true" @cancel="closeRecordEditor"
+          @submit="payload => saveRecord(payload.eventDate, () => id ? eventApi.update(id, payload) : eventApi.create(payload))" />
+      </div>
+    </ResourceState>
+  </ElDialog>
+</template>
+
+<style scoped>
+.return-day { border:0; padding:4px 0; color:var(--accent-deep); background:transparent; font:var(--type-meta); }
+h2 { margin-top:6px; font:var(--type-subtitle); }
+:deep(.diary-form) { padding:0; border:0; }
+</style>

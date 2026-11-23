@@ -4,9 +4,6 @@ import cn.mengw21.mylife.module.diary.entity.Diary;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 
-/**
- * 日记 Mapper，CRUD 由 MyBatis-Plus BaseMapper 提供
- */
 @Mapper
 public interface DiaryMapper extends BaseMapper<Diary> {
 }

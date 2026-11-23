@@ -29,9 +29,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 
-/**
- * 学习记录接口（对齐《02-API接口文档》第 7 节，全部需要登录）
- */
 @Tag(name = "学习记录", description = "学习记录分页 / 详情 / 创建 / 修改 / 删除")
 @Validated
 @RestController
@@ -41,8 +38,7 @@ public class StudyRecordController {
 
     private final StudyRecordService studyRecordService;
 
-    /** 学习记录分页查询 */
-    @Operation(summary = "学习记录分页查询", description = "支持日期范围、笔记、阶段、关键词、标签筛选")
+    @Operation(summary = "学习记录分页查询", description = "支持日期范围、笔记、阶段、关键词筛选")
     @GetMapping
     public ApiResponse<PageResponse<StudyRecordVO>> page(
         @Parameter(description = "页码（从 1 开始）") @RequestParam(defaultValue = "1") @Min(1) long page,
@@ -51,12 +47,10 @@ public class StudyRecordController {
         @Parameter(description = "学习日期上限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
         @Parameter(description = "关联笔记筛选") @RequestParam(required = false) Long noteId,
         @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId,
-        @Parameter(description = "内容关键词") @RequestParam(required = false) String keyword,
-        @Parameter(description = "标签名筛选") @RequestParam(required = false) String tag) {
-        return ApiResponse.success(studyRecordService.page(page, pageSize, from, to, noteId, stageId, keyword, tag));
+        @Parameter(description = "内容关键词") @RequestParam(required = false) String keyword) {
+        return ApiResponse.success(studyRecordService.page(page, pageSize, from, to, noteId, stageId, keyword));
     }
 
-    /** 创建学习记录 */
     @Operation(summary = "创建学习记录", description = "关联知识笔记时自动写入笔记标题快照")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -64,14 +58,12 @@ public class StudyRecordController {
         return ApiResponse.success(new IdVO(studyRecordService.create(request)));
     }
 
-    /** 学习记录详情 */
     @Operation(summary = "学习记录详情")
     @GetMapping("/{id}")
     public ApiResponse<StudyRecordVO> detail(@PathVariable Long id) {
         return ApiResponse.success(studyRecordService.getDetail(id));
     }
 
-    /** 修改学习记录 */
     @Operation(summary = "修改学习记录", description = "noteId 变更时重写标题快照；置空时保留原快照")
     @PutMapping("/{id}")
     public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody StudyRecordSaveRequest request) {
@@ -79,7 +71,6 @@ public class StudyRecordController {
         return ApiResponse.success("学习记录已更新", null);
     }
 
-    /** 删除学习记录 */
     @Operation(summary = "删除学习记录")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {

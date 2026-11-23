@@ -1,6 +1,3 @@
-/**
- * 认证 API 与请求/响应类型（对齐 docs/02 §2）。
- */
 import { get, post, put, del } from '@/shared/api/http'
 import type { User } from '@/shared/types/entities'
 
@@ -27,5 +24,6 @@ export const authApi = {
   logout: () => post<null>('/auth/logout'),
   me: () => get<User>('/auth/me'),
   changePassword: (payload: ChangePasswordPayload) => put<null>('/auth/password', payload),
+  updateNickname: (nickname: string) => put<User>('/account/nickname', { nickname }),
   deleteAccount: () => del<null>('/account'),
 }

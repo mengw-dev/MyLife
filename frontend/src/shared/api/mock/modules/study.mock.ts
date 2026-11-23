@@ -1,6 +1,3 @@
-/**
- * 学习记录接口 Mock（对齐 docs/02 §7）：分页查询 + 增删改查。
- */
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
@@ -15,7 +12,6 @@ interface StudyBody {
   studyDate?: string
   noteId?: string | null
   stageId?: string | null
-  tagNames?: string[]
 }
 
 function notFound(cfg: InternalAxiosRequestConfig) {
@@ -38,7 +34,6 @@ export function registerStudyMock(): void {
         && (!q.to || r.studyDate <= q.to)
         && (!q.noteId || r.noteId === q.noteId)
         && (!q.stageId || r.stageId === q.stageId)
-        && (!q.tag || r.tagNames.includes(q.tag))
     })
     list = [...list].sort((a, b) => b.studyDate.localeCompare(a.studyDate))
     return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
@@ -58,7 +53,6 @@ export function registerStudyMock(): void {
       noteId: b.noteId ?? null,
       noteTitleSnapshot: noteSnapshot(b.noteId),
       stageId: b.stageId ?? null,
-      tagNames: b.tagNames ?? [],
       createdAt: now,
       updatedAt: now,
     }
@@ -86,7 +80,6 @@ export function registerStudyMock(): void {
     record.noteId = b.noteId ?? null
     record.noteTitleSnapshot = noteSnapshot(b.noteId)
     record.stageId = b.stageId ?? null
-    record.tagNames = b.tagNames ?? []
     record.updatedAt = new Date().toISOString()
     return ok(record)
   })

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 /**
- * 创建 / 修改人生阶段请求（对齐《02-API接口文档》第 3 节）
+ * 创建 / 修改人生阶段请求
  *
  * @param name         阶段名称
  * @param startDate    开始日期（必须 ≤ endDate）

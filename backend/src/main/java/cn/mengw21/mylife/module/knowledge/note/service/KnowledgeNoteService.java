@@ -8,7 +8,7 @@ import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
 import java.util.List;
 
 /**
- * 知识笔记服务（对齐《01-产品需求说明书》7.2 + 《02-API接口文档》第 6 节）
+ * 知识笔记服务
  * <p>
  * 删除策略：删除笔记时保留学习记录（note_id 置空、标题快照不丢）。
  */
@@ -21,9 +21,8 @@ public interface KnowledgeNoteService {
      * @param pageSize   每页条数
      * @param keyword    标题/正文关键词，可空
      * @param categoryId 分类筛选，可空
-     * @param tag        标签名筛选，可空
      */
-    PageResponse<KnowledgeNoteVO> page(long pageNo, long pageSize, String keyword, Long categoryId, String tag);
+    PageResponse<KnowledgeNoteVO> page(long pageNo, long pageSize, String keyword, Long categoryId);
 
     /** 笔记详情 */
     KnowledgeNoteVO getDetail(Long id);
@@ -31,7 +30,7 @@ public interface KnowledgeNoteService {
     /** 创建笔记 */
     Long create(KnowledgeNoteSaveRequest request);
 
-    /** 修改笔记（tagNames / mediaIds 完整替换对应关联集合） */
+    /** 修改笔记（mediaIds 完整替换照片关联） */
     void update(Long id, KnowledgeNoteSaveRequest request);
 
     /** 删除笔记：学习记录保留并解除关联，标题快照不丢 */

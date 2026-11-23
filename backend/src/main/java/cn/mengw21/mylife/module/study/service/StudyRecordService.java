@@ -7,7 +7,7 @@ import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
 import java.time.LocalDate;
 
 /**
- * 学习记录服务（对齐《01-产品需求说明书》7.3 + 《02-API接口文档》第 7 节）
+ * 学习记录服务
  * <p>
  * 业务规则：一条学习记录最多关联一篇知识笔记；关联笔记时冗余保存标题快照，
  * 删除笔记后学习记录保留且快照不变；修改笔记不影响过去的学习记录。
@@ -24,10 +24,9 @@ public interface StudyRecordService {
      * @param noteId   关联笔记筛选，可空
      * @param stageId  人生阶段筛选，可空
      * @param keyword  内容关键词，可空
-     * @param tag      标签名筛选，可空
      */
     PageResponse<StudyRecordVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
-                                     Long noteId, Long stageId, String keyword, String tag);
+                                     Long noteId, Long stageId, String keyword);
 
     /** 学习记录详情 */
     StudyRecordVO getDetail(Long id);

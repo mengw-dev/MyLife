@@ -37,7 +37,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
 
     @Override
     public List<KnowledgeCategoryVO> tree() {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         List<KnowledgeCategory> categories = categoryMapper.selectList(
             Wrappers.<KnowledgeCategory>lambdaQuery()
                 .eq(KnowledgeCategory::getUserId, userId)
@@ -47,24 +47,24 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
 
         Map<Long, List<KnowledgeCategory>> byParent = categories.stream()
             .collect(Collectors.groupingBy(category -> category.getParentId() == null ? ROOT_SENTINEL : category.getParentId()));
-        return buildChildren(ROOT_SENTINEL, byParent, 0);
+        return buildCategoryChildren(ROOT_SENTINEL, byParent, 0);
     }
 
     @Override
     public Long create(KnowledgeCategorySaveRequest request) {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         requireOwnedParent(userId, request.parentId());
 
         KnowledgeCategory category = new KnowledgeCategory();
         category.setUserId(userId);
-        applySave(category, request);
+        applyCategoryFields(category, request);
         categoryMapper.insert(category);
         return category.getId();
     }
 
     @Override
     public void update(Long id, KnowledgeCategorySaveRequest request) {
-        KnowledgeCategory category = requireOwned(id);
+        KnowledgeCategory category = requireOwnedCategory(id);
         Long userId = category.getUserId();
 
         // 父分类归属校验
@@ -77,14 +77,14 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "父分类不能是自己的子分类");
         }
 
-        applySave(category, request);
+        applyCategoryFields(category, request);
         categoryMapper.updateById(category);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        KnowledgeCategory category = requireOwned(id);
+        KnowledgeCategory category = requireOwnedCategory(id);
 
         // 存在子分类 → 409
         Long childCount = categoryMapper.selectCount(
@@ -108,21 +108,11 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
         categoryMapper.deleteById(id);
     }
 
-    // ---- 内部辅助 ----
-
-    private Long requireLogin() {
-        Long userId = CurrentUser.getUserId();
-        if (userId == null) {
-            throw new BusinessException(ApiResponse.UNAUTHORIZED, "未登录或登录已过期");
-        }
-        return userId;
-    }
-
     /**
      * 校验分类存在且属于当前用户（跨用户 → 404）
      */
-    private KnowledgeCategory requireOwned(Long id) {
-        Long userId = requireLogin();
+    private KnowledgeCategory requireOwnedCategory(Long id) {
+        Long userId = CurrentUser.requireUserId();
         KnowledgeCategory category = categoryMapper.selectOne(
             Wrappers.<KnowledgeCategory>lambdaQuery()
                 .eq(KnowledgeCategory::getId, id)
@@ -170,7 +160,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
         return false;
     }
 
-    private void applySave(KnowledgeCategory category, KnowledgeCategorySaveRequest request) {
+    private void applyCategoryFields(KnowledgeCategory category, KnowledgeCategorySaveRequest request) {
         category.setName(request.name());
         category.setParentId(request.parentId());
         category.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
@@ -179,13 +169,13 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     /**
      * 递归组装树节点（限制深度防止脏数据导致栈溢出）
      */
-    private List<KnowledgeCategoryVO> buildChildren(Long parentId, Map<Long, List<KnowledgeCategory>> byParent, int depth) {
+    private List<KnowledgeCategoryVO> buildCategoryChildren(Long parentId, Map<Long, List<KnowledgeCategory>> byParent, int depth) {
         List<KnowledgeCategory> children = byParent.getOrDefault(parentId, List.of());
         List<KnowledgeCategoryVO> result = new ArrayList<>(children.size());
         for (KnowledgeCategory child : children) {
             List<KnowledgeCategoryVO> sub = depth >= 20
                 ? List.of()
-                : buildChildren(child.getId(), byParent, depth + 1);
+                : buildCategoryChildren(child.getId(), byParent, depth + 1);
             result.add(new KnowledgeCategoryVO(child.getId(), child.getName(), child.getParentId(), child.getSortOrder(), sub));
         }
         return result;

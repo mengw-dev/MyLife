@@ -1,16 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElDialog } from 'element-plus'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
-import TimelineBreadcrumb from '../components/TimelineBreadcrumb.vue'
+import ReadingNavigation from '../components/ReadingNavigation.vue'
 import { useTimeline } from '../composables/useTimeline'
-import { ENTRY_TYPES, ENTRY_LABELS, type EntryType } from '../types/timeline'
+import RecordKind from '@/shared/components/RecordKind.vue'
+import { ENTRY_LABELS, ENTRY_TYPES, type EntryType } from '../types/timeline'
+import { useSearchReturn } from '@/modules/search/composables/useSearchReturn'
+import { useTimelineStore } from '../stores/timeline'
 
 const route = useRoute()
+const router = useRouter()
 const timeline = useTimeline()
+const store = useTimelineStore()
+const searchReturn = useSearchReturn()
+const DayRecordDialog = defineAsyncComponent(() => import('../components/DayRecordDialog.vue'))
+const editing = ref(false)
+const saved = ref(false)
+let restoreScroll: number | undefined
 const type = String(route.params.type) as EntryType
 const date = String(route.params.date)
 const id = String(route.params.id)
@@ -19,20 +29,52 @@ const { data, error, loading, retry } = timeline.load(async () => {
   return timeline.entry(type, id)
 })
 const html = computed(() => renderMarkdown(data.value?.content ?? ''))
+const displayedDate = computed(() => data.value?.date ?? date)
+const dayLabel = computed(() => `${Number(displayedDate.value.slice(5,7))}月${Number(displayedDate.value.slice(8))}日`)
 const openPhoto = ref(false)
 const photo = ref('')
 function showPhoto(src: string) {
   photo.value = src
   openPhoto.value = true
 }
+
+async function onSaved(entry: { id: string; date: string; type: EntryType }) {
+  editing.value = false
+  const currentPath = route.path
+  if (entry.date !== date) {
+    await nextTick()
+    if (route.path === currentPath) {
+      await router.replace(timeline.href(`/day/${entry.date}/${entry.type}/${encodeURIComponent(entry.id)}`, route.query))
+    }
+  } else {
+    restoreScroll = window.scrollY
+  }
+  saved.value = true
+  store.invalidateTimelineData()
+}
+
+watch(loading, async busy => {
+  if (busy || restoreScroll === undefined) return
+  await nextTick()
+  window.scrollTo({ top: restoreScroll })
+  restoreScroll = undefined
+})
 </script>
 
 <template>
   <div class="app-page reading-page">
-    <TimelineBreadcrumb :year="Number(date.slice(0, 4))" :month="Number(date.slice(5, 7))" :date="date" reading />
+    <ReadingNavigation :date="displayedDate">
+      <RouterLink v-if="searchReturn" class="quiet-button" :to="searchReturn">← 返回搜索结果</RouterLink>
+      <RouterLink class="quiet-button" :to="timeline.dayLink(displayedDate)">← 返回{{ dayLabel }}</RouterLink>
+    </ReadingNavigation>
+    <p v-if="saved" class="save-notice" role="status">修改已保存。</p>
     <ResourceState :loading="loading" :error="error" label="正在读取这一页…" @retry="retry">
       <article v-if="data" class="reading-sheet">
-        <p class="folio-kicker">{{ ENTRY_LABELS[type] }} / {{ data.date }}</p>
+        <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time></p>
+          <button v-if="!timeline.demo.value" type="button" class="quiet-button" @click="editing = true">
+            编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
+          </button>
+        </div>
         <h1 class="folio-title">{{ data.title }}</h1>
         <div v-if="data.content" class="reading-text" v-html="html" />
         <section v-if="data.understanding" class="reading-note"><h2>当时的理解</h2><p>{{ data.understanding }}</p></section>
@@ -44,13 +86,11 @@ function showPhoto(src: string) {
             </button>
           </template>
         </div>
-        <p v-if="data.tagNames.length" class="reading-tags">{{ data.tagNames.join(' · ') }}</p>
-        <footer>
-          <RouterLink class="quiet-button" :to="timeline.dayLink(data.date)">← 返回这一天</RouterLink>
-          <RouterLink v-if="!timeline.demo.value && type === 'diary'" class="quiet-button" :to="'/manage/diaries/' + id + '/edit'">编辑日记</RouterLink>
-        </footer>
+
       </article>
     </ResourceState>
+    <DayRecordDialog v-if="editing && !timeline.demo.value" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"
+      @close="editing = false" @saved="onSaved" @recheck="store.invalidateTimelineData()" />
     <ElDialog v-model="openPhoto" title="记录照片" width="min(880px, calc(100vw - 32px))" destroy-on-close>
       <img :src="photo" alt="记录照片原图" class="full-photo">
     </ElDialog>
@@ -58,9 +98,18 @@ function showPhoto(src: string) {
 </template>
 
 <style scoped>
-.reading-page { max-width: 820px; }
-.reading-sheet { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); padding: clamp(16px, 5vw, 46px); overflow-wrap: anywhere; }
-.reading-text { font-size: 16px; line-height: 1.85; }
+@media (min-width:721px) and (min-height:620px) {
+  .reading-page :deep(.reading-nav) {
+    position:sticky;
+    top:67px;
+    z-index:2;
+    background:var(--bg);
+    padding-block:6px;
+  }
+}
+.reading-page { width: 100%; max-width: 790px; }
+.reading-sheet { border: 1px solid var(--line); border-radius:16px; background:var(--surface); padding:clamp(18px,4vw,46px); overflow-wrap: anywhere; }
+.reading-text { font:var(--type-body); max-width:40em; }
 .reading-text :deep(p), .reading-text :deep(ul), .reading-text :deep(ol), .reading-text :deep(blockquote) { margin: 0 0 1em; }
 .reading-text :deep(ul) { list-style: disc; padding-inline-start: 1.4em; }
 .reading-text :deep(ol) { list-style: decimal; padding-inline-start: 1.4em; }
@@ -68,11 +117,15 @@ function showPhoto(src: string) {
 .reading-text :deep(a) { color: var(--accent-deep); text-decoration: underline; }
 .reading-text :deep(pre), .reading-text :deep(table) { max-width: 100%; overflow: auto; display: block; }
 .reading-note { margin-top: 20px; }
-.reading-note h2 { font: 600 18px var(--font-serif); }
+.reading-note h2 { font:var(--type-subtitle); }
 .reading-note p { white-space: pre-wrap; margin-top: 5px; color: var(--ink-2); }
 .reading-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 20px 0; }
 .reading-photo { border: 0; background: none; padding: 0; }
 .full-photo { max-height: 70dvh; width: 100%; object-fit: contain; }
-.reading-tags { margin-top: 15px; color: var(--muted); }
-footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 25px; }
+.reading-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.save-notice { color:var(--accent-deep); margin-bottom:10px; }
+.entry-kind { display:flex; align-items:center; gap:10px; font:13px/1.5 var(--font-sans); color:var(--muted); }
+.reading-note { padding-inline-start:16px; border-inline-start:2px solid var(--line); }
+.reading-photo:only-child { width:min(100%,480px); }
+.reading-sheet .folio-title { margin:18px 0 22px; font-weight:500; font-size:clamp(28px,4vw,40px); }
 </style>

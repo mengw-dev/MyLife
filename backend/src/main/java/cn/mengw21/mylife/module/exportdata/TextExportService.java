@@ -45,13 +45,13 @@ public class TextExportService {
             int remaining = MAX_RECORDS;
             for (String section : include) {
                 remaining -= switch (section) {
-                    case "diaries" -> writePages(generator, section, remaining,
-                        page -> diaries.page(page, PAGE_SIZE, null, null, null, null, null));
-                    case "studyRecords" -> writePages(generator, section, remaining,
-                        page -> studies.page(page, PAGE_SIZE, null, null, null, null, null, null));
-                    case "events" -> writePages(generator, section, remaining,
-                        page -> events.page(page, PAGE_SIZE, null, null, null, null));
-                    case "yearProfiles" -> writeYears(generator, remaining);
+                    case "diaries" -> writeRecordPages(generator, section, remaining,
+                        page -> diaries.page(page, PAGE_SIZE, null, null, null, null));
+                    case "studyRecords" -> writeRecordPages(generator, section, remaining,
+                        page -> studies.page(page, PAGE_SIZE, null, null, null, null, null));
+                    case "events" -> writeRecordPages(generator, section, remaining,
+                        page -> events.page(page, PAGE_SIZE, null, null, null));
+                    case "yearProfiles" -> writeYearProfiles(generator, remaining);
                     default -> throw new BusinessException(ApiResponse.PARAM_ERROR, "导出类型无效");
                 };
             }
@@ -60,11 +60,11 @@ public class TextExportService {
         return output.toByteArray();
     }
 
-    private int writePages(JsonGenerator generator, String section, int remaining,
+    private int writeRecordPages(JsonGenerator generator, String section, int remaining,
                            LongFunction<? extends PageResponse<?>> load) throws IOException {
         var first = load.apply(1L);
         if (first.total() > remaining) {
-            throw tooLarge();
+            throw exportLimitExceeded();
         }
         generator.writeArrayFieldStart(section);
         for (Object record : first.records()) {
@@ -79,16 +79,16 @@ public class TextExportService {
         return (int) first.total();
     }
 
-    private int writeYears(JsonGenerator generator, int remaining) throws IOException {
+    private int writeYearProfiles(JsonGenerator generator, int remaining) throws IOException {
         var profiles = years.list();
         if (profiles.size() > remaining) {
-            throw tooLarge();
+            throw exportLimitExceeded();
         }
         generator.writeObjectField("yearProfiles", profiles);
         return profiles.size();
     }
 
-    private static BusinessException tooLarge() {
+    private static BusinessException exportLimitExceeded() {
         return new BusinessException(ApiResponse.PAYLOAD_TOO_LARGE,
             "导出超过 5000 条或 16 MiB，请分类型导出");
     }
@@ -96,19 +96,19 @@ public class TextExportService {
     private static class BoundedBuffer extends ByteArrayOutputStream {
         @Override
         public synchronized void write(int value) {
-            checkSize(1);
+            checkByteLimit(1);
             super.write(value);
         }
 
         @Override
         public synchronized void write(byte[] bytes, int start, int length) {
-            checkSize(length);
+            checkByteLimit(length);
             super.write(bytes, start, length);
         }
 
-        private void checkSize(int added) {
+        private void checkByteLimit(int added) {
             if (added > MAX_BYTES - size()) {
-                throw tooLarge();
+                throw exportLimitExceeded();
             }
         }
     }

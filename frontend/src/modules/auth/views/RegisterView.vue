@@ -6,6 +6,8 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { PATHS } from '@/shared/constants/paths'
 
+import AuthSpread from '../components/AuthSpread.vue'
+
 const auth = useAuthStore()
 const router = useRouter()
 
@@ -31,7 +33,8 @@ const rules: FormRules = {
   ],
 }
 
-async function submit() {
+async function submitRegistration() {
+  if (submitting.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
   submitting.value = true
@@ -48,12 +51,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="auth-page">
-    <div class="auth-card">
-      <h1 class="auth-brand">MyLife</h1>
-      <p class="auth-slogan">从今天开始，认真记录自己的一生</p>
-
-      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submit">
+  <AuthSpread title="创建我的年鉴">
+      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submitRegistration">
         <ElFormItem label="用户名" prop="username">
           <ElInput v-model="form.username" placeholder="4-20 位字母、数字或下划线" autocomplete="username" />
         </ElFormItem>
@@ -64,55 +63,11 @@ async function submit() {
           <ElInput v-model="form.password" type="password" show-password placeholder="至少 8 位" autocomplete="new-password" />
         </ElFormItem>
         <ElFormItem label="确认密码" prop="confirm">
-          <ElInput v-model="form.confirm" type="password" show-password placeholder="再输入一次" autocomplete="new-password" @keyup.enter="submit" />
+          <ElInput v-model="form.confirm" type="password" show-password placeholder="再输入一次" autocomplete="new-password" />
         </ElFormItem>
-        <ElButton class="submit-btn" type="primary" :loading="submitting" @click="submit">注册</ElButton>
+        <ElButton class="submit-btn" type="primary" :loading="submitting" native-type="submit">创建账号</ElButton>
       </ElForm>
 
-      <p class="auth-switch">
-        已有账号？
-        <RouterLink :to="PATHS.login">直接登录</RouterLink>
-      </p>
-    </div>
-  </div>
+      <nav class="auth-links"><RouterLink to="/demo">翻阅公开年鉴</RouterLink><RouterLink :to="PATHS.login">已有账号，去登录</RouterLink></nav>
+  </AuthSpread>
 </template>
-
-<style scoped>
-.auth-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(1000px 480px at 50% -10%, rgba(125, 107, 79, 0.06), transparent 60%), var(--bg);
-}
-.auth-card {
-  width: min(380px, calc(100vw - 48px));
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  padding: 36px 32px 28px;
-}
-.auth-brand {
-  font-family: var(--font-serif);
-  font-size: 30px;
-  font-weight: 500;
-  text-align: center;
-}
-.auth-slogan {
-  text-align: center;
-  color: var(--muted);
-  font-size: 13px;
-  margin: 6px 0 24px;
-}
-.submit-btn {
-  width: 100%;
-  margin-top: 4px;
-}
-.auth-switch {
-  margin-top: 16px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--muted);
-}
-</style>

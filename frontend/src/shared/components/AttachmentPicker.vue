@@ -10,7 +10,7 @@ const input = ref<HTMLInputElement>()
 const busy = ref(false)
 const error = ref('')
 
-async function upload(event: Event) {
+async function uploadAttachment(event: Event) {
   const element = event.target as HTMLInputElement
   const file = element.files?.[0]
   element.value = ''
@@ -34,7 +34,7 @@ async function upload(event: Event) {
   }
 }
 
-function remove(id: string) {
+function removeAttachment(id: string) {
   emit('update:modelValue', props.modelValue.filter(item => item !== id))
 }
 </script>
@@ -45,10 +45,10 @@ function remove(id: string) {
       <div v-for="(id, index) in modelValue" :key="id" class="attached-item">
         <AppImage :src="mediaUrl(id)" :alt="'已关联照片 ' + (index + 1)" ratio="1 / 1" />
         <button type="button" class="remove-photo" :aria-label="'移除照片 ' + (index + 1)"
-          :disabled="disabled || busy" @click="remove(id)">×</button>
+          :disabled="disabled || busy" @click="removeAttachment(id)">×</button>
       </div>
     </div>
-    <input ref="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden @change="upload">
+    <input ref="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden @change="uploadAttachment">
     <button type="button" class="quiet-button" :disabled="disabled || busy || (limit > 1 && modelValue.length >= limit)"
       @click="input?.click()">{{ busy ? '正在上传…' : limit === 1 && modelValue.length ? '更换封面' : '＋ 上传照片' }}</button>
     <p v-if="error" class="attachment-error" role="alert">{{ error }}</p>

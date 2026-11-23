@@ -8,19 +8,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 日记视图
- *
- * @param id         日记 ID（字符串）
- * @param title      标题
- * @param content    正文
- * @param recordDate 记录日期
- * @param stageId    所属人生阶段 ID
- * @param tagNames   标签名集合
- * @param mediaIds   相关照片 ID 集合
- * @param createdAt  创建时间（UTC）
- * @param updatedAt  修改时间（UTC）
- */
 @Schema(description = "日记视图")
 public record DiaryVO(
 
@@ -41,8 +28,6 @@ public record DiaryVO(
     @JsonSerialize(using = ToStringSerializer.class)
     Long stageId,
 
-    @Schema(description = "标签名集合")
-    List<String> tagNames,
 
     @Schema(description = "相关照片 ID 集合")
     @JsonSerialize(contentUsing = ToStringSerializer.class)

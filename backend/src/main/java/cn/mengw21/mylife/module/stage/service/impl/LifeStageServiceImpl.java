@@ -2,7 +2,7 @@ package cn.mengw21.mylife.module.stage.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
-import cn.mengw21.mylife.common.service.MediaOwnershipGuard;
+import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.stage.dto.LifeStageMediaRequest;
 import cn.mengw21.mylife.module.stage.dto.LifeStageOrderRequest;
 import cn.mengw21.mylife.module.stage.dto.LifeStageSaveRequest;
@@ -18,6 +18,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 /**
@@ -33,7 +35,7 @@ public class LifeStageServiceImpl implements LifeStageService {
 
     @Override
     public List<LifeStageVO> list() {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         List<LifeStage> stages = lifeStageMapper.selectList(
             Wrappers.<LifeStage>lambdaQuery()
                 .eq(LifeStage::getUserId, userId)
@@ -45,7 +47,7 @@ public class LifeStageServiceImpl implements LifeStageService {
 
     @Override
     public LifeStageVO getDetail(Long id) {
-        LifeStage stage = requireOwned(id);
+        LifeStage stage = requireOwnedLifeStage(id);
         List<Long> mediaIds = lifeStageMediaMapper.selectList(
                 Wrappers.<LifeStageMedia>lambdaQuery().eq(LifeStageMedia::getStageId, id))
             .stream().map(LifeStageMedia::getMediaId).toList();
@@ -54,32 +56,32 @@ public class LifeStageServiceImpl implements LifeStageService {
 
     @Override
     public Long create(LifeStageSaveRequest request) {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         validateDateRange(request.startDate(), request.endDate());
         // 封面照片归属校验（可选引用）
-        mediaOwnershipGuard.requireOwnedOne(userId, request.coverMediaId());
+        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
 
         LifeStage stage = new LifeStage();
         stage.setUserId(userId);
-        applySave(stage, request);
+        applyLifeStageFields(stage, request);
         lifeStageMapper.insert(stage);
         return stage.getId();
     }
 
     @Override
     public void update(Long id, LifeStageSaveRequest request) {
-        LifeStage stage = requireOwned(id);
+        LifeStage stage = requireOwnedLifeStage(id);
         validateDateRange(request.startDate(), request.endDate());
-        mediaOwnershipGuard.requireOwnedOne(requireLogin(), request.coverMediaId());
+        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(CurrentUser.requireUserId(), request.coverMediaId());
 
-        applySave(stage, request);
+        applyLifeStageFields(stage, request);
         lifeStageMapper.updateById(stage);
     }
 
     @Override
     @Transactional
     public void delete(Long id) {
-        LifeStage stage = requireOwned(id);
+        LifeStage stage = requireOwnedLifeStage(id);
         // 阶段照片关联随外键级联删除；日记/学习记录/事件的 stage_id 由外键置空
         lifeStageMapper.deleteById(stage.getId());
     }
@@ -87,7 +89,7 @@ public class LifeStageServiceImpl implements LifeStageService {
     @Override
     @Transactional
     public void updateOrder(LifeStageOrderRequest request) {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         // 先校验全部阶段归属，防止批量更新中混入他人资源
         List<Long> ids = request.items().stream().map(LifeStageOrderRequest.OrderItem::id).toList();
         Long ownedCount = lifeStageMapper.selectCount(
@@ -98,21 +100,23 @@ public class LifeStageServiceImpl implements LifeStageService {
         if (ownedCount != ids.stream().distinct().count()) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "阶段不存在");
         }
-        request.items().forEach(item -> {
-            LifeStage stage = new LifeStage();
-            stage.setId(item.id());
-            stage.setSortOrder(item.sortOrder());
-            lifeStageMapper.updateById(stage);
-        });
+        LocalDateTime updatedAt = LocalDateTime.now(ZoneOffset.UTC);
+        for (LifeStageOrderRequest.OrderItem item : request.items()) {
+            lifeStageMapper.update(null, Wrappers.<LifeStage>lambdaUpdate()
+                .eq(LifeStage::getUserId, userId)
+                .eq(LifeStage::getId, item.id())
+                .set(LifeStage::getSortOrder, item.sortOrder())
+                .set(LifeStage::getUpdatedAt, updatedAt));
+        }
     }
 
     @Override
     @Transactional
     public void updateMedia(Long id, LifeStageMediaRequest request) {
-        LifeStage stage = requireOwned(id);
+        LifeStage stage = requireOwnedLifeStage(id);
         // 照片归属校验（不存在的照片或他人照片 → 404）
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
-        mediaOwnershipGuard.requireOwnedList(stage.getUserId(), mediaIds);
+        mediaOwnershipGuard.lockOwnedMediaFiles(stage.getUserId(), mediaIds);
 
         // 完整替换关联集合
         lifeStageMediaMapper.delete(Wrappers.<LifeStageMedia>lambdaQuery()
@@ -125,21 +129,11 @@ public class LifeStageServiceImpl implements LifeStageService {
         });
     }
 
-    // ---- 内部辅助 ----
-
-    private Long requireLogin() {
-        Long userId = CurrentUser.getUserId();
-        if (userId == null) {
-            throw new BusinessException(ApiResponse.UNAUTHORIZED, "未登录或登录已过期");
-        }
-        return userId;
-    }
-
     /**
      * 校验阶段存在且属于当前用户（跨用户 → 404，不暴露资源存在性）
      */
-    private LifeStage requireOwned(Long id) {
-        Long userId = requireLogin();
+    private LifeStage requireOwnedLifeStage(Long id) {
+        Long userId = CurrentUser.requireUserId();
         LifeStage stage = lifeStageMapper.selectOne(
             Wrappers.<LifeStage>lambdaQuery()
                 .eq(LifeStage::getId, id)
@@ -160,7 +154,7 @@ public class LifeStageServiceImpl implements LifeStageService {
         }
     }
 
-    private void applySave(LifeStage stage, LifeStageSaveRequest request) {
+    private void applyLifeStageFields(LifeStage stage, LifeStageSaveRequest request) {
         stage.setName(request.name());
         stage.setStartDate(request.startDate());
         stage.setEndDate(request.endDate());

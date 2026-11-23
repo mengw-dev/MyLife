@@ -33,12 +33,12 @@ public class TimelineController {
         @RequestParam(defaultValue = "") @jakarta.validation.constraints.Size(max = 200) String q,
         @RequestParam(defaultValue = "1") @Min(1) int page,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize) {
-        return ApiResponse.success(service.records(types, q.strip(), page, pageSize));
+        return ApiResponse.success(service.listLibraryRecords(types, q.strip(), page, pageSize));
     }
 
     @GetMapping("/bounds")
     public ApiResponse<Bounds> bounds(@RequestParam(required = false) String types) {
-        return ApiResponse.success(service.bounds(types));
+        return ApiResponse.success(service.getNavigationBounds(types));
     }
 
     @GetMapping("/years")
@@ -46,7 +46,7 @@ public class TimelineController {
         @RequestParam(required = false) @Min(1000) @Max(9999) Integer fromYear,
         @RequestParam(required = false) @Min(1000) @Max(9999) Integer toYear,
         @RequestParam(required = false) String types) {
-        return ApiResponse.success(service.years(fromYear, toYear, types));
+        return ApiResponse.success(service.listYearSummaries(fromYear, toYear, types));
     }
 
     @GetMapping("/years/{year}")
@@ -54,13 +54,13 @@ public class TimelineController {
         @RequestParam(required = false) String types,
         @RequestParam(defaultValue = "1") @Min(1) long eventPage,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int eventPageSize) {
-        return ApiResponse.success(service.year(year, types, eventPage, eventPageSize));
+        return ApiResponse.success(service.getYearDetail(year, types, eventPage, eventPageSize));
     }
 
     @GetMapping("/months/{year}/{month}")
     public ApiResponse<List<DayStat>> month(@PathVariable @Min(1000) @Max(9999) int year,
         @PathVariable @Min(1) @Max(12) int month, @RequestParam(required = false) String types) {
-        return ApiResponse.success(service.month(year, month, types));
+        return ApiResponse.success(service.listMonthDayStats(year, month, types));
     }
 
     @GetMapping("/days/{date}")
@@ -78,6 +78,6 @@ public class TimelineController {
         } catch (DateTimeParseException e) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "日期格式或日期值无效");
         }
-        return ApiResponse.success(service.day(day, types, diaryPage, studyPage, eventPage, pageSize));
+        return ApiResponse.success(service.getDayDetail(day, types, diaryPage, studyPage, eventPage, pageSize));
     }
 }

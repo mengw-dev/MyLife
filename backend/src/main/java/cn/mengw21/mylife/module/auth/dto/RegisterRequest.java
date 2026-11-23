@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * 用户注册请求（对齐《02-API接口文档》第 2 节）
+ * 用户注册请求
  *
  * @param username 登录名，4-20 位字母、数字或下划线
  * @param password 密码，8-64 位

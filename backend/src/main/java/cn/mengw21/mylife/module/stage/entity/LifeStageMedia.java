@@ -9,9 +9,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 人生阶段照片关联实体，对应表 {@code life_stage_media}
- */
 @Data
 @TableName("life_stage_media")
 public class LifeStageMedia {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import '@/styles/workspace.css'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElDrawer } from 'element-plus'
 import TimelinePreview from '@/modules/timeline/components/TimelinePreview.vue'
@@ -7,91 +8,91 @@ import AppHeader from '@/shared/components/AppHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
-const breakpoint = matchMedia('(min-width: 1180px)')
-const wide = ref(breakpoint.matches)
 const previewOpen = ref(false)
-const navigationOpen = ref(false)
-const diaryEditor = computed(() => route.name === 'manage-diary-new' || route.name === 'manage-diary-edit')
-function onResize(event: MediaQueryListEvent) { wide.value = event.matches; previewOpen.value = event.matches && diaryEditor.value }
-breakpoint.addEventListener('change', onResize)
-onBeforeUnmount(() => breakpoint.removeEventListener('change', onResize))
-watch(() => route.path, () => {
-  previewOpen.value = wide.value && diaryEditor.value
-  navigationOpen.value = false
-}, { immediate: true })
-
-const menu = [
-  { path: '/manage/diaries', label: '日记' },
-  { path: '/manage/study-records', label: '学习记录' },
-  { path: '/manage/events', label: '重要事件' },
-  { path: '/manage/years', label: '年度资料' },
-  { path: '/manage/data', label: '导出记录' },
+const library = computed(() => route.path.startsWith('/manage/library'))
+const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit'].includes(String(route.name)))
+const destinations = [
+  { name: 'library', label: '记录目录' },
+  { name: 'manage-years', label: '年度回顾' },
+  { name: 'manage-settings', label: '账号设置' },
 ]
-
+const section = computed(() => destinations.find(item => item.name === route.name)?.name ?? 'library')
+watch(() => route.path, () => { previewOpen.value = false })
 function openDay(date: string) {
   void router.push('/timeline/day/' + date)
 }
 </script>
 
 <template>
-  <AppHeader managing />
-  <div class="manage-layout" :class="{ 'with-preview': wide && diaryEditor && previewOpen }">
-    <aside class="manage-side">
-      <div class="manage-label"><span class="folio-kicker">我的年鉴</span><p>整理我的记录</p></div>
-      <button type="button" class="quiet-button mobile-menu" aria-controls="manage-navigation"
-        :aria-expanded="navigationOpen" @click="navigationOpen = !navigationOpen">
-        {{ route.meta.title }} <span aria-hidden="true">⌄</span>
-      </button>
-      <nav id="manage-navigation" class="side-menu" :class="{ open: navigationOpen }" aria-label="整理导航">
-        <RouterLink v-for="item in menu" :key="item.path" :to="item.path"
-          :aria-current="route.path.startsWith(item.path) ? 'page' : undefined">{{ item.label }}</RouterLink>
+  <div class="manage-shell">
+    <AppHeader managing />
+    <div class="manage-layout">
+      <nav class="workspace-nav" aria-label="记录库工作区">
+        <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
+          :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
       </nav>
-    </aside>
+      <main class="manage-main" :class="{ secondary: !library }">
+        <RouterLink v-if="['manage-diaries','manage-events','manage-study'].includes(String(route.name))"
+          class="catalog-return quiet-button" :to="{name:'library'}">← 返回记录目录</RouterLink>
+        <div v-if="diaryEditor" class="preview-tools">
+          <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
+            {{ previewOpen ? '收起时间线预览' : '查看效果' }}
+          </button>
+        </div>
+        <RouterView v-slot="{ Component, route: current }">
+          <component :is="Component" :key="current.path.startsWith('/manage/library') ? 'library' : current.path"  />
+        </RouterView>
+      </main>
 
-    <main class="manage-main">
-      <div v-if="diaryEditor" class="preview-tools">
-        <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
-          {{ previewOpen ? '收起时间线预览' : '查看效果' }}
-        </button>
-      </div>
-      <RouterView v-slot="{ Component, route: current }">
-        <component :is="Component" :key="current.path" />
-      </RouterView>
-    </main>
-
-    <aside v-if="wide && diaryEditor && previewOpen" class="manage-preview" aria-label="时间线预览">
-      <p class="folio-kicker">编辑时的年鉴</p>
-      <h2>时间线预览</h2>
-      <TimelinePreview @open-full="openDay" />
-    </aside>
-    <ElDrawer v-if="!wide && diaryEditor" v-model="previewOpen" size="min(350px, 100vw)" title="时间线预览" destroy-on-close>
-      <TimelinePreview @open-full="openDay" />
-    </ElDrawer>
+      <ElDrawer v-if="diaryEditor" v-model="previewOpen" size="min(350px, 100vw)" title="时间线预览" destroy-on-close>
+        <TimelinePreview @open-full="openDay" />
+      </ElDrawer>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.manage-layout { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: calc(100dvh - 66px); max-width: 1480px; margin: auto; }
-.manage-layout.with-preview { grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--preview-w); }
-.manage-side { background: var(--bg-soft); border-right: 1px solid var(--line); padding: 24px 13px; }
-.manage-label { padding: 0 8px 18px; }
-.manage-label p { font: 600 20px var(--font-serif); margin-top: 6px; }
-.side-menu { display: grid; gap: 3px; }
-.side-menu a { display: flex; align-items: center; min-height: 42px; padding: 7px 12px; border-radius: 7px; color: var(--ink-2); }
-.side-menu a[aria-current], .side-menu a:hover { background: var(--accent-soft); color: var(--accent-deep); }
-.side-menu a[aria-current] { font-weight: 600; }
-.manage-main { min-width: 0; padding: 25px clamp(14px, 3vw, 32px) 55px; }
-.preview-tools { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-.manage-preview { align-self: start; position: sticky; top: 66px; max-height: calc(100dvh - 66px); overflow: auto; padding: 23px 17px; background: var(--bg-soft); border-left: 1px solid var(--line); }
-.manage-preview h2 { font: 600 22px var(--font-serif); margin: 6px 0 13px; }
-.mobile-menu { display: none; }
-@media (max-width: 800px) {
-  .manage-layout { display: block; }
-  .manage-side { border-right: 0; border-bottom: 1px solid var(--line); padding: 10px 14px; }
-  .manage-label { display: none; }
-  .mobile-menu { display: inline-flex; }
-  .side-menu { display: none; }
-  .side-menu.open { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); margin-top: 8px; }
-  .manage-main { padding-top: 14px; }
+.catalog-return { align-self:flex-start; margin-bottom:12px; }
+.manage-main.secondary { width:100%; max-width:1080px; margin:0 auto; }
+.workspace-nav { display:flex; flex-wrap:wrap; gap:clamp(8px,2vw,24px); border-bottom:1px solid var(--line); margin-bottom:clamp(18px,3vh,32px); }
+.workspace-nav a { display:inline-flex; align-items:center; padding:9px 4px; min-height:42px; color:var(--muted); font:500 14px/1.4 var(--font-sans); border-bottom:2px solid transparent; }
+.workspace-nav a[aria-current] { color:var(--accent-deep); border-color:var(--accent); }
+.workspace-nav a:hover { color:var(--ink); }
+.secondary :deep(.page-head) { padding-bottom:18px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
+.secondary :deep(.page-head .page-title) { font:500 clamp(26px,3.2vw,38px)/1.3 var(--font-serif); }
+.secondary :deep(.filter-bar) { padding:12px; background:var(--bg-soft); border-radius:var(--radius); }
+.secondary :deep(:is(.diary-list,.record-list,.event-list,.note-list)) { overflow-wrap:anywhere; display:grid; gap:0; border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:0 clamp(12px,2vw,24px); }
+.secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item)) { padding:18px 0; border:0; border-radius:0; background:transparent; box-shadow:none; align-items:flex-start; }
+.secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item) + *) { border-top:1px solid var(--line); }
+.secondary :deep(.card-excerpt) { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.secondary :deep(.stage-card .record-actions) { margin-top:12px; }
+@media(max-width:580px) {
+  .secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item)) { flex-direction:column; gap:8px; }
+  .secondary :deep(.record-actions) { align-self:flex-end; }
+}
+
+.manage-layout {max-width:var(--journey-width);margin:auto;padding:12px var(--journey-gutter) 32px;min-width:0}
+.preview-tools {text-align:right}.manage-main{min-width:0}
+@media (min-width:721px) and (min-height:620px) {
+  .manage-shell {
+    height:100dvh;
+    display:grid;
+    grid-template-rows:auto minmax(0,1fr);
+  }
+  .manage-layout {
+    display:flex;
+    flex-direction:column;
+    width:100%;
+    min-height:0;
+    margin-block:0;
+    padding-bottom:16px;
+  }
+  .workspace-nav, .preview-tools { flex:none; }
+  .manage-main {
+    display:flex;
+    flex-direction:column;
+    flex:1;
+    min-height:0;
+  }
 }
 </style>

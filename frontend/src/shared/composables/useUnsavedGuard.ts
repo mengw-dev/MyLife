@@ -1,6 +1,3 @@
-/**
- * 未保存修改守卫（DEV-NOTES §5）：路由离开前确认。
- */
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { onMounted, onUnmounted } from 'vue'

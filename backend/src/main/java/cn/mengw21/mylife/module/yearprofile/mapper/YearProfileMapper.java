@@ -6,9 +6,6 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 
-/**
- * 年度资料 Mapper，CRUD 由 MyBatis-Plus BaseMapper 提供
- */
 @Mapper
 public interface YearProfileMapper extends BaseMapper<YearProfile> {
     @Insert("""

@@ -7,6 +7,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { UploadFile } from 'element-plus'
 import { mediaApi } from '../api/media.api'
 import type { MediaFile } from '@/shared/types/entities'
+import { formatFileSize } from '@/shared/utils/media'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
@@ -29,17 +30,12 @@ const uploading = ref(false)
 const detailOpen = ref(false)
 const detail = ref<MediaFile | null>(null)
 
-function fmtSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`
-}
 
-function fmtDate(iso: string): string {
+function formatUploadDate(iso: string): string {
   return iso.slice(0, 16).replace('T', ' ')
 }
 
-async function load() {
+async function loadMediaPage() {
   loading.value = true
   error.value = false
   try {
@@ -56,7 +52,7 @@ async function load() {
 function onPageChange(payload: { page: number; pageSize: number }) {
   page.value = payload.page
   pageSize.value = payload.pageSize
-  load()
+  loadMediaPage()
 }
 
 function openUpload() {
@@ -66,7 +62,7 @@ function openUpload() {
   uploadOpen.value = true
 }
 
-function cleanupPreview() {
+function releaseUploadPreviewUrl() {
   if (uploadPreview.value) {
     URL.revokeObjectURL(uploadPreview.value)
     uploadPreview.value = ''
@@ -75,14 +71,14 @@ function cleanupPreview() {
 }
 
 function closeUpload() {
-  cleanupPreview()
+  releaseUploadPreviewUrl()
   uploadOpen.value = false
 }
 
 function onUploadChange(upload: UploadFile) {
   const file = upload.raw
   if (!file) return
-  cleanupPreview()
+  releaseUploadPreviewUrl()
   uploadFile.value = file
   uploadPreview.value = URL.createObjectURL(file)
 }
@@ -96,10 +92,10 @@ async function submitUpload() {
   try {
     await mediaApi.upload(uploadFile.value, uploadDescription.value || undefined)
     ElMessage.success('上传成功')
-    cleanupPreview()
+    releaseUploadPreviewUrl()
     uploadOpen.value = false
     page.value = 1
-    load()
+    loadMediaPage()
   } catch {
     // 错误提示由 http 拦截器统一处理
   } finally {
@@ -128,17 +124,17 @@ async function confirmDelete(media: MediaFile) {
     ElMessage.success('已删除')
     if (detail.value?.id === media.id) closeDetail()
     if (records.value.length === 1 && page.value > 1) page.value -= 1
-    load()
+    loadMediaPage()
   } catch {
     // 删除失败（如照片仍被引用 409）由拦截器统一提示
   }
 }
 
-onMounted(load)
+onMounted(loadMediaPage)
 </script>
 
 <template>
-  <div class="app-page album-page">
+  <div class="app-page album-page scroll-page">
     <header class="page-head">
       <div>
         <h1 class="page-title">相册</h1>
@@ -150,11 +146,11 @@ onMounted(load)
     <AppLoading v-if="loading" text="正在加载照片…" />
     <div v-else-if="error" class="album-message">
       <AppEmpty text="照片加载失败，请稍后重试" />
-      <ElButton @click="load">重新加载</ElButton>
+      <ElButton @click="loadMediaPage">重新加载</ElButton>
     </div>
     <AppEmpty v-else-if="records.length === 0" text="还没有照片，点击右上角上传第一张吧" />
     <template v-else>
-      <div class="media-grid-fallback">
+      <div class="media-grid-fallback scroll-content" tabindex="0" aria-label="相册照片">
         <MediaCard v-for="m in records" :key="m.id" :media="m" @select="openDetail" />
       </div>
       <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
@@ -167,8 +163,8 @@ onMounted(load)
         <dl class="detail-meta">
           <div class="detail-row"><dt>文件名</dt><dd>{{ detail.originalName }}</dd></div>
           <div class="detail-row"><dt>类型</dt><dd>{{ detail.mimeType }}</dd></div>
-          <div class="detail-row"><dt>大小</dt><dd>{{ fmtSize(detail.sizeBytes) }}</dd></div>
-          <div class="detail-row"><dt>上传时间</dt><dd>{{ fmtDate(detail.createdAt) }}</dd></div>
+          <div class="detail-row"><dt>大小</dt><dd>{{ formatFileSize(detail.sizeBytes, 2) }}</dd></div>
+          <div class="detail-row"><dt>上传时间</dt><dd>{{ formatUploadDate(detail.createdAt) }}</dd></div>
           <div class="detail-row"><dt>描述</dt><dd>{{ detail.description || '—' }}</dd></div>
         </dl>
       </div>

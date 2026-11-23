@@ -5,25 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import java.util.List;
 import java.util.function.Function;
 
-/**
- * 分页响应封装（对齐《02-API接口文档》1.5 分页格式）
- * <p>
- * <pre>
- * {
- *   "records": [],
- *   "page": 1,
- *   "pageSize": 20,
- *   "total": 0,
- *   "pages": 0
- * }
- * </pre>
- *
- * @param records  当前页数据
- * @param page     当前页码（从 1 开始）
- * @param pageSize 每页条数
- * @param total    总记录数
- * @param pages    总页数
- */
+/** 统一分页响应。页码从 1 开始，total 为筛选后的总记录数。 */
 public record PageResponse<T>(List<T> records, long page, long pageSize, long total, long pages) {
 
     /**

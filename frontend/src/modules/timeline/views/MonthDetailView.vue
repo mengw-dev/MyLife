@@ -14,7 +14,7 @@ const year = computed(() => Number(route.params.year))
 const month = computed(() => Number(route.params.month))
 const { data, error, loading, retry } = timeline.load(() => timeline.month(year.value, month.value))
 
-function shift(delta: number) {
+function navigateByMonths(delta: number) {
   const date = new Date(year.value, month.value - 1 + delta, 1)
   if (date.getFullYear() >= 1000 && date.getFullYear() <= 9999) {
     void router.push(timeline.monthLink(date.getFullYear(), date.getMonth() + 1))
@@ -30,8 +30,8 @@ function shift(delta: number) {
     <div class="folio-tools">
       <TimelineFilter :types="timeline.types.value" @change="timeline.filter" />
       <div class="folio-navigation">
-        <button type="button" class="quiet-button" :disabled="year === 1000 && month === 1" @click="shift(-1)">‹ 上个月</button>
-        <button type="button" class="quiet-button" :disabled="year === 9999 && month === 12" @click="shift(1)">下个月 ›</button>
+        <button type="button" class="quiet-button" :disabled="year === 1000 && month === 1" @click="navigateByMonths(-1)">‹ 上个月</button>
+        <button type="button" class="quiet-button" :disabled="year === 9999 && month === 12" @click="navigateByMonths(1)">下个月 ›</button>
       </div>
     </div>
     <ResourceState :loading="loading" :error="error" label="正在翻日历…" @retry="retry">

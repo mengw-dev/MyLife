@@ -8,7 +8,7 @@ import cn.mengw21.mylife.module.stage.vo.LifeStageVO;
 import java.util.List;
 
 /**
- * 人生阶段服务（对齐《01-产品需求说明书》第 5 节 + 《02-API接口文档》第 3 节）
+ * 人生阶段服务
  * <p>
  * 所有方法都以服务端登录身份为准做归属校验，不信任客户端传参；
  * 跨用户访问统一返回 404。

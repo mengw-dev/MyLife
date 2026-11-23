@@ -24,9 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 人生阶段接口（对齐《02-API接口文档》第 3 节，全部需要登录）
- */
 @Tag(name = "人生阶段", description = "阶段 CRUD / 排序 / 照片关联")
 @RestController
 @RequestMapping("/api/v1/life-stages")
@@ -35,14 +32,12 @@ public class LifeStageController {
 
     private final LifeStageService lifeStageService;
 
-    /** 阶段列表 */
     @Operation(summary = "阶段列表", description = "返回当前用户的全部人生阶段，按排序值升序")
     @GetMapping
     public ApiResponse<List<LifeStageVO>> list() {
         return ApiResponse.success(lifeStageService.list());
     }
 
-    /** 创建阶段 */
     @Operation(summary = "创建阶段", description = "开始日期必须不晚于结束日期；结束日期为空表示持续中")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -50,14 +45,12 @@ public class LifeStageController {
         return ApiResponse.success(new IdVO(lifeStageService.create(request)));
     }
 
-    /** 阶段详情 */
     @Operation(summary = "阶段详情", description = "含该阶段关联的照片 ID 集合")
     @GetMapping("/{id}")
     public ApiResponse<LifeStageVO> detail(@PathVariable Long id) {
         return ApiResponse.success(lifeStageService.getDetail(id));
     }
 
-    /** 修改阶段 */
     @Operation(summary = "修改阶段")
     @PutMapping("/{id}")
     public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody LifeStageSaveRequest request) {
@@ -65,7 +58,6 @@ public class LifeStageController {
         return ApiResponse.success("阶段已更新", null);
     }
 
-    /** 删除阶段 */
     @Operation(summary = "删除阶段", description = "关联的日记、学习记录和事件保留，stage_id 置空")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
@@ -73,7 +65,6 @@ public class LifeStageController {
         return ApiResponse.success("阶段已删除", null);
     }
 
-    /** 批量调整顺序 */
     @Operation(summary = "批量调整顺序")
     @PutMapping("/order")
     public ApiResponse<Void> updateOrder(@Valid @RequestBody LifeStageOrderRequest request) {

@@ -6,13 +6,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 登录防暴力尝试限流器（PRD 12 安全要求 9：防止暴力登录）
- * <p>
- * 单体架构下的进程内实现：同一用户名在时间窗口内连续失败超过上限后，
- * 在冷却期内直接拒绝登录（无论密码是否正确），防止口令枚举。
- * 多实例部署时需要替换为集中式计数（V1 不引入 Redis，暂用进程内存即可）。
- */
+/** 失败计数保存在当前进程内。 */
 @Component
 public class LoginAttemptLimiter {
 

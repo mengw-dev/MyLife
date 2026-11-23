@@ -5,7 +5,7 @@ import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import type { EventFormValue, EventPayload } from '../api/event.api'
 
 const props = defineProps<{ mode: 'create' | 'edit'; initial: EventFormValue | null; submitting?: boolean }>()
-const emit = defineEmits<{ submit: [payload: EventPayload]; cancel: [] }>()
+const emit = defineEmits<{ submit: [payload: EventPayload]; cancel: []; uploading: [busy: boolean]; mediaChanged: [] }>()
 const form = reactive({
   title: props.initial?.title ?? '', description: props.initial?.description ?? '',
   eventDate: props.initial?.eventDate ?? '', mediaIds: [...(props.initial?.mediaIds ?? [])],
@@ -13,7 +13,7 @@ const form = reactive({
 const error = ref('')
 const uploading = ref(false)
 
-function save() {
+function submitEvent() {
   if (props.submitting || uploading.value) return
   error.value = ''
   if (!form.title.trim() || !validDateKey(form.eventDate)) {
@@ -23,18 +23,18 @@ function save() {
   emit('submit', {
     title: form.title.trim(), description: form.description.trim() || null, eventDate: form.eventDate,
     mediaIds: [...form.mediaIds], stageId: props.initial?.stageId || null, diaryId: props.initial?.diaryId || null,
-    tagNames: [...(props.initial?.tagNames ?? [])],
   })
 }
 </script>
 
 <template>
-  <form class="editor-fields" @submit.prevent="save">
+  <form class="editor-fields" @submit.prevent="submitEvent">
     <fieldset :disabled="submitting">
       <label>事件日期<input v-model="form.eventDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
       <label>事件标题<input v-model="form.title" maxlength="200" required placeholder="一件值得记住的事"></label>
       <label>描述<textarea v-model="form.description" maxlength="100000" rows="4" placeholder="补充一些细节"></textarea></label>
-      <div><span class="field-label">照片</span><AttachmentPicker v-model="form.mediaIds" :disabled="submitting" @uploading="uploading = $event" /></div>
+      <div><span class="field-label">照片</span><AttachmentPicker v-model="form.mediaIds" :disabled="submitting"
+        @update:model-value="emit('mediaChanged')" @uploading="busy => { uploading = busy; emit('uploading', busy) }" /></div>
     </fieldset>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
     <div class="editor-actions">

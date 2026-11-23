@@ -10,7 +10,7 @@ Java 21、Spring Boot 3、Spring Security、MyBatis-Plus、MySQL 8 与 Flyway。
 - 私有记录、文件读取和导出都需要 Session。写操作携带 CSRF Token。媒体原图按归属读取并返回禁止缓存的响应。
 - 媒体目录可通过 `MYLIFE_UPLOAD_DIR` 设置，默认位于进程工作目录下的 `uploads`。部署时将它放在私有路径。
 - 上传上限为单张 10 MiB、2000 万像素，每账号 256 MiB。容量可通过 `MYLIFE_MEDIA_QUOTA_BYTES` 调整。实际支持 JPEG、PNG、GIF、WebP。
-- Flyway 使用现有 V1 至 V3。首版时间线使用现有用户和业务日期索引，无新增迁移。
+- Flyway 使用 V1 至 V4。V4 删除内容标签及其关联表，业务内容和照片关联继续保留。时间线沿用用户和业务日期索引。
 
 ## 测试
 

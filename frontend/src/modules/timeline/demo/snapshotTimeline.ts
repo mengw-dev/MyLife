@@ -13,7 +13,7 @@ interface Snapshot {
 function summarize(type: EntryType, record: ReadingEntry, original: Diary | StudyRecord | ImportantEvent): TimelineEntrySummary {
   const snippet = [...record.content].slice(0, 160).join('').replaceAll('<', '‹').replaceAll('>', '›').replace(/\s+/g, ' ').trim()
   return { type, id: original.id, date: record.date, title: original.title, snippet,
-    stageId: original.stageId, tagNames: record.tagNames, coverMediaId: record.mediaIds[0] ?? null,
+    stageId: original.stageId, coverMediaId: record.mediaIds[0] ?? null,
     createdAt: original.createdAt, updatedAt: original.updatedAt }
 }
 
@@ -34,7 +34,7 @@ function countsOf(entries: TimelineEntrySummary[]): Counts {
 
 function statsOf(entries: TimelineEntrySummary[]) {
   const order = { diary: 0, study: 1, event: 2 }
-  const preview = [...entries].sort((a,b) => a.date.localeCompare(b.date) || order[a.type]-order[b.type] || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id,'en',{numeric:true}))[0] ?? null
+  const preview = [...entries].sort((a,b) => Number(b.type === 'event') - Number(a.type === 'event') || a.date.localeCompare(b.date) || order[a.type]-order[b.type] || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id,'en',{numeric:true}))[0] ?? null
   return { ...countsOf(entries), hasRecords: entries.length > 0, preview }
 }
 

@@ -21,12 +21,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 用户认证接口（对齐《02-API接口文档》第 2 节）
- * <p>
- * 注册与登录允许匿名访问（见 SecurityConfig PUBLIC_PATHS），
- * 其余接口需要登录。写请求需带 CSRF Token。
- */
 @Tag(name = "用户认证", description = "注册 / 登录 / 登出 / 当前用户 / 修改密码")
 @RestController
 @RequestMapping("/api/v1/auth")

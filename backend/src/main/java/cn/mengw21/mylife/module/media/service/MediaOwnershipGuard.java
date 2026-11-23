@@ -1,4 +1,4 @@
-package cn.mengw21.mylife.common.service;
+package cn.mengw21.mylife.module.media.service;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
@@ -11,27 +11,15 @@ import org.springframework.stereotype.Component;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * 媒体资源归属守卫（《03-数据库设计文档》6.3 数据隔离）
- * <p>
- * 外键只能保证 ID 存在，不能保证关联对象属于同一用户，
- * 因此在建立任何"照片关联"前都必须用本守卫校验媒体归属：
- * 数量不符或存在他人资源时统一返回 404（不暴露资源存在性）。
- */
+/** 在调用方事务中锁定照片，避免建立关联期间照片被删除。 */
 @Component
 @RequiredArgsConstructor
 public class MediaOwnershipGuard {
 
     private final MediaFileMapper mediaFileMapper;
 
-    /**
-     * 校验一组照片全部属于当前用户
-     *
-     * @param userId   当前用户 ID
-     * @param mediaIds 照片 ID 集合（可空）
-     * @return 去重后的媒体实体列表
-     */
-    public List<MediaFile> requireOwnedList(Long userId, List<Long> mediaIds) {
+    /** 批量加锁时按 ID 排序，保持加锁顺序一致。 */
+    public List<MediaFile> lockOwnedMediaFiles(Long userId, List<Long> mediaIds) {
         if (mediaIds == null || mediaIds.isEmpty()) {
             return Collections.emptyList();
         }
@@ -50,15 +38,11 @@ public class MediaOwnershipGuard {
         return files;
     }
 
-    /**
-     * 校验单张照片属于当前用户（用于封面等单选引用）
-     *
-     * @return 媒体实体；mediaId 为 null 时返回 null
-     */
-    public MediaFile requireOwnedOne(Long userId, Long mediaId) {
+    /** 未填写照片 ID 时返回 null。 */
+    public MediaFile lockOwnedMediaFileIfPresent(Long userId, Long mediaId) {
         if (mediaId == null) {
             return null;
         }
-        return requireOwnedList(userId, List.of(mediaId)).getFirst();
+        return lockOwnedMediaFiles(userId, List.of(mediaId)).getFirst();
     }
 }

@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EventFlowTest extends BaseIntegrationTest {
 
     @Test
-    @DisplayName("事件 CRUD + 日记关联 + 照片/标签")
+    @DisplayName("事件 CRUD + 日记关联 + 照片")
     void crudWithDiaryLink() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
         CsrfToken csrf = fetchCsrfToken();
@@ -34,20 +34,19 @@ class EventFlowTest extends BaseIntegrationTest {
         long id = idOf(
             mockMvc.perform(withCsrf(post("/api/v1/events"), csrf)
                     .session(session).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"title\":\"完成 MyLife 基础设计\",\"eventDate\":\"2026-11-06\",\"description\":\"完成设计\",\"diaryId\":" + diaryId + ",\"mediaIds\":[" + mediaId + "],\"tagNames\":[\"项目\"]}"))
+                    .content("{\"title\":\"完成 MyLife 基础设计\",\"eventDate\":\"2026-11-06\",\"description\":\"完成设计\",\"diaryId\":" + diaryId + ",\"mediaIds\":[" + mediaId + "]}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.data.id");
 
         mockMvc.perform(get("/api/v1/events/{id}", id).session(session))
             .andExpect(jsonPath("$.data.diaryId").value(String.valueOf(diaryId)))
-            .andExpect(jsonPath("$.data.tagNames[0]").value("项目"))
             .andExpect(jsonPath("$.data.mediaIds[0]").value(String.valueOf(mediaId)));
 
         // 修改：解除日记关联
         csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(put("/api/v1/events/{id}", id), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"完成设计v2\",\"eventDate\":\"2026-11-06\",\"diaryId\":null,\"mediaIds\":[],\"tagNames\":[]}"))
+                .content("{\"title\":\"完成设计v2\",\"eventDate\":\"2026-11-06\",\"diaryId\":null,\"mediaIds\":[]}"))
             .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/events/{id}", id).session(session))
             .andExpect(jsonPath("$.data.title").value("完成设计v2"))
@@ -91,7 +90,7 @@ class EventFlowTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("事件分页：日期范围 / 阶段 / 标签筛选")
+    @DisplayName("事件分页：日期范围 / 阶段筛选")
     void pageFilters() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
         CsrfToken csrf = fetchCsrfToken();
@@ -104,7 +103,7 @@ class EventFlowTest extends BaseIntegrationTest {
 
         mockMvc.perform(withCsrf(post("/api/v1/events"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"毕业\",\"eventDate\":\"2026-06-30\",\"stageId\":" + stageId + ",\"tagNames\":[\"里程碑\"]}"))
+                .content("{\"title\":\"毕业\",\"eventDate\":\"2026-06-30\",\"stageId\":" + stageId + "}"))
             .andExpect(status().isCreated());
         mockMvc.perform(withCsrf(post("/api/v1/events"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
@@ -114,8 +113,6 @@ class EventFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/events").session(session).param("from", "2026-06-01").param("to", "2026-07-31"))
             .andExpect(jsonPath("$.data.total").value(1));
         mockMvc.perform(get("/api/v1/events").session(session).param("stageId", String.valueOf(stageId)))
-            .andExpect(jsonPath("$.data.total").value(1));
-        mockMvc.perform(get("/api/v1/events").session(session).param("tag", "里程碑"))
             .andExpect(jsonPath("$.data.total").value(1));
     }
 }

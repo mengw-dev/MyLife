@@ -8,13 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/**
- * CSRF Token 获取端点（对齐《02-API接口文档》第 2 节 GET /auth/csrf）
- * <p>
- * 前端在发起首个写操作（POST/PUT/DELETE）之前先 GET 一次，
- * 既能拿到 token，也会触发服务端下发 {@code XSRF-TOKEN} Cookie。
- * 后续请求把 token 放入 {@code X-XSRF-TOKEN} 请求头即可。
- */
+/** 请求此端点后，前端可用返回的令牌提交写请求。 */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class CsrfController {

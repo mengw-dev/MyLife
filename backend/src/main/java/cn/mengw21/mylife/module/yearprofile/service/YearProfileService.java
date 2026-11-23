@@ -6,7 +6,7 @@ import cn.mengw21.mylife.module.yearprofile.vo.YearProfileVO;
 import java.util.List;
 
 /**
- * 年度资料服务（对齐《02-API接口文档》第 10 节）
+ * 年度资料服务
  * <p>
  * 年度资料通过 user_id + year 唯一确定；PUT /year-profiles/{year} 为创建或修改（upsert）。
  */

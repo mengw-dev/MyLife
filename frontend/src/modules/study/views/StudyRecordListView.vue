@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 学习记录列表：分页 + 新建/编辑弹窗 + 删除确认。
  */
+import { useRoute, useRouter } from 'vue-router'
 import { onMounted, ref } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -10,11 +12,12 @@ import AppLoading from '@/shared/components/AppLoading.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
-import { todayKey } from '@/shared/utils/date'
+import { todayKey, validDateKey } from '@/shared/utils/date'
 import StudyRecordForm from '../components/StudyRecordForm.vue'
 import { studyApi, type StudyFormValue, type StudyRecordPayload } from '../api/study.api'
 import type { StudyRecord } from '@/shared/types/entities'
 
+const route=useRoute(), router=useRouter()
 const preview = usePreviewStore()
 const timeline = useTimelineStore()
 
@@ -30,7 +33,7 @@ const dialogMode = ref<'create' | 'edit'>('create')
 const dialogInitial = ref<StudyFormValue | null>(null)
 const submitting = ref(false)
 
-async function load() {
+async function loadStudyRecordPage() {
   loading.value = true
   error.value = false
   try {
@@ -47,20 +50,19 @@ async function load() {
 function onPageChange(payload: { page: number; pageSize: number }) {
   page.value = payload.page
   pageSize.value = payload.pageSize
-  load()
+  loadStudyRecordPage()
 }
 
-function openCreate() {
+function openCreate(date: string = todayKey()) {
   dialogMode.value = 'create'
   dialogInitial.value = {
     title: '',
     content: '',
     understanding: '',
     questions: '',
-    studyDate: todayKey(),
+    studyDate: date,
     noteId: '',
     stageId: '',
-    tagNames: [],
   }
   dialogOpen.value = true
 }
@@ -76,18 +78,20 @@ function openEdit(r: StudyRecord) {
     studyDate: r.studyDate,
     noteId: r.noteId ?? '',
     stageId: r.stageId ?? '',
-    tagNames: [...r.tagNames],
   }
   dialogOpen.value = true
 }
 
 function closeDialog() {
+  if (submitting.value) return
   preview.discard()
   dialogOpen.value = false
   dialogInitial.value = null
+  const back = route.query.back
+  if (typeof back === 'string' && back.startsWith('/timeline/day/')) void router.push(back)
 }
 
-async function onSubmit(payload: StudyRecordPayload) {
+async function saveStudyRecordFromForm(payload: StudyRecordPayload) {
   if (submitting.value) return
   submitting.value = true
   preview.markSaving()
@@ -98,11 +102,14 @@ async function onSubmit(payload: StudyRecordPayload) {
       await studyApi.create(payload)
     }
     preview.commit()
-    await timeline.refreshCurrent()
+    await timeline.invalidateTimelineData()
     ElMessage.success(dialogMode.value === 'edit' ? '已保存' : '已创建')
     dialogOpen.value = false
     dialogInitial.value = null
-    load()
+    const back = route.query.back
+    if (typeof back === 'string' && /^\/(manage\/library|timeline\/day\/)[^\\\\]*$/.test(back)) {
+      await router.push(back)
+    } else void loadStudyRecordPage()
   } catch {
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
@@ -112,41 +119,52 @@ async function onSubmit(payload: StudyRecordPayload) {
 
 async function removeRecord(r: StudyRecord) {
   try {
-    await ElMessageBox.confirm('确定删除这条学习记录吗？', '删除学习记录', { type: 'warning' })
+    await ElMessageBox.confirm('确定删除「' + (r.title || '学习记录') + '」吗？', '删除学习记录', { type: 'warning' })
   } catch {
     return
   }
   try {
     await studyApi.remove(r.id)
-    timeline.refreshCurrent()
+    timeline.invalidateTimelineData()
     ElMessage.success('已删除')
     if (list.value.length === 1 && page.value > 1) page.value -= 1
-    load()
+    loadStudyRecordPage()
   } catch {
     /* 错误提示由 http 拦截器统一处理 */
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  void loadStudyRecordPage()
+  const createDate = route.query.createDate
+  if (typeof createDate === 'string' && validDateKey(createDate)) {
+    openCreate(createDate)
+    return
+  }
+  const id = route.query.edit
+  if (typeof id === 'string') {
+    try { openEdit(await studyApi.get(id)) } catch { error.value = true }
+  }
+})
 </script>
 
 <template>
-  <div class="list-page">
+  <div class="list-page scroll-page">
     <header class="page-head">
       <div>
         <h1 class="page-title">学习记录</h1>
         <p class="page-sub">共 {{ total }} 条记录</p>
       </div>
-      <ElButton type="primary" @click="openCreate">新建学习记录</ElButton>
+      <ElButton type="primary" @click="openCreate()">新建学习记录</ElButton>
     </header>
 
     <AppLoading v-if="loading" text="正在加载学习记录…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
-      <ElButton @click="load">重试</ElButton>
+      <ElButton @click="loadStudyRecordPage">重试</ElButton>
     </div>
     <AppEmpty v-else-if="!list.length" text="还没有学习记录，记下今天学到的东西吧" />
-    <div v-else class="record-list">
+    <div v-else class="record-list scroll-content" tabindex="0" aria-label="学习记录列表">
       <article v-for="r in list" :key="r.id" class="record-card">
         <div class="card-main">
           <h2 class="card-title">{{ r.title || '学习记录' }}</h2>
@@ -155,14 +173,9 @@ onMounted(load)
             <span v-if="r.noteTitleSnapshot" class="note">{{ r.noteTitleSnapshot }}</span>
           </p>
           <p class="card-excerpt">{{ r.content }}</p>
-          <p v-if="r.tagNames?.length" class="card-tags">
-            <span v-for="t in r.tagNames" :key="t" class="tag"># {{ t }}</span>
-          </p>
+
         </div>
-        <div class="card-actions">
-          <ElButton size="small" @click="openEdit(r)">编辑</ElButton>
-          <ElButton size="small" type="danger" @click="removeRecord(r)">删除</ElButton>
-        </div>
+        <RecordActions @edit="openEdit(r)" @remove="removeRecord(r)" />
       </article>
     </div>
 
@@ -174,7 +187,7 @@ onMounted(load)
         :mode="dialogMode"
         :initial="dialogInitial"
         :submitting="submitting"
-        @submit="onSubmit"
+        @submit="saveStudyRecordFromForm"
         @cancel="closeDialog"
       />
     </AppDialog>
@@ -190,9 +203,7 @@ onMounted(load)
   flex-wrap: wrap;
 }
 .page-title {
-  font-family: var(--font-serif);
-  font-size: 26px;
-  font-weight: 500;
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
 }
 .page-sub {
   margin-top: 4px;
@@ -245,23 +256,11 @@ onMounted(load)
   font-size: 13.5px;
   white-space: pre-wrap;
 }
-.card-tags {
-  margin-top: 10px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.tag {
-  font-size: 11.5px;
-  color: var(--accent-green);
-  background: var(--bg-soft);
-  border-radius: 999px;
-  padding: 1px 10px;
-}
 .card-actions {
   display: flex;
   flex-direction: column;
   gap: 4px;
   justify-content: center;
 }
+summary {cursor:pointer;text-align:center;min-width:36px;color:var(--muted)}.card-main{min-width:0;overflow-wrap:anywhere}
 </style>

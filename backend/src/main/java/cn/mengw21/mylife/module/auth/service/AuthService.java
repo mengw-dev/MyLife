@@ -7,11 +7,7 @@ import cn.mengw21.mylife.module.auth.vo.UserVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/**
- * 认证服务（对齐《02-API接口文档》第 2 节）
- * <p>
- * 所有身份判断都以服务端 Session 中的登录态为准，不信任客户端传参。
- */
+/** 认证状态取自服务端会话。 */
 public interface AuthService {
 
     /**
@@ -41,6 +37,8 @@ public interface AuthService {
      * 获取当前登录用户信息
      */
     UserVO getCurrentUser();
+
+    UserVO updateNickname(String nickname);
 
     /**
      * 修改密码：校验原密码，成功后注销当前会话要求重新登录

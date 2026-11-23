@@ -146,7 +146,7 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
-    <select id="bounds" resultMap="boundsResult">
+    <select id="selectRecordDateBounds" resultMap="boundsResult">
         SELECT MIN(<include refid="recordDate"/>) AS first_date,
                MAX(<include refid="recordDate"/>) AS last_date,
                MAX(CASE WHEN <include refid="recordDate"/> &lt;= #{today}
@@ -155,20 +155,20 @@
         WHERE r.user_id = #{userId}
     </select>
 
-    <select id="profileBounds" resultMap="boundsResult">
+    <select id="selectYearProfileDateBounds" resultMap="boundsResult">
         SELECT MAKEDATE(MIN(year), 1) AS first_date, MAKEDATE(MAX(year), 1) AS last_date, NULL AS recent_date
         FROM year_profile
         WHERE user_id = #{userId}
     </select>
 
-    <select id="group" resultMap="bucketCountResult">
+    <select id="countRecordsByBucket" resultMap="bucketCountResult">
         SELECT <include refid="bucketDate"/> AS bucket, COUNT(*) AS record_count
         FROM <include refid="recordTable"/> r
         WHERE <include refid="dateRange"/>
         GROUP BY bucket
     </select>
 
-    <select id="entries" resultMap="entryResult">
+    <select id="selectEntryPage" resultMap="entryResult">
         SELECT <include refid="entryColumns"/>
         FROM <include refid="recordTable"/> r
         WHERE <include refid="dateRange"/>
@@ -181,7 +181,7 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
-    <select id="previews" resultMap="entryResult">
+    <select id="selectPreviewCandidates" resultMap="entryResult">
         WITH ranked AS (
             SELECT r.id, ROW_NUMBER() OVER (
                 PARTITION BY <include refid="bucketDate"/>

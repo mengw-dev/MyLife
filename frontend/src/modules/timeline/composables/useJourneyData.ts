@@ -17,13 +17,13 @@ export function useJourneyData(scope: Ref<string>) {
   let generation = 0, active = 0, disposed = false
   let queue: Job[] = [], wanted = new Set<string>()
   let lastView: { camera: CameraPosition; width: number } | undefined
-  function trim() {
+  function evictUnusedBuckets() {
     for (const key of buckets.keys()) {
       if (buckets.size <= MAX_BUCKETS) break
       if (!wanted.has(key) && buckets.get(key)?.status !== 'loading') buckets.delete(key)
     }
   }
-  function pump() {
+  function startQueuedLoads() {
     if (disposed) return
     while (active < CONCURRENCY && queue.length) {
       const job = queue.shift()!
@@ -33,17 +33,17 @@ export function useJourneyData(scope: Ref<string>) {
         if (!disposed && job.generation === generation) buckets.set(job.key, { status: 'ready', value })
       }).catch(cause => {
         if (!disposed && job.generation === generation) buckets.set(job.key, { status: 'error', error: cause instanceof Error ? cause.message : '暂时无法读取回忆' })
-      }).finally(() => { active--; pending.value = active; trim(); pump() })
+      }).finally(() => { active--; pending.value = active; evictUnusedBuckets(); startQueuedLoads() })
     }
   }
-  function request(key: string, load: Job['load']) {
+  function queueBucketLoad(key: string, load: Job['load']) {
     wanted.add(key)
     const old = buckets.get(key)
     if (old) { buckets.delete(key); buckets.set(key, old); return }
     buckets.set(key, { status: 'loading' })
     queue.push({ key, generation, load })
   }
-  function loadView(camera: CameraPosition, width: number) {
+  function loadVisiblePeriods(camera: CameraPosition, width: number) {
     if (disposed) return
     lastView = { camera: { ...camera }, width }
     wanted = new Set()
@@ -53,11 +53,11 @@ export function useJourneyData(scope: Ref<string>) {
     for (let y = left.year; y <= right.year; y++) {
       const span = camera.scale < .16 ? 20 : 4
       const start = Math.max(1000, Math.floor(y / span) * span), end = Math.min(9999, start + span - 1)
-      request(`years:${start}:${span}`, () => timeline.years(start, end))
-      if (camera.scale >= 1.55) request(`months:${y}`, () => timeline.year(y))
+      queueBucketLoad(`years:${start}:${span}`, () => timeline.years(start, end))
+      if (camera.scale >= 1.55) queueBucketLoad(`months:${y}`, () => timeline.year(y))
       if (camera.scale >= 12) for (let m = 1; m <= 12; m++) {
         if ((y === left.year && m < left.month) || (y === right.year && m > right.month)) continue
-        request(`days:${y}-${String(m).padStart(2, '0')}`, () => timeline.month(y, m))
+        queueBucketLoad(`days:${y}-${String(m).padStart(2, '0')}`, () => timeline.month(y, m))
       }
     }
     // A queued but obsolete bucket must not stay permanently in "loading" when revisited.
@@ -66,9 +66,9 @@ export function useJourneyData(scope: Ref<string>) {
       if (job.generation === generation) buckets.delete(job.key)
       return false
     })
-    trim(); pump()
+    evictUnusedBuckets(); startQueuedLoads()
   }
-  function memory(day: number, level: JourneyLevel): JourneyMemory {
+  function getPeriodPreview(day: number, level: JourneyLevel): JourneyMemory {
     const p = period(day, level), { year, month } = calendar(p.start)
     const from = Math.max(1000, Math.floor(year / 4) * 4)
     const coarse = buckets.get(`years:${Math.max(1000, Math.floor(year / 20) * 20)}:20`)
@@ -83,23 +83,31 @@ export function useJourneyData(scope: Ref<string>) {
       else row = (bucket!.value as TimelineDayStat[]).find(r => r.date === p.key)
     }
     const preview = row?.preview, own = !!(profile?.title || profile?.summary || profile?.coverMediaId)
+    const entryTitle = preview?.title || (level === 'day' ? preview?.snippet : undefined)
     const id = profile?.coverMediaId || preview?.coverMediaId
     return {
+      entry:own ? undefined : preview ?? undefined,
       key: p.key, day: p.start, level, status,
-      label: level === 'year' ? `${year} 年` : level === 'month' ? `${year} 年 ${month} 月` : p.key,
-      title: status === 'loading' ? '正在找回这段回忆…' : status === 'error' ? '这段回忆暂时未能打开' : profile?.title || preview?.title || (preview ? '这一段的记录' : '时间仍然在这里'),
+      label: level === 'year' ? `${year} 年` : level === 'month' ? `${year} 年 ${month} 月` : `${year} 年 ${month} 月 ${calendar(p.start).day} 日`,
+      title: status === 'loading' ? '正在找回这段回忆…' : status === 'error' ? '这段回忆暂时未能打开' : profile?.title || entryTitle || (own ? '年度回顾' : preview ? '这一段的记录' : (level === 'day' ? '这一天' : level === 'month' ? '这个月' : '这一年') + '还没有记录'),
       summary: status === 'error' ? bucket?.error || '请稍后重试' : profile?.summary || preview?.snippet || (status === 'ready' ? '这里还没有留下记录。' : '时间刻度已展开，记录正在加载。'),
       cover: id ? timeline.cover(id) : null,
+      kinds: row ? [
+        { type: 'diary' as const, count: row.diaryCount },
+        { type: 'study' as const, count: row.studyCount },
+        { type: 'event' as const, count: row.eventCount },
+      ].filter(kind => kind.count > 0) : [],
+      eventCount: row?.eventCount || 0,
       count: row ? row.diaryCount + row.studyCount + row.eventCount : 0,
       source: own ? 'profile' : preview ? 'entry' : 'empty',
       future: p.key > todayKey().slice(0, p.key.length),
     }
   }
-  function retry() {
+  function retryFailedPeriods() {
     for (const [key, bucket] of buckets) if (bucket.status === 'error') buckets.delete(key)
-    if (lastView) loadView(lastView.camera, lastView.width)
+    if (lastView) loadVisiblePeriods(lastView.camera, lastView.width)
   }
-  watch(scope, () => { generation++; queue = []; buckets.clear(); if (lastView) loadView(lastView.camera, lastView.width) }, { flush: 'sync' })
+  watch(scope, () => { generation++; queue = []; buckets.clear(); if (lastView) loadVisiblePeriods(lastView.camera, lastView.width) }, { flush: 'sync' })
   onBeforeUnmount(() => { disposed = true; generation++; queue = []; buckets.clear() })
-  return { loadView, memory, retry, pending, errors: computed(() => [...wanted].filter(k => buckets.get(k)?.status === 'error').length) }
+  return { loadVisiblePeriods, getPeriodPreview, retryFailedPeriods, pending, errors: computed(() => [...wanted].filter(k => buckets.get(k)?.status === 'error').length) }
 }

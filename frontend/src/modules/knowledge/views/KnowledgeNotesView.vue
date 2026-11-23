@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import RecordActions from '@/shared/components/RecordActions.vue'
 /**
- * 知识笔记列表：分页 + 关键字/分类/标签筛选 + 增删改入口。
+ * 知识笔记列表：分页 + 关键字/分类筛选 + 增删改入口。
  */
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -22,9 +23,9 @@ const notes = ref<KnowledgeNote[]>([])
 const total = ref(0)
 const categoryOptions = ref<FlatCategory[]>([])
 
-const query = reactive({ page: 1, pageSize: 10, keyword: '', categoryId: '', tag: '' })
+const query = reactive({ page: 1, pageSize: 10, keyword: '', categoryId: '' })
 
-async function load() {
+async function loadNotePage() {
   loading.value = true
   failed.value = false
   try {
@@ -33,7 +34,6 @@ async function load() {
       pageSize: query.pageSize,
       keyword: query.keyword || undefined,
       categoryId: query.categoryId || undefined,
-      tag: query.tag || undefined,
     })
     notes.value = res.records
     total.value = res.total
@@ -53,19 +53,19 @@ async function loadCategories() {
 }
 
 onMounted(() => {
-  load()
+  loadNotePage()
   loadCategories()
 })
 
-function search() {
+function applyNoteFilters() {
   query.page = 1
-  load()
+  loadNotePage()
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
   query.page = payload.page
   query.pageSize = payload.pageSize
-  load()
+  loadNotePage()
 }
 
 function addNote() {
@@ -89,61 +89,54 @@ async function removeNote(note: KnowledgeNote) {
   try {
     await knowledgeApi.deleteNote(note.id)
     ElMessage.success('笔记已删除')
-    load()
+    loadNotePage()
   } catch {
     // 业务错误已由拦截器提示
   }
 }
 
-function catName(id: string): string {
+function resolveCategoryName(id: string): string {
   return categoryOptions.value.find((c) => c.id === id)?.name ?? '未分类'
 }
 
-function fmtDate(iso: string): string {
+function formatNoteDate(iso: string): string {
   return toDateKey(new Date(iso))
 }
 </script>
 
 <template>
-  <section class="page">
+  <section class="page scroll-page">
     <header class="page-head">
       <h1 class="page-title">知识笔记</h1>
       <ElButton type="primary" @click="addNote">新建笔记</ElButton>
     </header>
 
     <div class="filter-bar">
-      <ElInput v-model="query.keyword" placeholder="搜索标题/内容" clearable class="filter-keyword" @keyup.enter="search" @clear="search" />
-      <ElSelect v-model="query.categoryId" placeholder="全部分类" clearable class="filter-select" @change="search">
+      <ElInput v-model="query.keyword" placeholder="搜索标题/内容" clearable class="filter-keyword" @keyup.enter="applyNoteFilters" @clear="applyNoteFilters" />
+      <ElSelect v-model="query.categoryId" placeholder="全部分类" clearable class="filter-select" @change="applyNoteFilters">
         <ElOption v-for="opt in categoryOptions" :key="opt.id" :label="opt.name" :value="opt.id" />
       </ElSelect>
-      <ElInput v-model="query.tag" placeholder="按标签筛选" clearable class="filter-tag" @keyup.enter="search" @clear="search" />
-      <ElButton @click="search">搜索</ElButton>
+      <ElButton @click="applyNoteFilters">搜索</ElButton>
     </div>
 
     <AppLoading v-if="loading" />
     <div v-else-if="failed" class="state">
       <AppEmpty text="笔记加载失败" />
-      <ElButton class="state-btn" @click="load">重试</ElButton>
+      <ElButton class="state-btn" @click="loadNotePage">重试</ElButton>
     </div>
     <div v-else-if="notes.length === 0" class="state">
       <AppEmpty text="没有找到笔记，换个筛选条件或新建一篇吧" />
     </div>
-    <ul v-else class="note-list">
+    <ul v-else class="note-list scroll-content" tabindex="0" aria-label="知识笔记列表">
       <li v-for="note in notes" :key="note.id" class="note-item">
         <div class="note-main">
           <h3 class="note-title">{{ note.title }}</h3>
           <p class="note-meta">
-            <span class="meta-cat">{{ catName(note.categoryId) }}</span>
-            <span v-if="note.tagNames.length" class="meta-tags">
-              <span v-for="tag in note.tagNames" :key="tag" class="tag-chip">{{ tag }}</span>
-            </span>
-            <span class="meta-time">{{ fmtDate(note.updatedAt) }}</span>
+            <span class="meta-cat">{{ resolveCategoryName(note.categoryId) }}</span>
+            <span class="meta-time">{{ formatNoteDate(note.updatedAt) }}</span>
           </p>
         </div>
-        <div class="note-actions">
-          <ElButton link type="primary" @click="editNote(note.id)">编辑</ElButton>
-          <ElButton link type="danger" @click="removeNote(note)">删除</ElButton>
-        </div>
+        <RecordActions @edit="editNote(note.id)" @remove="removeNote(note)" />
       </li>
     </ul>
 
@@ -169,9 +162,7 @@ function fmtDate(iso: string): string {
   justify-content: space-between;
 }
 .page-title {
-  font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 500;
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
   color: var(--ink);
 }
 .filter-bar {
@@ -185,9 +176,6 @@ function fmtDate(iso: string): string {
   min-width: 180px;
 }
 .filter-select {
-  width: 160px;
-}
-.filter-tag {
   width: 160px;
 }
 .note-list {
@@ -226,17 +214,6 @@ function fmtDate(iso: string): string {
 }
 .meta-cat {
   color: var(--accent-deep);
-}
-.meta-tags {
-  display: inline-flex;
-  gap: 6px;
-}
-.tag-chip {
-  background: var(--accent-soft);
-  color: var(--accent-deep);
-  border-radius: 999px;
-  padding: 1px 9px;
-  font-size: 11.5px;
 }
 .meta-time {
   color: var(--muted);

@@ -7,7 +7,7 @@ import cn.mengw21.mylife.module.event.vo.ImportantEventVO;
 import java.time.LocalDate;
 
 /**
- * 重要事件服务（对齐《01-产品需求说明书》第 8 节 + 《02-API接口文档》第 8 节）
+ * 重要事件服务
  * <p>
  * 一条事件最多关联一篇日记；删除日记时事件保留。
  */
@@ -21,10 +21,9 @@ public interface ImportantEventService {
      * @param from     事件日期下限，可空
      * @param to       事件日期上限，可空
      * @param stageId  人生阶段筛选，可空
-     * @param tag      标签名筛选，可空
      */
     PageResponse<ImportantEventVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
-                                        Long stageId, String tag);
+                                        Long stageId);
 
     /** 事件详情 */
     ImportantEventVO getDetail(Long id);
@@ -32,7 +31,7 @@ public interface ImportantEventService {
     /** 创建事件（stageId / diaryId 归属校验） */
     Long create(ImportantEventSaveRequest request);
 
-    /** 修改事件（tagNames / mediaIds 完整替换对应关联集合） */
+    /** 修改事件（mediaIds 完整替换照片关联） */
     void update(Long id, ImportantEventSaveRequest request);
 
     /** 删除事件 */

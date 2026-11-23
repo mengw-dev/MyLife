@@ -7,7 +7,7 @@ import cn.mengw21.mylife.module.diary.vo.DiaryVO;
 import java.time.LocalDate;
 
 /**
- * 日记服务（对齐《01-产品需求说明书》第 6 节 + 《02-API接口文档》第 4 节）
+ * 日记服务
  * <p>
  * 业务规则：同一天允许多篇日记；修改日记日期后时间线自动调整归属；
  * 删除日记不删除照片、事件保留并解除关联。
@@ -23,10 +23,9 @@ public interface DiaryService {
      * @param from     记录日期下限，可空
      * @param to       记录日期上限，可空
      * @param stageId  人生阶段筛选，可空
-     * @param tag      标签名筛选，可空
      */
     PageResponse<DiaryVO> page(long pageNo, long pageSize, String keyword, LocalDate from,
-                               LocalDate to, Long stageId, String tag);
+                               LocalDate to, Long stageId);
 
     /** 日记详情 */
     DiaryVO getDetail(Long id);
@@ -34,7 +33,7 @@ public interface DiaryService {
     /** 创建日记 */
     Long create(DiarySaveRequest request);
 
-    /** 修改日记（tagNames / mediaIds 完整替换对应关联集合） */
+    /** 修改日记（mediaIds 完整替换照片关联） */
     void update(Long id, DiarySaveRequest request);
 
     /** 删除日记：关联事件保留并解除关联，照片不删除 */

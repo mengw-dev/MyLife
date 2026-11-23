@@ -1,6 +1,3 @@
-/**
- * 知识库 API 与请求/响应类型（对齐 docs/02 知识库契约）。
- */
 import { get, post, put, del } from '@/shared/api/http'
 import type { KnowledgeCategory, KnowledgeNote, StudyRecord } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
@@ -17,7 +14,6 @@ export interface NotePayload {
   title: string
   contentMarkdown: string
   categoryId: string
-  tagNames: string[]
   mediaIds?: string[]
 }
 
@@ -27,7 +23,6 @@ export interface NoteQuery {
   pageSize: number
   keyword?: string
   categoryId?: string
-  tag?: string
 }
 
 const BASE = '/knowledge'

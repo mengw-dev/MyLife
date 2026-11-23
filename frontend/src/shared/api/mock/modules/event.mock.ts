@@ -1,6 +1,3 @@
-/**
- * 重要事件接口 Mock（对齐 docs/02 §8）：分页查询 + 增删改查。
- */
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
@@ -14,7 +11,6 @@ interface EventBody {
   stageId?: string | null
   diaryId?: string | null
   mediaIds?: string[]
-  tagNames?: string[]
 }
 
 function notFound(cfg: InternalAxiosRequestConfig) {
@@ -28,7 +24,6 @@ export function registerEventMock(): void {
       (!q.from || e.eventDate >= q.from)
       && (!q.to || e.eventDate <= q.to)
       && (!q.stageId || e.stageId === q.stageId)
-      && (!q.tag || e.tagNames.includes(q.tag))
     )
     list = [...list].sort((a, b) => b.eventDate.localeCompare(a.eventDate))
     return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
@@ -46,7 +41,6 @@ export function registerEventMock(): void {
       stageId: b.stageId ?? null,
       diaryId: b.diaryId ?? null,
       mediaIds: b.mediaIds ?? [],
-      tagNames: b.tagNames ?? [],
       createdAt: now,
       updatedAt: now,
     }
@@ -72,7 +66,6 @@ export function registerEventMock(): void {
     event.stageId = b.stageId ?? null
     event.diaryId = b.diaryId ?? null
     event.mediaIds = b.mediaIds ?? []
-    event.tagNames = b.tagNames ?? []
     event.updatedAt = new Date().toISOString()
     return ok(event)
   })

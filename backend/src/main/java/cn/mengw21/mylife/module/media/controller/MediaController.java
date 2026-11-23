@@ -31,11 +31,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * 照片接口（对齐《02-API接口文档》第 9 节，全部需要登录）
- * <p>
- * 私人照片必须鉴权访问：原图通过本接口鉴权后流式返回，不提供公开静态 URL。
- */
 @Tag(name = "照片", description = "上传 / 列表 / 详情 / 原图 / 删除")
 @Validated
 @RestController

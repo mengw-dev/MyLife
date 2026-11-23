@@ -15,41 +15,39 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 日记全链路集成测试：CRUD + 标签/照片关联 + 筛选 + 跨用户隔离 + 删除保护事件
+ * 日记全链路集成测试：CRUD + 照片关联 + 筛选 + 跨用户隔离 + 删除保护事件
  */
 class DiaryFlowTest extends BaseIntegrationTest {
 
     @Test
-    @DisplayName("日记 CRUD + 标签/照片关联 + 完整替换语义")
-    void crudWithTagsAndMedia() throws Exception {
+    @DisplayName("日记 CRUD + 照片关联 + 完整替换语义")
+    void crudWithMedia() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
         long mediaId = uploadPng(session);
         CsrfToken csrf = fetchCsrfToken();
 
-        // 创建（带标签、照片）
+        // 创建（带照片）
         String created = mockMvc.perform(withCsrf(post("/api/v1/diaries"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"今天的记录\",\"content\":\"今天学习了 Spring Boot。\",\"recordDate\":\"2026-11-06\",\"tagNames\":[\"学习\",\"Java\"],\"mediaIds\":[" + mediaId + "]}"))
+                .content("{\"title\":\"今天的记录\",\"content\":\"今天学习了 Spring Boot。\",\"recordDate\":\"2026-11-06\",\"mediaIds\":[" + mediaId + "]}"))
             .andExpect(status().isCreated())
             .andReturn().getResponse().getContentAsString();
         long id = idOf(created, "$.data.id");
 
-        // 详情：标签与照片都在
+        // 详情：照片仍在
         mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.tagNames.length()").value(2))
             .andExpect(jsonPath("$.data.mediaIds[0]").value(String.valueOf(mediaId)));
 
-        // 修改：标签完整替换为单个、照片清空；日期改为同一天的另一篇（同天多篇允许）
+        // 修改：照片清空；日期改为同一天的另一篇（同天多篇允许）
         csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"今天的记录v2\",\"content\":\"更新后的正文\",\"recordDate\":\"2026-11-06\",\"tagNames\":[\"学习\"],\"mediaIds\":[]}"))
+                .content("{\"title\":\"今天的记录v2\",\"content\":\"更新后的正文\",\"recordDate\":\"2026-11-06\",\"mediaIds\":[]}"))
             .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
             .andExpect(jsonPath("$.data.title").value("今天的记录v2"))
-            .andExpect(jsonPath("$.data.tagNames.length()").value(1))
             .andExpect(jsonPath("$.data.mediaIds").isEmpty());
 
         // 删除
@@ -61,12 +59,12 @@ class DiaryFlowTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("分页筛选：关键词 / 日期范围 / 阶段 / 标签")
+    @DisplayName("分页筛选：关键词 / 日期范围 / 阶段")
     void pageFilters() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
         CsrfToken csrf = fetchCsrfToken();
 
-        // 三个日记：不同日期、标签、阶段
+        // 三个日记：不同日期和阶段
         long stageId = idOf(
             mockMvc.perform(withCsrf(post("/api/v1/life-stages"), csrf)
                     .session(session).contentType(MediaType.APPLICATION_JSON)
@@ -75,11 +73,11 @@ class DiaryFlowTest extends BaseIntegrationTest {
 
         mockMvc.perform(withCsrf(post("/api/v1/diaries"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"Java 学习\",\"content\":\"线程池\",\"recordDate\":\"2026-11-01\",\"tagNames\":[\"学习\"],\"stageId\":" + stageId + "}"))
+                .content("{\"title\":\"Java 学习\",\"content\":\"线程池\",\"recordDate\":\"2026-11-01\",\"stageId\":" + stageId + "}"))
             .andExpect(status().isCreated());
         mockMvc.perform(withCsrf(post("/api/v1/diaries"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"旅行日记\",\"content\":\"海边\",\"recordDate\":\"2026-11-10\",\"tagNames\":[\"生活\"]}"))
+                .content("{\"title\":\"旅行日记\",\"content\":\"海边\",\"recordDate\":\"2026-11-10\"}"))
             .andExpect(status().isCreated());
         mockMvc.perform(withCsrf(post("/api/v1/diaries"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
@@ -96,9 +94,6 @@ class DiaryFlowTest extends BaseIntegrationTest {
                 .param("from", "2026-11-01").param("to", "2026-11-15"))
             .andExpect(jsonPath("$.data.total").value(2));
 
-        // 标签 "学习" → 1 条
-        mockMvc.perform(get("/api/v1/diaries").session(session).param("tag", "学习"))
-            .andExpect(jsonPath("$.data.total").value(1));
 
         // ID 输出为字符串
         mockMvc.perform(get("/api/v1/diaries").session(session))

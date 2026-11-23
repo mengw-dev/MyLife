@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 人生阶段管理：阶段卡片列表 + 新建/编辑弹窗（起止日期/介绍/排序）+ 删除确认。
  * 开始日期晚于结束日期时进行前端校验报错。
@@ -39,7 +40,7 @@ const rules: FormRules = {
   startDate: [{ required: true, message: '请选择开始日期', trigger: 'change' }],
 }
 
-async function load() {
+async function loadLifeStages() {
   loading.value = true
   error.value = false
   try {
@@ -91,7 +92,7 @@ function closeDialog() {
   dialogOpen.value = false
 }
 
-async function submit() {
+async function saveLifeStage() {
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
   if (form.startDate && form.endDate && form.startDate > form.endDate) {
@@ -111,10 +112,10 @@ async function submit() {
     if (editId.value) await lifeStageApi.update(editId.value, payload)
     else await lifeStageApi.create(payload)
     preview.commit()
-    await timeline.refreshCurrent()
+    await timeline.invalidateTimelineData()
     ElMessage.success(editId.value ? '已保存' : '已创建')
     dialogOpen.value = false
-    load()
+    loadLifeStages()
   } catch {
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
@@ -131,21 +132,21 @@ async function removeStage(s: LifeStage) {
   try {
     await lifeStageApi.remove(s.id)
     ElMessage.success('已删除')
-    load()
+    loadLifeStages()
   } catch {
     /* 错误提示由 http 拦截器统一处理 */
   }
 }
 
-function dateRange(s: LifeStage): string {
+function formatStageDateRange(s: LifeStage): string {
   return s.endDate ? `${s.startDate} ~ ${s.endDate}` : `${s.startDate} ~ 至今`
 }
 
-onMounted(load)
+onMounted(loadLifeStages)
 </script>
 
 <template>
-  <div class="list-page">
+  <div class="list-page scroll-page">
     <header class="page-head">
       <div>
         <h1 class="page-title">人生阶段</h1>
@@ -157,21 +158,18 @@ onMounted(load)
     <AppLoading v-if="loading" text="正在加载阶段…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
-      <ElButton @click="load">重试</ElButton>
+      <ElButton @click="loadLifeStages">重试</ElButton>
     </div>
     <AppEmpty v-else-if="!list.length" text="还没有人生阶段，先划分一段光阴吧" />
-    <div v-else class="stage-grid">
+    <div v-else class="stage-grid scroll-content" tabindex="0" aria-label="人生阶段">
       <article v-for="s in list" :key="s.id" class="stage-card">
         <div class="card-head">
           <h2 class="card-title">{{ s.name }}</h2>
           <span class="card-order">#{{ s.sortOrder }}</span>
         </div>
-        <p class="card-range">{{ dateRange(s) }}</p>
+        <p class="card-range">{{ formatStageDateRange(s) }}</p>
         <p v-if="s.description" class="card-desc">{{ s.description }}</p>
-        <div class="card-actions">
-          <ElButton size="small" @click="openEdit(s)">编辑</ElButton>
-          <ElButton size="small" type="danger" @click="removeStage(s)">删除</ElButton>
-        </div>
+        <RecordActions @edit="openEdit(s)" @remove="removeStage(s)" />
       </article>
     </div>
 
@@ -196,7 +194,7 @@ onMounted(load)
       </ElForm>
       <template #footer>
         <ElButton :disabled="submitting" @click="closeDialog">取消</ElButton>
-        <ElButton type="primary" :loading="submitting" @click="submit">保存</ElButton>
+        <ElButton type="primary" :loading="submitting" @click="saveLifeStage">保存</ElButton>
       </template>
     </AppDialog>
   </div>
@@ -211,9 +209,7 @@ onMounted(load)
   flex-wrap: wrap;
 }
 .page-title {
-  font-family: var(--font-serif);
-  font-size: 26px;
-  font-weight: 500;
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
 }
 .page-sub {
   margin-top: 4px;
@@ -252,9 +248,7 @@ onMounted(load)
   gap: 8px;
 }
 .card-title {
-  font-family: var(--font-serif);
-  font-size: 18px;
-  font-weight: 500;
+  font: var(--type-subtitle);
 }
 .card-order {
   font-size: 11.5px;

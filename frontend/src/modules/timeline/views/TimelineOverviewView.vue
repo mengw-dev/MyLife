@@ -49,12 +49,12 @@ onBeforeRouteLeave(() => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-function changeOrder() {
+function toggleYearOrder() {
   descending.value = !descending.value
   try { localStorage.setItem('mylife.year-order', descending.value ? 'desc' : 'asc') } catch { /* Optional preference. */ }
 }
 
-function jump(year: number) {
+function scrollToYear(year: number) {
   activeYear.value = year
   document.getElementById('chapter-' + year)?.scrollIntoView({ block: 'start', behavior: 'instant' })
 }
@@ -64,7 +64,7 @@ function jump(year: number) {
   <div class="app-page overview">
     <section class="yearbook-hero" aria-labelledby="yearbook-title">
       <div>
-        <p class="folio-kicker">{{ timeline.demo.value ? '虚构示例 · 只读' : 'MYLIFE / 我的私人年鉴' }}</p>
+        <p class="folio-kicker">{{ timeline.demo.value ? '公开年鉴 · 只读' : 'MYLIFE / 我的私人年鉴' }}</p>
         <h1 id="yearbook-title">把人生留住，<br class="mobile-break">慢慢翻阅。</h1>
         <p class="intro">{{ timeline.demo.value ? '翻开这份虚构年鉴，看看日常、学习和重要时刻如何在时间里相遇。' : '从一段经历、一张照片或一个想法开始，回到值得重读的日子。' }}</p>
       </div>
@@ -89,18 +89,18 @@ function jump(year: number) {
           <nav aria-label="年份索引">
             <button v-for="year in years" :key="year.year" type="button"
               :aria-current="activeYear === year.year ? 'location' : undefined"
-              @click="jump(year.year)">{{ year.year }}</button>
+              @click="scrollToYear(year.year)">{{ year.year }}</button>
           </nav>
         </aside>
         <div class="chapter-list">
           <div class="chapter-actions">
             <label class="year-picker"><span>定位年份</span>
-              <select :value="activeYear" @change="jump(Number(($event.target as HTMLSelectElement).value))">
+              <select :value="activeYear" @change="scrollToYear(Number(($event.target as HTMLSelectElement).value))">
                 <option v-for="year in years" :key="year.year" :value="year.year">{{ year.year }} 年</option>
               </select>
             </label>
-            <button type="button" class="quiet-button" @click="jump(Math.max(...years.map(y => y.year)))">最近年份</button>
-            <button type="button" class="quiet-button" @click="changeOrder">{{ descending ? '从早到晚' : '从近到远' }}</button>
+            <button type="button" class="quiet-button" @click="scrollToYear(Math.max(...years.map(y => y.year)))">最近年份</button>
+            <button type="button" class="quiet-button" @click="toggleYearOrder">{{ descending ? '从早到晚' : '从近到远' }}</button>
             <button v-if="!timeline.demo.value" type="button" class="quiet-button" @click="router.push(timeline.dayLink(todayKey()))">今天</button>
             <details class="date-jump">
               <summary class="quiet-button">指定日期</summary>
@@ -121,11 +121,11 @@ function jump(year: number) {
         <div class="empty-actions">
           <button v-if="timeline.types.value" class="quiet-button" @click="timeline.filter()">查看全部</button>
           <RouterLink v-else-if="!timeline.demo.value" class="primary-link" to="/manage/diaries/new">写下第一篇日记</RouterLink>
-          <RouterLink v-if="!timeline.demo.value" class="quiet-button" to="/demo">看看虚构示例</RouterLink>
+          <RouterLink v-if="!timeline.demo.value" class="quiet-button" to="/demo">看看公开年鉴</RouterLink>
         </div>
       </section>
     </ResourceState>
-    <footer class="yearbook-footer">MYLIFE <span>·</span> {{ timeline.demo.value ? '示例人物与经历均为虚构' : '为值得记住的日子留一页' }}</footer>
+    <footer class="yearbook-footer">MYLIFE <span>·</span> {{ timeline.demo.value ? '人物与经历均为虚构' : '为值得记住的日子留一页' }}</footer>
   </div>
 </template>
 

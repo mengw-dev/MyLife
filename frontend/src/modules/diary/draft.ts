@@ -1,0 +1,34 @@
+import type { DiaryFormValue } from './api/diary.api'
+
+const prefix = 'mylife.diaryDraft.'
+export function draftKey(userId: string, record: string) { return prefix + userId + '.' + record }
+export function clearDiaryDrafts() {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if ([prefix, 'mylife.library.', 'mylife.searchPosition.'].some(start => key.startsWith(start))) {
+        sessionStorage.removeItem(key)
+      }
+    }
+  }
+  catch { /* Storage may be disabled. */ }
+}
+export function forgetDraft(key: string) {
+  try { sessionStorage.removeItem(key) } catch { /* No persistent storage. */ }
+}
+type WrittenFields = Pick<DiaryFormValue,'title'|'content'|'recordDate'|'mediaIds'>
+export function readDraft(key: string): WrittenFields | undefined {
+  try {
+    const row = JSON.parse(sessionStorage.getItem(key) || 'null')
+    if (row && typeof row.title === 'string' && typeof row.content === 'string' && typeof row.recordDate === 'string'
+        && Array.isArray(row.mediaIds) && row.mediaIds.every((v: unknown) => typeof v === 'string')) {
+      return {title:row.title,content:row.content,recordDate:row.recordDate,mediaIds:row.mediaIds}
+    }
+  } catch { /* Invalid draft or unavailable storage. */ }
+}
+export function keepDraft(key: string, value: WrittenFields) {
+  try {
+    const {title,content,recordDate,mediaIds} = value
+    sessionStorage.setItem(key, JSON.stringify({title,content,recordDate,mediaIds}))
+    return true
+  } catch { return false }
+}

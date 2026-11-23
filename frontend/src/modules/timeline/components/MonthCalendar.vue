@@ -26,7 +26,7 @@ const stats = computed(() => {
 
 const cells = computed(() => buildMonthGrid(props.year, props.month))
 
-function marks(date: string | null): TimelineDayStat | undefined {
+function getRecordTypeMarkers(date: string | null): TimelineDayStat | undefined {
   return date ? stats.value.get(date) : undefined
 }
 </script>
@@ -42,16 +42,16 @@ function marks(date: string | null): TimelineDayStat | undefined {
         :key="`${cell.date}-${cell.day}`"
         type="button"
         class="day-cell"
-        :class="{ outside: !cell.inMonth, empty: !marks(cell.date) }"
+        :class="{ outside: !cell.inMonth, empty: !getRecordTypeMarkers(cell.date) }"
         :disabled="!cell.inMonth"
-        :aria-label="cell.inMonth ? cell.date + '，生活 ' + (marks(cell.date)?.diaryCount || 0) + '，学习 ' + (marks(cell.date)?.studyCount || 0) + '，事件 ' + (marks(cell.date)?.eventCount || 0) : undefined"
+        :aria-label="cell.inMonth ? cell.date + '，生活 ' + (getRecordTypeMarkers(cell.date)?.diaryCount || 0) + '，学习 ' + (getRecordTypeMarkers(cell.date)?.studyCount || 0) + '，事件 ' + (getRecordTypeMarkers(cell.date)?.eventCount || 0) : undefined"
         @click="cell.date && emit('select', cell.date)"
       >
         <span class="day-num">{{ cell.day }}</span>
-        <span v-if="cell.date && marks(cell.date)" class="day-marks" aria-hidden="true">
-          <i v-if="marks(cell.date)!.diaryCount" class="mk mk-diary" :aria-label="`日记 ${marks(cell.date)!.diaryCount} 篇`"></i>
-          <i v-if="marks(cell.date)!.studyCount" class="mk mk-study" :aria-label="`学习 ${marks(cell.date)!.studyCount} 条`"></i>
-          <i v-if="marks(cell.date)!.eventCount" class="mk mk-event" :aria-label="`事件 ${marks(cell.date)!.eventCount} 件`"></i>
+        <span v-if="cell.date && getRecordTypeMarkers(cell.date)" class="day-marks" aria-hidden="true">
+          <i v-if="getRecordTypeMarkers(cell.date)!.diaryCount" class="mk mk-diary" :aria-label="`日记 ${getRecordTypeMarkers(cell.date)!.diaryCount} 篇`"></i>
+          <i v-if="getRecordTypeMarkers(cell.date)!.studyCount" class="mk mk-study" :aria-label="`学习 ${getRecordTypeMarkers(cell.date)!.studyCount} 条`"></i>
+          <i v-if="getRecordTypeMarkers(cell.date)!.eventCount" class="mk mk-event" :aria-label="`事件 ${getRecordTypeMarkers(cell.date)!.eventCount} 件`"></i>
         </span>
         <span v-else class="day-marks placeholder"></span>
       </button>

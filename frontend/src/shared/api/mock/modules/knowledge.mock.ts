@@ -7,7 +7,7 @@ import { requireMockUser } from '@/shared/api/mock/session'
 import type { KnowledgeCategory, KnowledgeNote } from '@/shared/types/entities'
 
 /** 由扁平数组按 sortOrder 构建分类树（重建 children） */
-function buildTree(): KnowledgeCategory[] {
+function buildCategoryTree(): KnowledgeCategory[] {
   const flat = mockDb.categories.map((c) => ({ ...c, children: [] as KnowledgeCategory[] }))
   const map = new Map(flat.map((c) => [c.id, c]))
   const roots: KnowledgeCategory[] = []
@@ -15,11 +15,11 @@ function buildTree(): KnowledgeCategory[] {
     if (c.parentId && map.has(c.parentId)) map.get(c.parentId)!.children.push(c)
     else roots.push(c)
   }
-  const sort = (arr: KnowledgeCategory[]) => {
+  const sortCategoryChildren = (arr: KnowledgeCategory[]) => {
     arr.sort((a, b) => a.sortOrder - b.sortOrder)
-    arr.forEach((n) => sort(n.children))
+    arr.forEach((n) => sortCategoryChildren(n.children))
   }
-  sort(roots)
+  sortCategoryChildren(roots)
   return roots
 }
 
@@ -35,7 +35,7 @@ export function registerKnowledgeMock(): void {
   // ---- 分类 ----
   registerMock('GET', '/knowledge/categories', (_p, _b, _q, cfg) => {
     requireMockUser(cfg)
-    return ok(buildTree())
+    return ok(buildCategoryTree())
   })
 
   registerMock('POST', '/knowledge/categories', (_p, body, _q, cfg) => {
@@ -87,7 +87,6 @@ export function registerKnowledgeMock(): void {
     requireMockUser(cfg)
     const keyword = (q.keyword ?? '').trim().toLowerCase()
     const categoryId = q.categoryId ?? ''
-    const tag = q.tag ?? ''
     const page = Number(q.page ?? 1)
     const pageSize = Number(q.pageSize ?? 10)
     let list = [...mockDb.notes]
@@ -95,15 +94,14 @@ export function registerKnowledgeMock(): void {
       list = list.filter((n) => n.title.toLowerCase().includes(keyword) || n.contentMarkdown.toLowerCase().includes(keyword))
     }
     if (categoryId) list = list.filter((n) => n.categoryId === categoryId)
-    if (tag) list = list.filter((n) => n.tagNames.includes(tag))
     const paged = paginate(list, page, pageSize)
     return okPage(paged.records, paged.page, paged.pageSize, paged.total)
   })
 
   registerMock('POST', '/knowledge/notes', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const { title, contentMarkdown, categoryId, tagNames, mediaIds } = (body ?? {}) as {
-      title?: string; contentMarkdown?: string; categoryId?: string; tagNames?: string[]; mediaIds?: string[]
+    const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as {
+      title?: string; contentMarkdown?: string; categoryId?: string; mediaIds?: string[]
     }
     if (!title?.trim()) {
       return { status: 400, body: { code: 40001, message: '笔记标题不能为空', data: null } }
@@ -114,7 +112,6 @@ export function registerKnowledgeMock(): void {
       title: title.trim(),
       contentMarkdown: contentMarkdown ?? '',
       categoryId: categoryId ?? '',
-      tagNames: tagNames ?? [],
       mediaIds: mediaIds ?? [],
       createdAt: now,
       updatedAt: now,
@@ -134,13 +131,12 @@ export function registerKnowledgeMock(): void {
     requireMockUser(cfg)
     const note = mockDb.notes.find((n) => n.id === p.id)
     if (!note) throw mockFail(cfg, 404, 40401, '笔记不存在')
-    const { title, contentMarkdown, categoryId, tagNames, mediaIds } = (body ?? {}) as {
-      title?: string; contentMarkdown?: string; categoryId?: string; tagNames?: string[]; mediaIds?: string[]
+    const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as {
+      title?: string; contentMarkdown?: string; categoryId?: string; mediaIds?: string[]
     }
     if (title !== undefined) note.title = title.trim() || note.title
     if (contentMarkdown !== undefined) note.contentMarkdown = contentMarkdown
     if (categoryId !== undefined) note.categoryId = categoryId
-    if (tagNames !== undefined) note.tagNames = tagNames
     if (mediaIds !== undefined) note.mediaIds = mediaIds
     note.updatedAt = new Date().toISOString()
     return ok(null)

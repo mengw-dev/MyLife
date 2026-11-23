@@ -21,17 +21,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
-/**
- * Jackson 序列化定制（对齐《02-API接口文档》1.3 / 1.4）
- * <ul>
- *     <li>业务日期 {@code LocalDate} → {@code 2026-11-06}</li>
- *     <li>时间戳 {@code LocalDateTime} → UTC ISO-8601 {@code 2026-11-06T10:30:00Z}</li>
- *     <li>ID 通过 VO 上 {@code @JsonSerialize(using = ToStringSerializer.class)} 输出字符串，
- *         避免 JavaScript 数字精度问题，本类不做全局改写</li>
- * </ul>
- * 只追加定制，不替换 Spring Boot 自动配置的 ObjectMapper，
- * 因此 {@code spring.jackson.*} 下的配置依然生效。
- */
+/** 业务日期保留日历日期，时间戳统一按 UTC 输出。 */
 @Configuration
 public class JacksonConfig {
 

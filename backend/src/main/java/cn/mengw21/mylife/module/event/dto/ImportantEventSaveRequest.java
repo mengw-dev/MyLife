@@ -8,19 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * 创建 / 修改重要事件请求（对齐《02-API接口文档》第 8 节）
- * <p>
- * 一条事件最多关联一篇日记；PUT 时 tagNames 与 mediaIds 表示完整替换对应关联集合。
- *
- * @param title      事件标题
- * @param eventDate  事件日期
- * @param description 事件描述
- * @param stageId    所属人生阶段，可空
- * @param diaryId    关联日记，可空
- * @param mediaIds   相关照片 ID 集合（完整替换）
- * @param tagNames   标签名集合（完整替换）
- */
+/** PUT 完整替换照片关联，事件可关联一篇日记。 */
 @Schema(description = "创建 / 修改重要事件请求")
 public record ImportantEventSaveRequest(
 
@@ -45,10 +33,6 @@ public record ImportantEventSaveRequest(
 
     @Schema(description = "相关照片 ID 集合（完整替换）")
     @Size(max = 50, message = "照片最多 50 张")
-    List<Long> mediaIds,
-
-    @Schema(description = "标签名集合（完整替换）", example = "[\"项目\"]")
-    @Size(max = 20, message = "标签最多 20 个")
-    List<String> tagNames
+    List<Long> mediaIds
 ) {
 }

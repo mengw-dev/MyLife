@@ -4,7 +4,7 @@ export interface TimelineBounds { firstDate: string | null; lastDate: string | n
 
 export type EntryType = 'diary' | 'study' | 'event'
 export const ENTRY_TYPES: EntryType[] = ['diary', 'study', 'event']
-export const ENTRY_LABELS: Record<EntryType, string> = { diary: '生活', study: '学习', event: '重要事件' }
+export const ENTRY_LABELS: Record<EntryType, string> = { diary: '生活日记', study: '学习记录', event: '重要事件' }
 
 export interface Counts {
   diaryCount: number
@@ -49,7 +49,6 @@ export interface TimelineEntrySummary {
   title: string | null
   snippet: string
   stageId: string | null
-  tagNames: string[]
   coverMediaId: string | null
   createdAt: string
   updatedAt: string
@@ -77,7 +76,6 @@ export interface ReadingEntry {
   date: string
   content: string
   mediaIds: string[]
-  tagNames: string[]
   understanding?: string | null
   questions?: string | null
 }

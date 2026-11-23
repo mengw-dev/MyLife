@@ -10,6 +10,8 @@ import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { fetchDayDetail } from '@/modules/timeline/api/timeline.api'
 import { todayKey, validDateKey } from '@/shared/utils/date'
+import { ElMessageBox } from 'element-plus'
+import { draftKey, forgetDraft } from '../draft'
 import DiaryForm from '../components/DiaryForm.vue'
 import { diaryApi, type DiaryFormValue, type DiaryPayload } from '../api/diary.api'
 
@@ -18,8 +20,21 @@ const router = useRouter()
 const auth = useAuthStore()
 const preview = usePreviewStore()
 const timeline = useTimelineStore()
-const isEdit = route.name === 'manage-diary-edit'
+const isEdit = route.params.id != null
 const id = String(route.params.id ?? '')
+const key = draftKey(String(auth.user?.id), isEdit ? 'edit.' + id : 'new.' + route.query.draft)
+const savedId = ref(id)
+const back = typeof route.query.back === 'string' && /^\/timeline\/day\//.test(route.query.back) ? route.query.back : ''
+const returnToCatalog = () => ({name:'library',query:{...route.query, draft:undefined, back:undefined,
+  focusDate:submitted.value?.recordDate, item:savedId.value ? 'diary-'+savedId.value : route.query.item}})
+async function cancel() {
+  if (preview.hasDraft) {
+    try { await ElMessageBox.confirm('放弃这次未保存的修改？','取消编辑',{confirmButtonText:'放弃修改',cancelButtonText:'继续写'}) } catch {return}
+  }
+  forgetDraft(key)
+  preview.discard()
+  await router.push(back || returnToCatalog())
+}
 const state = ref<'idle' | 'saving' | 'uncertain' | 'saved' | 'saved-stale'>('idle')
 const message = ref('')
 const submitted = ref<DiaryPayload>()
@@ -28,17 +43,17 @@ const locked = computed(() => ['uncertain', 'saved', 'saved-stale'].includes(sta
 const { data: initial, loading, error, retry } = useResource<DiaryFormValue>(async () => {
   if (isEdit) {
     const diary = await diaryApi.get(id)
-    return { ...diary, stageId: diary.stageId ?? '', tagNames: [...diary.tagNames], mediaIds: [...diary.mediaIds] }
+    return { ...diary, stageId: diary.stageId ?? '', mediaIds: [...diary.mediaIds] }
   }
   const from = route.query.recordDate
   return { title: '', content: '', recordDate: typeof from === 'string' && validDateKey(from) ? from : todayKey(),
-    stageId: '', tagNames: [], mediaIds: [] }
+    stageId: '', mediaIds: [] }
 })
 
 useUnsavedGuard(() => auth.isLoggedIn && preview.hasDraft)
 onBeforeUnmount(() => preview.discard())
 
-async function refreshSaved() {
+async function verifySavedDiary() {
   if (!submitted.value || checking.value) return
   checking.value = true
   try {
@@ -53,7 +68,7 @@ async function refreshSaved() {
   }
 }
 
-async function save(payload: DiaryPayload) {
+async function saveDiary(payload: DiaryPayload) {
   if (state.value !== 'idle') return
   const generation = auth.generation
   state.value = 'saving'
@@ -62,7 +77,7 @@ async function save(payload: DiaryPayload) {
   preview.markSaving()
   try {
     if (isEdit) await diaryApi.update(id, payload)
-    else await diaryApi.create(payload)
+    else savedId.value = (await diaryApi.create(payload)).id
   } catch (cause) {
     if (auth.generation !== generation) return
     preview.saving = false
@@ -76,34 +91,37 @@ async function save(payload: DiaryPayload) {
     return
   }
   if (auth.generation !== generation) return
+  forgetDraft(key)
   preview.commit()
-  timeline.refreshCurrent()
-  await refreshSaved()
+  timeline.invalidateTimelineData()
+  await verifySavedDiary()
 }
 </script>
 
 <template>
-  <section class="editor-page">
-    <RouterLink class="back-link" to="/manage/diaries">← 日记</RouterLink>
-    <p class="folio-kicker">整理我的记录</p>
+  <section class="editor-page scroll-page">
+    <button type="button" class="back-link quiet-button" :disabled="state === 'saving'" @click="cancel">{{ back ? "← 返回阅读" : "← 返回记录目录" }}</button>
+
     <h1 class="folio-title">{{ isEdit ? '编辑日记' : '写下一天' }}</h1>
     <ResourceState :loading="loading" :error="error" label="正在读取日记…" @retry="retry">
       <div v-if="message" class="save-notice" :data-state="state" role="status">
         <p>{{ message }}</p>
         <div v-if="submitted && locked" class="notice-actions">
-          <button v-if="state === 'saved-stale'" type="button" class="quiet-button" :disabled="checking" @click="refreshSaved">刷新时间线</button>
+          <button v-if="state === 'saved-stale'" type="button" class="quiet-button" :disabled="checking" @click="verifySavedDiary">刷新时间线</button>
           <RouterLink class="quiet-button" :to="'/timeline/day/' + submitted.recordDate">{{ state === 'uncertain' ? '核对当日记录' : '查看这一天' }}</RouterLink>
+          <RouterLink v-if="state !== 'uncertain'" class="quiet-button" :to="{path:'/timeline',query:{center:submitted.recordDate,scale:'55'}}">在年鉴中查看</RouterLink>
+          <RouterLink v-if="state !== 'uncertain'" class="primary-link" :to="back ? {path:'/timeline/day/'+submitted.recordDate+'/diary/'+savedId,query:router.resolve(back).query} : returnToCatalog()">返回阅读</RouterLink>
         </div>
       </div>
-      <DiaryForm v-if="initial" :initial="initial" :mode="isEdit ? 'edit' : 'create'"
-        :submitting="state === 'saving'" :locked="locked" @submit="save" @cancel="router.push('/manage/diaries')" />
+      <DiaryForm class="scroll-content" v-if="initial && state !== 'saved'" :draft-key="key"  :initial="initial" :mode="isEdit ? 'edit' : 'create'"
+        :submitting="state === 'saving'" :locked="locked" @submit="saveDiary" @cancel="cancel" />
     </ResourceState>
   </section>
 </template>
 
 <style scoped>
 .editor-page { max-width: 800px; margin: auto; }
-.back-link { display: inline-block; margin-bottom: 12px; color: var(--accent-deep); }
+.back-link { align-self:flex-start; margin-bottom:12px; color:var(--accent-deep); }
 .save-notice { padding: 12px 15px; margin-bottom: 12px; background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: var(--radius); }
 .save-notice[data-state="uncertain"], .save-notice[data-state="idle"] { color: var(--warning); background: var(--surface); }
 .notice-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

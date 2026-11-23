@@ -22,14 +22,14 @@ let csrfPending: Promise<string> | null = null
 let onUnauthorized = () => {}
 const safeMethods = new Set(['get', 'head', 'options'])
 
-export function resetSessionRequests() {
+export function cancelRequestsForPreviousSession() {
   generation++
   session.abort()
   session = new AbortController()
   csrfPending = null
 }
 
-export function setOnUnauthorized(handler: () => void) {
+export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler
 }
 
@@ -66,7 +66,7 @@ http.interceptors.request.use(async (config) => {
   return config
 })
 
-function rejectOldResponse(config?: AxiosRequestConfig) {
+function rejectResponseFromPreviousSession(config?: AxiosRequestConfig) {
   if (config?.mylifeGeneration !== undefined && config.mylifeGeneration !== generation) {
     throw new CanceledError('会话已切换')
   }
@@ -74,7 +74,7 @@ function rejectOldResponse(config?: AxiosRequestConfig) {
 
 http.interceptors.response.use(
   (response) => {
-    rejectOldResponse(response.config)
+    rejectResponseFromPreviousSession(response.config)
     const payload = response.data as ApiResponse<unknown>
     if (payload && typeof payload.code === 'number') {
       if (payload.code === 0) return payload.data as never
@@ -90,12 +90,12 @@ http.interceptors.response.use(
       throw error
     }
     const config: AxiosRequestConfig | undefined = error?.config
-    rejectOldResponse(config)
+    rejectResponseFromPreviousSession(config)
     const status: number | undefined = error?.response?.status
     let body = error?.response?.data
     if (body instanceof Blob && body.type.includes('json')) {
       try { body = JSON.parse(await body.text()) } catch { body = null }
-      rejectOldResponse(config)
+      rejectResponseFromPreviousSession(config)
     }
     const message = body?.message || (status === 401 ? '登录已失效，请重新登录'
       : status === 403 ? '没有访问权限' : '请求失败，请稍后重试')

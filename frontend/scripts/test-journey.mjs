@@ -36,11 +36,11 @@ test('calendar bounds and minimum scale keep the whole viewport within allowed t
   }
 })
 
-const measure = (text, size) => [...text].reduce((sum, c) => sum + size * (c.charCodeAt(0) > 255 ? 1 : .6), 0)
+const estimateLabelWidth = (text, size) => [...text].reduce((sum, c) => sum + size * (c.charCodeAt(0) > 255 ? 1 : .6), 0)
 test('labels keep their lane and font across interaction thresholds', () => {
   for (const scale of [2.49,2.5,2.51,31.99,32,32.01,41.99,42,42.01,60,60.01]) {
     const camera = { center: time.dayNumber('2024-01-01'), scale }
-    const labels = time.layoutLabels(time.visibleTicks(camera,1366),camera,1366,500,measure)
+    const labels = time.layoutLabels(time.visibleTicks(camera,1366),camera,1366,500,estimateLabelWidth)
     for (const label of labels) {
       const lane = label.y - time.pathY(label.day,scale,500)
       assert.ok(Math.abs(lane - (label.level==='year'?-62:label.level==='month'?46:-38))<.0001)
@@ -53,7 +53,7 @@ test('cross-year/date labels with readable opacity never overlap', () => {
   for (const width of [320,390,1366,1920]) for (const center of ['2024-01-01','2024-02-29']) {
     for (let scale=1.4;scale<=80;scale+=.23) {
       const camera={center:time.dayNumber(center),scale}
-      const labels=time.layoutLabels(time.visibleTicks(camera,width),camera,width,500,measure).filter(t=>t.labelOpacity>.05)
+      const labels=time.layoutLabels(time.visibleTicks(camera,width),camera,width,500,estimateLabelWidth).filter(t=>t.labelOpacity>.05)
       for(let a=0;a<labels.length;a++) for(let b=a+1;b<labels.length;b++) {
         const x=labels[a],y=labels[b]
         assert.ok(Math.abs(x.x-y.x)>=(x.width+y.width)/2 || Math.abs(x.y-y.y)>=(x.height+y.height)/2,`${center}, ${width}, ${scale}: ${x.key}/${y.key}`)
@@ -64,10 +64,10 @@ test('cross-year/date labels with readable opacity never overlap', () => {
 
 test('daily labels fade in gradually and cross-year context describes both sides', () => {
   const day=time.dayNumber('2024-01-02')
-  const alpha=scale=>time.visibleTicks({center:day,scale},1366).find(t=>t.key==='2024-01-02').labelOpacity
-  assert.equal(alpha(42),0)
-  assert.ok(alpha(60)>0 && alpha(60)<1)
-  assert.ok(Math.abs(alpha(60.01)-alpha(60))<.002)
+  const labelOpacityAtScale=scale=>time.visibleTicks({center:day,scale},1366).find(t=>t.key==='2024-01-02').labelOpacity
+  assert.equal(labelOpacityAtScale(42),0)
+  assert.ok(labelOpacityAtScale(60)>0 && labelOpacityAtScale(60)<1)
+  assert.ok(Math.abs(labelOpacityAtScale(60.01)-labelOpacityAtScale(60))<.002)
   assert.match(time.viewportCaption({center:day,scale:40},1366),/2023.*2024/)
 })
 

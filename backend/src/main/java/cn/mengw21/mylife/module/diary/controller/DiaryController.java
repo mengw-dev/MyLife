@@ -29,9 +29,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 
-/**
- * 日记接口（对齐《02-API接口文档》第 4 节，全部需要登录）
- */
 @Tag(name = "日记", description = "日记分页 / 详情 / 创建 / 修改 / 删除")
 @Validated
 @RestController
@@ -41,8 +38,7 @@ public class DiaryController {
 
     private final DiaryService diaryService;
 
-    /** 日记分页查询（keyword/日期范围/阶段/标签筛选） */
-    @Operation(summary = "日记分页查询", description = "分页默认 20 条、最大 100 条；支持关键词、日期范围、阶段、标签筛选")
+    @Operation(summary = "日记分页查询", description = "分页默认 20 条、最大 100 条；支持关键词、日期范围、阶段筛选")
     @GetMapping
     public ApiResponse<PageResponse<DiaryVO>> page(
         @Parameter(description = "页码（从 1 开始）") @RequestParam(defaultValue = "1") @Min(1) long page,
@@ -50,12 +46,10 @@ public class DiaryController {
         @Parameter(description = "标题/正文关键词") @RequestParam(required = false) String keyword,
         @Parameter(description = "记录日期下限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
         @Parameter(description = "记录日期上限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-        @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId,
-        @Parameter(description = "标签名筛选") @RequestParam(required = false) String tag) {
-        return ApiResponse.success(diaryService.page(page, pageSize, keyword, from, to, stageId, tag));
+        @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId) {
+        return ApiResponse.success(diaryService.page(page, pageSize, keyword, from, to, stageId));
     }
 
-    /** 创建日记 */
     @Operation(summary = "创建日记")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -63,22 +57,19 @@ public class DiaryController {
         return ApiResponse.success(new IdVO(diaryService.create(request)));
     }
 
-    /** 日记详情 */
     @Operation(summary = "日记详情")
     @GetMapping("/{id}")
     public ApiResponse<DiaryVO> detail(@PathVariable Long id) {
         return ApiResponse.success(diaryService.getDetail(id));
     }
 
-    /** 修改日记 */
-    @Operation(summary = "修改日记", description = "tagNames / mediaIds 表示完整替换对应关联集合；修改日期后时间线自动调整归属")
+    @Operation(summary = "修改日记", description = "mediaIds 表示完整替换照片关联；修改日期后时间线自动调整归属")
     @PutMapping("/{id}")
     public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody DiarySaveRequest request) {
         diaryService.update(id, request);
         return ApiResponse.success("日记已更新", null);
     }
 
-    /** 删除日记 */
     @Operation(summary = "删除日记", description = "关联的重要事件保留并解除关联；被引用的照片不删除")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {

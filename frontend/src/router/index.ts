@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from './routes'
 import { setupGuards } from './guards'
-import { setOnUnauthorized } from '@/shared/api/http'
+import { setUnauthorizedHandler } from '@/shared/api/http'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -16,7 +16,7 @@ const router = createRouter({
 })
 
 setupGuards(router)
-setOnUnauthorized(() => {
+setUnauthorizedHandler(() => {
   const auth = useAuthStore()
   if (!auth.isLoggedIn) return
   auth.setSession(null)

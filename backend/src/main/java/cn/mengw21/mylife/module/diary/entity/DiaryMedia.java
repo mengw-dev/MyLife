@@ -9,9 +9,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 日记照片关联实体，对应表 {@code diary_media}
- */
 @Data
 @TableName("diary_media")
 public class DiaryMedia {

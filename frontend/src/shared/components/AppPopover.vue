@@ -4,7 +4,7 @@ const props = withDefaults(defineProps<{ title: string; width?: number }>(), { w
 const open = defineModel<boolean>({ default:false })
 const root = ref<HTMLElement>(), trigger = ref<HTMLButtonElement>(), panel = ref<HTMLElement>()
 const id = useId(), left = ref(16), top = ref(70)
-function position() {
+function positionPanel() {
   if (!trigger.value) return
   const rect = trigger.value.getBoundingClientRect(), width = Math.min(props.width, innerWidth - 32)
   left.value = Math.max(16, Math.min(innerWidth - width - 16, rect.right - width))
@@ -12,23 +12,23 @@ function position() {
   const below = innerHeight - rect.bottom - 16
   top.value = below >= height + 10 ? rect.bottom + 10 : Math.max(16, rect.top - height - 10)
 }
-function close(restore = true) { open.value = false; if (restore) trigger.value?.focus({preventScroll:true}) }
-function outside(e: PointerEvent) { if (open.value && !root.value?.contains(e.target as Node)) close(false) }
-function keyboard(e: KeyboardEvent) { if (open.value && e.key === 'Escape') { e.preventDefault(); close() } }
+function closePopover(restore = true) { open.value = false; if (restore) trigger.value?.focus({preventScroll:true}) }
+function handleOutsidePointerDown(e: PointerEvent) { if (open.value && !root.value?.contains(e.target as Node)) closePopover(false) }
+function handleEscapeKey(e: KeyboardEvent) { if (open.value && e.key === 'Escape') { e.preventDefault(); closePopover() } }
 watch(open, async value => {
-  if (value) { await nextTick(); position(); panel.value?.focus({preventScroll:true}) }
+  if (value) { await nextTick(); positionPanel(); panel.value?.focus({preventScroll:true}) }
   else if (root.value?.contains(document.activeElement)) { await nextTick(); trigger.value?.focus({preventScroll:true}) }
 })
-onMounted(() => { document.addEventListener('pointerdown', outside); document.addEventListener('keydown', keyboard); window.addEventListener('resize', position); window.addEventListener('scroll', position, true) })
-onBeforeUnmount(() => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', keyboard); window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true) })
+onMounted(() => { document.addEventListener('pointerdown', handleOutsidePointerDown); document.addEventListener('keydown', handleEscapeKey); window.addEventListener('resize', positionPanel); window.addEventListener('scroll', positionPanel, true) })
+onBeforeUnmount(() => { document.removeEventListener('pointerdown', handleOutsidePointerDown); document.removeEventListener('keydown', handleEscapeKey); window.removeEventListener('resize', positionPanel); window.removeEventListener('scroll', positionPanel, true) })
 </script>
 <template>
   <div ref="root" class="popover-anchor">
     <button ref="trigger" type="button" class="popover-trigger" :aria-expanded="open" :aria-controls="open ? id : undefined" @click="open = !open"><slot name="trigger">{{ title }}</slot></button>
     <section v-if="open" :id="id" ref="panel" class="popover-panel" role="region" :aria-label="title" tabindex="-1" data-no-camera
       :style="{left:left+'px',top:top+'px',width:`min(${width}px, calc(100vw - 32px))`,maxHeight:`calc(100dvh - ${top + 16}px)`}">
-      <header><h2>{{ title }}</h2><button type="button" class="popover-close" :aria-label="'关闭'+title" @click="close()">×</button></header>
-      <slot :close="close" />
+      <header><h2>{{ title }}</h2><button type="button" class="popover-close" :aria-label="'关闭'+title" @click="closePopover()">×</button></header>
+      <slot :close="closePopover" />
     </section>
   </div>
 </template>

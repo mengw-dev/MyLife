@@ -3,7 +3,7 @@
  * 相册网格卡片：缩略图 + 文件名 + 大小，点击回传当前照片。
  */
 import AppImage from '@/shared/components/AppImage.vue'
-import { mediaUrl } from '@/shared/utils/media'
+import { formatFileSize, mediaUrl } from '@/shared/utils/media'
 import type { MediaFile } from '@/shared/types/entities'
 
 const props = defineProps<{ media: MediaFile }>()
@@ -12,11 +12,6 @@ const emit = defineEmits<{
   (e: 'select', media: MediaFile): void
 }>()
 
-function fmtSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
 </script>
 
 <template>
@@ -24,7 +19,7 @@ function fmtSize(bytes: number): string {
     <AppImage :src="mediaUrl(props.media.id)" :alt="props.media.originalName" />
     <div class="media-meta">
       <span class="media-name">{{ props.media.originalName }}</span>
-      <span class="media-size">{{ fmtSize(props.media.sizeBytes) }}</span>
+      <span class="media-size">{{ formatFileSize(props.media.sizeBytes) }}</span>
     </div>
   </button>
 </template>

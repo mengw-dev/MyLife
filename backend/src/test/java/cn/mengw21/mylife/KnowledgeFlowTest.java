@@ -143,7 +143,7 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("笔记分页：关键词 / 分类 / 标签筛选")
+    @DisplayName("笔记分页：关键词 / 分类筛选")
     void notePageFilters() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
         CsrfToken csrf = fetchCsrfToken();
@@ -161,7 +161,7 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
 
         mockMvc.perform(withCsrf(post("/api/v1/knowledge/notes"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"线程池\",\"contentMarkdown\":\"# 核心参数\",\"categoryId\":" + cat1 + ",\"tagNames\":[\"并发\"]}"))
+                .content("{\"title\":\"线程池\",\"contentMarkdown\":\"# 核心参数\",\"categoryId\":" + cat1 + "}"))
             .andExpect(status().isCreated());
         mockMvc.perform(withCsrf(post("/api/v1/knowledge/notes"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
@@ -171,8 +171,6 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/knowledge/notes").session(session).param("keyword", "核心参数"))
             .andExpect(jsonPath("$.data.total").value(1));
         mockMvc.perform(get("/api/v1/knowledge/notes").session(session).param("categoryId", String.valueOf(cat2)))
-            .andExpect(jsonPath("$.data.total").value(1));
-        mockMvc.perform(get("/api/v1/knowledge/notes").session(session).param("tag", "并发"))
             .andExpect(jsonPath("$.data.total").value(1));
     }
 }

@@ -7,26 +7,17 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
 import java.util.Collections;
 
-/**
- * 登录用户主体
- * <p>
- * 实现 {@link UserDetails}，登录成功后由 Spring Security 放入
- * {@code SecurityContextHolder}，业务层通过 {@link CurrentUser} 获取。
- * 第二阶段 auth 模块的 {@code UserDetailsService} 负责构造并返回它。
- */
+/** Spring Security 登录主体，以用户 ID 标识同一账号。 */
 @Getter
 public class LoginUser implements UserDetails {
 
-    /** 用户主键 */
     private final Long id;
 
-    /** 登录名 */
     private final String username;
 
-    /** BCrypt 密文（不会返回给前端） */
+    /** 供认证使用的 BCrypt 密码哈希。 */
     private final String password;
 
-    /** 权限集合（第一阶段留空，RBAC 后续再说） */
     private final Collection<? extends GrantedAuthority> authorities;
 
     public LoginUser(Long id, String username, String password,

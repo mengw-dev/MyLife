@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 重要事件列表：分页 + 新建/编辑弹窗 + 删除确认（视觉略醒目）。
  */
+import { useRoute, useRouter } from 'vue-router'
 import { onMounted, ref } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -10,11 +12,12 @@ import AppLoading from '@/shared/components/AppLoading.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
-import { todayKey } from '@/shared/utils/date'
+import { todayKey, validDateKey } from '@/shared/utils/date'
 import EventForm from '../components/EventForm.vue'
 import { eventApi, type EventFormValue, type EventPayload } from '../api/event.api'
 import type { ImportantEvent } from '@/shared/types/entities'
 
+const route=useRoute(), router=useRouter()
 const preview = usePreviewStore()
 const timeline = useTimelineStore()
 
@@ -30,7 +33,7 @@ const dialogMode = ref<'create' | 'edit'>('create')
 const dialogInitial = ref<EventFormValue | null>(null)
 const submitting = ref(false)
 
-async function load() {
+async function loadEventPage() {
   loading.value = true
   error.value = false
   try {
@@ -47,18 +50,17 @@ async function load() {
 function onPageChange(payload: { page: number; pageSize: number }) {
   page.value = payload.page
   pageSize.value = payload.pageSize
-  load()
+  loadEventPage()
 }
 
-function openCreate() {
+function openCreate(date: string = todayKey()) {
   dialogMode.value = 'create'
   dialogInitial.value = {
     title: '',
-    eventDate: todayKey(),
+    eventDate: date,
     description: '',
     stageId: '',
     diaryId: '',
-    tagNames: [],
     mediaIds: [],
   }
   dialogOpen.value = true
@@ -73,19 +75,21 @@ function openEdit(e: ImportantEvent) {
     description: e.description ?? '',
     stageId: e.stageId ?? '',
     diaryId: e.diaryId ?? '',
-    tagNames: [...e.tagNames],
     mediaIds: [...e.mediaIds],
   }
   dialogOpen.value = true
 }
 
 function closeDialog() {
+  if (submitting.value) return
   preview.discard()
   dialogOpen.value = false
   dialogInitial.value = null
+  const back = route.query.back
+  if (typeof back === 'string' && back.startsWith('/timeline/day/')) void router.push(back)
 }
 
-async function onSubmit(payload: EventPayload) {
+async function saveEventFromForm(payload: EventPayload) {
   if (submitting.value) return
   submitting.value = true
   preview.markSaving()
@@ -96,11 +100,14 @@ async function onSubmit(payload: EventPayload) {
       await eventApi.create(payload)
     }
     preview.commit()
-    await timeline.refreshCurrent()
+    await timeline.invalidateTimelineData()
     ElMessage.success(dialogMode.value === 'edit' ? '已保存' : '已创建')
     dialogOpen.value = false
     dialogInitial.value = null
-    load()
+    const back = route.query.back
+    if (typeof back === 'string' && /^\/(manage\/library|timeline\/day\/)[^\\\\]*$/.test(back)) {
+      await router.push(back)
+    } else void loadEventPage()
   } catch {
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
@@ -116,48 +123,54 @@ async function removeEvent(e: ImportantEvent) {
   }
   try {
     await eventApi.remove(e.id)
-    timeline.refreshCurrent()
+    timeline.invalidateTimelineData()
     ElMessage.success('已删除')
     if (list.value.length === 1 && page.value > 1) page.value -= 1
-    load()
+    loadEventPage()
   } catch {
     /* 错误提示由 http 拦截器统一处理 */
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  void loadEventPage()
+  const createDate = route.query.createDate
+  if (typeof createDate === 'string' && validDateKey(createDate)) {
+    openCreate(createDate)
+    return
+  }
+  const id = route.query.edit
+  if (typeof id === 'string') {
+    try { openEdit(await eventApi.get(id)) } catch { error.value = true }
+  }
+})
 </script>
 
 <template>
-  <div class="list-page">
+  <div class="list-page scroll-page">
     <header class="page-head">
       <div>
         <h1 class="page-title">重要事件</h1>
         <p class="page-sub">共 {{ total }} 个事件</p>
       </div>
-      <ElButton type="primary" @click="openCreate">新建事件</ElButton>
+      <ElButton type="primary" @click="openCreate()">新建事件</ElButton>
     </header>
 
     <AppLoading v-if="loading" text="正在加载事件…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
-      <ElButton @click="load">重试</ElButton>
+      <ElButton @click="loadEventPage">重试</ElButton>
     </div>
     <AppEmpty v-else-if="!list.length" text="还没有重要事件，标记一个值得纪念的时刻" />
-    <div v-else class="event-list">
+    <div v-else class="event-list scroll-content" tabindex="0" aria-label="重要事件列表">
       <article v-for="e in list" :key="e.id" class="event-card">
         <div class="card-main">
           <h2 class="card-title">{{ e.title }}</h2>
-          <p class="card-date">{{ e.eventDate }}</p>
+          <p class="card-date">{{ e.eventDate }}{{ e.eventDate > todayKey() ? " · 计划" : "" }}</p>
           <p v-if="e.description" class="card-desc">{{ e.description }}</p>
-          <p v-if="e.tagNames?.length" class="card-tags">
-            <span v-for="t in e.tagNames" :key="t" class="tag"># {{ t }}</span>
-          </p>
+
         </div>
-        <div class="card-actions">
-          <ElButton size="small" @click="openEdit(e)">编辑</ElButton>
-          <ElButton size="small" type="danger" @click="removeEvent(e)">删除</ElButton>
-        </div>
+        <RecordActions @edit="openEdit(e)" @remove="removeEvent(e)" />
       </article>
     </div>
 
@@ -169,7 +182,7 @@ onMounted(load)
         :mode="dialogMode"
         :initial="dialogInitial"
         :submitting="submitting"
-        @submit="onSubmit"
+        @submit="saveEventFromForm"
         @cancel="closeDialog"
       />
     </AppDialog>
@@ -185,9 +198,7 @@ onMounted(load)
   flex-wrap: wrap;
 }
 .page-title {
-  font-family: var(--font-serif);
-  font-size: 26px;
-  font-weight: 500;
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
 }
 .page-sub {
   margin-top: 4px;
@@ -221,9 +232,7 @@ onMounted(load)
   padding: 16px 18px;
 }
 .card-title {
-  font-family: var(--font-serif);
-  font-size: 17px;
-  font-weight: 500;
+  font: var(--type-subtitle);
 }
 .card-date {
   margin-top: 6px;
@@ -237,23 +246,11 @@ onMounted(load)
   font-size: 13.5px;
   white-space: pre-wrap;
 }
-.card-tags {
-  margin-top: 10px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.tag {
-  font-size: 11.5px;
-  color: var(--accent-deep);
-  background: var(--bg-soft);
-  border-radius: 999px;
-  padding: 1px 10px;
-}
 .card-actions {
   display: flex;
   flex-direction: column;
   gap: 4px;
   justify-content: center;
 }
+summary {cursor:pointer;text-align:center;min-width:36px;color:var(--muted)}.card-main{min-width:0;overflow-wrap:anywhere}
 </style>

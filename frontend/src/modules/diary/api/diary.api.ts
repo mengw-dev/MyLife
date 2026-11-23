@@ -1,6 +1,3 @@
-/**
- * 日记 API 与请求/响应类型（对齐 docs/02 §4）。
- */
 import { get, post, put, del } from '@/shared/api/http'
 import type { Diary, MediaFile } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
@@ -12,7 +9,6 @@ export interface DiaryQuery {
   from?: string
   to?: string
   stageId?: string
-  tag?: string
 }
 
 /** 日记写请求体：PUT 全量替换语义 */
@@ -21,7 +17,6 @@ export interface DiaryPayload {
   content: string
   recordDate: string
   stageId?: string | null
-  tagNames?: string[]
   mediaIds?: string[]
 }
 
@@ -32,7 +27,6 @@ export interface DiaryFormValue {
   content: string
   recordDate: string
   stageId: string
-  tagNames: string[]
   mediaIds: string[]
 }
 

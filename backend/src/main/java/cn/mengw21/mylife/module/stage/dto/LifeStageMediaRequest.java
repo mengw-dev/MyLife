@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * 设置阶段照片请求（对齐《02-API接口文档》第 3 节 PUT /life-stages/{id}/media）
+ * 设置阶段照片请求
  * <p>
  * 对应数据库 {@code life_stage_media} 表，mediaIds 表示完整替换全部阶段照片关联。
  *

@@ -2,26 +2,38 @@
 /**
  * 搜索页：跨日记/笔记/学习/事件的关键词检索，支持类型筛选与命中片段高亮。
  */
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElButton, ElInput, ElRadioButton, ElRadioGroup } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { PATHS } from '@/shared/constants/paths'
+import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
+const route = useRoute()
+const auth = useAuthStore()
 
 const q = ref('')
 const type = ref<'' | SearchType>('')
-const page = ref(1)
-const pageSize = ref(10)
+function parsePositivePageNumber(value: unknown, fallback: number, max: number) {
+  const number = typeof value === 'string' ? Number(value) : NaN
+  return Number.isInteger(number) && number >= 1 && number <= max ? number : fallback
+}
+const page = computed(() => parsePositivePageNumber(route.query.page, 1, 2147483647))
+const pageSize = computed(() => parsePositivePageNumber(route.query.pageSize, 10, 100))
+const list = ref<HTMLUListElement>()
+const scrollKey = computed(() => 'mylife.searchPosition.' + auth.user?.id)
 const records = ref<SearchItem[]>([])
 const total = ref(0)
 const loading = ref(false)
 const error = ref(false)
-const searched = ref(false)
+const appliedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 100) : '')
+const appliedType = computed(() => typeOptions.find(option => option.value === route.query.types)?.value || '')
+let requestVersion = 0
 
 const typeOptions: Array<{ label: string; value: '' | SearchType }> = [
   { label: '全部', value: '' },
@@ -39,9 +51,11 @@ const typeLabel: Record<SearchType, string> = {
 }
 
 async function runSearch(p: number) {
-  const keyword = q.value.trim()
+  const version = ++requestVersion
+  const keyword = appliedKeyword.value
   if (!keyword) {
-    searched.value = false
+    loading.value = false
+    error.value = false
     records.value = []
     total.value = 0
     return
@@ -49,52 +63,75 @@ async function runSearch(p: number) {
   loading.value = true
   error.value = false
   try {
-    const res = await search({ q: keyword, types: type.value, page: p, pageSize: pageSize.value })
+    const res = await search({ q: keyword, types: appliedType.value || undefined, page: p, pageSize: pageSize.value })
+    if (version !== requestVersion) return
     records.value = res.records
     total.value = res.total
-    searched.value = true
   } catch {
-    error.value = true
+    if (version === requestVersion) error.value = true
   } finally {
-    loading.value = false
+    if (version === requestVersion) loading.value = false
   }
+  if (version !== requestVersion || error.value) return
+  await nextTick()
+  if (version !== requestVersion) return
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(scrollKey.value) || 'null')
+    if (saved?.path !== route.fullPath) return
+    list.value?.scrollTo({ top: saved.listTop })
+    window.scrollTo({ top: saved.pageTop })
+    sessionStorage.removeItem(scrollKey.value)
+  } catch { /* Scroll restoration is optional when storage is disabled. */ }
+}
+
+function navigateSearch(keyword: string, selected: string, p: number, size: number) {
+  const query = { q: keyword || undefined, types: selected || undefined, page: p > 1 ? p : undefined,
+    pageSize: size === 10 ? undefined : size }
+  const target = { name: 'search', query }
+  if (router.resolve(target).fullPath === route.fullPath) void runSearch(page.value)
+  else void router.push(target)
 }
 
 function submitSearch() {
-  page.value = 1
-  runSearch(1)
+  navigateSearch(q.value.trim(), type.value, 1, pageSize.value)
+}
+
+function changeType() {
+  navigateSearch(appliedKeyword.value, type.value, 1, pageSize.value)
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
-  page.value = payload.page
-  pageSize.value = payload.pageSize
-  runSearch(payload.page)
+  navigateSearch(appliedKeyword.value, appliedType.value, payload.page, payload.pageSize)
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+watch(() => route.fullPath, () => {
+  if (route.name !== 'search') return
+  q.value = appliedKeyword.value
+  type.value = appliedType.value
+  void runSearch(page.value)
+}, { immediate: true })
+
+function splitTextAtKeyword(text: string, keyword: string): string[] {
+  if (!keyword) return [text]
+  const pattern = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return text.split(new RegExp(`(${pattern})`, 'gi'))
 }
 
-function highlight(text: string, keyword: string): string {
-  const escaped = escapeHtml(text)
-  if (!keyword) return escaped
-  const safe = escapeHtml(keyword).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return escaped.replace(new RegExp(safe, 'gi'), (m) => `<mark>${m}</mark>`)
-}
-
-function open(item: SearchItem) {
-  const targets: Record<SearchType, string> = {
-    diary: PATHS.diaryEdit(item.id),
-    note: PATHS.noteEdit(item.id),
-    study: PATHS.studyRecords,
-    event: PATHS.events,
-  }
-  router.push(targets[item.type])
+function openSearchResult(item: SearchItem) {
+  const target = item.type === 'note'
+    ? PATHS.noteEdit(item.id)
+    : `/timeline/day/${item.date}/${item.type}/${encodeURIComponent(item.id)}`
+  try {
+    sessionStorage.setItem(scrollKey.value, JSON.stringify({
+      path: route.fullPath, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
+    }))
+  } catch { /* The query still restores the search results. */ }
+  void router.push({ path: target, query: { fromSearch: route.fullPath } })
 }
 </script>
 
 <template>
-  <div class="app-page search-page">
+  <div class="app-page search-page scroll-page">
     <header class="page-head">
       <div>
         <h1 class="page-title">搜索</h1>
@@ -102,42 +139,48 @@ function open(item: SearchItem) {
       </div>
     </header>
 
-    <div class="search-bar">
+    <form class="search-bar" @submit.prevent="submitSearch">
       <ElInput
         v-model="q"
         size="large"
         clearable
+        maxlength="100"
         placeholder="输入关键词，例如：线程池、毕业、索引…"
-        @keyup.enter="submitSearch"
+        aria-label="搜索关键词"
+        @clear="submitSearch"
       />
-      <ElButton type="primary" size="large" @click="submitSearch">搜索</ElButton>
-    </div>
+      <ElButton type="primary" size="large" native-type="submit">搜索</ElButton>
+    </form>
 
-    <ElRadioGroup v-model="type" class="type-filter" @change="submitSearch">
+    <ElRadioGroup v-model="type" class="type-filter" @change="changeType">
       <ElRadioButton v-for="t in typeOptions" :key="t.value" :value="t.value">{{ t.label }}</ElRadioButton>
     </ElRadioGroup>
 
-    <AppEmpty v-if="!searched && !loading" text="输入关键词，开始搜索你的人生记录" />
+    <AppEmpty v-if="!appliedKeyword && !loading" text="输入关键词，开始搜索你的人生记录" />
     <AppLoading v-else-if="loading" text="正在检索…" />
     <div v-else-if="error" class="result-empty">
       <AppEmpty text="搜索失败，请稍后重试" />
       <ElButton @click="runSearch(page)">重试</ElButton>
     </div>
     <AppEmpty v-else-if="records.length === 0" text="没有找到相关记录" />
-    <ul v-else class="result-list">
+    <ul v-else ref="list" class="result-list scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="item in records" :key="`${item.type}-${item.id}`">
-        <button type="button" class="result-hit" @click="open(item)">
+        <button type="button" class="result-hit" @click="openSearchResult(item)">
           <div class="result-line">
             <span class="result-tag" :class="`tag-${item.type}`">{{ typeLabel[item.type] }}</span>
-            <span class="result-title">{{ item.title }}</span>
-            <span class="result-date">{{ item.date }}</span>
+            <span class="result-title">{{ item.title || typeLabel[item.type] }}</span>
+            <span class="result-date">{{ item.type === 'note' ? '创建于 ' : '' }}{{ item.date }}</span>
           </div>
-          <p class="result-snippet" v-html="highlight(item.snippet, q.trim())"></p>
+          <p class="result-snippet">
+            <template v-for="(part, index) in splitTextAtKeyword(item.snippet, appliedKeyword)" :key="index">
+              <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
+            </template>
+          </p>
         </button>
       </li>
     </ul>
 
-    <AppPagination v-if="total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+    <AppPagination v-if="!loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
   </div>
 </template>
 
@@ -145,6 +188,7 @@ function open(item: SearchItem) {
 .search-page {
   max-width: 760px;
 }
+.search-page .page-head { border-bottom:1px solid var(--line); padding-bottom:16px; }
 .search-bar {
   display: flex;
   gap: 10px;
@@ -175,7 +219,7 @@ function open(item: SearchItem) {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   padding: 14px 16px;
   cursor: pointer;
   transition: border-color var(--dur) ease;
@@ -193,12 +237,12 @@ function open(item: SearchItem) {
   font-size: 11px;
   padding: 1px 8px;
   border-radius: 999px;
-  color: #fff;
+  color: var(--ink);
 }
-.tag-diary { background: var(--mark-diary); }
-.tag-note { background: var(--accent-blue); }
-.tag-study { background: var(--mark-study); }
-.tag-event { background: var(--mark-event); }
+.tag-diary { background:var(--bg-soft); }
+.tag-note { background:var(--accent-soft); }
+.tag-study { background:var(--accent-soft); }
+.tag-event { background:var(--bg-soft); }
 .result-title {
   color: var(--ink);
   font-size: 14.5px;

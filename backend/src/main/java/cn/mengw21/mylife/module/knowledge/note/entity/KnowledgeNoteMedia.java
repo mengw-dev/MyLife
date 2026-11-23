@@ -9,9 +9,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 知识笔记照片关联实体，对应表 {@code knowledge_note_media}
- */
 @Data
 @TableName("knowledge_note_media")
 public class KnowledgeNoteMedia {

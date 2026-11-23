@@ -4,7 +4,7 @@ import { defineStore } from 'pinia'
 export const useTimelineStore = defineStore('timeline', {
   state: () => ({ revision: 0 }),
   actions: {
-    refreshCurrent() {
+    invalidateTimelineData() {
       this.revision++
     },
   },

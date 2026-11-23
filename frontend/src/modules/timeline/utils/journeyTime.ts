@@ -41,6 +41,16 @@ export function period(day: number, level: JourneyLevel) {
   const end = level === 'year' ? Date.UTC(year + 1, 0, 1) / DAY_MS : level === 'month' ? Date.UTC(year, month, 1) / DAY_MS : start + 1
   return { start, end, key: dateKey(start).slice(0, level === 'year' ? 4 : level === 'month' ? 7 : 10) }
 }
+/** Frame the clicked calendar period with half a tick of breathing room at either end. */
+export function insidePeriod(day: number, level: 'year' | 'month', width: number): CameraPosition {
+  const { start, end } = period(day, level)
+  const lastTick = level === 'year' ? period(end - 1, 'month').start : end - 1
+  return {
+    center: (start + lastTick) / 2,
+    scale: level === 'year' ? Math.max(2.8, width / (end - start)) : Math.max(80, width / (end - start)),
+  }
+}
+
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 /** Visible ticks only; blending happens in one coordinate system, never by replacing scenes. */
 export function visibleTicks(camera: CameraPosition, width: number): TimeTick[] {
@@ -63,7 +73,7 @@ export function visibleTicks(camera: CameraPosition, width: number): TimeTick[] 
     const c = calendar(day)
     const major = c.day === 1 || c.day % 5 === 0
     const density = major ? smooth(12, 26, camera.scale) : smooth(48, 72, camera.scale)
-    const label = c.day === 1 ? `${c.month}月1日` : `${c.day} 日`
+    const label = `${c.day} 日`
     ticks.push({ key: dateKey(day), day, level: 'day', label, opacity: dayAlpha, labelOpacity: dayAlpha * density, priority: c.day === 1 ? 4 : major ? 3 : 1 })
   }
   return ticks

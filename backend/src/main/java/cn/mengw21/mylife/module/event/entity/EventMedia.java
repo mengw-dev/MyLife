@@ -9,9 +9,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/**
- * 事件照片关联实体，对应表 {@code event_media}
- */
 @Data
 @TableName("event_media")
 public class EventMedia {

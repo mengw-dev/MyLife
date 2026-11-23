@@ -29,7 +29,7 @@ public class TextExportController {
 
     @PostMapping
     public ResponseEntity<byte[]> export(@RequestBody JsonNode request) throws IOException {
-        var include = readInclude(request);
+        var include = readIncludedSections(request);
         if (!exportSlot.tryAcquire()) {
             throw new BusinessException(ApiResponse.CONFLICT, "正在生成其他导出文件，请稍后重试");
         }
@@ -46,23 +46,23 @@ public class TextExportController {
         }
     }
 
-    private static List<String> readInclude(JsonNode request) {
+    private static List<String> readIncludedSections(JsonNode request) {
         var sections = request.path("include");
         if (!request.isObject() || request.size() != 2 || !"json".equals(request.path("format").asText())
             || !sections.isArray() || sections.isEmpty() || sections.size() > TextExportService.SECTIONS.size()) {
-            throw invalid();
+            throw invalidExportRequest();
         }
         var selected = new LinkedHashSet<String>();
         for (JsonNode section : sections) {
             String name = section.asText();
             if (!section.isTextual() || !TextExportService.SECTIONS.contains(name) || !selected.add(name)) {
-                throw invalid();
+                throw invalidExportRequest();
             }
         }
         return List.copyOf(selected);
     }
 
-    private static BusinessException invalid() {
+    private static BusinessException invalidExportRequest() {
         return new BusinessException(ApiResponse.PARAM_ERROR, "请选择有效的 JSON 导出范围");
     }
 }

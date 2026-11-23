@@ -1,7 +1,3 @@
-/**
- * 相册接口 Mock（对齐 docs/02）：列表/详情/创建/删除。
- * 删除前校验引用关系（日记/笔记/事件 mediaIds、阶段/年份封面 coverMediaId），被引用时返回 409。
- */
 import { registerMock, ok, okPage, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'

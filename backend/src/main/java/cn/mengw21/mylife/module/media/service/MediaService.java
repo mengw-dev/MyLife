@@ -5,7 +5,7 @@ import cn.mengw21.mylife.module.media.vo.MediaVO;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 照片服务（对齐《01-产品需求说明书》第 9 节 + 《02-API接口文档》第 9 节）
+ * 照片服务
  * <p>
  * 业务规则：同一张照片可被多个记录引用；文件只保存一份；
  * 被引用的照片不允许直接删除（409）；私人照片必须鉴权访问（不允许公开静态 URL）。

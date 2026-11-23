@@ -9,7 +9,7 @@ const timeline = useTimeline()
   <RouterLink class="summary-row" :to="timeline.entryLink(entry)">
     <div class="summary-copy">
       <p v-if="showDate" class="folio-kicker">{{ entry.date.slice(5).replace('-', ' / ') }}</p>
-      <h3>{{ entry.title || ENTRY_LABELS[entry.type] + '记录' }}</h3>
+      <h3>{{ entry.title || ENTRY_LABELS[entry.type] }}</h3>
       <p v-if="entry.snippet" class="summary-snippet">{{ entry.snippet }}</p>
     </div>
     <span aria-hidden="true" class="summary-arrow">↗</span>

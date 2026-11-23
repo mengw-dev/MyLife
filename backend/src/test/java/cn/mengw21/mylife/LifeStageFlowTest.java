@@ -108,12 +108,15 @@ class LifeStageFlowTest extends BaseIntegrationTest {
     @DisplayName("批量调整顺序 + 照片关联完整替换")
     void orderAndMedia() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
+        long mediaId = uploadPng(session);
         CsrfToken csrf = fetchCsrfToken();
 
         long a = idOf(
             mockMvc.perform(withCsrf(post("/api/v1/life-stages"), csrf)
                     .session(session).contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"name\":\"A\",\"startDate\":\"2020-01-01\",\"sortOrder\":1}"))
+                    .content(objectMapper.writeValueAsString(java.util.Map.of(
+                        "name", "A", "startDate", "2020-01-01", "endDate", "2021-01-01",
+                        "description", "阶段描述", "coverMediaId", Long.toString(mediaId), "sortOrder", 1))))
                 .andReturn().getResponse().getContentAsString(), "$.data.id");
         long b = idOf(
             mockMvc.perform(withCsrf(post("/api/v1/life-stages"), csrf)
@@ -121,8 +124,7 @@ class LifeStageFlowTest extends BaseIntegrationTest {
                     .content("{\"name\":\"B\",\"startDate\":\"2020-01-01\",\"sortOrder\":2}"))
                 .andReturn().getResponse().getContentAsString(), "$.data.id");
 
-        // 上传一张照片并设置到阶段 A
-        long mediaId = uploadPng(session);
+        // 封面和阶段照片列表分别保存。
         csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(put("/api/v1/life-stages/{id}/media", a), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
@@ -140,6 +142,12 @@ class LifeStageFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/life-stages").session(session))
             .andExpect(jsonPath("$.data[0].name").value("B"))
             .andExpect(jsonPath("$.data[1].name").value("A"));
+        mockMvc.perform(get("/api/v1/life-stages/{id}", a).session(session))
+            .andExpect(jsonPath("$.data.sortOrder").value(3))
+            .andExpect(jsonPath("$.data.endDate").value("2021-01-01"))
+            .andExpect(jsonPath("$.data.description").value("阶段描述"))
+            .andExpect(jsonPath("$.data.coverMediaId").value(Long.toString(mediaId)))
+            .andExpect(jsonPath("$.data.mediaIds[0]").value(Long.toString(mediaId)));
     }
 
     @Test

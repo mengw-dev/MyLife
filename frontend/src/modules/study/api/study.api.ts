@@ -1,6 +1,3 @@
-/**
- * 学习记录 API 与请求/响应类型（对齐 docs/02 §7）。
- */
 import { get, post, put, del } from '@/shared/api/http'
 import type { KnowledgeNote, StudyRecord } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
@@ -13,7 +10,6 @@ export interface StudyRecordQuery {
   noteId?: string
   stageId?: string
   keyword?: string
-  tag?: string
 }
 
 export interface StudyRecordPayload {
@@ -24,7 +20,6 @@ export interface StudyRecordPayload {
   studyDate: string
   noteId?: string | null
   stageId?: string | null
-  tagNames?: string[]
 }
 
 /** 学习记录表单初值（noteId/stageId 空字符串表示未选择） */
@@ -37,7 +32,6 @@ export interface StudyFormValue {
   studyDate: string
   noteId: string
   stageId: string
-  tagNames: string[]
 }
 
 export const studyApi = {

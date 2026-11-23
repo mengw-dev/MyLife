@@ -10,8 +10,6 @@ import lombok.EqualsAndHashCode;
 import java.time.LocalDate;
 
 /**
- * 学习记录实体，对应表 {@code study_record}（对齐《03-数据库设计文档》3.7）
- * <p>
  * 与知识笔记分开存储：一篇笔记可关联多条学习记录；
  * 删除笔记后 note_id 置空但保留 note_title_snapshot 标题快照。
  */
@@ -20,7 +18,6 @@ import java.time.LocalDate;
 @TableName("study_record")
 public class StudyRecord extends BaseEntity {
 
-    /** 所属用户 */
     private Long userId;
 
     /** 关联知识笔记 ID，可空（修改时允许置空） */
@@ -39,15 +36,11 @@ public class StudyRecord extends BaseEntity {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String title;
 
-    /** 学习内容 */
     private String content;
 
-    /** 当时理解 */
     private String understanding;
 
-    /** 遇到的问题 */
     private String questions;
 
-    /** 学习日期 */
     private LocalDate studyDate;
 }

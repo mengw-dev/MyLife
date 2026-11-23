@@ -12,7 +12,7 @@ const form = reactive({
 })
 const error = ref('')
 
-function save() {
+function submitStudyRecord() {
   if (props.submitting) return
   error.value = ''
   if (!form.content.trim() || !validDateKey(form.studyDate)) {
@@ -22,13 +22,13 @@ function save() {
   emit('submit', {
     title: form.title.trim() || null, content: form.content,
     understanding: form.understanding.trim() || null, questions: form.questions.trim() || null, studyDate: form.studyDate,
-    noteId: props.initial?.noteId || null, stageId: props.initial?.stageId || null, tagNames: [...(props.initial?.tagNames ?? [])],
+    noteId: props.initial?.noteId || null, stageId: props.initial?.stageId || null,
   })
 }
 </script>
 
 <template>
-  <form class="editor-fields" @submit.prevent="save">
+  <form class="editor-fields" @submit.prevent="submitStudyRecord">
     <fieldset :disabled="submitting">
       <label>学习日期<input v-model="form.studyDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
       <label>标题<input v-model="form.title" maxlength="200" placeholder="可选，一句话概括"></label>

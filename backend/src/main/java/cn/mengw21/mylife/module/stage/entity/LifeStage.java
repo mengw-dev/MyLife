@@ -10,8 +10,6 @@ import lombok.EqualsAndHashCode;
 import java.time.LocalDate;
 
 /**
- * 人生阶段实体，对应表 {@code life_stage}（对齐《03-数据库设计文档》3.2）
- * <p>
  * 业务规则：start_date 必须 ≤ end_date；end_date 为空表示持续中；允许阶段日期重叠。
  */
 @Data
@@ -19,7 +17,6 @@ import java.time.LocalDate;
 @TableName("life_stage")
 public class LifeStage extends BaseEntity {
 
-    /** 所属用户 */
     private Long userId;
 
     /** 阶段名称 */

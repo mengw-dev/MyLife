@@ -3,7 +3,7 @@ package cn.mengw21.mylife.module.media.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
-import cn.mengw21.mylife.common.service.MediaOwnershipGuard;
+import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.auth.mapper.UserMapper;
 import cn.mengw21.mylife.module.diary.entity.DiaryMedia;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMediaMapper;
@@ -99,18 +99,16 @@ public class MediaServiceImpl implements MediaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public MediaVO upload(MultipartFile file) {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "请选择要上传的文件");
         }
 
-        // 1. 扩展名白名单
         String ext = resolveExtension(file.getOriginalFilename());
         if (!ALLOWED_EXTENSIONS.contains(ext)) {
             throw new BusinessException(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "不支持的文件类型（仅支持 JPEG / PNG / WebP / GIF）");
         }
 
-        // 2. 读取内容并做真实签名校验
         byte[] bytes;
         try {
             bytes = file.getBytes();
@@ -123,17 +121,17 @@ public class MediaServiceImpl implements MediaService {
         if (bytes.length > MAX_FILE_SIZE) {
             throw new BusinessException(ApiResponse.PAYLOAD_TOO_LARGE, "文件大小超过限制（最大 10MB）");
         }
-        if (!matchesMagic(ext, bytes)) {
+        if (!matchesFileSignature(ext, bytes)) {
             // 扩展名与真实内容不符，拒绝伪装文件
             throw new BusinessException(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "文件内容与扩展名不符，已拒绝上传");
         }
 
-        // 3. 归一出 MIME（以真实签名判定，不信任客户端 Content-Type）
+        // 文件签名通过校验后，按已验证的格式记录 MIME。
         String mimeType = resolveMimeType(ext);
 
         MediaFile media = new MediaFile();
-        validateImage(bytes, media);
-        if (userMapper.lockUser(userId) == null) {
+        validateImageAndSetDimensions(bytes, media);
+        if (userMapper.selectUserIdForUpdate(userId) == null) {
             throw new BusinessException(ApiResponse.UNAUTHORIZED, "账号已失效，请重新登录");
         }
         if (mediaFileMapper.usedBytes(userId) > mediaQuotaBytes - bytes.length) {
@@ -153,7 +151,7 @@ public class MediaServiceImpl implements MediaService {
 
     @Override
     public PageResponse<MediaVO> page(long pageNo, long pageSize) {
-        Long userId = requireLogin();
+        Long userId = CurrentUser.requireUserId();
         IPage<MediaFile> result = mediaFileMapper.selectPage(
             new Page<>(pageNo, pageSize),
             Wrappers.<MediaFile>lambdaQuery()
@@ -166,13 +164,13 @@ public class MediaServiceImpl implements MediaService {
 
     @Override
     public MediaVO getDetail(Long id) {
-        MediaFile media = requireOwned(id);
+        MediaFile media = requireOwnedMedia(id);
         return MediaVO.from(media);
     }
 
     @Override
     public MediaContent getContent(Long id) {
-        MediaFile media = requireOwned(id);
+        MediaFile media = requireOwnedMedia(id);
         Path path = mediaStorageService.resolve(media.getStorageKey());
         if (!path.toFile().exists()) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "照片文件不存在");
@@ -183,7 +181,7 @@ public class MediaServiceImpl implements MediaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        MediaFile media = mediaOwnershipGuard.requireOwnedOne(requireLogin(), id);
+        MediaFile media = mediaOwnershipGuard.lockOwnedMediaFileIfPresent(CurrentUser.requireUserId(), id);
 
         // 引用检查：任一引用存在即拒绝删除（409）
         long refCount = diaryMediaMapper.selectCount(
@@ -207,21 +205,11 @@ public class MediaServiceImpl implements MediaService {
         mediaStorageService.deleteAfterCommit(media.getStorageKey());
     }
 
-    // ---- 内部辅助 ----
-
-    private Long requireLogin() {
-        Long userId = CurrentUser.getUserId();
-        if (userId == null) {
-            throw new BusinessException(ApiResponse.UNAUTHORIZED, "未登录或登录已过期");
-        }
-        return userId;
-    }
-
     /**
      * 校验照片存在且属于当前用户（跨用户 → 404）
      */
-    private MediaFile requireOwned(Long id) {
-        Long userId = requireLogin();
+    private MediaFile requireOwnedMedia(Long id) {
+        Long userId = CurrentUser.requireUserId();
         MediaFile media = mediaFileMapper.selectOne(
             Wrappers.<MediaFile>lambdaQuery()
                 .eq(MediaFile::getId, id)
@@ -246,7 +234,7 @@ public class MediaServiceImpl implements MediaService {
     /**
      * 魔数校验：文件头必须匹配扩展名对应的真实签名
      */
-    private boolean matchesMagic(String ext, byte[] bytes) {
+    private boolean matchesFileSignature(String ext, byte[] bytes) {
         byte[][] signatures = MAGIC_BYTES.get(ext);
         if (signatures == null) {
             return false;
@@ -304,7 +292,7 @@ public class MediaServiceImpl implements MediaService {
         }
     }
 
-    private void validateImage(byte[] bytes, MediaFile media) {
+    private void validateImageAndSetDimensions(byte[] bytes, MediaFile media) {
         try (var in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {

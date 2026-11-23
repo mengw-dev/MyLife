@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 修改密码请求（对齐《02-API接口文档》第 2 节 PUT /auth/password）
+ * 修改密码请求
  *
  * @param oldPassword 原密码
  * @param newPassword 新密码，8-64 位

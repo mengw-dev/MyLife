@@ -1,7 +1,3 @@
-/**
- * 路由表：集中管理，页面组件全部懒加载（DEV-NOTES §2）。
- * meta.transition 控制时间线层级过渡方向（见 styles/transitions.css）。
- */
 import type { RouteRecordRaw } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
 import ManageLayout from '@/layouts/ManageLayout.vue'
@@ -13,10 +9,10 @@ function timelineRoutes(demo: boolean): RouteRecordRaw {
     component: MainLayout,
     meta: { demo },
     children: [
-      { path: '', name: prefix, component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: demo ? '示例年鉴' : '人生时间线', depth: 1 } },
+      { path: '', name: prefix, component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: demo ? '年鉴' : '人生时间线', depth: 1 } },
       { path: 'year/:year', name: prefix + '-year', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '年度章节', depth: 2 } },
       { path: 'year/:year/month/:month', name: prefix + '-month', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '月份长廊', depth: 3 } },
-      { path: 'day/:date', name: prefix + '-day', component: () => import('@/modules/timeline/views/DayDetailView.vue'), meta: { title: '当日记录', depth: 4 } },
+      { path: 'day/:date', name: prefix + '-day', component: () => import('@/modules/timeline/views/DayDetailView.vue'), meta: { title: '当日记录', depth: 4, dayWorkspace: true } },
       { path: 'day/:date/:type/:id', name: prefix + '-entry', component: () => import('@/modules/timeline/views/EntryReadingView.vue'), meta: { title: '阅读记录', depth: 5 } },
     ],
   }
@@ -43,11 +39,11 @@ export const routes: RouteRecordRaw[] = [
   timelineRoutes(true),
   {
     path: '/search',
-    name: 'search',
     component: MainLayout,
     children: [
       {
         path: '',
+        name: 'search',
         component: () => import('@/modules/search/views/SearchView.vue'),
         meta: { title: '搜索' },
       },
@@ -57,8 +53,13 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/manage',
     component: ManageLayout,
-    redirect: '/manage/diaries',
+    redirect: '/manage/library',
     children: [
+      { path: 'library', component: () => import('@/modules/library/RecordLibrary.vue'), children: [
+        { path: '', name:'library', component: () => import('@/modules/library/LibraryReader.vue') },
+        { path: 'diary/new', name:'library-new', component: () => import('@/modules/diary/views/DiaryEditorView.vue') },
+        { path: 'diary/:id/edit', name:'library-edit', component: () => import('@/modules/diary/views/DiaryEditorView.vue') },
+      ], meta: {title:'记录库'} },
       { path: 'diaries', name: 'manage-diaries', component: () => import('@/modules/diary/views/DiaryListView.vue'), meta: { title: '日记管理' } },
       { path: 'diaries/new', name: 'manage-diary-new', component: () => import('@/modules/diary/views/DiaryEditorView.vue'), meta: { title: '新建日记' } },
       { path: 'diaries/:id/edit', name: 'manage-diary-edit', component: () => import('@/modules/diary/views/DiaryEditorView.vue'), meta: { title: '编辑日记' } },
@@ -71,8 +72,8 @@ export const routes: RouteRecordRaw[] = [
       { path: 'stages', name: 'manage-stages', component: () => import('@/modules/life-stage/views/LifeStageListView.vue'), meta: { title: '人生阶段' } },
       { path: 'events', name: 'manage-events', component: () => import('@/modules/event/views/EventListView.vue'), meta: { title: '重要事件' } },
       { path: 'albums', name: 'manage-albums', component: () => import('@/modules/media/views/AlbumView.vue'), meta: { title: '相册' } },
-      { path: 'years', name: 'manage-years', component: () => import('@/modules/timeline/views/YearProfilesView.vue'), meta: { title: '年度资料' } },
-      { path: 'data', name: 'manage-data', component: () => import('@/modules/data-management/views/TextExportView.vue'), meta: { title: '导出记录' } },
+      { path: 'years', name: 'manage-years', component: () => import('@/modules/timeline/views/YearProfilesView.vue'), meta: { title: '年度回顾' } },
+      { path: 'data', name: 'manage-data', redirect: { name: 'manage-settings', query: { dialog: 'export' } } },
       { path: 'settings', name: 'manage-settings', component: () => import('@/modules/settings/views/SettingsView.vue'), meta: { title: '设置' } },
     ],
   },

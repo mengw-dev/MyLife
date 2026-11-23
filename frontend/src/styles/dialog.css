@@ -1,0 +1,20 @@
+.el-dialog.app-scroll-dialog {
+  display:flex;
+  flex-direction:column;
+  max-height:calc(100dvh - 32px);
+}
+.app-scroll-dialog > .el-dialog__header,
+.app-scroll-dialog > .el-dialog__footer { flex:none; }
+.app-scroll-dialog > .el-dialog__body {
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior-y:contain;
+  scroll-padding:6px;
+}
+.app-scroll-dialog :is(.editor-actions,.dialog-actions) {
+  position:sticky;
+  bottom:0;
+  z-index:1;
+  background:var(--el-dialog-bg-color);
+  padding-block:8px;
+}

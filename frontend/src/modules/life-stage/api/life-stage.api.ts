@@ -1,6 +1,3 @@
-/**
- * 人生阶段 API 与请求/响应类型（对齐 docs/02 §3）。
- */
 import { get, post, put, del } from '@/shared/api/http'
 import type { LifeStage } from '@/shared/types/entities'
 

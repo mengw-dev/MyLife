@@ -6,24 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
-/**
- * 学习记录视图
- *
- * @param id                学习记录 ID（字符串）
- * @param title             学习标题
- * @param content           学习内容
- * @param understanding     当时理解
- * @param questions         遇到的问题
- * @param studyDate         学习日期
- * @param noteId            关联知识笔记 ID
- * @param noteTitleSnapshot 笔记标题快照（笔记删除后仍保留）
- * @param stageId           所属人生阶段 ID
- * @param tagNames          标签名集合
- * @param createdAt         创建时间（UTC）
- * @param updatedAt         修改时间（UTC）
- */
 @Schema(description = "学习记录视图")
 public record StudyRecordVO(
 
@@ -57,8 +40,6 @@ public record StudyRecordVO(
     @JsonSerialize(using = ToStringSerializer.class)
     Long stageId,
 
-    @Schema(description = "标签名集合")
-    List<String> tagNames,
 
     @Schema(description = "创建时间", example = "2026-11-06T10:00:00Z")
     LocalDateTime createdAt,

@@ -32,7 +32,7 @@ const parentOptions = computed(() => {
   return flatCategories(tree.value, exclude)
 })
 
-async function load() {
+async function loadCategoryTree() {
   loading.value = true
   loadFailed.value = false
   try {
@@ -43,7 +43,7 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(loadCategoryTree)
 
 function openCreate(parentId: string | null = null) {
   dialogMode.value = 'create'
@@ -61,7 +61,7 @@ function openEdit(category: KnowledgeCategory) {
   dialogVisible.value = true
 }
 
-async function submit() {
+async function saveCategory() {
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
   if (dialogMode.value === 'create') {
@@ -72,10 +72,10 @@ async function submit() {
     ElMessage.success('分类已更新')
   }
   dialogVisible.value = false
-  await load()
+  await loadCategoryTree()
 }
 
-async function onDelete(category: KnowledgeCategory) {
+async function confirmCategoryDeletion(category: KnowledgeCategory) {
   try {
     await ElMessageBox.confirm(`确定删除分类「${category.name}」吗？`, '删除分类', {
       type: 'warning',
@@ -88,7 +88,7 @@ async function onDelete(category: KnowledgeCategory) {
   try {
     await knowledgeApi.deleteCategory(category.id)
     ElMessage.success('分类已删除')
-    await load()
+    await loadCategoryTree()
   } catch {
     // 409 等业务错误已由拦截器提示
   }
@@ -96,7 +96,7 @@ async function onDelete(category: KnowledgeCategory) {
 </script>
 
 <template>
-  <section class="page">
+  <section class="page scroll-page">
     <header class="page-head">
       <h1 class="page-title">知识分类</h1>
       <ElButton type="primary" @click="openCreate()">新建根分类</ElButton>
@@ -105,17 +105,17 @@ async function onDelete(category: KnowledgeCategory) {
     <AppLoading v-if="loading" />
     <div v-else-if="loadFailed" class="state">
       <AppEmpty text="分类加载失败" />
-      <ElButton class="state-btn" @click="load">重试</ElButton>
+      <ElButton class="state-btn" @click="loadCategoryTree">重试</ElButton>
     </div>
     <div v-else-if="tree.length === 0" class="state">
       <AppEmpty text="还没有分类，先新建一个根分类吧" />
     </div>
-    <div v-else class="tree-card">
+    <div v-else class="tree-card scroll-content" tabindex="0" aria-label="知识分类树">
       <CategoryTree
         :categories="tree"
         @new="openCreate($event.id)"
         @edit="openEdit"
-        @delete="onDelete"
+        @delete="confirmCategoryDeletion"
       />
     </div>
 
@@ -137,7 +137,7 @@ async function onDelete(category: KnowledgeCategory) {
       </ElForm>
       <template #footer>
         <ElButton @click="dialogVisible = false">取消</ElButton>
-        <ElButton type="primary" @click="submit">保存</ElButton>
+        <ElButton type="primary" @click="saveCategory">保存</ElButton>
       </template>
     </AppDialog>
   </section>
@@ -155,9 +155,7 @@ async function onDelete(category: KnowledgeCategory) {
   justify-content: space-between;
 }
 .page-title {
-  font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 500;
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
   color: var(--ink);
 }
 .tree-card {

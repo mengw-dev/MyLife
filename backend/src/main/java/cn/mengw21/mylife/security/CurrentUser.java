@@ -1,23 +1,13 @@
 package cn.mengw21.mylife.security;
 
+import cn.mengw21.mylife.common.api.ApiResponse;
+import cn.mengw21.mylife.common.exception.BusinessException;
+
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/**
- * 当前登录用户工具
- * <p>
- * 直接读取 Spring Security 的 {@code SecurityContext}，不额外维护 ThreadLocal，
- * 避免内存泄漏和状态不同步。
- * <p>
- * 业务 Service 层必须用这里的 ID 做数据隔离，严禁信任客户端传入的 userId。
- * <pre>
- * Long userId = CurrentUser.getUserId();
- * if (userId == null) {
- *     throw new BusinessException(Result.UNAUTHORIZED, "未登录");
- * }
- * </pre>
- */
+/** Reads the authenticated MyLife user from the Spring Security context. */
 public final class CurrentUser {
 
     private CurrentUser() {
@@ -47,5 +37,13 @@ public final class CurrentUser {
     public static Long getUserId() {
         LoginUser loginUser = getLoginUser();
         return loginUser == null ? null : loginUser.getId();
+    }
+
+    public static long requireUserId() {
+        Long userId = getUserId();
+        if (userId == null) {
+            throw new BusinessException(ApiResponse.UNAUTHORIZED, "未登录或登录已过期");
+        }
+        return userId;
     }
 }

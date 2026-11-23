@@ -9,19 +9,19 @@ try {
   if (saved === 'light' || saved === 'dark') preference.value = saved
 } catch { /* Use the system preference. */ }
 
-function apply() {
+function applyDocumentTheme() {
   document.documentElement.classList.toggle('dark',
     preference.value === 'dark' || (preference.value === 'system' && system.matches))
 }
-system.addEventListener('change', apply)
-apply()
+system.addEventListener('change', applyDocumentTheme)
+applyDocumentTheme()
 
 export function useTheme() {
   return {
     preference: readonly(preference),
     setTheme(value: ThemePreference) {
       preference.value = value
-      apply()
+      applyDocumentTheme()
       try { localStorage.setItem(key, value) } catch { /* Keep the setting for this session. */ }
     },
   }

@@ -1,6 +1,7 @@
+import { clearDiaryDrafts } from '@/modules/diary/draft'
 import { defineStore } from 'pinia'
 import { authApi } from '@/modules/auth/api/auth.api'
-import { resetSessionRequests } from '@/shared/api/http'
+import { cancelRequestsForPreviousSession } from '@/shared/api/http'
 import { usePreviewStore } from './preview'
 import type { User } from '@/shared/types/entities'
 
@@ -26,7 +27,8 @@ export const useAuthStore = defineStore('auth', {
       await restoring
     },
     setSession(user: User | null) {
-      resetSessionRequests()
+      clearDiaryDrafts()
+      cancelRequestsForPreviousSession()
       usePreviewStore().$reset()
       this.generation++
       this.user = user

@@ -10,8 +10,6 @@ import lombok.EqualsAndHashCode;
 import java.time.LocalDate;
 
 /**
- * 重要事件实体，对应表 {@code important_event}（对齐《03-数据库设计文档》3.8）
- * <p>
  * 一条事件最多关联一篇日记；删除日记后事件保留，diary_id 置空。
  */
 @Data
@@ -19,7 +17,6 @@ import java.time.LocalDate;
 @TableName("important_event")
 public class ImportantEvent extends BaseEntity {
 
-    /** 所属用户 */
     private Long userId;
 
     /** 人生阶段 ID，可空（修改时允许置空） */
@@ -30,13 +27,10 @@ public class ImportantEvent extends BaseEntity {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long diaryId;
 
-    /** 事件标题 */
     private String title;
 
-    /** 事件描述 */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String description;
 
-    /** 事件日期 */
     private LocalDate eventDate;
 }

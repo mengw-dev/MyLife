@@ -1,6 +1,3 @@
-/**
- * 日记接口 Mock（对齐 docs/02 §4）：分页查询 + 增删改查。
- */
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
@@ -12,7 +9,6 @@ interface DiaryBody {
   content?: string
   recordDate?: string
   stageId?: string | null
-  tagNames?: string[]
   mediaIds?: string[]
 }
 
@@ -30,7 +26,6 @@ export function registerDiaryMock(): void {
         && (!q.from || d.recordDate >= q.from)
         && (!q.to || d.recordDate <= q.to)
         && (!q.stageId || d.stageId === q.stageId)
-        && (!q.tag || d.tagNames.includes(q.tag))
     })
     list = [...list].sort((a, b) => b.recordDate.localeCompare(a.recordDate))
     return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
@@ -46,7 +41,6 @@ export function registerDiaryMock(): void {
       content: b.content ?? '',
       recordDate: b.recordDate ?? '',
       stageId: b.stageId ?? null,
-      tagNames: b.tagNames ?? [],
       mediaIds: b.mediaIds ?? [],
       createdAt: now,
       updatedAt: now,
@@ -71,7 +65,6 @@ export function registerDiaryMock(): void {
     diary.content = b.content ?? diary.content
     diary.recordDate = b.recordDate ?? diary.recordDate
     diary.stageId = b.stageId ?? null
-    diary.tagNames = b.tagNames ?? []
     diary.mediaIds = b.mediaIds ?? []
     diary.updatedAt = new Date().toISOString()
     return ok(diary)

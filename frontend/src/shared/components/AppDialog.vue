@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ElDialog } from 'element-plus'
+import '@/styles/dialog.css'
 
 defineProps<{
   visible: boolean
@@ -14,6 +15,8 @@ const emit = defineEmits<{
 
 <template>
   <ElDialog
+    class="app-scroll-dialog"
+    append-to-body
     :model-value="visible"
     :title="title"
     :width="'min(' + (width || '560px') + ', calc(100vw - 24px))'"
@@ -22,7 +25,7 @@ const emit = defineEmits<{
     @update:model-value="(v: boolean) => !v && emit('close')"
   >
     <slot />
-    <template #footer>
+    <template v-if="$slots.footer" #footer>
       <slot name="footer" />
     </template>
   </ElDialog>

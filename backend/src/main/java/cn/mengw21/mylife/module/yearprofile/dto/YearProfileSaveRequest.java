@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 
 /**
- * 创建 / 修改年度资料请求（对齐《02-API接口文档》第 10 节）
+ * 创建 / 修改年度资料请求
  *
  * @param title        年度标题
  * @param summary      年度简介

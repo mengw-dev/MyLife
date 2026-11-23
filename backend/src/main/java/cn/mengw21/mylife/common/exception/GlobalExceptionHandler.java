@@ -30,7 +30,7 @@ public class GlobalExceptionHandler {
     /** 业务异常 */
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException e) {
-        return build(e.getCode(), e.getMessage(), null);
+        return buildErrorResponse(e.getCode(), e.getMessage(), null);
     }
 
     /**
@@ -43,54 +43,54 @@ public class GlobalExceptionHandler {
         List<FieldErrorVO> fieldErrors = e.getBindingResult().getFieldErrors().stream()
             .map(error -> new FieldErrorVO(error.getField(), error.getDefaultMessage()))
             .toList();
-        return build(ApiResponse.PARAM_ERROR, "参数校验失败", new ParamErrorData(fieldErrors));
+        return buildErrorResponse(ApiResponse.PARAM_ERROR, "参数校验失败", new ParamErrorData(fieldErrors));
     }
 
     /** {@code @Validated} 校验失败（普通方法参数，如 @RequestParam/@PathVariable） */
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleConstraintViolationException(ConstraintViolationException e) {
-        return build(ApiResponse.PARAM_ERROR, e.getMessage(), null);
+        return buildErrorResponse(ApiResponse.PARAM_ERROR, e.getMessage(), null);
     }
 
     /** 请求体无法解析（JSON 格式错误、类型不匹配等） */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Void>> handleMessageNotReadableException(HttpMessageNotReadableException e) {
-        return build(ApiResponse.PARAM_ERROR, "请求体格式错误", null);
+        return buildErrorResponse(ApiResponse.PARAM_ERROR, "请求体格式错误", null);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
-        return build(ApiResponse.PARAM_ERROR, "参数格式无效：" + e.getName(), null);
+        return buildErrorResponse(ApiResponse.PARAM_ERROR, "参数格式无效：" + e.getName(), null);
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<ApiResponse<Void>> handleDuplicate(DuplicateKeyException e) {
-        return build(ApiResponse.CONFLICT, "数据已存在，请刷新后重试", null);
+    public ResponseEntity<ApiResponse<Void>> handleDuplicateKey(DuplicateKeyException e) {
+        return buildErrorResponse(ApiResponse.CONFLICT, "数据已存在，请刷新后重试", null);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNotFound(NoResourceFoundException e) {
-        return build(ApiResponse.NOT_FOUND, "资源不存在", null);
+    public ResponseEntity<ApiResponse<Void>> handleMissingResource(NoResourceFoundException e) {
+        return buildErrorResponse(ApiResponse.NOT_FOUND, "资源不存在", null);
     }
 
     /** 上传文件超过 multipart 大小限制 */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e) {
-        return build(ApiResponse.PAYLOAD_TOO_LARGE, "文件大小超过限制（最大 10MB）", null);
+        return buildErrorResponse(ApiResponse.PAYLOAD_TOO_LARGE, "文件大小超过限制（最大 10MB）", null);
     }
 
     /** 兜底 — 未知系统异常（记录日志，不向客户端暴露细节） */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
         log.error("系统异常", e);
-        return build(ApiResponse.SYSTEM_ERROR, "系统繁忙，请稍后再试", null);
+        return buildErrorResponse(ApiResponse.SYSTEM_ERROR, "系统繁忙，请稍后再试", null);
     }
 
     /**
      * 组装响应：业务 code 前 3 位即 HTTP 状态码语义。
      * 无法解析时按 HTTP 400 处理。
      */
-    private <T> ResponseEntity<ApiResponse<T>> build(int code, String message, T data) {
+    private <T> ResponseEntity<ApiResponse<T>> buildErrorResponse(int code, String message, T data) {
         HttpStatus status = HttpStatus.resolve(code / 100);
         if (status == null || !status.isError()) {
             status = HttpStatus.BAD_REQUEST;
@@ -107,11 +107,6 @@ public class GlobalExceptionHandler {
     public record FieldErrorVO(String field, String message) {
     }
 
-    /**
-     * 参数校验失败响应数据（对齐《02-API接口文档》1.5：data 内包 fieldErrors 列表）
-     *
-     * @param fieldErrors 字段错误明细
-     */
     public record ParamErrorData(List<FieldErrorVO> fieldErrors) {
     }
 }

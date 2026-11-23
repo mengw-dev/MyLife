@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 创建 / 修改知识分类请求（对齐《02-API接口文档》第 5 节）
+ * 创建 / 修改知识分类请求
  *
  * @param name      分类名称
  * @param parentId  父分类 ID，可空（空为根分类）

@@ -7,7 +7,7 @@ const yearName = () => props.year + ' 年'
 
 <template>
   <nav class="timeline-crumbs" aria-label="时间线位置">
-    <RouterLink :to="timeline.href()">{{ timeline.demo.value ? '示例年鉴' : '人生时间线' }}</RouterLink>
+    <RouterLink :to="timeline.href()">{{ timeline.demo.value ? '年鉴' : '人生时间线' }}</RouterLink>
     <span aria-hidden="true">/</span>
     <RouterLink v-if="month" :to="timeline.yearLink(year)">{{ yearName() }}</RouterLink>
     <span v-else aria-current="page">{{ yearName() }}</span>

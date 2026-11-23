@@ -20,21 +20,21 @@ interface TimelineReadMapper {
                                                @Param("userId") long userId, @Param("keyword") String keyword,
                                                @Param("offset") long offset, @Param("limit") int limit);
 
-    TimelineData.Bounds bounds(@Param("type") String type, @Param("userId") long userId,
+    TimelineData.Bounds selectRecordDateBounds(@Param("type") String type, @Param("userId") long userId,
                                @Param("today") LocalDate today);
 
-    TimelineData.Bounds profileBounds(@Param("userId") long userId);
+    TimelineData.Bounds selectYearProfileDateBounds(@Param("userId") long userId);
 
-    List<BucketCount> group(@Param("type") String type, @Param("bucket") Bucket bucket,
+    List<BucketCount> countRecordsByBucket(@Param("type") String type, @Param("bucket") Bucket bucket,
                             @Param("userId") long userId, @Param("start") LocalDate start,
                             @Param("end") LocalDate end);
 
-    List<TimelineData.Entry> entries(@Param("type") String type, @Param("userId") long userId,
+    List<TimelineData.Entry> selectEntryPage(@Param("type") String type, @Param("userId") long userId,
                                     @Param("start") LocalDate start, @Param("end") LocalDate end,
                                     @Param("offset") long offset, @Param("limit") int limit,
                                     @Param("byDate") boolean byDate);
 
-    List<TimelineData.Entry> previews(@Param("type") String type, @Param("bucket") Bucket bucket,
+    List<TimelineData.Entry> selectPreviewCandidates(@Param("type") String type, @Param("bucket") Bucket bucket,
                                      @Param("userId") long userId, @Param("start") LocalDate start,
                                      @Param("end") LocalDate end);
 }

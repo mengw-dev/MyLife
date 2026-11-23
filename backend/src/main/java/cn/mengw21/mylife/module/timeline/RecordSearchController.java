@@ -26,6 +26,6 @@ public class RecordSearchController {
         @RequestParam(required = false) String types,
         @RequestParam(defaultValue = "1") @Min(1) int page,
         @RequestParam(defaultValue = "10") @Min(1) @Max(100) int pageSize) {
-        return ApiResponse.success(timeline.search(types, q.strip(), page, pageSize));
+        return ApiResponse.success(timeline.searchRecords(types, q.strip(), page, pageSize));
     }
 }

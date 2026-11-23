@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import RecordActions from '@/shared/components/RecordActions.vue'
 /**
- * 日记列表：分页 + 关键词/日期区间/阶段/标签筛选 + 新建/编辑/删除。
+ * 日记列表：分页 + 关键词/日期区间/阶段筛选 + 新建/编辑/删除。
  */
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -20,6 +21,8 @@ const timeline = useTimelineStore()
 const loading = ref(false)
 const error = ref(false)
 const list = ref<Diary[]>([])
+const filtered = ref(false)
+let request = 0
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
@@ -29,10 +32,10 @@ const filters = reactive({
   keyword: '',
   range: null as string[] | null,
   stageId: '',
-  tag: '',
 })
 
-async function load() {
+async function loadDiaryPage() {
+  const current = ++request
   loading.value = true
   error.value = false
   try {
@@ -43,35 +46,35 @@ async function load() {
       from: filters.range?.[0],
       to: filters.range?.[1],
       stageId: filters.stageId || undefined,
-      tag: filters.tag || undefined,
     })
+    if (current !== request) return
+    filtered.value = !!(filters.keyword || filters.range || filters.stageId)
     list.value = res.records
     total.value = res.total
   } catch {
-    error.value = true
+    if (current === request) error.value = true
   } finally {
-    loading.value = false
+    if (current === request) loading.value = false
   }
 }
 
-function search() {
+function applyDiaryFilters() {
   page.value = 1
-  load()
+  loadDiaryPage()
 }
 
-function reset() {
+function resetDiaryFilters() {
   filters.keyword = ''
   filters.range = null
   filters.stageId = ''
-  filters.tag = ''
   page.value = 1
-  load()
+  loadDiaryPage()
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
   page.value = payload.page
   pageSize.value = payload.pageSize
-  load()
+  loadDiaryPage()
 }
 
 function newDiary() {
@@ -90,38 +93,38 @@ async function removeDiary(d: Diary) {
   }
   try {
     await diaryApi.remove(d.id)
-    timeline.refreshCurrent()
+    timeline.invalidateTimelineData()
     ElMessage.success('已删除')
     if (list.value.length === 1 && page.value > 1) page.value -= 1
-    load()
+    loadDiaryPage()
   } catch {
     /* 错误提示由 http 拦截器统一处理 */
   }
 }
 
-function stageName(id: string | null): string {
+function resolveStageName(id: string | null): string {
   if (!id) return ''
   return stageOptions.value.find((s) => s.id === id)?.name ?? '未分类'
 }
 
 onMounted(async () => {
   stageOptions.value = await lifeStageApi.list().catch(() => [] as LifeStage[])
-  load()
+  loadDiaryPage()
 })
 </script>
 
 <template>
-  <div class="list-page">
+  <div class="list-page scroll-page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">日记管理</h1>
+        <h1 class="page-title">日记高级筛选</h1>
         <p class="page-sub">共 {{ total }} 篇日记</p>
       </div>
       <ElButton type="primary" @click="newDiary">新建日记</ElButton>
     </header>
 
     <div class="filter-bar">
-      <ElInput v-model="filters.keyword" placeholder="搜索标题 / 正文" clearable style="width: 180px" @keyup.enter="search" @clear="search" />
+      <ElInput v-model="filters.keyword" placeholder="搜索标题 / 正文" clearable style="width: 180px" @keyup.enter="applyDiaryFilters" @clear="applyDiaryFilters" />
       <ElDatePicker
         v-model="filters.range"
         type="daterange"
@@ -133,34 +136,29 @@ onMounted(async () => {
       <ElSelect v-model="filters.stageId" placeholder="阶段" clearable style="width: 150px">
         <ElOption v-for="s in stageOptions" :key="s.id" :label="s.name" :value="s.id" />
       </ElSelect>
-      <ElInput v-model="filters.tag" placeholder="标签" clearable style="width: 120px" @keyup.enter="search" @clear="search" />
-      <ElButton @click="search">搜索</ElButton>
-      <ElButton @click="reset">重置</ElButton>
+      <ElButton @click="applyDiaryFilters">搜索</ElButton>
+      <ElButton @click="resetDiaryFilters">重置</ElButton>
     </div>
 
     <AppLoading v-if="loading" text="正在加载日记…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
-      <ElButton @click="load">重试</ElButton>
+      <ElButton @click="loadDiaryPage">重试</ElButton>
     </div>
+    <div v-else-if="!list.length && filtered" class="state-error"><p>没有符合条件的记录</p><ElButton @click="resetDiaryFilters">清除筛选</ElButton></div>
     <AppEmpty v-else-if="!list.length" text="还没有日记，写一篇记录当下吧" />
-    <div v-else class="diary-list">
+    <div v-else class="diary-list scroll-content" tabindex="0" aria-label="日记列表">
       <article v-for="d in list" :key="d.id" class="diary-card">
         <div class="card-main">
           <h2 class="card-title">{{ d.title }}</h2>
           <p class="card-meta">
             <span class="date">{{ d.recordDate }}</span>
-            <span v-if="d.stageId" class="stage">{{ stageName(d.stageId) }}</span>
+            <span v-if="d.stageId" class="stage">{{ resolveStageName(d.stageId) }}</span>
           </p>
           <p class="card-excerpt">{{ d.content }}</p>
-          <p v-if="d.tagNames?.length" class="card-tags">
-            <span v-for="t in d.tagNames" :key="t" class="tag"># {{ t }}</span>
-          </p>
+
         </div>
-        <div class="card-actions">
-          <ElButton size="small" @click="editDiary(d)">编辑</ElButton>
-          <ElButton size="small" type="danger" @click="removeDiary(d)">删除</ElButton>
-        </div>
+        <RecordActions @edit="editDiary(d)" @remove="removeDiary(d)" />
       </article>
     </div>
 
@@ -177,9 +175,7 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 .page-title {
-  font-family: var(--font-serif);
-  font-size: 26px;
-  font-weight: 500;
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
 }
 .page-sub {
   margin-top: 4px;
@@ -240,23 +236,11 @@ onMounted(async () => {
   font-size: 13.5px;
   white-space: pre-wrap;
 }
-.card-tags {
-  margin-top: 10px;
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.tag {
-  font-size: 11.5px;
-  color: var(--accent-blue);
-  background: var(--bg-soft);
-  border-radius: 999px;
-  padding: 1px 10px;
-}
 .card-actions {
   display: flex;
   flex-direction: column;
   gap: 4px;
   justify-content: center;
 }
+summary{cursor:pointer;text-align:center}.filter-bar>*{max-width:100%}.card-main{min-width:0;overflow-wrap:anywhere}
 </style>

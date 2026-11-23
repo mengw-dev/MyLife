@@ -8,6 +8,8 @@ import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox } from '
 import type { FormInstance, FormRules } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/modules/auth/api/auth.api'
+import AppDialog from '@/shared/components/AppDialog.vue'
+import AppearanceFields from '@/shared/components/AppearanceFields.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { toDateKey } from '@/shared/utils/date'
 
@@ -20,6 +22,35 @@ const pwdFormRef = ref<FormInstance>()
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
 const changing = ref(false)
 
+const editingName = ref(false)
+const nickname = ref('')
+const savingName = ref(false)
+function openNicknameEditor() {
+  nickname.value = auth.displayName
+  editingName.value = true
+}
+async function saveNickname() {
+  if (!nickname.value.trim() || savingName.value) return
+  savingName.value = true
+  const generation = auth.generation
+  try {
+    const user = await authApi.updateNickname(nickname.value.trim())
+    if (generation !== auth.generation) return
+    auth.user = user
+    editingName.value = false
+    ElMessage.success('昵称已保存')
+  } catch { /* Request errors are displayed by the API layer. */ }
+  finally { savingName.value = false }
+}
+
+const passwordOpen = ref(false)
+function closePassword() {
+  if (changing.value) return
+  passwordOpen.value = false
+  Object.assign(pwdForm, { oldPassword: '', newPassword: '', confirmPassword: '' })
+  pwdFormRef.value?.clearValidate()
+}
+
 const pwdRules: FormRules = {
   oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
   newPassword: [{ required: true, min: 6, message: '新密码长度至少 6 位', trigger: 'blur' }],
@@ -30,6 +61,7 @@ const pwdRules: FormRules = {
 function clearSession() { auth.setSession(null) }
 
 async function changePassword() {
+  if (changing.value) return
   const valid = await pwdFormRef.value?.validate().catch(() => false)
   if (!valid) return
   if (pwdForm.newPassword !== pwdForm.confirmPassword) {
@@ -80,31 +112,36 @@ async function deleteAccount() {
 </script>
 
 <template>
-  <section class="page">
-    <h1 class="page-title">设置</h1>
-
-    <div class="card">
-      <h2 class="card-title">账号信息</h2>
-      <dl class="info-list">
-        <div class="info-row">
-          <dt>用户名</dt>
-          <dd>{{ auth.user?.username ?? '—' }}</dd>
-        </div>
-        <div class="info-row">
-          <dt>昵称</dt>
-          <dd>{{ auth.user?.nickname ?? '—' }}</dd>
-        </div>
-        <div class="info-row">
-          <dt>注册时间</dt>
-          <dd>{{ createdAt || '—' }}</dd>
-        </div>
-      </dl>
-      <p class="info-note">昵称暂不支持修改（后端暂未提供改昵称接口）。</p>
+  <section class="scroll-page">
+    <header class="workspace-heading"><h1>账号设置</h1></header>
+    <div class="identity">
+      <span class="monogram" aria-hidden="true">{{ Array.from(auth.displayName)[0]?.toUpperCase() }}</span>
+      <div><strong>{{ auth.displayName }}</strong>
+        <p>用户名 {{ auth.user?.username }}<span v-if="createdAt">注册于 {{ createdAt }}</span></p>
+      </div>
+      <button type="button" class="workspace-action edit-name" @click="openNicknameEditor">修改昵称</button>
     </div>
-
-    <div class="card">
-      <h2 class="card-title">修改密码</h2>
-      <ElForm ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-position="top" class="pwd-form">
+    <AppDialog :visible="editingName" title="修改昵称" width="380px" @close="!savingName && (editingName = false)">
+      <form @submit.prevent="saveNickname">
+        <label>昵称<ElInput v-model="nickname" maxlength="64" autofocus :disabled="savingName" /></label>
+        <div class="dialog-actions"><ElButton :disabled="savingName" @click="editingName = false">取消</ElButton>
+          <ElButton type="primary" native-type="submit" :loading="savingName" :disabled="!nickname.trim()">保存昵称</ElButton></div>
+      </form>
+    </AppDialog>
+    <div class="workspace-columns scroll-content" tabindex="0" aria-label="外观与账号安全">
+      <section class="workspace-panel"><h2>阅读外观</h2><AppearanceFields preview /></section>
+      <section class="workspace-panel">
+        <h2>账号安全</h2>
+        <div class="security-row"><div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
+          <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
+        </div>
+        <div class="security-row"><div><h3>注销账号</h3><p>永久删除账号和全部记录。</p></div>
+          <button type="button" class="delete-action" aria-label="注销账号" @click="deleteAccount">注销</button>
+        </div>
+      </section>
+    </div>
+    <AppDialog :visible="passwordOpen" title="修改密码" width="420px" @close="closePassword">
+      <ElForm ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-position="top" class="pwd-form" @submit.prevent="changePassword">
         <ElFormItem label="原密码" prop="oldPassword">
           <ElInput v-model="pwdForm.oldPassword" type="password" show-password placeholder="原密码" autocomplete="current-password" />
         </ElFormItem>
@@ -114,86 +151,23 @@ async function deleteAccount() {
         <ElFormItem label="确认新密码" prop="confirmPassword">
           <ElInput v-model="pwdForm.confirmPassword" type="password" show-password placeholder="再次输入新密码" autocomplete="new-password" />
         </ElFormItem>
-        <ElButton type="primary" :loading="changing" @click="changePassword">修改密码</ElButton>
+        <div class="dialog-actions"><ElButton :disabled="changing" @click="closePassword">取消</ElButton>
+          <ElButton type="primary" native-type="submit" :loading="changing">保存新密码</ElButton></div>
       </ElForm>
-    </div>
-
-    <div class="card danger-card">
-      <h2 class="card-title danger-title">危险操作</h2>
-      <p class="danger-desc">注销账号将永久删除所有数据，且无法恢复。请谨慎操作。</p>
-      <ElButton type="danger" @click="deleteAccount">注销账号</ElButton>
-    </div>
+    </AppDialog>
   </section>
 </template>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  max-width: 560px;
-}
-.page-title {
-  font-family: var(--font-serif);
-  font-size: 22px;
-  font-weight: 500;
-  color: var(--ink);
-}
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.card-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-  margin: 0;
-}
-.info-list {
-  margin: 0;
-}
-.info-row {
-  display: flex;
-  gap: 18px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line);
-}
-.info-row:last-child {
-  border-bottom: none;
-}
-.info-row dt {
-  width: 72px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.info-row dd {
-  margin: 0;
-  color: var(--ink);
-  font-size: 13.5px;
-}
-.info-note {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.pwd-form {
-  max-width: 360px;
-}
-.danger-card {
-  border-color: var(--line-strong);
-}
-.danger-title {
-  color: var(--danger);
-}
-.danger-desc {
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-}
+.identity { display:flex; align-items:center; gap:16px; margin-bottom:22px; padding-bottom:22px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.monogram { width:54px; height:54px; flex:none; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent-deep); border-radius:16px; font:500 28px var(--font-serif); }
+.identity strong { font:600 19px/1.4 var(--font-sans); }
+.identity p,.security-row p { margin:4px 0 0; font:14px/1.5 var(--font-sans); color:var(--muted); }
+.identity p span { display:inline-block; margin-inline-start:14px; }
+.security-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-block:10px; }
+.security-row + .security-row { border-top:1px solid var(--line); margin-top:8px; padding-top:18px; }
+.security-row h3 { font:500 15px/1.4 var(--font-sans); }
+.delete-action { color:var(--danger); border:1px solid color-mix(in srgb,var(--danger) 50%,var(--line)); border-radius:8px; background:transparent; padding:8px 12px; cursor:pointer; }
+.dialog-actions { display:flex; justify-content:flex-end; }
+.edit-name { margin-left:auto; } .identity { flex-wrap:wrap; } .dialog-actions { margin-top:14px; }
 </style>

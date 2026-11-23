@@ -39,7 +39,6 @@ export interface Diary {
   content: string
   recordDate: string
   stageId: string | null
-  tagNames: string[]
   mediaIds: string[]
   createdAt: string
   updatedAt: string
@@ -58,7 +57,6 @@ export interface KnowledgeNote {
   title: string
   contentMarkdown: string
   categoryId: string
-  tagNames: string[]
   mediaIds: string[]
   createdAt: string
   updatedAt: string
@@ -74,7 +72,6 @@ export interface StudyRecord {
   noteId: string | null
   noteTitleSnapshot: string | null
   stageId: string | null
-  tagNames: string[]
   createdAt: string
   updatedAt: string
 }
@@ -87,7 +84,6 @@ export interface ImportantEvent {
   stageId: string | null
   diaryId: string | null
   mediaIds: string[]
-  tagNames: string[]
   createdAt: string
   updatedAt: string
 }

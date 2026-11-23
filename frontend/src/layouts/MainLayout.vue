@@ -12,7 +12,7 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
 </script>
 
 <template>
-  <div class="main-shell" :class="{ immersive }">
+  <div class="main-shell" :class="{ immersive, 'content-shell': route.meta.dayWorkspace || route.name === 'search' }">
   <AppHeader />
   <main class="main-body">
     <RouterView v-slot="{ Component, route: current }">
@@ -26,7 +26,18 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
 
 <style scoped>
 .main-body { min-height: calc(100dvh - 66px); }
-.main-shell.immersive { display:grid; grid-template-rows:auto minmax(0,1fr); height:100dvh; min-height:620px; }
+.main-shell.immersive { display:grid; grid-template-rows:auto minmax(0,1fr); min-height:100dvh; }
 .immersive .main-body { display:flex; min-height:0; }
+@media (min-width:681px) and (min-height:620px) {
+  .content-shell {
+    display:grid;
+    height:100dvh;
+    grid-template-rows:auto minmax(0,1fr);
+  }
+  .content-shell .main-body {
+    display:flex;
+    min-height:0;
+  }
+}
 @media(max-width:600px), (max-height:620px) { .main-shell.immersive { height:auto; min-height:100dvh; }.immersive .main-body { min-height:540px; } }
 </style>

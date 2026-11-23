@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router'
+import { fetchTimelineBounds } from '@/modules/timeline/api/timeline.api'
 import { useAuthStore } from '@/stores/auth'
 
 export const registrationOpen = import.meta.env.DEV &&
@@ -10,6 +11,20 @@ export function setupGuards(router: Router) {
     const auth = useAuthStore()
     await auth.init()
     const isAuthPage = to.name === 'login' || to.name === 'register'
+    if (auth.isLoggedIn && ['manage-diary-new','library-new'].includes(String(to.name)) && !to.query.draft) {
+      return {path:to.path,query:{...to.query,draft:crypto.randomUUID()},replace:true}
+    }
+    if (auth.isLoggedIn && to.name === 'timeline' && !Object.keys(to.query).length) {
+      let restored = false
+      try { restored = !!sessionStorage.getItem('mylife.camera.' + auth.user?.id) } catch { /* Optional preference. */ }
+      if (!restored) {
+        try {
+          const bounds = await fetchTimelineBounds()
+          const center = bounds.recentDate || bounds.lastDate
+          if (center) return {path: '/timeline', query: {center, scale: '.65'}, replace: true}
+        } catch { /* Leave recovery to the timeline's retry control. */ }
+      }
+    }
     if (auth.isLoggedIn) return isAuthPage ? { path: '/timeline' } : true
     if (to.name === 'register' && !registrationOpen) return { path: '/login' }
     if (isAuthPage) return true

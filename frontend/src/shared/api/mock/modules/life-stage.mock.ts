@@ -1,6 +1,3 @@
-/**
- * 人生阶段接口 Mock（对齐 docs/02 §3）：列表 + 增删改查 + 排序 + 照片。
- */
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'

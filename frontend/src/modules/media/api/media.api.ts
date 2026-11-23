@@ -1,8 +1,3 @@
-/**
- * 相册 API（对齐 docs/02）：列表/详情/删除/上传。
- * 上传契约差异：真实后端要求 multipart/form-data（字段 file）；
- * Mock 环境无真实文件，退化为提交 JSON 元信息（originalName/mimeType/sizeBytes/description）。
- */
 import { get, post, del } from '@/shared/api/http'
 import type { MediaFile } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'

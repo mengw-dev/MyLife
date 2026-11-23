@@ -10,24 +10,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-/**
- * 实体基类
- * <p>
- * 所有含审计字段的业务实体继承它，统一获得主键与审计字段。
- * 数据库表需要有对应的列：id、created_at、updated_at（DATETIME(3)）。
- * <p>
- * 使用示例：
- * <pre>
- * &#64;Data
- * &#64;EqualsAndHashCode(callSuper = true)
- * &#64;TableName("diary")
- * public class Diary extends BaseEntity {
- *     private String title;
- * }
- * </pre>
- * 注意：子类必须加 {@code @EqualsAndHashCode(callSuper = true)}，
- * 否则 Lombok 会忽略父类字段，equals/hashCode 不完整。
- */
+/** 共享主键和 UTC 审计时间。Lombok 子类应将基类字段纳入 equals 和 hashCode。 */
 @Data
 public abstract class BaseEntity implements Serializable {
 

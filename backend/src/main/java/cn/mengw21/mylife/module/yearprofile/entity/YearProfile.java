@@ -8,8 +8,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 年度资料实体，对应表 {@code year_profile}（对齐《03-数据库设计文档》3.3）
- * <p>
  * 通过 user_id + year 唯一确定；没有年度资料时系统仍可通过业务数据生成年份总览。
  */
 @Data
@@ -17,7 +15,6 @@ import lombok.EqualsAndHashCode;
 @TableName("year_profile")
 public class YearProfile extends BaseEntity {
 
-    /** 所属用户 */
     private Long userId;
 
     /** 年份 */

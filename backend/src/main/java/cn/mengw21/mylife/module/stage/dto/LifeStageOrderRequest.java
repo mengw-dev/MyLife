@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 /**
- * 批量调整阶段顺序请求（对齐《02-API接口文档》第 3 节 PUT /life-stages/order）
+ * 批量调整阶段顺序请求
  *
  * @param items 阶段排序项（id + 新的 sortOrder）
  */

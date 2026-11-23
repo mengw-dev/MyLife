@@ -1,6 +1,3 @@
-/**
- * 认证接口 Mock（对齐 docs/02 §2）：注册/登录/登出/me/改密/注销 + CSRF。
- */
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
@@ -59,6 +56,17 @@ export function registerAuthMock(): void {
     mockDb.userPasswords[user.username] = newPassword!
     mockLogout()
     return ok(null)
+  })
+
+  registerMock('PUT', '/account/nickname', (_, body, _q, cfg) => {
+    const id = requireMockUser(cfg as InternalAxiosRequestConfig)
+    const user = mockDb.users.find(row => row.id === id)
+    const value = (body as { nickname?: unknown })?.nickname
+    if (!user || typeof value !== 'string' || !value.trim() || value.length > 64) {
+      return { status: 400, body: { code: 40001, message: '请输入 1 至 64 字的昵称', data: null } }
+    }
+    user.nickname = value.trim()
+    return ok(toUserVO(user))
   })
 
   registerMock('DELETE', '/account', () => {
