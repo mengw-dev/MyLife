@@ -48,7 +48,22 @@ jobs:
           MYLIFE_TEST_DB_URL: jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports['3306'] }}/mylife_test_ci?useSSL=false&allowPublicKeyRetrieval=true
           MYLIFE_TEST_DB_USERNAME: mylife_ci
           MYLIFE_TEST_DB_PASSWORD: ci-test-only
-        run: bash ./mvnw --batch-mode --no-transfer-progress verify
+        run: |
+          set -o pipefail
+          bash ./mvnw --batch-mode --no-transfer-progress verify 2>&1 | tee "$RUNNER_TEMP/backend-verify.log"
+      - name: Report backend build errors
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          log = Path(os.environ["RUNNER_TEMP"]) / "backend-verify.log"
+          if log.exists():
+              errors = [line for line in log.read_text(errors="replace").splitlines() if "[ERROR]" in line]
+              for line in errors[:15]:
+                  message = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                  print(f"::error title=Backend Maven failure::{message}")
+          PY
 
   frontend-and-docs:
     runs-on: ubuntu-24.04
