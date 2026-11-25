@@ -89,3 +89,13 @@ test('coarse and fine labels blend rather than replace the scene at a threshold'
   const b = time.pathY(time.dayNumber('2024-02-15'), 20.001, 400)
   assert.ok(Math.abs(a - b) < .01)
 })
+
+test('route periods validate calendar parameters before building a camera', () => {
+  for (const [year, month] of [['10000', '1'], ['999', '1'], ['2025', '13'], ['2025', '1.5'], ['2025', ['2']], ['2e3', '1']]) {
+    assert.equal(time.cameraForRoutePeriod(year, month, NaN, 900), null)
+  }
+  const camera = time.cameraForRoutePeriod('2024', '02', NaN, 900)
+  assert.equal(time.dateKey(camera.center), '2024-02-15')
+  const legacy = time.dayNumber('2025-08-12')
+  assert.equal(time.cameraForRoutePeriod('2025', undefined, legacy, 900).center, legacy)
+})

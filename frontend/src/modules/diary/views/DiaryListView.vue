@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 日记列表：分页 + 关键词/日期区间/阶段筛选 + 新建/编辑/删除。
@@ -8,6 +9,7 @@ import { useRouter } from 'vue-router'
 import { ElButton, ElDatePicker, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
+import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { diaryApi } from '../api/diary.api'
@@ -18,12 +20,7 @@ import type { Diary, LifeStage } from '@/shared/types/entities'
 const router = useRouter()
 const timeline = useTimelineStore()
 
-const loading = ref(false)
-const error = ref(false)
-const list = ref<Diary[]>([])
-const filtered = ref(false)
-let request = 0
-const total = ref(0)
+const { loading, failed: error, records: list, total, loadPage } = useLatestPage<Diary>()
 const page = ref(1)
 const pageSize = ref(10)
 const stageOptions = ref<LifeStage[]>([])
@@ -34,31 +31,22 @@ const filters = reactive({
   stageId: '',
 })
 
-async function loadDiaryPage() {
-  const current = ++request
-  loading.value = true
-  error.value = false
-  try {
-    const res = await diaryApi.list({
-      page: page.value,
-      pageSize: pageSize.value,
-      keyword: filters.keyword || undefined,
-      from: filters.range?.[0],
-      to: filters.range?.[1],
-      stageId: filters.stageId || undefined,
-    })
-    if (current !== request) return
-    filtered.value = !!(filters.keyword || filters.range || filters.stageId)
-    list.value = res.records
-    total.value = res.total
-  } catch {
-    if (current === request) error.value = true
-  } finally {
-    if (current === request) loading.value = false
+function readFilters() {
+  return {
+    keyword: filters.keyword.trim() || undefined,
+    from: filters.range?.[0],
+    to: filters.range?.[1],
+    stageId: filters.stageId || undefined,
   }
+}
+const applied = ref(readFilters())
+
+function loadDiaryPage() {
+  return loadPage(() => diaryApi.list({ ...applied.value, page: page.value, pageSize: pageSize.value }))
 }
 
 function applyDiaryFilters() {
+  applied.value = readFilters()
   page.value = 1
   loadDiaryPage()
 }
@@ -67,8 +55,7 @@ function resetDiaryFilters() {
   filters.keyword = ''
   filters.range = null
   filters.stageId = ''
-  page.value = 1
-  loadDiaryPage()
+  applyDiaryFilters()
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
@@ -108,23 +95,19 @@ function resolveStageName(id: string | null): string {
 }
 
 onMounted(async () => {
-  stageOptions.value = await lifeStageApi.list().catch(() => [] as LifeStage[])
   loadDiaryPage()
+  stageOptions.value = await lifeStageApi.list().catch(() => [] as LifeStage[])
 })
 </script>
 
 <template>
   <div class="list-page scroll-page">
-    <header class="page-head">
-      <div>
-        <h1 class="page-title">日记高级筛选</h1>
-        <p class="page-sub">共 {{ total }} 篇日记</p>
-      </div>
+    <CatalogToolHeader title="日记高级筛选" :count="total + ' 篇日记'">
       <ElButton type="primary" @click="newDiary">新建日记</ElButton>
-    </header>
+    </CatalogToolHeader>
 
     <div class="filter-bar">
-      <ElInput v-model="filters.keyword" placeholder="搜索标题 / 正文" clearable style="width: 180px" @keyup.enter="applyDiaryFilters" @clear="applyDiaryFilters" />
+      <ElInput v-model="filters.keyword" aria-label="日记关键词" placeholder="搜索日记标题或正文" clearable class="keyword-filter" @keyup.enter="applyDiaryFilters" @clear="applyDiaryFilters" />
       <ElDatePicker
         v-model="filters.range"
         type="daterange"
@@ -133,7 +116,7 @@ onMounted(async () => {
         end-placeholder="结束日期"
         value-format="YYYY-MM-DD"
       />
-      <ElSelect v-model="filters.stageId" placeholder="阶段" clearable style="width: 150px">
+      <ElSelect v-model="filters.stageId" aria-label="按人生阶段筛选" placeholder="全部阶段" clearable class="stage-filter">
         <ElOption v-for="s in stageOptions" :key="s.id" :label="s.name" :value="s.id" />
       </ElSelect>
       <ElButton @click="applyDiaryFilters">搜索</ElButton>
@@ -145,7 +128,7 @@ onMounted(async () => {
       <p>加载失败，请稍后重试</p>
       <ElButton @click="loadDiaryPage">重试</ElButton>
     </div>
-    <div v-else-if="!list.length && filtered" class="state-error"><p>没有符合条件的记录</p><ElButton @click="resetDiaryFilters">清除筛选</ElButton></div>
+    <div v-else-if="!list.length && (applied.keyword || applied.from || applied.to || applied.stageId)" class="state-error"><p>没有符合条件的记录</p><ElButton @click="resetDiaryFilters">清除筛选</ElButton></div>
     <AppEmpty v-else-if="!list.length" text="还没有日记，写一篇记录当下吧" />
     <div v-else class="diary-list scroll-content" tabindex="0" aria-label="日记列表">
       <article v-for="d in list" :key="d.id" class="diary-card">
@@ -167,21 +150,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.page-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
-}
-.page-sub {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
 .filter-bar {
   display: flex;
   gap: 8px;
@@ -243,4 +211,12 @@ onMounted(async () => {
   justify-content: center;
 }
 summary{cursor:pointer;text-align:center}.filter-bar>*{max-width:100%}.card-main{min-width:0;overflow-wrap:anywhere}
+.keyword-filter { width:180px; }
+.stage-filter { width:150px; }
+@media (max-width:560px) {
+  .filter-bar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
+  .filter-bar > .el-input, .filter-bar :deep(.el-date-editor--daterange) { grid-column:1 / -1; width:100%; min-width:0; box-sizing:border-box; }
+  .filter-bar > .el-select { width:100%; min-width:0; }
+  .filter-bar > .el-button { margin:0; }
+}
 </style>

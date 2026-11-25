@@ -64,6 +64,7 @@
 }
 
 :root, :root.dark {
+  --el-border-radius-base: var(--radius);
   --el-color-primary: var(--accent);
   --el-color-primary-light-3: color-mix(in srgb, var(--accent), var(--surface) 26%);
   --el-color-primary-light-5: color-mix(in srgb, var(--accent), var(--surface) 45%);

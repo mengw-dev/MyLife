@@ -1,12 +1,26 @@
 package cn.mengw21.mylife;
 
+import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeoutException;
+
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,6 +32,69 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 人生阶段全链路集成测试：CRUD + 排序 + 照片关联 + 跨用户隔离 + 删除解除关联
  */
 class LifeStageFlowTest extends BaseIntegrationTest {
+    @MockitoSpyBean
+    MediaOwnershipGuard mediaOwnershipGuard;
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void savingCoverHoldsPhotoLockUntilStageIsSaved(boolean update) throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        long userId = currentUserId(session);
+        long mediaId = uploadPng(session);
+        var csrf = fetchCsrfToken();
+        Long stageId = null;
+        if (update) {
+            String response = mockMvc.perform(withCsrf(post("/api/v1/life-stages"), csrf).session(session)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {"name":"旧阶段","startDate":"2020-01-01"}
+                        """))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            stageId = idOf(response, "$.data.id");
+        }
+
+        var coverLocked = new CountDownLatch(1);
+        var deleteAttemptingLock = new CountDownLatch(1);
+        var finishSaving = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            if (coverLocked.getCount() == 0) {
+                deleteAttemptingLock.countDown();
+                return invocation.callRealMethod();
+            }
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            var photo = invocation.callRealMethod();
+            coverLocked.countDown();
+            assertTrue(finishSaving.await(10, SECONDS));
+            return photo;
+        }).when(mediaOwnershipGuard).lockOwnedMediaFileIfPresent(userId, mediaId);
+
+        var saveRequest = withCsrf(update ? put("/api/v1/life-stages/{id}", stageId) : post("/api/v1/life-stages"), csrf)
+            .session(session).contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"name":"有封面的阶段","startDate":"2020-01-01","coverMediaId":"%d"}
+                """.formatted(mediaId));
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var save = executor.submit(() -> mockMvc.perform(saveRequest)
+                .andExpect(update ? status().isOk() : status().isCreated()).andReturn());
+            try {
+                assertTrue(coverLocked.await(10, SECONDS), "阶段保存未取得照片锁");
+                var photoDelete = executor.submit(() -> mockMvc.perform(
+                        withCsrf(delete("/api/v1/media/{id}", mediaId), csrf).session(session))
+                    .andExpect(status().isConflict()).andReturn());
+                assertTrue(deleteAttemptingLock.await(10, SECONDS), "删除请求未到达照片加锁方法");
+                assertThrows(TimeoutException.class, () -> photoDelete.get(250, MILLISECONDS));
+                finishSaving.countDown();
+                var response = save.get(10, SECONDS).getResponse();
+                photoDelete.get(10, SECONDS);
+                long savedStageId = update ? stageId : idOf(response.getContentAsString(), "$.data.id");
+                mockMvc.perform(get("/api/v1/life-stages/{id}", savedStageId).session(session))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.coverMediaId").value(Long.toString(mediaId)));
+            } finally {
+                finishSaving.countDown();
+            }
+        }
+    }
 
     @Test
     @DisplayName("阶段完整 CRUD（创建返回字符串 ID，详情/修改/删除）")

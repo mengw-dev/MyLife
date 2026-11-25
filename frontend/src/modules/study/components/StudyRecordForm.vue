@@ -3,7 +3,7 @@ import { reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
 import type { StudyFormValue, StudyRecordPayload } from '../api/study.api'
 
-const props = defineProps<{ mode: 'create' | 'edit'; initial: StudyFormValue | null; submitting?: boolean }>()
+const props = defineProps<{ mode: 'create' | 'edit'; initial: StudyFormValue | null; submitting?: boolean; locked?: boolean }>()
 const emit = defineEmits<{ submit: [payload: StudyRecordPayload]; cancel: [] }>()
 const form = reactive({
   title: props.initial?.title ?? '', content: props.initial?.content ?? '',
@@ -13,7 +13,7 @@ const form = reactive({
 const error = ref('')
 
 function submitStudyRecord() {
-  if (props.submitting) return
+  if (props.submitting || props.locked) return
   error.value = ''
   if (!form.content.trim() || !validDateKey(form.studyDate)) {
     error.value = '请填写学习内容和有效日期。'
@@ -29,7 +29,7 @@ function submitStudyRecord() {
 
 <template>
   <form class="editor-fields" @submit.prevent="submitStudyRecord">
-    <fieldset :disabled="submitting">
+    <fieldset :disabled="submitting || locked">
       <label>学习日期<input v-model="form.studyDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
       <label>标题<input v-model="form.title" maxlength="200" placeholder="可选，一句话概括"></label>
       <label>学习内容<textarea v-model="form.content" maxlength="100000" rows="4" required placeholder="今天学到了什么？"></textarea></label>
@@ -38,8 +38,8 @@ function submitStudyRecord() {
     </fieldset>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
     <div class="editor-actions">
-      <button type="button" class="quiet-button" :disabled="submitting" @click="$emit('cancel')">取消</button>
-      <button type="submit" class="primary-link" :disabled="submitting">{{ submitting ? '正在保存…' : mode === 'create' ? '新增学习记录' : '保存学习记录' }}</button>
+      <button type="button" class="quiet-button" :disabled="submitting || locked" @click="$emit('cancel')">取消</button>
+      <button type="submit" class="primary-link" :disabled="submitting || locked">{{ locked ? '结果待确认' : submitting ? '正在保存…' : mode === 'create' ? '新增学习记录' : '保存学习记录' }}</button>
     </div>
   </form>
 </template>

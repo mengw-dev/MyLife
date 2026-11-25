@@ -2,51 +2,41 @@
 /**
  * 相册页面：照片网格 + 详情弹窗 + 上传 + 删除（引用保护 409 由拦截器统一提示）。
  */
-import { onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import type { UploadFile } from 'element-plus'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import { mediaApi } from '../api/media.api'
 import type { MediaFile } from '@/shared/types/entities'
-import { formatFileSize } from '@/shared/utils/media'
+import { formatFileSize, photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
+import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import MediaCard from '../components/MediaCard.vue'
 
-const records = ref<MediaFile[]>([])
+const { records, total, loading, failed: error, loadPage } = useLatestPage<MediaFile>()
 const page = ref(1)
 const pageSize = ref(12)
-const total = ref(0)
-const loading = ref(false)
-const error = ref(false)
 
 const uploadOpen = ref(false)
 const uploadFile = ref<File | null>(null)
 const uploadPreview = ref('')
+const fileInput = ref<HTMLInputElement>()
+const uploadError = ref('')
 const uploadDescription = ref('')
 const uploading = ref(false)
 
 const detailOpen = ref(false)
 const detail = ref<MediaFile | null>(null)
+const detailImageFailed = ref(false)
 
 
 function formatUploadDate(iso: string): string {
   return iso.slice(0, 16).replace('T', ' ')
 }
 
-async function loadMediaPage() {
-  loading.value = true
-  error.value = false
-  try {
-    const res = await mediaApi.list(page.value, pageSize.value)
-    records.value = res.records
-    total.value = res.total
-  } catch {
-    error.value = true
-  } finally {
-    loading.value = false
-  }
+function loadMediaPage() {
+  return loadPage(() => mediaApi.list(page.value, pageSize.value))
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
@@ -56,8 +46,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 function openUpload() {
-  uploadFile.value = null
-  uploadPreview.value = ''
+  uploadError.value = ''
   uploadDescription.value = ''
   uploadOpen.value = true
 }
@@ -71,23 +60,26 @@ function releaseUploadPreviewUrl() {
 }
 
 function closeUpload() {
+  if (uploading.value) return
   releaseUploadPreviewUrl()
   uploadOpen.value = false
 }
 
-function onUploadChange(upload: UploadFile) {
-  const file = upload.raw
+function selectPhoto(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
   if (!file) return
   releaseUploadPreviewUrl()
+  uploadError.value = photoValidationError(file)
+  if (uploadError.value) return
   uploadFile.value = file
   uploadPreview.value = URL.createObjectURL(file)
 }
 
 async function submitUpload() {
-  if (!uploadFile.value) {
-    ElMessage.warning('请先选择一张图片')
-    return
-  }
+  if (!uploadFile.value || uploading.value) return
+  uploadError.value = ''
   uploading.value = true
   try {
     await mediaApi.upload(uploadFile.value, uploadDescription.value || undefined)
@@ -96,14 +88,15 @@ async function submitUpload() {
     uploadOpen.value = false
     page.value = 1
     loadMediaPage()
-  } catch {
-    // 错误提示由 http 拦截器统一处理
+  } catch (cause) {
+    uploadError.value = cause instanceof Error ? cause.message : '上传失败，请重试。'
   } finally {
     uploading.value = false
   }
 }
 
 function openDetail(media: MediaFile) {
+  detailImageFailed.value = false
   detail.value = media
   detailOpen.value = true
 }
@@ -131,6 +124,7 @@ async function confirmDelete(media: MediaFile) {
 }
 
 onMounted(loadMediaPage)
+onBeforeUnmount(releaseUploadPreviewUrl)
 </script>
 
 <template>
@@ -159,7 +153,11 @@ onMounted(loadMediaPage)
     <!-- 详情弹窗 -->
     <AppDialog :visible="detailOpen" title="照片详情" @close="closeDetail">
       <div v-if="detail" class="detail-body">
-        <img class="detail-img" :src="mediaApi.url(detail.id)" :alt="detail.originalName" />
+        <img v-if="!detailImageFailed" class="detail-img" :src="mediaApi.url(detail.id)" :alt="detail.description || detail.originalName" @error="detailImageFailed = true" />
+        <div v-else class="detail-error">
+          <p role="status">未能加载这张照片</p>
+          <ElButton @click="detailImageFailed = false">重新加载</ElButton>
+        </div>
         <dl class="detail-meta">
           <div class="detail-row"><dt>文件名</dt><dd>{{ detail.originalName }}</dd></div>
           <div class="detail-row"><dt>类型</dt><dd>{{ detail.mimeType }}</dd></div>
@@ -175,32 +173,29 @@ onMounted(loadMediaPage)
     </AppDialog>
 
     <!-- 上传弹窗 -->
-    <AppDialog :visible="uploadOpen" title="上传照片" @close="closeUpload">
+    <AppDialog :visible="uploadOpen" :busy="uploading" title="上传照片" @close="closeUpload">
       <div class="upload-body">
-        <ElUpload
-          :auto-upload="false"
-          :show-file-list="false"
-          :limit="1"
-          accept="image/*"
-          :on-change="onUploadChange"
-        >
-          <ElButton>选择图片</ElButton>
-        </ElUpload>
+        <div>
+          <input ref="fileInput" type="file" hidden :accept="photoAccept" @change="selectPhoto">
+          <ElButton :disabled="uploading" @click="fileInput?.click()">{{ uploadFile ? '重新选择照片' : '选择照片' }}</ElButton>
+          <p class="field-hint">{{ photoHint }}</p>
+          <p v-if="uploadError" class="upload-error" role="alert">{{ uploadError }}</p>
+        </div>
         <div v-if="uploadPreview" class="upload-preview">
           <img :src="uploadPreview" :alt="uploadFile?.name ?? ''" />
         </div>
-        <ElInput
+        <label for="photo-description">照片描述（可选）</label>
+        <ElInput id="photo-description" :disabled="uploading"
           v-model="uploadDescription"
           type="textarea"
           :rows="2"
           maxlength="200"
           show-word-limit
-          placeholder="描述（可选）"
         />
       </div>
       <template #footer>
-        <ElButton @click="closeUpload">取消</ElButton>
-        <ElButton type="primary" :loading="uploading" @click="submitUpload">确认上传</ElButton>
+        <ElButton :disabled="uploading" @click="closeUpload">取消</ElButton>
+        <ElButton type="primary" :disabled="!uploadFile" :loading="uploading" @click="submitUpload">上传</ElButton>
       </template>
     </AppDialog>
   </div>
@@ -223,6 +218,8 @@ onMounted(loadMediaPage)
 }
 .detail-img {
   width: 100%;
+  max-height: min(52dvh, 560px);
+  object-fit: contain;
   border-radius: var(--radius);
   border: 1px solid var(--line);
   background: var(--bg-soft);
@@ -230,6 +227,7 @@ onMounted(loadMediaPage)
 .detail-meta {
   margin: 0;
 }
+.detail-error { display:grid; justify-items:center; align-content:center; gap:10px; min-height:160px; background:var(--bg-soft); border-radius:var(--radius); color:var(--muted); }
 .detail-row {
   display: flex;
   gap: 12px;
@@ -263,4 +261,6 @@ onMounted(loadMediaPage)
   border: 1px solid var(--line);
   background: var(--bg-soft);
 }
+.upload-body label { margin-bottom:-8px; color:var(--ink-2); font:var(--type-meta); }
+.upload-error { margin-top:6px; color:var(--danger); font:var(--type-meta); overflow-wrap:anywhere; }
 </style>

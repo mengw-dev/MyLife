@@ -55,10 +55,10 @@ public class LifeStageServiceImpl implements LifeStageService {
     }
 
     @Override
+    @Transactional
     public Long create(LifeStageSaveRequest request) {
         Long userId = CurrentUser.requireUserId();
         validateDateRange(request.startDate(), request.endDate());
-        // 封面照片归属校验（可选引用）
         mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
 
         LifeStage stage = new LifeStage();
@@ -69,10 +69,11 @@ public class LifeStageServiceImpl implements LifeStageService {
     }
 
     @Override
+    @Transactional
     public void update(Long id, LifeStageSaveRequest request) {
         LifeStage stage = requireOwnedLifeStage(id);
         validateDateRange(request.startDate(), request.endDate());
-        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(CurrentUser.requireUserId(), request.coverMediaId());
+        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(stage.getUserId(), request.coverMediaId());
 
         applyLifeStageFields(stage, request);
         lifeStageMapper.updateById(stage);

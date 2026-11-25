@@ -1,8 +1,21 @@
 .el-dialog.app-scroll-dialog {
+  --el-dialog-border-radius: var(--radius-card);
+  --el-dialog-bg-color:var(--surface);
+  --el-dialog-padding-primary: clamp(16px, 2.3vw, 26px);
+  border:1px solid var(--line);
   display:flex;
   flex-direction:column;
   max-height:calc(100dvh - 32px);
 }
+.app-scroll-dialog .el-dialog__title { color:var(--ink); font:var(--type-subtitle); }
+.app-scroll-dialog > .el-dialog__header {
+  position:relative; min-height:34px;
+  margin-bottom:14px; padding:0 42px 10px 0; border-bottom:1px solid var(--line);
+}
+.app-scroll-dialog .el-dialog__headerbtn {
+  top:-3px; right:0; width:32px; height:32px; border-radius:8px; background:var(--bg-soft);
+}
+.app-scroll-dialog .el-dialog__headerbtn:is(:hover,:focus-visible) { background:var(--accent-soft); }
 .app-scroll-dialog > .el-dialog__header,
 .app-scroll-dialog > .el-dialog__footer { flex:none; }
 .app-scroll-dialog > .el-dialog__body {

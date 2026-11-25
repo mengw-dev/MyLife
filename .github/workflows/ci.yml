@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-only
+          MYSQL_DATABASE: mylife_test_ci
+          MYSQL_USER: mylife_ci
+          MYSQL_PASSWORD: ci-test-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Allow rollback test triggers on the isolated database
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+          MYSQL_PWD: ci-root-only
+        run: docker exec --env MYSQL_PWD "$MYSQL_CONTAINER" mysql --user=root --execute='SET GLOBAL log_bin_trust_function_creators = ON'
+      - name: Check format, build and run integration tests
+        working-directory: backend
+        env:
+          MYLIFE_TEST_DB_URL: jdbc:mysql://127.0.0.1:${{ job.services.mysql.ports['3306'] }}/mylife_test_ci?useSSL=false&allowPublicKeyRetrieval=true
+          MYLIFE_TEST_DB_USERNAME: mylife_ci
+          MYLIFE_TEST_DB_PASSWORD: ci-test-only
+        run: bash ./mvnw --batch-mode --no-transfer-progress verify
+
+  frontend-and-docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            docs/scripts/package-lock.json
+      - name: Test and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Check generated documentation
+        working-directory: docs/scripts
+        run: |
+          npm ci
+          npm run check

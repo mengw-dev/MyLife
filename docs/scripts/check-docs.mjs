@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { docsDir,outDir,pages,renderedBody } from './build-docs.mjs';
+import { docsDir,outDir,pages,renderMarkdownBody } from './build-docs.mjs';
 
 let links=0;
 assert.equal(fs.readFileSync(path.join(docsDir,'prototypes/curved-journey.html'),'utf8'),fs.readFileSync(path.join(outDir,'prototypes/curved-journey.html'),'utf8'),'stale curved journey prototype');
@@ -11,7 +11,7 @@ for(const [mdFile,htmlFile] of pages){
   const md=fs.readFileSync(path.join(docsDir,mdFile),'utf8');
   assert.equal((md.match(/^```/gm)||[]).length%2,0,`${mdFile}: code fences`);
   const html=contents.get(htmlFile), rendered=html.match(/<!-- content:start -->([\s\S]*?)<!-- content:end -->/)[1];
-  assert.equal(rendered,renderedBody(md),`${htmlFile}: stale content`);
+  assert.equal(rendered,renderMarkdownBody(md),`${htmlFile}: stale content`);
   for(const block of md.matchAll(/```json\s*\n([\s\S]*?)\n```/g))JSON.parse(block[1]);
 }
 for(const [name,html] of contents){

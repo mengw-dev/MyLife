@@ -25,16 +25,16 @@ interface TimelineReadMapper {
 
     TimelineData.Bounds selectYearProfileDateBounds(@Param("userId") long userId);
 
-    List<BucketCount> countRecordsByBucket(@Param("type") String type, @Param("bucket") Bucket bucket,
-                            @Param("userId") long userId, @Param("start") LocalDate start,
-                            @Param("end") LocalDate end);
+    List<BucketCount> sumDailyRecordCountsByBucket(@Param("type") String type, @Param("bucket") Bucket bucket,
+                                                   @Param("userId") long userId, @Param("start") LocalDate start,
+                                                   @Param("end") LocalDate end);
 
     List<TimelineData.Entry> selectEntryPage(@Param("type") String type, @Param("userId") long userId,
                                     @Param("start") LocalDate start, @Param("end") LocalDate end,
                                     @Param("offset") long offset, @Param("limit") int limit,
                                     @Param("byDate") boolean byDate);
 
-    List<TimelineData.Entry> selectPreviewCandidates(@Param("type") String type, @Param("bucket") Bucket bucket,
-                                     @Param("userId") long userId, @Param("start") LocalDate start,
-                                     @Param("end") LocalDate end);
+    List<TimelineData.Entry> selectPeriodPreviewCandidates(@Param("type") String type, @Param("bucket") Bucket bucket,
+                                                            @Param("userId") long userId, @Param("start") LocalDate start,
+                                                            @Param("end") LocalDate end);
 }

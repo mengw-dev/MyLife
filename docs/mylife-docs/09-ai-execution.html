@@ -16,7 +16,9 @@
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="17-almanac-library.html">年鉴与记录库设计</a>
+<a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-用户如何使用">1. 用户如何使用</a>
 <a class="toc-link toc-h2" href="#2-文档职责与冲突处理">2. 文档职责与冲突处理</a>
 <a class="toc-link toc-h2" href="#3-开始编码前先核对现状">3. 开始编码前先核对现状</a>
@@ -50,6 +52,9 @@
 <a class="toc-link toc-h2" href="#10-v13-执行顺序覆盖说明">10. V1.3 执行顺序覆盖说明</a>
 <a class="toc-link toc-h2" href="#11-未来小游戏的范围排除">11. 未来小游戏的范围排除</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-ai-代码改造执行任务书">MyLife AI 代码改造执行任务书</h1>
 <blockquote>
+<p><strong>2026-11-16 设计基线（待实施）</strong>。登录、年鉴阅读布局、记录库、草稿与配色采用<a href="17-almanac-library.html">年鉴与记录库体验设计及实测</a>。14 继续定义连续镜头；旧的一屏上限、常驻第三栏及绿色主题属于历史方案。</p>
+</blockquote>
+<blockquote>
 <p><strong>V1.3进度（2026-11-11）</strong>：S1连续缩放与一屏回顾已改造并完成部分本机验证，结果及限制见<a href="16-immersive-delivery.html">S1连续时间线交付记录</a>；S2年度心路仍待实施。目标细则见<a href="14-immersive-journey.html">14实现方案</a>。旧V1.2证据保留原含义，不代替新验收。</p>
 </blockquote>
 <blockquote>
@@ -60,20 +65,20 @@
 <p>在能读写本地项目、运行构建与测试的 AI 编码工具中打开 MyLife 项目，把下面整段发给它即可。无需依次复制其他文档；执行者应主动读取。普通聊天窗口不能直接改本地文件，不能把聊天里的代码片段视为已完成改造。</p>
 <p>下面是可直接复制的完整启动指令：</p>
 <pre><code class="language-text">请在当前 MyLife 项目中实际修改并完善已有代码，落实 V1.3 沉浸式连续时间线。
-默认范围为 docs/14 的 S1；只有我本次消息明确包含心路编辑或完整实施14时才同时执行 S2。
+体验改版先读 docs/17 并按其 §7 实施本轮指定范围，连续镜头复用 docs/14 的 S1；只有我本次消息明确包含心路编辑或完整实施14时才同时执行 S2。
 项目位置：C:\Users\mengw\Desktop\java项目\MyLife
 
 先完整阅读 docs/14-沉浸式连续时间线与心路编辑实现方案.md、docs/09-AI代码改造执行任务书.md
 和 docs/10-首版验收场景与交付清单.md，并核对 docs/implementation/曲折长廊改造交付记录.md。
 docs/12和旧原型仅作为V1.2历史参考，不能当作连续缩放或心路编辑已实现。
 再按任务书阅读当前需求、API、数据库、UI 和实现文档，以及适用的仓库说明。
-范围以 docs/01 §1.4、§17和docs/14分期为准，不顺带开发其他后续路线图。
+范围以 docs/01 §1.4、§17、§19 和 docs/14、17 分期为准，不顺带开发其他后续路线图。
 
 本次授权你检查现有前后端代码、配置、迁移和测试，并直接完成范围内的代码修复、
 必要重构、非破坏性的新增迁移、真实联调、测试、UI 调整和文档同步。
 沿用现有技术栈，保留可用实现和我的未提交修改，不要清空重建整个项目。
 旧版已有交付证据不能算新长廊已实现，也不需要重复推翻已可用的后端业务。
-首页以14为准：一屏回顾、同一时间坐标、画布内普通滚轮指针锚定缩放、
+首页布局以17为准，允许自然阅读长文；镜头遵循14：同一时间坐标、画布内普通滚轮指针锚定缩放、
 年月日逐渐显现、惯性横拖及返回恢复；不靠路由组件替换冒充连续镜头。
 保留Ctrl/Meta浏览器缩放、辅助操作、真实鉴权、聚合preview、分页与保存一致性。
 如包含S2，按API §16、数据库 §10实施年度心路、原子保存及JSON导出，
@@ -97,7 +102,7 @@ docs/12和旧原型仅作为V1.2历史参考，不能当作连续缩放或心路
 </code></pre>
 <p>任务中断后，只需在原项目发送：“继续执行 docs/09-AI代码改造执行任务书.md，先读交付记录并核对当前状态，接着完成未通过项。”不要重置项目重新生成。</p>
 <h2 id="2-文档职责与冲突处理">2. 文档职责与冲突处理</h2>
-<p>先读00导航和14最新约定；V1.3冲突以14及02 §16、03 §10为准，12是V1.2历史基线。再以 01 §1.4 和 §15 确定首版，再读 06 的首版体验、02（含代表摘要 §11.7）、03 的数据规则、04 的规范及 07 的实现建议。08 负责分期，05 仅作历史线索。保留旧验收证据，新目标按14的Z01—Z10及授权包含的H01—H07映射到实际代码。原型检查不能代替产品验证。</p>
+<p>先读00导航、17体验基线和14镜头约定；V1.3冲突以14及02 §16、03 §10为准，12是V1.2历史基线。再以 01 §1.4 和 §15 确定首版，再读 06 的首版体验、02（含代表摘要 §11.7）、03 的数据规则、04 的规范及 07 的实现建议。08 负责分期，05 仅作历史线索。保留旧验收证据，新目标按14的Z01—Z10及授权包含的H01—H07映射到实际代码。原型检查不能代替产品验证。</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -304,4 +309,4 @@ docs/12和旧原型仅作为V1.2历史参考，不能当作连续缩放或心路
 <h2 id="11-未来小游戏的范围排除">11. 未来小游戏的范围排除</h2>
 <p><a href="15-life-forks.html">15 人生岔路小游戏未来扩展方案</a> 仅是未来扩展方向。执行本任务书、轻量首版或14的S1/S2时，不顺带开发人生岔路、接入模型、建游戏表或预留占位API。只有用户另行要求实现该扩展时才进入G路线，并先核对其范围、真实/虚构边界及资料处理规则。阅读到方案不等于获得开始实现的授权。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

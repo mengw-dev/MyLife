@@ -1,7 +1,10 @@
 package cn.mengw21.mylife;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -16,6 +19,7 @@ import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,6 +33,19 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
     private static final String TIMELINE = "/api/v1/timeline";
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
+
+    @Test
+    void searchRequiresKeywordAndReturnsAllowedMethod() throws Exception {
+        var session = registerAndLogin(randomUsername(), "a-long-test-password");
+        mockMvc.perform(get("/api/v1/search").session(session))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(40001))
+            .andExpect(jsonPath("$.data.fieldErrors[0].field").value("q"));
+        mockMvc.perform(withCsrf(post("/api/v1/search"), fetchCsrfToken()).session(session).param("q", "测试"))
+            .andExpect(status().isMethodNotAllowed())
+            .andExpect(header().string(HttpHeaders.ALLOW, containsString("GET")))
+            .andExpect(jsonPath("$.code").value(40501));
+    }
 
     @Test
     void libraryPagesAreOrderedScopedAndMatchLiteralText() throws Exception {
@@ -45,6 +62,26 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get(TIMELINE + "/records?types=event").session(owner)).andExpect(jsonPath("$.data.total").value(0));
         mockMvc.perform(get(TIMELINE + "/records?types=invalid").session(owner)).andExpect(status().isBadRequest());
         mockMvc.perform(get(TIMELINE + "/records")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void diaryFiltersTreatTypedSymbolsLiterally() throws Exception {
+        var session = registerAndLogin(randomUsername(), "a-long-test-password");
+        createDiary(session, "2024-01-01", List.of());
+        mockMvc.perform(withCsrf(post("/api/v1/diaries"), fetchCsrfToken())
+                .session(session).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"title":"阅读进度","content":"完成 50%_目标","recordDate":"2024-01-02"}
+                    """))
+            .andExpect(status().isCreated());
+        for (String term : List.of("%", "_", "  50%_  ")) {
+            mockMvc.perform(get("/api/v1/diaries").session(session).param("keyword", term))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].title").value("阅读进度"));
+        }
+        for (String path : List.of("/api/v1/search", TIMELINE + "/records")) {
+            mockMvc.perform(get(path).session(session).param("q", "度 完成"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        }
     }
 
     @Test
@@ -74,6 +111,12 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
                 .andExpect(status().isCreated());
         }
 
+        for (String path : List.of("/api/v1/study-records", "/api/v1/knowledge/notes")) {
+            mockMvc.perform(get(path).session(owner).param("keyword", "  片段%_  "))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+            mockMvc.perform(get(path).session(owner).param("keyword", "片段__"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        }
         mockMvc.perform(get("/api/v1/search").param("q", "%_").session(owner))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.total").value(2));
@@ -84,7 +127,11 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
                 org.hamcrest.Matchers.containsString("片段%_命中")));
         mockMvc.perform(get(TIMELINE + "/records").param("q", "片段%_").session(owner))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
-        mockMvc.perform(get("/api/v1/search").param("q", " ").session(owner)).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/search").param("q", "").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2));
+        mockMvc.perform(get("/api/v1/search").param("q", " ").param("types", "note").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].snippet", org.hamcrest.Matchers.startsWith("前文")));
         mockMvc.perform(get("/api/v1/search").param("q", "片段").param("types", "").session(owner))
             .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/v1/search").param("q", "片段")).andExpect(status().isUnauthorized());
@@ -336,17 +383,19 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
     @Test
     void paginationSeparatesCountsFromPageSize() throws Exception {
         var session = registerAndLogin(randomUsername(), "a-long-test-password");
-        long user = currentUserId(session);
-        var arguments = java.util.stream.IntStream.rangeClosed(1, 21)
-            .mapToObj(i -> new Object[]{user, "记录 " + i}).toList();
-        jdbc.batchUpdate("""
-            INSERT INTO diary(user_id,title,content,record_date,created_at,updated_at)
-            VALUES(?,?,'摘要','2024-02-29','2024-02-29','2024-02-29')
-            """, arguments);
-        jdbc.batchUpdate("""
-            INSERT INTO important_event(user_id,title,description,event_date,created_at,updated_at)
-            VALUES(?,?,'摘要','2024-02-29','2024-02-29','2024-02-29')
-            """, arguments);
+        var csrf = fetchCsrfToken();
+        for (int i = 1; i <= 21; i++) {
+            mockMvc.perform(withCsrf(post("/api/v1/diaries"), csrf).session(session)
+                    .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"记录 %d","content":"摘要","recordDate":"2024-02-29"}
+                        """.formatted(i)))
+                .andExpect(status().isCreated());
+            mockMvc.perform(withCsrf(post("/api/v1/events"), csrf).session(session)
+                    .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"事件 %d","description":"摘要","eventDate":"2024-02-29"}
+                        """.formatted(i)))
+                .andExpect(status().isCreated());
+        }
 
         mockMvc.perform(get(TIMELINE + "/days/2024-02-29").session(session).param("diaryPage", "2"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.diaries", hasSize(1)))
@@ -363,6 +412,85 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get(TIMELINE + "/days/2024-02-29").session(session).param("diaryPage", "3"))
             .andExpect(jsonPath("$.data.diaries", hasSize(0)))
             .andExpect(jsonPath("$.data.counts.diaryCount").value(21));
+    }
+
+    @Test
+    void concurrentWritesKeepBothRecordsAndDeletingPreviewSelectsTheNextEntry() throws Exception {
+        var session = registerAndLogin(randomUsername(), "a-long-test-password");
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> {
+                start.await();
+                return createDiary(session, "2024-02-29", List.of());
+            });
+            var second = executor.submit(() -> {
+                start.await();
+                return createDiary(session, "2024-02-29", List.of());
+            });
+            start.countDown();
+            long firstId = first.get();
+            long secondId = second.get();
+            var month = get(TIMELINE + "/months/2024/2").session(session);
+            String response = mockMvc.perform(month)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].diaryCount").value(2))
+                .andReturn().getResponse().getContentAsString();
+            long previewId = idOf(response, "$.data[0].preview.id");
+            long remainingId = previewId == firstId ? secondId : firstId;
+            var csrf = fetchCsrfToken();
+            mockMvc.perform(withCsrf(delete("/api/v1/diaries/{id}", previewId), csrf).session(session))
+                .andExpect(status().isOk());
+            mockMvc.perform(month)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].diaryCount").value(1))
+                .andExpect(jsonPath("$.data[0].preview.id").value(Long.toString(remainingId)));
+        }
+    }
+
+    @Test
+    void rollingBackAfterDiaryCreationAlsoRemovesItsSummary() throws Exception {
+        var session = registerAndLogin(randomUsername(), "a-long-test-password");
+        long userId = currentUserId(session);
+        String countSummaries = "SELECT COUNT(*) FROM timeline_daily_summary WHERE user_id = ?";
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            assertDoesNotThrow(() -> createDiary(session, "2024-02-29", List.of()));
+            assertEquals(1L, jdbc.queryForObject(countSummaries, Long.class, userId));
+            status.setRollbackOnly();
+        });
+        assertEquals(0L, jdbc.queryForObject(countSummaries, Long.class, userId));
+        mockMvc.perform(get(TIMELINE + "/months/2024/2").session(session))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"study-records, content, studyDate, studyCount", "events, description, eventDate, eventCount"})
+    void movingAndDeletingRecordsUpdatesTheSummary(String resource, String bodyField, String dateField,
+                                                   String countField) throws Exception {
+        var session = registerAndLogin(randomUsername(), "a-long-test-password");
+        var csrf = fetchCsrfToken();
+        String endpoint = "/api/v1/" + resource;
+        String payload = """
+            {"title":"跨月记录","%s":"正文","%s":"2025-09-30"}
+            """.formatted(bodyField, dateField);
+        String response = mockMvc.perform(withCsrf(post(endpoint), csrf).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = idOf(response, "$.data.id");
+
+        mockMvc.perform(withCsrf(put(endpoint + "/{id}", id), csrf).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(payload.replace("2025-09-30", "2025-10-01")))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(TIMELINE + "/months/2025/9").session(session))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
+        mockMvc.perform(get(TIMELINE + "/months/2025/10").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0]." + countField).value(1))
+            .andExpect(jsonPath("$.data[0].preview.id").value(Long.toString(id)));
+
+        mockMvc.perform(withCsrf(delete(endpoint + "/{id}", id), csrf).session(session))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(TIMELINE + "/months/2025/10").session(session))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
     }
 
     @Test

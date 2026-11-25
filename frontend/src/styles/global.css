@@ -35,12 +35,12 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
   margin-bottom: 20px;
 }
 
 .page-title {
-  font-size: 22px;
-  letter-spacing: 0.02em;
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
 }
 
 .page-sub {
@@ -61,6 +61,32 @@
 /* 文本工具 */
 .text-muted { color: var(--muted); }
 .text-strong { font-weight: 600; }
+.field-hint { margin-top:5px; color:var(--muted); font:400 13px/1.55 var(--font-sans); }
+.el-form-item:has(.field-hint) .el-form-item__error { position:static; flex-basis:100%; line-height:1.5; }
+
+.disclosure-row {
+  display:flex; align-items:center; gap:8px; min-height:42px; padding:6px 4px;
+  color:var(--ink-2); font:500 14px/1.5 var(--font-sans); cursor:pointer; list-style:none;
+}
+.disclosure-row::-webkit-details-marker { display:none; }
+.disclosure-row::after {
+  content:''; width:7px; height:7px; flex:none; margin:0 5px 0 auto;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg);
+}
+details[open] > .disclosure-row::after { transform:rotate(45deg); }
+.disclosure-row:is(:hover,:focus-visible) { color:var(--accent-deep); }
+
+.el-select__popper .el-select-dropdown__list { padding:5px; }
+.el-select__popper .el-select-dropdown__item { border-radius:5px; padding-inline:11px; }
+.el-select__popper .el-select-dropdown__item.is-hovering { background:var(--bg-soft); }
+.el-select__popper .el-select-dropdown__item.is-selected { color:var(--accent-deep); background:var(--accent-soft); }
+.el-select__popper .el-select-dropdown__item.is-selected.is-hovering { box-shadow:inset 0 0 0 1px var(--accent); }
+.catalog-type-menu .el-select-dropdown__item { display:flex; align-items:center; min-width:142px; min-height:38px; }
+.catalog-type-menu .kind { font-size:14px; font-weight:500; gap:8px; }
+.catalog-type-menu .el-select-dropdown__item.is-selected::after {
+  content:''; width:6px; height:10px; margin-inline-start:auto; margin-inline-end:3px;
+  border:solid var(--accent-deep); border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
 
 /* 表单区块标题 */
 .field-label {
@@ -84,6 +110,10 @@
 ::-webkit-scrollbar-track { background: transparent; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.el-select__wrapper:has(input:focus-visible),
+.el-input__wrapper:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.el-select__wrapper input:focus-visible,
+.el-input__wrapper input:focus-visible { outline:0; }
 .quiet-button, .primary-link {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 38px; padding: 6px 13px; border: 1px solid var(--line-strong);

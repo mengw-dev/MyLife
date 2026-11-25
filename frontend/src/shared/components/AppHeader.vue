@@ -6,6 +6,7 @@ import { usePreviewStore } from '@/stores/preview'
 import { ElMessageBox } from 'element-plus'
 import AppPopover from './AppPopover.vue'
 import ThemeSelect from './ThemeSelect.vue'
+import { PATHS } from '@/shared/constants/paths'
 
 defineProps<{ managing?: boolean }>()
 
@@ -15,10 +16,11 @@ const route = useRoute()
 const router = useRouter()
 const demo = computed(() => route.meta.demo === true)
 const home = computed(() => demo.value || !auth.isLoggedIn ? '/demo' : '/timeline')
+const initial = computed(() => Array.from(auth.displayName)[0]?.toUpperCase())
 
 const ExportDialog = defineAsyncComponent(() => import('@/modules/data-management/ExportDialog.vue'))
 const exportOpen = ref(false)
-const exportRequested = computed(() => route.name === 'manage-settings' && route.query.dialog === 'export')
+const exportRequested = computed(() => route.name === 'account-settings' && route.query.dialog === 'export')
 function closeExport() {
   exportOpen.value = false
   if (exportRequested.value) void router.replace({ path: route.path, query: { ...route.query, dialog: undefined } })
@@ -54,13 +56,21 @@ async function logout() {
         <ThemeSelect v-if="demo && Number(route.meta.depth) > 3" />
         <RouterLink v-if="demo" class="header-link" :to="auth.isLoggedIn ? '/timeline' : '/login'">我的年鉴</RouterLink>
         <template v-else-if="auth.isLoggedIn">
-          <RouterLink class="top-link" :aria-current="!managing ? 'page' : undefined" to="/timeline">年鉴</RouterLink>
+          <RouterLink class="top-link" :aria-current="route.path.startsWith('/timeline') ? 'page' : undefined" to="/timeline">年鉴</RouterLink>
           <RouterLink class="top-link" :aria-current="managing ? 'page' : undefined" to="/manage">记录库</RouterLink>
+          <RouterLink class="top-link settings-link" :to="PATHS.settings">设置</RouterLink>
           <AppPopover v-model="accountOpen" title="账号菜单" :width="248" class="account">
-            <template #trigger><span :aria-label="auth.displayName + '的账号菜单'">{{ auth.displayName.slice(0, 1).toUpperCase() }}</span></template>
+            <template #trigger><span :aria-label="auth.displayName + '的账号菜单'">{{ initial }}</span></template>
+            <template #heading>
+              <div class="menu-identity">
+                <span class="avatar-initial" aria-hidden="true">{{ initial }}</span>
+                <div><strong>{{ auth.displayName }}</strong>
+                  <small v-if="auth.user?.username !== auth.displayName">{{ auth.user?.username }}</small>
+                </div>
+              </div>
+            </template>
             <div class="account-menu">
-              <strong>{{ auth.displayName }}</strong>
-              <RouterLink to="/manage/settings" @click="accountOpen = false">账号设置</RouterLink>
+              <RouterLink :to="PATHS.settings" @click="accountOpen = false">外观与账号设置</RouterLink>
               <button type="button" @click="openExport">导出记录</button>
               <RouterLink to="/demo" @click="accountOpen = false">公开年鉴</RouterLink>
               <button type="button" @click="logout">退出登录</button>
@@ -84,14 +94,26 @@ async function logout() {
 .account { position: relative; }
 .account :deep(.popover-trigger) { width:38px; padding:0; border:0; border-radius:50%; background:var(--accent-soft); color:var(--accent-deep); }
 .account-menu { display:grid; gap:2px; }
-.account-menu strong { padding:0 8px 10px; color:var(--ink-2); overflow-wrap:anywhere; }
-.account-menu a,.account-menu button { padding:9px 8px; border:0; background:none; text-align:left; color:var(--ink); font:14px var(--font-sans); }
-.account-menu a:hover,.account-menu button:hover { background:var(--bg-soft); border-radius:5px; }
-.account-menu button:last-child { border-top:1px solid var(--line); margin-top:4px; }
+.menu-identity { display:flex; align-items:center; gap:10px; min-width:0; }
+.menu-identity div { min-width:0; overflow-wrap:anywhere; }
+.menu-identity strong { display:block; font:600 16px/1.5 var(--font-sans); }
+.menu-identity small { color:var(--muted); font:var(--type-meta); }
+.avatar-initial { display:grid; flex:none; place-items:center; width:36px; height:36px; border-radius:50%; color:var(--accent-deep); background:var(--accent-soft); font-weight:600; }
+.account-menu a,.account-menu button { display:flex; align-items:center; min-height:40px; padding:7px 10px; border:0; border-radius:7px; background:none; text-align:left; color:var(--ink-2); font:500 14px/1.5 var(--font-sans); }
+.account-menu :is(a,button):is(:hover,:focus-visible) { background:var(--bg-soft); color:var(--ink); }
+.account-menu::before,.account-menu button:last-child::before { content:''; height:1px; background:var(--line); }
+.account-menu button:last-child { position:relative; margin-top:10px; }
+.account-menu button:last-child::before { position:absolute; inset:-6px 0 auto; }
 @media (max-width: 400px) { .brand { font-size: 20px; gap: 5px; } .brand-icon { width: 28px; height: 28px; } .header-link { padding-inline: 8px; } .header-actions { font-size: 12px; } }
 @media (max-width: 420px) {
   .header-inner:has(.account) { flex-wrap: wrap; padding-block: 8px; gap: 6px; }
   .header-actions:has(.account) { flex: 1 1 auto; justify-content: flex-end; flex-wrap: wrap; }
 }
 .brand {font:italic 600 28px Georgia,serif;letter-spacing:-1px}.header-actions:has(.account){flex:1}.account{margin-left:auto}.header-inner:has(.account){gap:clamp(16px,4vw,48px)}.top-link {padding:10px 2px;color:var(--muted)}.top-link[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:7px}
+.settings-link { margin-inline-start:auto; }
+.settings-link + .account { margin-left:0; }
+@media (max-width:600px) {
+  .settings-link { display:none; }
+  .settings-link + .account { margin-left:auto; }
+}
 </style>

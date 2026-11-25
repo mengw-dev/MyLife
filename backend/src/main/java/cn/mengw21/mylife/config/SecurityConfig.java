@@ -44,6 +44,7 @@ public class SecurityConfig {
         "/favicon.ico",
         "/api/v1/auth/csrf",
         "/api/v1/auth/register",
+        "/api/v1/auth/registration",
         "/api/v1/auth/login",
         // OpenAPI / Swagger UI（接口契约页面，只读）
         "/v3/api-docs/**",

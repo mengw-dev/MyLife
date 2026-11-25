@@ -2,6 +2,7 @@ package cn.mengw21.mylife.module.knowledge.category.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.module.auth.mapper.UserMapper;
 import cn.mengw21.mylife.module.knowledge.category.dto.KnowledgeCategorySaveRequest;
 import cn.mengw21.mylife.module.knowledge.category.entity.KnowledgeCategory;
 import cn.mengw21.mylife.module.knowledge.category.mapper.KnowledgeCategoryMapper;
@@ -29,31 +30,26 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
 
-    /** 根节点的分组哨兵（parent_id 为 null 的分类归入此键） */
-    private static final Long ROOT_SENTINEL = 0L;
+    private static final Long ROOT_ID = 0L;
+    private static final int MAX_DEPTH = 21;
 
     private final KnowledgeCategoryMapper categoryMapper;
     private final KnowledgeNoteMapper noteMapper;
+    private final UserMapper userMapper;
 
     @Override
     public List<KnowledgeCategoryVO> tree() {
         Long userId = CurrentUser.requireUserId();
-        List<KnowledgeCategory> categories = categoryMapper.selectList(
-            Wrappers.<KnowledgeCategory>lambdaQuery()
-                .eq(KnowledgeCategory::getUserId, userId)
-                .orderByAsc(KnowledgeCategory::getSortOrder)
-                .orderByAsc(KnowledgeCategory::getId)
-        );
-
-        Map<Long, List<KnowledgeCategory>> byParent = categories.stream()
-            .collect(Collectors.groupingBy(category -> category.getParentId() == null ? ROOT_SENTINEL : category.getParentId()));
-        return buildCategoryChildren(ROOT_SENTINEL, byParent, 0);
+        return buildCategoryChildren(ROOT_ID, groupByParent(listOwnedCategories(userId)), 1);
     }
 
     @Override
+    @Transactional
     public Long create(KnowledgeCategorySaveRequest request) {
-        Long userId = CurrentUser.requireUserId();
-        requireOwnedParent(userId, request.parentId());
+        Long userId = lockCategoryOwner();
+        List<KnowledgeCategory> categories = listOwnedCategories(userId);
+        int parentDepth = resolveParentDepth(categories, request.parentId(), null);
+        requireAllowedDepth(parentDepth + 1);
 
         KnowledgeCategory category = new KnowledgeCategory();
         category.setUserId(userId);
@@ -63,19 +59,13 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     }
 
     @Override
+    @Transactional
     public void update(Long id, KnowledgeCategorySaveRequest request) {
-        KnowledgeCategory category = requireOwnedCategory(id);
-        Long userId = category.getUserId();
-
-        // 父分类归属校验
-        requireOwnedParent(userId, request.parentId());
-        // 环校验：新父分类不能是自己或自己的子孙
-        if (request.parentId() != null && request.parentId().equals(id)) {
-            throw new BusinessException(ApiResponse.PARAM_ERROR, "父分类不能是自身");
-        }
-        if (request.parentId() != null && isDescendantOf(userId, request.parentId(), id)) {
-            throw new BusinessException(ApiResponse.PARAM_ERROR, "父分类不能是自己的子分类");
-        }
+        Long userId = lockCategoryOwner();
+        KnowledgeCategory category = requireOwnedCategory(userId, id);
+        List<KnowledgeCategory> categories = listOwnedCategories(userId);
+        int parentDepth = resolveParentDepth(categories, request.parentId(), id);
+        requireSubtreeFits(id, parentDepth + 1, groupByParent(categories));
 
         applyCategoryFields(category, request);
         categoryMapper.updateById(category);
@@ -84,7 +74,8 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        KnowledgeCategory category = requireOwnedCategory(id);
+        Long userId = lockCategoryOwner();
+        KnowledgeCategory category = requireOwnedCategory(userId, id);
 
         // 存在子分类 → 409
         Long childCount = categoryMapper.selectCount(
@@ -111,8 +102,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     /**
      * 校验分类存在且属于当前用户（跨用户 → 404）
      */
-    private KnowledgeCategory requireOwnedCategory(Long id) {
-        Long userId = CurrentUser.requireUserId();
+    private KnowledgeCategory requireOwnedCategory(Long userId, Long id) {
         KnowledgeCategory category = categoryMapper.selectOne(
             Wrappers.<KnowledgeCategory>lambdaQuery()
                 .eq(KnowledgeCategory::getId, id)
@@ -124,40 +114,63 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
         return category;
     }
 
-    /**
-     * 父分类归属校验：外键只保证 ID 存在，归属必须由 Service 校验
-     */
-    private void requireOwnedParent(Long userId, Long parentId) {
-        if (parentId == null) {
-            return;
+    private Long lockCategoryOwner() {
+        Long userId = CurrentUser.requireUserId();
+        // 先序列化同一账号的分类写入，再读取树结构。
+        if (userMapper.selectUserIdForUpdate(userId) == null) {
+            throw new BusinessException(ApiResponse.UNAUTHORIZED, "账号已失效，请重新登录");
         }
-        Long count = categoryMapper.selectCount(
-            Wrappers.<KnowledgeCategory>lambdaQuery()
-                .eq(KnowledgeCategory::getId, parentId)
-                .eq(KnowledgeCategory::getUserId, userId)
-        );
-        if (count == 0) {
-            throw new BusinessException(ApiResponse.NOT_FOUND, "父分类不存在");
+        return userId;
+    }
+
+    private List<KnowledgeCategory> listOwnedCategories(Long userId) {
+        return categoryMapper.selectList(Wrappers.<KnowledgeCategory>lambdaQuery()
+            .eq(KnowledgeCategory::getUserId, userId)
+            .orderByAsc(KnowledgeCategory::getSortOrder)
+            .orderByAsc(KnowledgeCategory::getId));
+    }
+
+    private Map<Long, List<KnowledgeCategory>> groupByParent(List<KnowledgeCategory> categories) {
+        return categories.stream()
+            .collect(Collectors.groupingBy(category -> category.getParentId() == null ? ROOT_ID : category.getParentId()));
+    }
+
+    private int resolveParentDepth(List<KnowledgeCategory> categories, Long parentId, Long movingId) {
+        if (parentId == null) {
+            return 0;
+        }
+        Map<Long, KnowledgeCategory> byId = categories.stream()
+            .collect(Collectors.toMap(KnowledgeCategory::getId, category -> category));
+        Set<Long> visited = new HashSet<>();
+        Long ancestorId = parentId;
+        int depth = 0;
+        while (ancestorId != null) {
+            if (ancestorId.equals(movingId) || !visited.add(ancestorId)) {
+                String message = depth == 0 && ancestorId.equals(movingId)
+                    ? "父分类不能是自身" : "父分类不能是自己的子分类";
+                throw new BusinessException(ApiResponse.PARAM_ERROR, message);
+            }
+            KnowledgeCategory ancestor = byId.get(ancestorId);
+            if (ancestor == null) {
+                throw new BusinessException(ApiResponse.NOT_FOUND, "父分类不存在");
+            }
+            requireAllowedDepth(++depth);
+            ancestorId = ancestor.getParentId();
+        }
+        return depth;
+    }
+
+    private void requireSubtreeFits(Long id, int depth, Map<Long, List<KnowledgeCategory>> byParent) {
+        requireAllowedDepth(depth);
+        for (KnowledgeCategory child : byParent.getOrDefault(id, List.of())) {
+            requireSubtreeFits(child.getId(), depth + 1, byParent);
         }
     }
 
-    /**
-     * 沿 parent_id 链上溯，判断 candidateId 是否是 targetId 的子孙（防环）
-     */
-    private boolean isDescendantOf(Long userId, Long candidateId, Long targetId) {
-        Set<Long> visited = new HashSet<>();
-        Long cursor = candidateId;
-        while (cursor != null && visited.add(cursor)) {
-            if (cursor.equals(targetId)) {
-                return true;
-            }
-            KnowledgeCategory parent = categoryMapper.selectById(cursor);
-            if (parent == null || !parent.getUserId().equals(userId)) {
-                break;
-            }
-            cursor = parent.getParentId();
+    private void requireAllowedDepth(int depth) {
+        if (depth > MAX_DEPTH) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "知识分类最多支持 " + MAX_DEPTH + " 层");
         }
-        return false;
     }
 
     private void applyCategoryFields(KnowledgeCategory category, KnowledgeCategorySaveRequest request) {
@@ -173,7 +186,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
         List<KnowledgeCategory> children = byParent.getOrDefault(parentId, List.of());
         List<KnowledgeCategoryVO> result = new ArrayList<>(children.size());
         for (KnowledgeCategory child : children) {
-            List<KnowledgeCategoryVO> sub = depth >= 20
+            List<KnowledgeCategoryVO> sub = depth >= MAX_DEPTH
                 ? List.of()
                 : buildCategoryChildren(child.getId(), byParent, depth + 1);
             result.add(new KnowledgeCategoryVO(child.getId(), child.getName(), child.getParentId(), child.getSortOrder(), sub));

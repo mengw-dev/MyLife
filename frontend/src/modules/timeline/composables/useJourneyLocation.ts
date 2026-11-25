@@ -2,12 +2,15 @@ import { onBeforeUnmount, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useTimeline } from './useTimeline'
-import { calendar, constrain, dateKey, dayNumber, detailLevel, insidePeriod, MAX_DAY, MIN_DAY, type CameraPosition } from '../utils/journeyTime'
+import { calendar, cameraForRoutePeriod, constrain, dateKey, dayNumber, detailLevel, MAX_DAY, MIN_DAY, type CameraPosition } from '../utils/journeyTime'
 import { todayKey } from '@/shared/utils/date'
 
 /** Router and optional session storage speak dates/scales, never old screen pixels. */
 export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPosition) => void) {
-  const route = useRoute(), router = useRouter(), auth = useAuthStore(), timeline = useTimeline()
+  const route = useRoute()
+  const router = useRouter()
+  const auth = useAuthStore()
+  const timeline = useTimeline()
   const internal = new Set<string>()
   const cameraStorageKey = () => `mylife.camera.${timeline.demo.value ? 'demo' : auth.user?.id}`
   function restoreCameraFromLocation(): CameraPosition {
@@ -15,14 +18,10 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
     const offset = typeof route.query.offset === 'string' ? Number(route.query.offset) : 0
     const scale = typeof route.query.scale === 'string' ? Number(route.query.scale) : NaN
     if (Number.isFinite(center) && Number.isFinite(offset) && offset >= 0 && offset < 1 && Number.isFinite(scale) && scale > 0) return constrain({ center: center + offset, scale }, width.value)
-    const y = Number(route.params.year), m = Number(route.params.month)
     const at = typeof route.query.at === 'string' ? route.query.at : ''
     const legacy = dayNumber(at.length === 4 ? `${at}-01-01` : at.length === 7 ? `${at}-01` : at)
-    if (y) {
-      const start = dayNumber(`${y}-${String(m || 1).padStart(2, '0')}-01`)
-      const frame = insidePeriod(start, m ? 'month' : 'year', width.value)
-      return constrain({ ...frame, center: Number.isFinite(legacy) ? legacy : frame.center }, width.value)
-    }
+    const periodCamera = cameraForRoutePeriod(route.params.year, route.params.month, legacy, width.value)
+    if (periodCamera) return periodCamera
     if (Number.isFinite(legacy)) return constrain({ center: legacy, scale: .65 }, width.value)
     const from = Number(route.query.from)
     if (Number.isInteger(from) && from >= 1000 && from <= 9999) return constrain({ center: dayNumber(`${from}-01-01`) + 365 * 2, scale: .65 }, width.value)
@@ -42,7 +41,9 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
     apply(restoreCameraFromLocation())
   }, { immediate: true })
   async function saveCameraLocation(camera: CameraPosition, push = false) {
-    const c = constrain(camera, width.value), part = calendar(c.center), level = detailLevel(c.scale)
+    const c = constrain(camera, width.value)
+    const part = calendar(c.center)
+    const level = detailLevel(c.scale)
     const path = level === 'year' ? timeline.href().path : level === 'month' ? timeline.yearLink(part.year).path : timeline.monthLink(part.year, part.month).path
     const whole = Math.floor(c.center), fractional = Math.min(.999999, Math.max(0, c.center - whole))
     const target = { path, query: { ...(timeline.types.value ? { types: timeline.types.value } : {}), center: dateKey(whole), offset: fractional.toFixed(6), scale: c.scale.toFixed(5) } }

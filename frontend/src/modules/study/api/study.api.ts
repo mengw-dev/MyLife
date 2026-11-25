@@ -35,10 +35,10 @@ export interface StudyFormValue {
 }
 
 export const studyApi = {
-  list: (query: StudyRecordQuery) => get<PageResponse<StudyRecord>>('/study-records', query),
+  list: (query: StudyRecordQuery) => get<PageResponse<StudyRecord>>('/study-records', query, { quiet: true }),
   get: (id: string) => get<StudyRecord>(`/study-records/${id}`),
   create: (payload: StudyRecordPayload) => post<{ id: string }>('/study-records', payload),
-  update: (id: string, payload: StudyRecordPayload) => put<StudyRecord>(`/study-records/${id}`, payload),
+  update: (id: string, payload: StudyRecordPayload) => put<null>(`/study-records/${id}`, payload),
   remove: (id: string) => del<null>(`/study-records/${id}`),
 }
 

@@ -21,7 +21,7 @@ function submitDateNavigation() { if (validDateKey(date.value)) emit('locate', d
       <p v-if="error" role="alert" class="option-error">{{ error }}</p>
       <p v-if="busy" role="status" class="option-status">正在定位你的记录…</p>
       <footer><button v-if="eventYear" type="button" @click="emit('events')">{{ eventYear }} 年事件</button><button type="button" :disabled="busy" @click="emit('overview')">全览时间线</button><button type="button" :disabled="busy" @click="emit('recent')">回到最近记录</button></footer>
-      <slot />
+      <div class="reading-options"><slot /></div>
     </div>
   </AppPopover>
 </template>
@@ -30,4 +30,31 @@ function submitDateNavigation() { if (validDateKey(date.value)) emit('locate', d
 .segments { display:grid; grid-template-columns:repeat(3,1fr) 1.4fr; background:var(--bg); padding:4px; border-radius:9px; gap:2px; }.segments button { min-height:36px; padding:5px 3px; border:0; border-radius:7px; background:none; font:500 12px var(--font-sans); color:var(--muted); white-space:nowrap; }.segments button[aria-pressed=true] { color:var(--accent-deep); background:var(--accent-soft); }
 form { display:grid; grid-template-columns:1fr auto; gap:10px; }form label { grid-column:1/-1; }form label { margin:0; }form input { width:100%; min-width:0; height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:14px var(--font-sans); color-scheme:inherit; }form button { grid-column:2; min-width:60px; min-height:38px; border-radius:8px; }
 footer { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding-top:14px; border-top:1px solid var(--line); }footer button { background:var(--surface); border:1px solid var(--line); border-radius:7px; color:var(--accent-deep); font:12px var(--font-sans); min-height:36px; padding:4px 9px; }button:disabled { opacity:.5; cursor:not-allowed; }.option-error { color:var(--danger); font-size:12px; }.option-status { color:var(--muted); font-size:12px; }
+.reading-options { border-top: 1px solid var(--line); }
+.reading-options :deep(details + details) { border-top: 1px solid var(--line); }
+.reading-options :deep(details[open]) { padding-bottom: 14px; }
+.reading-options :deep(summary) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 4px;
+  cursor: pointer;
+  color: var(--ink-2);
+  font: 500 14px/1.5 var(--font-sans);
+  list-style: none;
+}
+.reading-options :deep(summary::-webkit-details-marker) { display: none; }
+.reading-options :deep(summary::after) {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.reading-options :deep(details[open] > summary::after) { transform: rotate(45deg); }
+.reading-options :deep(summary:hover), .reading-options :deep(summary:focus-visible) { color: var(--accent-deep); background: var(--accent-soft); }
 </style>

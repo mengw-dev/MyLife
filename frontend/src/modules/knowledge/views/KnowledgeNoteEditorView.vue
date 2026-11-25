@@ -9,6 +9,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import { flatCategories, type FlatCategory } from '@/modules/knowledge/utils/category'
 import MarkdownEditor from '@/modules/knowledge/components/MarkdownEditor.vue'
+import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
@@ -30,6 +31,7 @@ const form = reactive({ title: '', categoryId: '', contentMarkdown: '' })
 const mediaIds = ref<string[]>([])
 const savedSnapshot = ref('')
 const saving = ref(false)
+const uploading = ref(false)
 
 const rules: FormRules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
@@ -41,6 +43,7 @@ function serializeNoteDraft(): string {
     title: form.title,
     categoryId: form.categoryId,
     contentMarkdown: form.contentMarkdown,
+    mediaIds: mediaIds.value,
   })
 }
 
@@ -72,13 +75,13 @@ async function loadNoteEditor() {
 onMounted(loadNoteEditor)
 
 async function saveNote() {
-  if (saving.value) return
+  if (saving.value || uploading.value) return
   saving.value = true
   try {
     const valid = await formRef.value?.validate().catch(() => false)
     if (!valid) return
     const snapshotAtSave = serializeNoteDraft()
-    const payload = { ...form, mediaIds: mediaIds.value }
+    const payload = { ...form, mediaIds: [...mediaIds.value] }
     if (isEdit.value) await knowledgeApi.updateNote(noteId, payload)
     else await knowledgeApi.createNote(payload)
     savedSnapshot.value = snapshotAtSave
@@ -92,7 +95,7 @@ async function saveNote() {
 }
 
 function cancelNoteEditing() {
-  if (!saving.value) void router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+  if (!saving.value && !uploading.value) void router.push(searchReturn.value ?? PATHS.knowledgeNotes)
 }
 </script>
 
@@ -101,8 +104,8 @@ function cancelNoteEditing() {
     <header class="page-head">
       <h1 class="page-title">{{ isEdit ? '编辑笔记' : '新建笔记' }}</h1>
       <div class="head-actions">
-        <ElButton :disabled="saving" @click="cancelNoteEditing">{{ searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
-        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed" @click="saveNote">保存</ElButton>
+        <ElButton :disabled="saving || uploading" @click="cancelNoteEditing">{{ searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
+        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading" @click="saveNote">保存</ElButton>
       </div>
     </header>
 
@@ -124,6 +127,9 @@ function cancelNoteEditing() {
       </div>
       <ElFormItem label="内容">
         <MarkdownEditor v-model="form.contentMarkdown" />
+      </ElFormItem>
+      <ElFormItem label="照片附件">
+        <AttachmentPicker v-model="mediaIds" :disabled="saving" @uploading="uploading = $event" />
       </ElFormItem>
     </ElForm>
   </section>

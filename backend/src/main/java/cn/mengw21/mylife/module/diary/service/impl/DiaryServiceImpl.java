@@ -14,6 +14,8 @@ import cn.mengw21.mylife.module.diary.service.DiaryService;
 import cn.mengw21.mylife.module.diary.vo.DiaryVO;
 import cn.mengw21.mylife.module.stage.entity.LifeStage;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
+import cn.mengw21.mylife.module.timeline.EntryType;
+import cn.mengw21.mylife.module.timeline.TimelineDailySummaryService;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -39,6 +41,7 @@ public class DiaryServiceImpl implements DiaryService {
     private final DiaryMediaMapper diaryMediaMapper;
     private final LifeStageMapper lifeStageMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
+    private final TimelineDailySummaryService timelineSummaries;
 
     @Override
     public PageResponse<DiaryVO> page(long pageNo, long pageSize, String keyword, LocalDate from,
@@ -48,7 +51,9 @@ public class DiaryServiceImpl implements DiaryService {
 
         var query = Wrappers.<Diary>lambdaQuery().eq(Diary::getUserId, userId);
         if (StringUtils.hasText(keyword)) {
-            query.and(w -> w.like(Diary::getTitle, keyword).or().like(Diary::getContent, keyword));
+            String term = keyword.strip();
+            query.and(w -> w.apply("LOCATE({0}, title) > 0", term)
+                .or().apply("LOCATE({0}, content) > 0", term));
         }
         if (from != null) {
             query.ge(Diary::getRecordDate, from);
@@ -78,6 +83,7 @@ public class DiaryServiceImpl implements DiaryService {
     @Transactional(rollbackFor = Exception.class)
     public Long create(DiarySaveRequest request) {
         Long userId = CurrentUser.requireUserId();
+        timelineSummaries.lockUserForRecordWrite(userId);
         requireOwnedStage(userId, request.stageId());
         // 照片归属校验（他人照片 / 不存在 → 404）
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
@@ -89,13 +95,16 @@ public class DiaryServiceImpl implements DiaryService {
         diaryMapper.insert(diary);
 
         insertDiaryMediaLinks(diary.getId(), mediaIds);
+        timelineSummaries.refreshDate(userId, EntryType.DIARY, diary.getRecordDate());
         return diary.getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, DiarySaveRequest request) {
+        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
         Diary diary = requireOwnedDiary(id);
+        LocalDate previousDate = diary.getRecordDate();
         requireOwnedStage(diary.getUserId(), request.stageId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(diary.getUserId(), mediaIds);
@@ -105,14 +114,17 @@ public class DiaryServiceImpl implements DiaryService {
 
         diaryMediaMapper.delete(Wrappers.<DiaryMedia>lambdaQuery().eq(DiaryMedia::getDiaryId, id));
         insertDiaryMediaLinks(id, mediaIds);
+        timelineSummaries.refreshAfterDateChange(diary.getUserId(), EntryType.DIARY, previousDate, diary.getRecordDate());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
+        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
         Diary diary = requireOwnedDiary(id);
         // 关联表随外键级联删除；事件保留并解除 diary_id；被引用的照片不删除
         diaryMapper.deleteById(diary.getId());
+        timelineSummaries.refreshDate(diary.getUserId(), EntryType.DIARY, diary.getRecordDate());
     }
 
     /**

@@ -1,4 +1,5 @@
-import { registerMock, ok, okPage, paginate } from '@/shared/api/mock/registry'
+import { registerMock, ok, mockFail, paginate } from '@/shared/api/mock/registry'
+import { listMatchingRecords } from '../recordSearch'
 import { mockDb } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import { snapshotTimeline } from '@/modules/timeline/demo/snapshotTimeline'
@@ -10,17 +11,15 @@ function buildTimelineSnapshot() {
 export function registerTimelineMock() {
   registerMock('GET', '/timeline/records', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
-    const keyword = (q.q || '').trim().toLowerCase()
-    const types = q.types?.split(',')
-    const rows = [
-      ...mockDb.diaries.map(d => ({type:'diary', id:d.id, date:d.recordDate, title:d.title, body:d.content, extra:''})),
-      ...mockDb.records.map(r => ({type:'study', id:r.id, date:r.studyDate, title:r.title, body:r.content, extra:[r.understanding,r.questions].join(' ')})),
-      ...mockDb.events.map(e => ({type:'event', id:e.id, date:e.eventDate, title:e.title, body:e.description || '', extra:''})),
-    ].filter(r => (!types || types.includes(r.type)) && [r.title,r.body,r.extra].join(' ').toLowerCase().includes(keyword))
-      .sort((a,b) => b.date.localeCompare(a.date) || a.type.localeCompare(b.type) || b.id.localeCompare(a.id, undefined, {numeric:true}))
-      .map(({body,extra: _extra,...r}) => ({...r,snippet:body.slice(0,160)}))
-    const page = paginate(rows, Number(q.page || 1), Number(q.pageSize || 20))
-    return okPage(page.records, page.page, page.pageSize, page.total)
+    const keyword = q.q ?? ''
+    const types = q.types?.split(',') ?? ['diary', 'study', 'event']
+    const page = Number(q.page ?? 1)
+    const pageSize = Number(q.pageSize ?? 20)
+    if (keyword.length > 200 || types.some(type => !['diary', 'study', 'event'].includes(type))
+      || !Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      throw mockFail(cfg, 400, 40001, '目录筛选条件不合法')
+    }
+    return ok(paginate(listMatchingRecords(types, keyword), page, pageSize))
   })
   registerMock('GET', '/timeline/bounds', (_p, _b, q, cfg) => {
     requireMockUser(cfg)

@@ -36,7 +36,7 @@ function onDelete(node: KnowledgeCategory) {
   <ElTree :data="props.categories" node-key="id" :props="treeProps" :expand-on-click-node="false" default-expand-all>
     <template #default="{ data }">
       <div class="tree-node">
-        <button type="button" class="node-label" @click="onSelect(data)">{{ data.name }}</button>
+        <button type="button" class="node-label" :title="data.name" @click="onSelect(data)">{{ data.name }}</button>
         <span class="node-actions">
           <button type="button" class="node-btn" title="新建子分类" @click="onNewChild(data)">＋</button>
           <button type="button" class="node-btn" title="编辑" @click="onEdit(data)">编辑</button>
@@ -49,6 +49,7 @@ function onDelete(node: KnowledgeCategory) {
 
 <style scoped>
 .tree-node {
+  min-width:0;
   flex: 1;
   display: flex;
   align-items: center;
@@ -57,6 +58,9 @@ function onDelete(node: KnowledgeCategory) {
   padding-right: 6px;
 }
 .node-label {
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
   background: none;
   border: none;
   color: var(--ink);
@@ -72,6 +76,7 @@ function onDelete(node: KnowledgeCategory) {
   color: var(--accent-deep);
 }
 .node-actions {
+  flex:none;
   display: inline-flex;
   gap: 2px;
   opacity: 0;
@@ -96,5 +101,10 @@ function onDelete(node: KnowledgeCategory) {
 }
 .node-btn.danger:hover {
   color: var(--danger);
+}
+:deep(.el-tree-node__content) { min-height:38px; }
+@media (hover:none), (max-width:720px) {
+  .node-actions { opacity:1; }
+  .node-btn { min-height:36px; min-width:32px; }
 }
 </style>

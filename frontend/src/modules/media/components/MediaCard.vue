@@ -26,6 +26,7 @@ const emit = defineEmits<{
 
 <style scoped>
 .media-card {
+  min-width:0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);

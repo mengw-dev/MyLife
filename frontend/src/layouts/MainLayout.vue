@@ -12,7 +12,7 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
 </script>
 
 <template>
-  <div class="main-shell" :class="{ immersive, 'content-shell': route.meta.dayWorkspace || route.name === 'search' }">
+  <div class="main-shell" :class="{ immersive, 'content-shell': route.meta.dayWorkspace || route.name === 'search' || route.name === 'account-settings' }">
   <AppHeader />
   <main class="main-body">
     <RouterView v-slot="{ Component, route: current }">

@@ -38,6 +38,13 @@ export const routes: RouteRecordRaw[] = [
   timelineRoutes(false),
   timelineRoutes(true),
   {
+    path: '/account',
+    component: MainLayout,
+    children: [
+      { path: 'settings', name: 'account-settings', component: () => import('@/modules/settings/views/SettingsView.vue'), meta: { title: '设置' } },
+    ],
+  },
+  {
     path: '/search',
     component: MainLayout,
     children: [
@@ -73,8 +80,8 @@ export const routes: RouteRecordRaw[] = [
       { path: 'events', name: 'manage-events', component: () => import('@/modules/event/views/EventListView.vue'), meta: { title: '重要事件' } },
       { path: 'albums', name: 'manage-albums', component: () => import('@/modules/media/views/AlbumView.vue'), meta: { title: '相册' } },
       { path: 'years', name: 'manage-years', component: () => import('@/modules/timeline/views/YearProfilesView.vue'), meta: { title: '年度回顾' } },
-      { path: 'data', name: 'manage-data', redirect: { name: 'manage-settings', query: { dialog: 'export' } } },
-      { path: 'settings', name: 'manage-settings', component: () => import('@/modules/settings/views/SettingsView.vue'), meta: { title: '设置' } },
+      { path: 'data', name: 'manage-data', redirect: { name: 'account-settings', query: { dialog: 'export' } } },
+      { path: 'settings', name: 'manage-settings', redirect: { name: 'account-settings' } },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/timeline' },

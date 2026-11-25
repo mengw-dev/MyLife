@@ -26,16 +26,16 @@ function noteSnapshot(noteId?: string | null): string | null {
 export function registerStudyMock(): void {
   registerMock('GET', '/study-records', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
-    const kw = (q.keyword ?? '').toLowerCase()
+    const kw = (q.keyword ?? '').trim().toLowerCase()
     let list = mockDb.records.filter((r) => {
-      const hit = !kw || `${r.title ?? ''} ${r.content} ${r.understanding ?? ''} ${r.questions ?? ''}`.toLowerCase().includes(kw)
+      const hit = !kw || [r.title, r.content, r.understanding, r.questions].some(field => field?.toLowerCase().includes(kw))
       return hit
         && (!q.from || r.studyDate >= q.from)
         && (!q.to || r.studyDate <= q.to)
         && (!q.noteId || r.noteId === q.noteId)
         && (!q.stageId || r.stageId === q.stageId)
     })
-    list = [...list].sort((a, b) => b.studyDate.localeCompare(a.studyDate))
+    list = [...list].sort((a, b) => b.studyDate.localeCompare(a.studyDate) || b.id.localeCompare(a.id, undefined, { numeric: true }))
     return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
   })
 
@@ -81,7 +81,7 @@ export function registerStudyMock(): void {
     record.noteTitleSnapshot = noteSnapshot(b.noteId)
     record.stageId = b.stageId ?? null
     record.updatedAt = new Date().toISOString()
-    return ok(record)
+    return ok(null)
   })
 
   registerMock('DELETE', '/study-records/:id', (p, _b, _q, cfg) => {

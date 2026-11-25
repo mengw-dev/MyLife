@@ -1,7 +1,7 @@
 /**
  * 知识库接口 Mock（分类树 + 笔记 CRUD + 学习记录关联）。
  */
-import { registerMock, ok, okPage, mockFail, paginate } from '@/shared/api/mock/registry'
+import { registerMock, ok, mockFail, paginate } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import type { KnowledgeCategory, KnowledgeNote } from '@/shared/types/entities'
@@ -88,14 +88,14 @@ export function registerKnowledgeMock(): void {
     const keyword = (q.keyword ?? '').trim().toLowerCase()
     const categoryId = q.categoryId ?? ''
     const page = Number(q.page ?? 1)
-    const pageSize = Number(q.pageSize ?? 10)
+    const pageSize = Number(q.pageSize ?? 20)
     let list = [...mockDb.notes]
     if (keyword) {
       list = list.filter((n) => n.title.toLowerCase().includes(keyword) || n.contentMarkdown.toLowerCase().includes(keyword))
     }
     if (categoryId) list = list.filter((n) => n.categoryId === categoryId)
-    const paged = paginate(list, page, pageSize)
-    return okPage(paged.records, paged.page, paged.pageSize, paged.total)
+    list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id, undefined, { numeric: true }))
+    return ok(paginate(list, page, pageSize))
   })
 
   registerMock('POST', '/knowledge/notes', (_p, body, _q, cfg) => {

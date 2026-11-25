@@ -38,7 +38,7 @@ export const knowledgeApi = {
   deleteCategory: (id: string) => del<null>(`${BASE}/categories/${id}`),
 
   /** 笔记分页列表 */
-  listNotes: (params: NoteQuery) => get<PageResponse<KnowledgeNote>>(`${BASE}/notes`, { ...params }),
+  listNotes: (params: NoteQuery) => get<PageResponse<KnowledgeNote>>(`${BASE}/notes`, params, { quiet: true }),
   /** 新建笔记 → {id} */
   createNote: (payload: NotePayload) => post<{ id: string }>(`${BASE}/notes`, payload),
   /** 笔记详情 */

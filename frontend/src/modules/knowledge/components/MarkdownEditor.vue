@@ -24,7 +24,7 @@ function onInput(event: Event) {
   <div class="md-editor">
     <div class="md-pane">
       <div class="pane-head">编辑</div>
-      <textarea class="md-textarea" :value="props.modelValue" placeholder="在这里书写 Markdown…" @input="onInput" />
+      <textarea aria-label="笔记正文" class="md-textarea" :value="props.modelValue" placeholder="写下笔记内容" @input="onInput" />
     </div>
     <div class="md-pane">
       <div class="pane-head">预览</div>
@@ -36,12 +36,10 @@ function onInput(event: Event) {
 <style scoped>
 .md-editor {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  width:100%;
+  grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
   background: var(--surface);
-  padding: 14px;
 }
 .md-pane {
   min-width: 0;
@@ -66,7 +64,6 @@ function onInput(event: Event) {
   font-size: 13.5px;
   line-height: 1.7;
   padding: 12px;
-  outline: none;
 }
 .md-textarea:focus {
   border-color: var(--accent);
@@ -93,6 +90,8 @@ function onInput(event: Event) {
 .md-preview :deep(p) { margin: 6px 0; }
 .md-preview :deep(ul),
 .md-preview :deep(ol) { padding-left: 20px; margin: 6px 0; }
+.md-preview :deep(ul) { list-style:disc; }
+.md-preview :deep(ol) { list-style:decimal; }
 .md-preview :deep(blockquote) {
   border-left: 3px solid var(--line-strong);
   color: var(--muted);
@@ -122,5 +121,7 @@ function onInput(event: Event) {
   .md-editor {
     grid-template-columns: 1fr;
   }
+  .md-textarea { min-height:220px; }
+  .md-preview { min-height:90px; }
 }
 </style>

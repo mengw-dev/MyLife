@@ -75,7 +75,7 @@ export function registerLifeStageMock(): void {
     stage.coverMediaId = b.coverMediaId ?? null
     if (typeof b.sortOrder === 'number') stage.sortOrder = b.sortOrder
     stage.updatedAt = new Date().toISOString()
-    return ok(stage)
+    return ok(null)
   })
 
   registerMock('PUT', '/life-stages/:id/media', (p, body, _q, cfg) => {

@@ -3,7 +3,7 @@
  */
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { AxiosError as AxiosErr, AxiosHeaders } from 'axios'
-import type { ApiResponse } from '@/shared/types/http'
+import type { ApiResponse, PageResponse } from '@/shared/types/http'
 
 /** 模拟响应体：status 为 HTTP 状态码，body 是标准 ApiResponse 结构 */
 export interface MockResult {
@@ -35,13 +35,9 @@ interface Matched {
 /** 匹配 config 对应的模拟路由：找不到返回 null（由适配器回退 404） */
 export function matchMock(config: InternalAxiosRequestConfig): Matched | null {
   const raw = (config.url ?? '').replace(/^\/api\/v1/, '')
-  const [pathPart, queryPart] = raw.split('?')
+  const [pathPart] = raw.split('?')
   const path = pathPart.replace(/^\/+|\/+$/g, '')
   const segments = path.split('/').filter(Boolean)
-  const query: Record<string, string> = {}
-  if (queryPart) {
-    for (const [k, v] of new URLSearchParams(queryPart)) query[k] = v
-  }
   const method = (config.method ?? 'get').toUpperCase()
 
   for (const route of routes) {
@@ -81,15 +77,15 @@ export function ok<T>(data: T, status = 200): MockResult {
   return { status, body: { code: 0, message: 'success', data } }
 }
 
-/** 模拟分页响应 */
-export function okPage<T>(records: T[], page: number, pageSize: number, total: number): MockResult {
-  return ok({ records, page, pageSize, total, pages: Math.ceil(total / pageSize) })
-}
-
-/** 多字段模糊检索 + 日期区间筛选的通用分页 */
-export function paginate<T>(list: T[], page: number, pageSize: number): { records: T[]; page: number; pageSize: number; total: number } {
+export function paginate<T>(list: T[], page: number, pageSize: number): PageResponse<T> {
   const safePage = Math.max(1, page)
   const safeSize = Math.min(100, Math.max(1, pageSize))
   const start = (safePage - 1) * safeSize
-  return { records: list.slice(start, start + safeSize), page: safePage, pageSize: safeSize, total: list.length }
+  return {
+    records: list.slice(start, start + safeSize),
+    page: safePage,
+    pageSize: safeSize,
+    total: list.length,
+    pages: Math.ceil(list.length / safeSize),
+  }
 }

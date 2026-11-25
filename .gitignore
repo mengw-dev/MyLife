@@ -10,14 +10,17 @@ target/
 .vscode/
 
 # Build
+*.tsbuildinfo
 build/
 *.class
+/docs/scripts/node_modules/
 
 # Logs
 *.log
 logs/
 
 # Runtime
+/backend/.env
 uploads/
 *.pid
 

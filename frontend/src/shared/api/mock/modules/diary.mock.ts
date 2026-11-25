@@ -19,15 +19,15 @@ function notFound(cfg: InternalAxiosRequestConfig) {
 export function registerDiaryMock(): void {
   registerMock('GET', '/diaries', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
-    const kw = (q.keyword ?? '').toLowerCase()
+    const kw = (q.keyword ?? '').trim().toLowerCase()
     let list = mockDb.diaries.filter((d) => {
-      const hit = !kw || `${d.title} ${d.content}`.toLowerCase().includes(kw)
+      const hit = !kw || [d.title, d.content].some(field => field?.toLowerCase().includes(kw))
       return hit
         && (!q.from || d.recordDate >= q.from)
         && (!q.to || d.recordDate <= q.to)
         && (!q.stageId || d.stageId === q.stageId)
     })
-    list = [...list].sort((a, b) => b.recordDate.localeCompare(a.recordDate))
+    list = [...list].sort((a, b) => b.recordDate.localeCompare(a.recordDate) || b.id.localeCompare(a.id, undefined, { numeric: true }))
     return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
   })
 
@@ -67,7 +67,7 @@ export function registerDiaryMock(): void {
     diary.stageId = b.stageId ?? null
     diary.mediaIds = b.mediaIds ?? []
     diary.updatedAt = new Date().toISOString()
-    return ok(diary)
+    return ok(null)
   })
 
   registerMock('DELETE', '/diaries/:id', (p, _b, _q, cfg) => {

@@ -16,7 +16,9 @@
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="17-almanac-library.html">年鉴与记录库设计</a>
+<a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-项目技术规范">1. 项目技术规范</a>
 <a class="toc-link toc-h3" href="#11-后端">1.1 后端</a>
 <a class="toc-link toc-h3" href="#12-前端">1.2 前端</a>
@@ -180,6 +182,8 @@ vo/
 </code></pre>
 <p>不要求每个模块为了形式完整而创建无意义的空类。</p>
 <h2 id="3-分层职责">3. 分层职责</h2>
+<p><code>common</code> 提供通用响应、异常和工具，依赖方向由业务模块指向 <code>common</code>。多个业务模块使用同一条业务规则时，由拥有该规则的模块提供组件。照片归属校验和关联前的行锁由 <code>module.media.service.MediaOwnershipGuard</code> 负责。</p>
+<p>源码注释优先记录调用约束和实现原因，例如事务与文件操作的顺序、数据归属、空值更新语义、稳定排序和缓存失效。公开 API 可用 Javadoc 补充调用约定，接口字段和示例集中在 OpenAPI 与接口文档中。命名、类型和注解已经表达清楚的内容直接读代码，分阶段说明和教程示例放在项目文档。</p>
 <h3 id="31-controller">3.1 Controller</h3>
 <p>负责：</p>
 <ul>
@@ -570,4 +574,4 @@ test: add user isolation tests
 <p>页面颜色按语义角色集中定义，浅色/深色共用布局，Element Plus 弹层与 Markdown 等一并适配。light/dark/system 保存在当前浏览器，首屏挂载前应用，失败回退系统偏好；不增加后端主题接口。切换不丢草稿、不改变原图或滚动位置。</p>
 <p>视觉、键盘、窄屏、焦点、减少动画与真实长内容均为验收内容。完整 UI 蓝图按首版范围裁剪，不添加没有实际行为的占位按钮。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@/styles/workspace.css'
 /**
  * 个人设置：账号信息 + 修改密码 + 注销账号。
  */
@@ -6,10 +7,12 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
+import { validatePasswordLength } from '@/modules/auth/utils/password'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/modules/auth/api/auth.api'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AppearanceFields from '@/shared/components/AppearanceFields.vue'
+import TimelineScenePicker from '@/modules/timeline/components/TimelineScenePicker.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { toDateKey } from '@/shared/utils/date'
 
@@ -53,8 +56,14 @@ function closePassword() {
 
 const pwdRules: FormRules = {
   oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
-  newPassword: [{ required: true, min: 6, message: '新密码长度至少 6 位', trigger: 'blur' }],
-  confirmPassword: [{ required: true, message: '请再次输入新密码', trigger: 'blur' }],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { validator: validatePasswordLength, trigger: 'blur' },
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    { validator: (_rule, value, done) => done(value === pwdForm.newPassword ? undefined : new Error('两次输入的新密码不一致')), trigger: 'blur' },
+  ],
 }
 
 /** 清除本地登录态（成功后统一跳登录，忽略二次登出错误） */
@@ -64,10 +73,6 @@ async function changePassword() {
   if (changing.value) return
   const valid = await pwdFormRef.value?.validate().catch(() => false)
   if (!valid) return
-  if (pwdForm.newPassword !== pwdForm.confirmPassword) {
-    ElMessage.error('两次输入的新密码不一致')
-    return
-  }
   changing.value = true
   try {
     await authApi.changePassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
@@ -112,16 +117,16 @@ async function deleteAccount() {
 </script>
 
 <template>
-  <section class="scroll-page">
-    <header class="workspace-heading"><h1>账号设置</h1></header>
+  <section class="app-page account-page scroll-page">
+    <header class="workspace-heading"><h1>设置</h1></header>
     <div class="identity">
       <span class="monogram" aria-hidden="true">{{ Array.from(auth.displayName)[0]?.toUpperCase() }}</span>
       <div><strong>{{ auth.displayName }}</strong>
-        <p>用户名 {{ auth.user?.username }}<span v-if="createdAt">注册于 {{ createdAt }}</span></p>
+        <p><span>用户名 {{ auth.user?.username }}</span><span v-if="createdAt">注册于 {{ createdAt }}</span></p>
       </div>
       <button type="button" class="workspace-action edit-name" @click="openNicknameEditor">修改昵称</button>
     </div>
-    <AppDialog :visible="editingName" title="修改昵称" width="380px" @close="!savingName && (editingName = false)">
+    <AppDialog :visible="editingName" :busy="savingName" title="修改昵称" width="380px" @close="editingName = false">
       <form @submit.prevent="saveNickname">
         <label>昵称<ElInput v-model="nickname" maxlength="64" autofocus :disabled="savingName" /></label>
         <div class="dialog-actions"><ElButton :disabled="savingName" @click="editingName = false">取消</ElButton>
@@ -129,9 +134,11 @@ async function deleteAccount() {
       </form>
     </AppDialog>
     <div class="workspace-columns scroll-content" tabindex="0" aria-label="外观与账号安全">
-      <section class="workspace-panel"><h2>阅读外观</h2><AppearanceFields preview /></section>
+      <section class="workspace-panel"><h2>外观与阅读</h2><AppearanceFields preview />
+        <h3 class="scene-heading">时间线场景</h3><TimelineScenePicker />
+      </section>
       <section class="workspace-panel">
-        <h2>账号安全</h2>
+        <h2>账号与安全</h2>
         <div class="security-row"><div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
           <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
         </div>
@@ -140,13 +147,14 @@ async function deleteAccount() {
         </div>
       </section>
     </div>
-    <AppDialog :visible="passwordOpen" title="修改密码" width="420px" @close="closePassword">
+    <AppDialog :visible="passwordOpen" :busy="changing" title="修改密码" width="420px" @close="closePassword">
       <ElForm ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-position="top" class="pwd-form" @submit.prevent="changePassword">
         <ElFormItem label="原密码" prop="oldPassword">
           <ElInput v-model="pwdForm.oldPassword" type="password" show-password placeholder="原密码" autocomplete="current-password" />
         </ElFormItem>
         <ElFormItem label="新密码" prop="newPassword">
-          <ElInput v-model="pwdForm.newPassword" type="password" show-password placeholder="新密码（至少 6 位）" autocomplete="new-password" />
+          <ElInput v-model="pwdForm.newPassword" type="password" show-password aria-describedby="new-password-hint" autocomplete="new-password" />
+          <p id="new-password-hint" class="field-hint">8–64 个字符</p>
         </ElFormItem>
         <ElFormItem label="确认新密码" prop="confirmPassword">
           <ElInput v-model="pwdForm.confirmPassword" type="password" show-password placeholder="再次输入新密码" autocomplete="new-password" />
@@ -159,11 +167,14 @@ async function deleteAccount() {
 </template>
 
 <style scoped>
+.account-page { width:100%; }
+.scene-heading { margin:18px 0 10px; padding-top:16px; border-top:1px solid var(--line); font:600 15px/1.5 var(--font-sans); }
 .identity { display:flex; align-items:center; gap:16px; margin-bottom:22px; padding-bottom:22px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
 .monogram { width:54px; height:54px; flex:none; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent-deep); border-radius:16px; font:500 28px var(--font-serif); }
 .identity strong { font:600 19px/1.4 var(--font-sans); }
 .identity p,.security-row p { margin:4px 0 0; font:14px/1.5 var(--font-sans); color:var(--muted); }
-.identity p span { display:inline-block; margin-inline-start:14px; }
+.identity > div { flex:1 1 12rem; min-width:0; }
+.identity p { display:flex; flex-wrap:wrap; gap:2px 14px; }
 .security-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-block:10px; }
 .security-row + .security-row { border-top:1px solid var(--line); margin-top:8px; padding-top:18px; }
 .security-row h3 { font:500 15px/1.4 var(--font-sans); }

@@ -44,8 +44,8 @@ public class TimelineService {
     public PageResponse<LibraryItem> searchRecords(String types, String q, int page, int size) {
         Set<String> supported = Set.of("diary", "note", "study", "event");
         Set<String> selected = types == null ? supported : new HashSet<>(List.of(types.split(",", -1)));
-        if (!supported.containsAll(selected) || q.isBlank()) {
-            throw new BusinessException(ApiResponse.PARAM_ERROR, "请输入关键词并选择有效的记录类型");
+        if (!supported.containsAll(selected)) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "请选择有效的内容类型");
         }
         return loadRecordPage(selected, CurrentUser.requireUserId(), q, page, size);
     }
@@ -149,7 +149,7 @@ public class TimelineService {
                                                       long userId, LocalDate start, LocalDate end) {
         Map<EntryType, Map<Integer, Long>> result = new EnumMap<>(EntryType.class);
         for (EntryType type : selected) {
-            var counts = mapper.countRecordsByBucket(type.code, bucket, userId, start, end).stream()
+            var counts = mapper.sumDailyRecordCountsByBucket(type.code, bucket, userId, start, end).stream()
                 .collect(Collectors.toMap(BucketCount::bucket, BucketCount::count));
             result.put(type, counts);
         }
@@ -182,7 +182,7 @@ public class TimelineService {
             .thenComparingInt(e -> switch(e.type()) { case "diary" -> 0; case "study" -> 1; default -> 2; })
             .thenComparing(Entry::createdAt).thenComparing(e -> new java.math.BigInteger(e.id()));
         for (EntryType type : selectedTypes) {
-            for (var entry : mapper.selectPreviewCandidates(type.code, bucket, userId, start, end)) {
+            for (var entry : mapper.selectPeriodPreviewCandidates(type.code, bucket, userId, start, end)) {
                 int key = switch (bucket) {
                     case YEAR -> entry.date().getYear();
                     case MONTH -> entry.date().getMonthValue();

@@ -17,7 +17,7 @@ function onChange(page: number, pageSize: number) {
 </script>
 
 <template>
-  <div v-if="props.total > 0" class="app-pagination">
+  <div v-if="props.total > 0 && (props.total > 10 || props.total > props.pageSize || props.page > 1)" class="app-pagination">
     <nav class="compact-pages" aria-label="分页"><button class="quiet-button" :disabled="page <= 1" @click="onChange(page-1,pageSize)">上一页</button><span>{{ page }} / {{ Math.ceil(total/pageSize) }}</span><button class="quiet-button" :disabled="page * pageSize >= total" @click="onChange(page+1,pageSize)">下一页</button></nav>
     <ElPagination
       background

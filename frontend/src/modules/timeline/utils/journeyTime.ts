@@ -51,6 +51,17 @@ export function insidePeriod(day: number, level: 'year' | 'month', width: number
   }
 }
 
+export function cameraForRoutePeriod(year: unknown, month: unknown, legacyDay: number, width: number) {
+  if (typeof year !== 'string' || !/^[1-9]\d{3}$/.test(year)) return null
+  const hasMonth = month !== undefined && month !== ''
+  if (hasMonth && (typeof month !== 'string' || !/^(0?[1-9]|1[0-2])$/.test(month))) return null
+
+  const monthKey = hasMonth ? String(month).padStart(2, '0') : '01'
+  const start = dayNumber(year + '-' + monthKey + '-01')
+  const frame = insidePeriod(start, hasMonth ? 'month' : 'year', width)
+  return constrain({ ...frame, center: Number.isFinite(legacyDay) ? legacyDay : frame.center }, width)
+}
+
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 /** Visible ticks only; blending happens in one coordinate system, never by replacing scenes. */
 export function visibleTicks(camera: CameraPosition, width: number): TimeTick[] {

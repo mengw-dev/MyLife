@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimelineScenePicker from '../components/TimelineScenePicker.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -126,7 +127,11 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
           @update:visible="options = $event" @filter="applyRecordTypeFilter" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
           @events="options = false; events = true">
           <JourneyHelp :camera="camera" />
-          <details v-if="timeline.demo.value" class="journey-appearance">
+          <details>
+            <summary>时间线场景</summary>
+            <TimelineScenePicker />
+          </details>
+          <details v-if="timeline.demo.value">
             <summary>阅读外观</summary>
             <AppearanceFields />
           </details>
@@ -154,8 +159,6 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
 }
 .journey-footer, .journey-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .journey-footer { justify-content: space-between; padding: 8px 0 20px; color: var(--muted); font-size: 12px; }
-.journey-appearance summary { cursor:pointer; padding-block:6px; color:var(--ink-2); font-size:13px; }
-.journey-appearance[open] summary { margin-bottom:8px; }
 .parent-view { margin-inline-start:8px; border:1px solid var(--line); color:var(--ink-2); background:var(--surface); border-radius:7px; padding:5px 9px; font:inherit; }
 .parent-view:hover { background:var(--accent-soft); }
 .journey-context { margin: 0; font-variant-numeric: tabular-nums; }

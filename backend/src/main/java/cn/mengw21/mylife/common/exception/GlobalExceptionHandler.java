@@ -3,16 +3,19 @@ package cn.mengw21.mylife.common.exception;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
@@ -61,6 +64,33 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return buildErrorResponse(ApiResponse.PARAM_ERROR, "参数格式无效：" + e.getName(), null);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<ParamErrorData>> handleMissingRequestParameter(
+            MissingServletRequestParameterException exception) {
+        var fieldError = new FieldErrorVO(exception.getParameterName(), "缺少必填参数");
+        return buildErrorResponse(ApiResponse.PARAM_ERROR, "缺少必填参数", new ParamErrorData(List.of(fieldError)));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnsupportedRequestMethod(HttpRequestMethodNotSupportedException exception) {
+        return ResponseEntity.status(exception.getStatusCode())
+            .headers(exception.getHeaders())
+            .body(ApiResponse.fail(ApiResponse.METHOD_NOT_ALLOWED, "不支持该请求方法"));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<ParamErrorData>> handleMissingRequestPart(MissingServletRequestPartException exception) {
+        var fieldError = new FieldErrorVO(exception.getRequestPartName(), "缺少必填表单字段");
+        return buildErrorResponse(ApiResponse.PARAM_ERROR, "缺少必填表单字段", new ParamErrorData(List.of(fieldError)));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException exception) {
+        return ResponseEntity.status(exception.getStatusCode())
+            .headers(exception.getHeaders())
+            .body(ApiResponse.fail(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "不支持该请求内容类型"));
     }
 
     @ExceptionHandler(DuplicateKeyException.class)

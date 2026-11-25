@@ -45,7 +45,13 @@ function ensureCsrfToken() {
   const activeSession = session
   const pending = axios.get<ApiResponse<{ token: string }>>(`${http.defaults.baseURL}/auth/csrf`, {
     withCredentials: true, timeout: 15000, signal: activeSession.signal,
-  }).then((res) => res.data.data.token)
+  }).then(({ data }) => {
+    const token = data?.data?.token
+    if (data?.code !== 0 || typeof token !== 'string' || !token.trim()) {
+      throw new Error('安全令牌响应无效')
+    }
+    return token
+  })
     .finally(() => { if (csrfPending === pending) csrfPending = null })
   csrfPending = pending
   return pending
@@ -60,7 +66,10 @@ http.interceptors.request.use(async (config) => {
       config.headers.set('X-XSRF-TOKEN', token)
     } catch (error) {
       if (axios.isCancel(error)) throw error
-      throw new ApiError(40302, '暂时无法取得安全令牌，请重试')
+      const serviceUnavailable = axios.isAxiosError(error) && (!error.response || error.response.status >= 500)
+      throw new ApiError(40302, serviceUnavailable
+        ? '暂时无法连接服务，请稍后重试'
+        : '安全验证未完成，请刷新页面后重试')
     }
   }
   return config

@@ -2,9 +2,9 @@
 import { ref } from 'vue'
 import AppImage from './AppImage.vue'
 import { mediaApi } from '@/modules/media/api/media.api'
-import { mediaUrl } from '@/shared/utils/media'
+import { mediaUrl, photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
 
-const props = withDefaults(defineProps<{ modelValue: string[]; limit?: number; disabled?: boolean }>(), { limit: 20 })
+const props = withDefaults(defineProps<{ modelValue: string[]; limit?: number; disabled?: boolean; ratio?: string }>(), { limit: 20, ratio: '1 / 1' })
 const emit = defineEmits<{ 'update:modelValue': [ids: string[]]; uploading: [active: boolean] }>()
 const input = ref<HTMLInputElement>()
 const busy = ref(false)
@@ -15,11 +15,8 @@ async function uploadAttachment(event: Event) {
   const file = element.files?.[0]
   element.value = ''
   if (!file || busy.value || props.disabled) return
-  error.value = ''
-  if (file.size > 10 * 1024 * 1024) {
-    error.value = '单张照片最多 10 MB。'
-    return
-  }
+  error.value = photoValidationError(file)
+  if (error.value) return
   busy.value = true
   emit('uploading', true)
   try {
@@ -43,16 +40,16 @@ function removeAttachment(id: string) {
   <div class="attachments">
     <div v-if="modelValue.length" class="attached-grid">
       <div v-for="(id, index) in modelValue" :key="id" class="attached-item">
-        <AppImage :src="mediaUrl(id)" :alt="'已关联照片 ' + (index + 1)" ratio="1 / 1" />
+        <AppImage :src="mediaUrl(id)" :alt="'已关联照片 ' + (index + 1)" :ratio="ratio" />
         <button type="button" class="remove-photo" :aria-label="'移除照片 ' + (index + 1)"
           :disabled="disabled || busy" @click="removeAttachment(id)">×</button>
       </div>
     </div>
-    <input ref="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden @change="uploadAttachment">
+    <input ref="input" type="file" :accept="photoAccept" hidden @change="uploadAttachment">
     <button type="button" class="quiet-button" :disabled="disabled || busy || (limit > 1 && modelValue.length >= limit)"
       @click="input?.click()">{{ busy ? '正在上传…' : limit === 1 && modelValue.length ? '更换封面' : '＋ 上传照片' }}</button>
     <p v-if="error" class="attachment-error" role="alert">{{ error }}</p>
-    <p class="attachment-hint">JPEG、PNG、WebP 或 GIF。单张最多 10 MB。</p>
+    <p class="attachment-hint">{{ photoHint }}</p>
   </div>
 </template>
 

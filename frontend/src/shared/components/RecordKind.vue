@@ -18,5 +18,5 @@ defineProps<{ type: EntryType; iconOnly?: boolean }>()
 .kind svg { width:16px; height:16px; flex:none; }
 .diary { color:var(--mark-diary); }
 .study { color:var(--mark-study); }
-.event { color:var(--mark-event); background:color-mix(in srgb,var(--mark-event) 10%,transparent); border-radius:4px; padding:1px 5px; }
+.event { color:var(--mark-event); }
 </style>

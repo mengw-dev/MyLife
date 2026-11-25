@@ -20,6 +20,6 @@ export const PATHS = {
   events: '/manage/events',
   albums: '/manage/albums',
   data: '/manage/data',
-  settings: '/manage/settings',
+  settings: '/account/settings',
   search: '/search',
 } as const

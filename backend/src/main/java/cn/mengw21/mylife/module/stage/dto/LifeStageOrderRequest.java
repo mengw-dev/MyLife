@@ -17,7 +17,7 @@ public record LifeStageOrderRequest(
 
     @Schema(description = "阶段排序项列表")
     @NotEmpty(message = "排序项不能为空")
-    List<@Valid OrderItem> items
+    List<@NotNull(message = "排序项不能为空") @Valid OrderItem> items
 ) {
 
     /**

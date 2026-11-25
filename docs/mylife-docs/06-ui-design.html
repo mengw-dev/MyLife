@@ -16,7 +16,9 @@
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="17-almanac-library.html">年鉴与记录库设计</a>
+<a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-体验定位">1. 体验定位</a>
 <a class="toc-link toc-h2" href="#2-信息架构与访问入口">2. 信息架构与访问入口</a>
 <a class="toc-link toc-h2" href="#3-首页年份总览">3. 首页：年份总览</a>
@@ -25,7 +27,7 @@
 <a class="toc-link toc-h2" href="#4-年月日逐层展开">4. 年、月、日逐层展开</a>
 <a class="toc-link toc-h2" href="#5-管理中心与缩略预览">5. 管理中心与缩略预览</a>
 <a class="toc-link toc-h3" href="#51-布局">5.1 布局</a>
-<a class="toc-link toc-h3" href="#52-预览回答的问题">5.2 预览回答的问题</a>
+<a class="toc-link toc-h3" href="#52-既有预览的业务语义供改版复用">5.2 既有预览的业务语义（供改版复用）</a>
 <a class="toc-link toc-h2" href="#6-双主题与颜色角色">6. 双主题与颜色角色</a>
 <a class="toc-link toc-h2" href="#7-字体空间动效与可访问性">7. 字体、空间、动效与可访问性</a>
 <a class="toc-link toc-h2" href="#8-空慢错与新用户">8. 空、慢、错与新用户</a>
@@ -47,7 +49,7 @@
 <a class="toc-link toc-h2" href="#4-年月日逐层展开">4. 年、月、日逐层展开</a>
 <a class="toc-link toc-h2" href="#5-管理中心与缩略预览">5. 管理中心与缩略预览</a>
 <a class="toc-link toc-h3" href="#51-布局">5.1 布局</a>
-<a class="toc-link toc-h3" href="#52-预览回答的问题">5.2 预览回答的问题</a>
+<a class="toc-link toc-h3" href="#52-既有预览的业务语义供改版复用">5.2 既有预览的业务语义（供改版复用）</a>
 <a class="toc-link toc-h2" href="#6-双主题与颜色角色">6. 双主题与颜色角色</a>
 <a class="toc-link toc-h2" href="#7-字体空间动效与可访问性">7. 字体、空间、动效与可访问性</a>
 <a class="toc-link toc-h2" href="#8-空慢错与新用户">8. 空、慢、错与新用户</a>
@@ -62,6 +64,9 @@
 <a class="toc-link toc-h2" href="#12-v13-一屏与连续镜头补充">12. V1.3 一屏与连续镜头补充</a>
 <a class="toc-link toc-h2" href="#13-截图反馈后的布局与浮层修正">13. 截图反馈后的布局与浮层修正</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-前端体验与视觉设计规范">MyLife 前端体验与视觉设计规范</h1>
 <blockquote>
+<p><strong>2026-11-16 设计基线（待实施）</strong>。登录、年鉴阅读布局、记录库、草稿与配色采用<a href="17-almanac-library.html">年鉴与记录库体验设计及实测</a>。14 继续定义连续镜头；旧的一屏上限、常驻第三栏及绿色主题属于历史方案。</p>
+</blockquote>
+<blockquote>
 <p><strong>V1.3进度（2026-11-11）</strong>：S1连续缩放与一屏回顾已改造并完成部分本机验证，结果及限制见<a href="16-immersive-delivery.html">S1连续时间线交付记录</a>；S2年度心路仍待实施。目标细则见<a href="14-immersive-journey.html">14实现方案</a>。旧V1.2证据保留原含义，不代替新验收。</p>
 </blockquote>
 <blockquote>
@@ -73,7 +78,7 @@
 <h2 id="1-体验定位">1. 体验定位</h2>
 <p>设计方向：<strong>私人交互年鉴</strong>。安静、有温度、可以不断展开；用户第一眼感到在翻阅自己的人生。</p>
 <p>视觉不仅是外观，也承担定位时间、理解层级、阅读照片文字和确认修改结果的功能。美观不能代替易用性，必须用真实记录和任务测试验证。避免强制播放、滚动劫持、夸张渐变、满屏阴影和成排业务统计卡片。</p>
-<p>首页负责回顾，管理中心负责编辑。用户可见入口叫“整理我的记录”，不需要理解“后台”或管理员角色。两者共用业务数据、权限和组件模型。</p>
+<p>首页负责回顾，管理中心负责编辑。用户可见入口定名为“记录库”，不需要理解“后台”或管理员角色。两者共用业务数据、权限和组件模型。</p>
 <h2 id="2-信息架构与访问入口">2. 信息架构与访问入口</h2>
 <pre><code class="language-text">公开演示入口（独立虚构档案，只读）
               ↓ 登录或进入获准试用
@@ -143,9 +148,8 @@
 <p>时间线滤镜使用“全部 / 生活 / 学习 / 重要事件”；阶段和标签通过次级筛选展开。知识笔记本身不加入人生日期统计，通过学习记录连到知识内容。筛选条件在四层保持一致，计数必须与列表含义一致。</p>
 <h2 id="5-管理中心与缩略预览">5. 管理中心与缩略预览</h2>
 <h3 id="51-布局">5.1 布局</h3>
-<p>宽屏建议左侧导航约 180—220px，中间编辑区弹性扩展，右侧预览约 280—320px。当剩余编辑宽度不足约 560px 时，优先折叠预览；更窄时导航也折叠。断点根据容器宽度确定，不依赖设备品牌。</p>
-<p>编辑页默认可展开预览，普通列表与数据管理页默认收起。移动端用“查看效果”抽屉或独立预览，禁止把三栏强塞到小屏。</p>
-<h3 id="52-预览回答的问题">5.2 预览回答的问题</h3>
+<p>宽屏以目录和正文两栏阅读，可收起目录，以原位编辑和保存后的“在年鉴中查看”形成闭环。手机单列进入详情，返回恢复目录位置。拟改稿以 17 §4 为准。</p>
+<h3 id="52-既有预览的业务语义供改版复用">5.2 既有预览的业务语义（供改版复用）</h3>
 <p>显示“它会出现在这里”：当前日期、标题、类型、照片摘要、保存状态。年月日层级切换是辅助，不复制完整首页的所有动画。</p>
 <div class="table-wrap"><table>
 <thead>
@@ -190,47 +194,32 @@
 <thead>
 <tr>
 <th>颜色角色</th>
-<th>浅色：纸上年鉴</th>
-<th>深色：夜间书房</th>
+<th>浅色</th>
+<th>深色</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>页面背景</td>
-<td><code>#F8F7F3</code></td>
-<td><code>#1C2124</code></td>
+<td><code>#F6F6F9</code></td>
+<td><code>#0E1625</code></td>
 </tr>
 <tr>
-<td>内容表面</td>
-<td><code>#FFFFFF</code></td>
-<td><code>#252C30</code></td>
-</tr>
-<tr>
-<td>正文</td>
-<td><code>#293A35</code></td>
-<td><code>#E6EEE9</code></td>
+<td>正文和标题</td>
+<td><code>#252530</code></td>
+<td><code>#EDF1F7</code></td>
 </tr>
 <tr>
 <td>辅助文字</td>
-<td><code>#68756E</code></td>
-<td><code>#ACBBB2</code></td>
+<td><code>#626174</code></td>
+<td><code>#A8B6CA</code></td>
 </tr>
 <tr>
-<td>主强调色</td>
-<td><code>#376B57</code></td>
-<td><code>#A6D7B9</code></td>
-</tr>
-<tr>
-<td>暖棕点缀</td>
-<td><code>#8A6147</code></td>
-<td><code>#D4AE8D</code></td>
-</tr>
-<tr>
-<td>装饰分隔线</td>
-<td><code>#D9E0D9</code></td>
-<td><code>#414E47</code></td>
+<td>强调与焦点</td>
+<td><code>#6055B5</code></td>
+<td><code>#6BD2B7</code></td>
 </tr>
 </tbody></table></div>
-<p>这些是基础设计值；输入框边界、错误状态、按钮文字及焦点环必须单独验证对比度，不能把装饰分隔线直接用于必要的控件边界。主按钮深色主题采用浅绿底深色字。以中性色为大面积背景，照片提供丰富色彩，主题色用于少量选中和操作。</p>
+<p>浅色主按钮使用鸢尾紫底和白字，深色主按钮使用浅青绿底和深色文字。中性表面、装饰线和必要控件边界分别取值；控件状态需在实际表面复测。照片保留原色。</p>
 <p>规则：</p>
 <ol>
 <li>不做整页反色；主题切换不改变图片，不使用统一暗化照片滤镜。</li>
@@ -295,4 +284,4 @@
 </ul>
 <p>全范围与最近定位使用API §11.8真实界限，不复用固定0.65尺度或用今天冒充最近记录；空数据和请求失败有明确反馈。没有修改业务数据表或年度心路分期。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

@@ -6,7 +6,7 @@ import cn.mengw21.mylife.common.exception.BusinessException;
 import java.util.EnumSet;
 import java.util.Set;
 
-enum EntryType {
+public enum EntryType {
     DIARY("diary"),
     STUDY("study"),
     EVENT("event");

@@ -16,6 +16,8 @@ import cn.mengw21.mylife.module.event.service.ImportantEventService;
 import cn.mengw21.mylife.module.event.vo.ImportantEventVO;
 import cn.mengw21.mylife.module.stage.entity.LifeStage;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
+import cn.mengw21.mylife.module.timeline.EntryType;
+import cn.mengw21.mylife.module.timeline.TimelineDailySummaryService;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -42,6 +44,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     private final DiaryMapper diaryMapper;
     private final LifeStageMapper stageMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
+    private final TimelineDailySummaryService timelineSummaries;
 
     @Override
     public PageResponse<ImportantEventVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
@@ -76,6 +79,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     @Transactional(rollbackFor = Exception.class)
     public Long create(ImportantEventSaveRequest request) {
         Long userId = CurrentUser.requireUserId();
+        timelineSummaries.lockUserForRecordWrite(userId);
         // 关联归属校验：阶段 / 日记（外键只保证 ID 存在）
         requireOwnedStage(userId, request.stageId());
         requireOwnedDiary(userId, request.diaryId());
@@ -88,13 +92,16 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         eventMapper.insert(event);
 
         insertEventMediaLinks(event.getId(), mediaIds);
+        timelineSummaries.refreshDate(userId, EntryType.EVENT, event.getEventDate());
         return event.getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, ImportantEventSaveRequest request) {
+        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
         ImportantEvent event = requireOwnedEvent(id);
+        LocalDate previousDate = event.getEventDate();
         requireOwnedStage(event.getUserId(), request.stageId());
         requireOwnedDiary(event.getUserId(), request.diaryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
@@ -105,14 +112,17 @@ public class ImportantEventServiceImpl implements ImportantEventService {
 
         eventMediaMapper.delete(Wrappers.<EventMedia>lambdaQuery().eq(EventMedia::getEventId, id));
         insertEventMediaLinks(id, mediaIds);
+        timelineSummaries.refreshAfterDateChange(event.getUserId(), EntryType.EVENT, previousDate, event.getEventDate());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
+        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
         ImportantEvent event = requireOwnedEvent(id);
         // 关联表随外键级联删除
         eventMapper.deleteById(event.getId());
+        timelineSummaries.refreshDate(event.getUserId(), EntryType.EVENT, event.getEventDate());
     }
 
     /**

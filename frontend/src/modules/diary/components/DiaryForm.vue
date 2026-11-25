@@ -62,12 +62,11 @@ function submitDiary() {
   <form class="diary-form" @submit.prevent="submitDiary">
     <fieldset :disabled="submitting || locked">
       <div class="diary-heading">
-        <label>标题<input v-model="form.title" :required="mode === 'edit'"  maxlength="200" :placeholder="suggestedTitle || '可稍后填写标题'" ></label>
+        <label>标题<input v-model="form.title" :required="mode === 'edit'"  maxlength="200" :placeholder="mode === 'edit' ? '填写日记标题' : suggestedTitle || '留空时从正文生成'" ></label>
         <label>记录日期<input v-model="form.recordDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
       </div>
       <label class="writing-field">正文<textarea ref="bodyInput" v-model="form.content" required maxlength="100000" rows="6" placeholder="写下一件你愿意在以后想起的事。"></textarea></label>
-      <details class="photo-field"><summary>照片与附件<span v-if="form.mediaIds.length"> · {{ form.mediaIds.length }} 张</span></summary>
-        <span class="field-label">照片</span>
+      <details class="photo-field"><summary class="disclosure-row">照片<span v-if="form.mediaIds.length">{{ form.mediaIds.length }} 张</span></summary>
         <AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked" @uploading="busy => { uploading = busy; emit('uploading', busy) }" />
       </details>
       <p v-if="form.stageId" class="kept-note">原有人生阶段会随记录保留。</p>
@@ -93,8 +92,8 @@ textarea { resize: vertical; line-height: 1.85; }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 21px; }
 .validation { margin-top: 10px; color: var(--danger); }
 @media (max-width: 620px) { .diary-heading { grid-template-columns: 1fr; } }
-summary{cursor:pointer;color:var(--accent-deep);padding-block:7px}.form-actions { padding-top:16px; border-top:1px solid var(--line); }
-.photo-field { border-block:1px solid var(--line); padding:6px 0; }
-.photo-field[open] { padding-bottom:14px; }
+.photo-field { padding:0 12px; background:var(--bg); border-radius:var(--radius); }
+.photo-field summary span { color:var(--muted); font:var(--type-meta); }
+.photo-field[open] { padding-bottom:12px; }
 .form-actions { position:sticky; bottom:0; background:var(--surface); padding-block:10px; z-index:1; }
 </style>

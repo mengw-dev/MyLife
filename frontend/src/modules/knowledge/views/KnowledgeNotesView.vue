@@ -10,6 +10,7 @@ import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import { flatCategories, type FlatCategory } from '@/modules/knowledge/utils/category'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
+import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import type { KnowledgeNote } from '@/shared/types/entities'
 import { PATHS } from '@/shared/constants/paths'
@@ -17,31 +18,19 @@ import { toDateKey } from '@/shared/utils/date'
 
 const router = useRouter()
 
-const loading = ref(true)
-const failed = ref(false)
-const notes = ref<KnowledgeNote[]>([])
-const total = ref(0)
+const { loading, failed, records: notes, total, loadPage } = useLatestPage<KnowledgeNote>()
 const categoryOptions = ref<FlatCategory[]>([])
 
 const query = reactive({ page: 1, pageSize: 10, keyword: '', categoryId: '' })
+const applied = ref({ keyword: '', categoryId: '' })
 
-async function loadNotePage() {
-  loading.value = true
-  failed.value = false
-  try {
-    const res = await knowledgeApi.listNotes({
-      page: query.page,
-      pageSize: query.pageSize,
-      keyword: query.keyword || undefined,
-      categoryId: query.categoryId || undefined,
-    })
-    notes.value = res.records
-    total.value = res.total
-  } catch {
-    failed.value = true
-  } finally {
-    loading.value = false
-  }
+function loadNotePage() {
+  return loadPage(() => knowledgeApi.listNotes({
+    page: query.page,
+    pageSize: query.pageSize,
+    keyword: applied.value.keyword || undefined,
+    categoryId: applied.value.categoryId || undefined,
+  }))
 }
 
 async function loadCategories() {
@@ -58,6 +47,7 @@ onMounted(() => {
 })
 
 function applyNoteFilters() {
+  applied.value = { keyword: query.keyword.trim(), categoryId: query.categoryId }
   query.page = 1
   loadNotePage()
 }
@@ -89,6 +79,7 @@ async function removeNote(note: KnowledgeNote) {
   try {
     await knowledgeApi.deleteNote(note.id)
     ElMessage.success('笔记已删除')
+    if (notes.value.length === 1 && query.page > 1) query.page--
     loadNotePage()
   } catch {
     // 业务错误已由拦截器提示
@@ -112,7 +103,7 @@ function formatNoteDate(iso: string): string {
     </header>
 
     <div class="filter-bar">
-      <ElInput v-model="query.keyword" placeholder="搜索标题/内容" clearable class="filter-keyword" @keyup.enter="applyNoteFilters" @clear="applyNoteFilters" />
+      <ElInput v-model="query.keyword" aria-label="笔记关键词" placeholder="搜索笔记标题或正文" clearable class="filter-keyword" @keyup.enter="applyNoteFilters" @clear="applyNoteFilters" />
       <ElSelect v-model="query.categoryId" placeholder="全部分类" clearable class="filter-select" @change="applyNoteFilters">
         <ElOption v-for="opt in categoryOptions" :key="opt.id" :label="opt.name" :value="opt.id" />
       </ElSelect>
@@ -141,7 +132,7 @@ function formatNoteDate(iso: string): string {
     </ul>
 
     <AppPagination
-      v-if="!loading && total > 0"
+      v-if="!loading && !failed && total > 0"
       :page="query.page"
       :page-size="query.pageSize"
       :total="total"

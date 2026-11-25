@@ -2,7 +2,7 @@
 /**
  * 搜索页：跨日记/笔记/学习/事件的关键词检索，支持类型筛选与命中片段高亮。
  */
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput, ElRadioButton, ElRadioGroup } from 'element-plus'
 import { search } from '../api/search.api'
@@ -10,8 +10,11 @@ import type { SearchItem, SearchType } from '../api/search.api'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
+import RecordKind from '@/shared/components/RecordKind.vue'
+import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { useAuthStore } from '@/stores/auth'
+import { readPageNumber } from '@/shared/utils/pagination'
 
 const router = useRouter()
 const route = useRoute()
@@ -19,12 +22,8 @@ const auth = useAuthStore()
 
 const q = ref('')
 const type = ref<'' | SearchType>('')
-function parsePositivePageNumber(value: unknown, fallback: number, max: number) {
-  const number = typeof value === 'string' ? Number(value) : NaN
-  return Number.isInteger(number) && number >= 1 && number <= max ? number : fallback
-}
-const page = computed(() => parsePositivePageNumber(route.query.page, 1, 2147483647))
-const pageSize = computed(() => parsePositivePageNumber(route.query.pageSize, 10, 100))
+const page = computed(() => readPageNumber(route.query.page))
+const pageSize = computed(() => readPageNumber(route.query.pageSize, 10, 100))
 const list = ref<HTMLUListElement>()
 const scrollKey = computed(() => 'mylife.searchPosition.' + auth.user?.id)
 const records = ref<SearchItem[]>([])
@@ -34,6 +33,7 @@ const error = ref(false)
 const appliedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 100) : '')
 const appliedType = computed(() => typeOptions.find(option => option.value === route.query.types)?.value || '')
 let requestVersion = 0
+onScopeDispose(() => { requestVersion++ })
 
 const typeOptions: Array<{ label: string; value: '' | SearchType }> = [
   { label: '全部', value: '' },
@@ -53,18 +53,16 @@ const typeLabel: Record<SearchType, string> = {
 async function runSearch(p: number) {
   const version = ++requestVersion
   const keyword = appliedKeyword.value
-  if (!keyword) {
-    loading.value = false
-    error.value = false
-    records.value = []
-    total.value = 0
-    return
-  }
   loading.value = true
   error.value = false
   try {
     const res = await search({ q: keyword, types: appliedType.value || undefined, page: p, pageSize: pageSize.value })
     if (version !== requestVersion) return
+    const lastPage = Math.max(1, res.pages)
+    if (p > lastPage) {
+      await router.replace({ name: 'search', query: { ...route.query, page: lastPage > 1 ? lastPage : undefined } })
+      return
+    }
     records.value = res.records
     total.value = res.total
   } catch {
@@ -85,7 +83,7 @@ async function runSearch(p: number) {
 }
 
 function navigateSearch(keyword: string, selected: string, p: number, size: number) {
-  const query = { q: keyword || undefined, types: selected || undefined, page: p > 1 ? p : undefined,
+  const query = { fromCatalog: route.query.fromCatalog, q: keyword || undefined, types: selected || undefined, page: p > 1 ? p : undefined,
     pageSize: size === 10 ? undefined : size }
   const target = { name: 'search', query }
   if (router.resolve(target).fullPath === route.fullPath) void runSearch(page.value)
@@ -132,12 +130,7 @@ function openSearchResult(item: SearchItem) {
 
 <template>
   <div class="app-page search-page scroll-page">
-    <header class="page-head">
-      <div>
-        <h1 class="page-title">搜索</h1>
-        <p class="page-sub">在日记、笔记、学习记录与重要事件中查找</p>
-      </div>
-    </header>
+    <CatalogToolHeader title="搜索全部内容" />
 
     <form class="search-bar" @submit.prevent="submitSearch">
       <ElInput
@@ -145,30 +138,31 @@ function openSearchResult(item: SearchItem) {
         size="large"
         clearable
         maxlength="100"
-        placeholder="输入关键词，例如：线程池、毕业、索引…"
+        placeholder="输入标题或正文中的词语"
         aria-label="搜索关键词"
         @clear="submitSearch"
       />
       <ElButton type="primary" size="large" native-type="submit">搜索</ElButton>
     </form>
 
-    <ElRadioGroup v-model="type" class="type-filter" @change="changeType">
+    <ElRadioGroup v-model="type" class="type-filter" aria-label="搜索内容类型" @change="changeType">
       <ElRadioButton v-for="t in typeOptions" :key="t.value" :value="t.value">{{ t.label }}</ElRadioButton>
     </ElRadioGroup>
 
-    <AppEmpty v-if="!appliedKeyword && !loading" text="输入关键词，开始搜索你的人生记录" />
-    <AppLoading v-else-if="loading" text="正在检索…" />
+    <h2 class="results-heading">{{ appliedKeyword ? '搜索结果' : '按日期浏览' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
+    <AppLoading v-if="loading" text="正在读取记录…" />
     <div v-else-if="error" class="result-empty">
       <AppEmpty text="搜索失败，请稍后重试" />
       <ElButton @click="runSearch(page)">重试</ElButton>
     </div>
-    <AppEmpty v-else-if="records.length === 0" text="没有找到相关记录" />
+    <AppEmpty v-else-if="records.length === 0" :text="appliedKeyword ? '没有找到相关记录' : '还没有这类内容'" />
     <ul v-else ref="list" class="result-list scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="item in records" :key="`${item.type}-${item.id}`">
         <button type="button" class="result-hit" @click="openSearchResult(item)">
           <div class="result-line">
-            <span class="result-tag" :class="`tag-${item.type}`">{{ typeLabel[item.type] }}</span>
-            <span class="result-title">{{ item.title || typeLabel[item.type] }}</span>
+            <span v-if="item.type === 'note'" class="note-kind">知识笔记</span>
+            <RecordKind v-else :type="item.type" />
+            <span class="result-title"><template v-for="(part, index) in splitTextAtKeyword(item.title || typeLabel[item.type], appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
             <span class="result-date">{{ item.type === 'note' ? '创建于 ' : '' }}{{ item.date }}</span>
           </div>
           <p class="result-snippet">
@@ -188,7 +182,9 @@ function openSearchResult(item: SearchItem) {
 .search-page {
   max-width: 760px;
 }
-.search-page .page-head { border-bottom:1px solid var(--line); padding-bottom:16px; }
+.search-page { padding-top:clamp(12px,2vh,18px); }
+.results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:16px 0 0; }
+.results-heading small { color:var(--muted); font:var(--type-meta); }
 .search-bar {
   display: flex;
   gap: 10px;
@@ -198,7 +194,18 @@ function openSearchResult(item: SearchItem) {
 }
 .type-filter {
   margin: 14px 0 4px;
+  gap:4px;
 }
+.type-filter :deep(.el-radio-button .el-radio-button__inner) {
+  display:grid; place-items:center; min-height:36px; padding:5px 12px;
+  border:1px solid transparent; border-radius:999px; box-shadow:none;
+  background:transparent; color:var(--ink-2);
+}
+.type-filter :deep(.el-radio-button:hover .el-radio-button__inner) { background:var(--bg-soft); }
+.type-filter :deep(.el-radio-button.is-active .el-radio-button__inner) {
+  background:var(--accent-soft); color:var(--accent-deep); border-color:var(--line); font-weight:600;
+}
+.type-filter :deep(input:focus-visible + .el-radio-button__inner) { outline:2px solid var(--accent); outline-offset:2px; }
 .result-empty {
   display: flex;
   flex-direction: column;
@@ -232,17 +239,7 @@ function openSearchResult(item: SearchItem) {
   align-items: center;
   gap: 10px;
 }
-.result-tag {
-  flex: none;
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  color: var(--ink);
-}
-.tag-diary { background:var(--bg-soft); }
-.tag-note { background:var(--accent-soft); }
-.tag-study { background:var(--accent-soft); }
-.tag-event { background:var(--bg-soft); }
+.note-kind { flex:none; color:var(--ink-2); font:600 12px/1.5 var(--font-sans); }
 .result-title {
   color: var(--ink);
   font-size: 14.5px;
@@ -259,15 +256,21 @@ function openSearchResult(item: SearchItem) {
   font-variant-numeric: tabular-nums;
 }
 .result-snippet {
+  overflow-wrap:anywhere;
   margin: 8px 0 0;
   font-size: 13px;
   line-height: 1.6;
   color: var(--ink-2);
 }
-.result-snippet :deep(mark) {
+.result-hit mark {
   background: var(--accent-soft);
   color: var(--accent-deep);
   padding: 0 2px;
   border-radius: 2px;
+}
+@media (max-width:540px) {
+  .result-line { display:grid; grid-template-columns:1fr auto; gap:4px 10px; }
+  .result-title { grid-column:1 / -1; grid-row:2; white-space:normal; overflow-wrap:anywhere; }
+  .result-date { grid-column:2; grid-row:1; }
 }
 </style>

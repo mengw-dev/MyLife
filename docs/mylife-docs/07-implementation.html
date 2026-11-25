@@ -16,7 +16,9 @@
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="17-almanac-library.html">年鉴与记录库设计</a>
+<a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-架构与实施边界">1. 架构与实施边界</a>
 <a class="toc-link toc-h2" href="#2-时间线查询与性能">2. 时间线查询与性能</a>
 <a class="toc-link toc-h3" href="#21-查询模型">2.1 查询模型</a>
@@ -78,19 +80,19 @@
 </blockquote>
 <h2 id="1-架构与实施边界">1. 架构与实施边界</h2>
 <p>Vue 3 + TypeScript + Vue Router + Pinia + Element Plus；Java 21 + Spring Boot 3 + Spring Security 6 + MyBatis-Plus + MySQL 8 + Flyway。单体应用，私有媒体存储，HTTPS 反向代理，配置区分开发/测试/生产。</p>
-<p>前端负责页面、交互、草稿和缓存；后端是正式数据及统计的权威来源。服务端模块按业务组织，Controller → Service → Mapper；时间线是读取聚合能力，不再存一份业务记录。不为草稿预览引入 WebSocket。</p>
+<p>前端负责页面、交互、草稿和缓存。后端按 Controller、Service、Mapper 分层，业务表保存原记录，时间线模块维护每日分类计数与预览记录 ID。</p>
 <p>核心链路：登录 → 创建记录 → 本地预览 → 正式保存 → 失效受影响视图 → 按时间回顾 → 搜索找回 → 导出/备份。</p>
 <h2 id="2-时间线查询与性能">2. 时间线查询与性能</h2>
 <h3 id="21-查询模型">2.1 查询模型</h3>
 <p>日记按 recordDate，学习按 studyDate，事件按 eventDate。知识笔记不直接进入人生时间统计。年度资料独立，不能把有封面误认为有一条日记。</p>
-<p>每个类型先按用户、日期范围和筛选条件聚合，再合并结果。标签筛选使用存在性条件或去重后的记录集合，避免照片/标签的一对多 JOIN 使数量相乘。</p>
-<p>日期范围优先使用可利用索引的边界条件，避免对每行日期函数运算后筛选。以 <code>(user_id, record_date, id)</code> 等复合索引为起点；新增索引须说明读取收益与写入成本。</p>
+<p>时间线按用户、日期范围和记录类型聚合日汇总。展示预览时按 ID 读取原记录及封面。新增和删除重算当天，改期重算原日期和新日期，均在记录写入事务内完成。<a href="18-timeline-daily-summary.html">日汇总表设计与验证</a></p>
+<p>汇总读取使用 <code>(user_id, record_type, record_date)</code> 主键限制范围。重算和详情查询使用业务表的用户与日期复合索引。</p>
 <h3 id="22-层级加载">2.2 层级加载</h3>
 <p>年份只读计数、年度资料及可空代表记录；年度读 12 月统计/代表记录及事件摘要分页；月份读日期计数与可空代表记录；日期按三组摘要独立分页；正文由原业务详情接口读取。V1.2 的代表记录按 API §11.7 批量派生，已在本轮实现，不按每个节点发请求。后续完整月内片段才使用 <code>/timeline/entries</code>，首版不要求该接口。</p>
-<p>三层曲折长廊复用同一视口/手势容器，以年、月、日适配不同节点密度；路径坐标、代表摘要、导航状态分别组织。具体边界见 <a href="12-journey.html">12 长廊约定</a>。代表摘要不存新表，曲线不存业务字段；动画不把四级聚合替换成无限画布接口。</p>
+<p>三层曲折长廊复用同一视口与手势容器，以年、月、日适配不同节点密度。路径坐标、代表摘要和导航状态分别组织。具体边界见 <a href="12-journey.html">12 长廊约定</a>。</p>
 <p>第一次实现先使用稳定排序的页码分页；不声称它能提供并发写入下的快照。若深分页实测成为问题，再设计与筛选绑定的游标协议，不同时维护两套未经验证的分页。</p>
 <h3 id="23-缓存与失效">2.3 缓存与失效</h3>
-<p>前端缓存键至少包含认证代次、年月日、types、stageId、tag、分页。缓存正式结果，预览只派生不直接修改缓存。</p>
+<p>前端缓存键至少包含认证代次、年月日、types、stageId、分页。缓存正式结果，预览只派生不直接修改缓存。</p>
 <p>变更后失效原、新日期及所属月、年、年份总览和受影响的列表/搜索，同时失效代表摘要；年度封面变更更新相关年度展示。退出账号清除全部私人缓存并增加认证代次。响应回来时校验代次与请求序号，旧请求不得回填新账号或新筛选视图。位置恢复绑定用户和认证代次，不缓存跨用户的照片或标题。</p>
 <p>先通过查询形状和索引解决性能问题，不默认加服务端缓存。后续确需缓存时说明用户隔离、键、有效期和变更失效机制。</p>
 <h3 id="24-证据">2.4 证据</h3>
@@ -246,4 +248,4 @@ dirty → cancel → clean
 <p>以 <a href="14-immersive-journey.html">14-沉浸式连续时间线与心路编辑实现方案</a> 的坐标公式、职责拆分及施工顺序为准。S1复用后端聚合，替换前端镜头控制与标签布局；不每帧发请求、不逐日期读全文。S2采用独立年度自述表、原子批量保存和仅本模块的版本检查，避免年度封面接口误覆盖心路。协议见02 §16，存储见03 §10。</p>
 <p>可展示的工程深度是指针锚定的连续语义缩放、有界渲染及加载、可中断手势、URL恢复、账号隔离和可证明的事务冲突处理。必须附实测设备、数据规模、请求量及失败验证；不凭功能名承诺帧率、性能或工作年限。V1.2证据不能转移成Z/H新验收通过。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

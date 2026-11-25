@@ -6,6 +6,7 @@ defineProps<{
   visible: boolean
   title: string
   width?: string
+  busy?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +21,9 @@ const emit = defineEmits<{
     :model-value="visible"
     :title="title"
     :width="'min(' + (width || '560px') + ', calc(100vw - 24px))'"
+    :show-close="!busy"
+    :close-on-click-modal="!busy"
+    :close-on-press-escape="!busy"
     align-center
     destroy-on-close
     @update:model-value="(v: boolean) => !v && emit('close')"

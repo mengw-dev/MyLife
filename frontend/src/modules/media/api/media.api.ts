@@ -8,7 +8,7 @@ const BASE = '/media'
 
 export const mediaApi = {
   list: (page: number, pageSize: number) =>
-    get<PageResponse<MediaFile>>(BASE, { page, pageSize }),
+    get<PageResponse<MediaFile>>(BASE, { page, pageSize }, { quiet: true }),
 
   detail: (id: string) => get<MediaFile>(`${BASE}/${id}`),
 
@@ -22,12 +22,12 @@ export const mediaApi = {
         mimeType: file.type || 'application/octet-stream',
         sizeBytes: file.size,
         description: description || null,
-      })
+      }, { quiet: true })
     }
     const form = new FormData()
     form.append('file', file)
     if (description) form.append('description', description)
-    return post<MediaFile>(BASE, form)
+    return post<MediaFile>(BASE, form, { quiet: true })
   },
 
   /** 图片展示地址：Mock 为占位图，真实为鉴权内容接口 */

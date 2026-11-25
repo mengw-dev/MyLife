@@ -1,4 +1,4 @@
-import { registerMock, ok, okPage, paginate, mockFail } from '@/shared/api/mock/registry'
+import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import type { MediaFile } from '@/shared/types/entities'
@@ -9,8 +9,7 @@ export function registerMediaMock(): void {
     const page = Number(q.page ?? 1)
     const pageSize = Number(q.pageSize ?? 20)
     const sorted = [...mockDb.medias].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    const result = paginate(sorted, page, pageSize)
-    return okPage(result.records, result.page, result.pageSize, result.total)
+    return ok(paginate(sorted, page, pageSize))
   })
 
   registerMock('GET', '/media/:id', (p, _b, _q, cfg) => {

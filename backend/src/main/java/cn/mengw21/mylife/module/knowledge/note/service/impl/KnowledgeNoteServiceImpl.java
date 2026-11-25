@@ -49,7 +49,9 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
 
         var query = Wrappers.<KnowledgeNote>lambdaQuery().eq(KnowledgeNote::getUserId, userId);
         if (StringUtils.hasText(keyword)) {
-            query.and(w -> w.like(KnowledgeNote::getTitle, keyword).or().like(KnowledgeNote::getContentMarkdown, keyword));
+            String term = keyword.strip();
+            query.and(w -> w.apply("LOCATE({0}, title) > 0", term)
+                .or().apply("LOCATE({0}, content_markdown) > 0", term));
         }
         if (categoryId != null) {
             query.eq(KnowledgeNote::getCategoryId, categoryId);

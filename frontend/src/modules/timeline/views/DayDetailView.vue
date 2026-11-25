@@ -124,8 +124,10 @@ function changeRecordPage(type: EntryType, page: number) {
 
 <style scoped>
 .create-kinds { display:grid; gap:4px; }
-.create-kinds button { display:flex; align-items:center; padding:9px; border:0; background:transparent; border-radius:6px; }
-.create-kinds button:hover { background:var(--bg-soft); }
+.create-kinds button { display:flex; align-items:center; min-height:44px; padding:6px 10px; border:0; background:transparent; border-radius:var(--radius); }
+.create-kinds button:is(:hover,:focus-visible) { background:var(--bg-soft); }
+.create-kinds :deep(.kind) { font-size:14px; font-weight:500; gap:10px; }
+.create-kinds :deep(.kind svg) { box-sizing:content-box; padding:5px; border-radius:7px; background:color-mix(in srgb,currentColor 10%,transparent); }
 .saved-record { margin-top:12px; }
 .saved-record a { display:block; }
 .day-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:12px; }

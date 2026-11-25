@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @Tag(name = "用户认证", description = "注册 / 登录 / 登出 / 当前用户 / 修改密码")
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -28,6 +30,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+
+    @Operation(summary = "查询注册是否开放")
+    @GetMapping("/registration")
+    public ApiResponse<Map<String, Boolean>> registration() {
+        return ApiResponse.success(Map.of("enabled", authService.isRegistrationEnabled()));
+    }
 
     /** 用户注册（匿名） */
     @Operation(summary = "用户注册", description = "创建新账号，用户名全局唯一，密码 BCrypt 加密存储")

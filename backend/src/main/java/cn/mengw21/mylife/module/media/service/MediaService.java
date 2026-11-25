@@ -18,7 +18,7 @@ public interface MediaService {
      * @param file 上传文件（multipart/form-data 字段 file）
      * @return 照片信息
      */
-    MediaVO upload(MultipartFile file);
+    MediaVO upload(MultipartFile file, String description);
 
     /**
      * 照片列表（分页，按上传时间倒序）

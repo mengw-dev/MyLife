@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 重要事件列表：分页 + 新建/编辑弹窗 + 删除确认（视觉略醒目）。
@@ -9,6 +10,8 @@ import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
+import { ApiError } from '@/shared/api/http'
+import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
@@ -17,14 +20,12 @@ import EventForm from '../components/EventForm.vue'
 import { eventApi, type EventFormValue, type EventPayload } from '../api/event.api'
 import type { ImportantEvent } from '@/shared/types/entities'
 
-const route=useRoute(), router=useRouter()
+const route = useRoute()
+const router = useRouter()
 const preview = usePreviewStore()
 const timeline = useTimelineStore()
 
-const loading = ref(false)
-const error = ref(false)
-const list = ref<ImportantEvent[]>([])
-const total = ref(0)
+const { loading, failed: error, records: list, total, loadPage } = useLatestPage<ImportantEvent>()
 const page = ref(1)
 const pageSize = ref(10)
 
@@ -32,19 +33,11 @@ const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const dialogInitial = ref<EventFormValue | null>(null)
 const submitting = ref(false)
+const creationUncertain = ref(false)
+const uploading = ref(false)
 
-async function loadEventPage() {
-  loading.value = true
-  error.value = false
-  try {
-    const res = await eventApi.list({ page: page.value, pageSize: pageSize.value })
-    list.value = res.records
-    total.value = res.total
-  } catch {
-    error.value = true
-  } finally {
-    loading.value = false
-  }
+function loadEventPage() {
+  return loadPage(() => eventApi.list({ page: page.value, pageSize: pageSize.value }))
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
@@ -54,6 +47,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 function openCreate(date: string = todayKey()) {
+  creationUncertain.value = false
   dialogMode.value = 'create'
   dialogInitial.value = {
     title: '',
@@ -67,6 +61,7 @@ function openCreate(date: string = todayKey()) {
 }
 
 function openEdit(e: ImportantEvent) {
+  creationUncertain.value = false
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: e.id,
@@ -81,7 +76,12 @@ function openEdit(e: ImportantEvent) {
 }
 
 function closeDialog() {
-  if (submitting.value) return
+  if (submitting.value || uploading.value) return
+  if (creationUncertain.value) {
+    timeline.invalidateTimelineData()
+    page.value = 1
+    void loadEventPage()
+  }
   preview.discard()
   dialogOpen.value = false
   dialogInitial.value = null
@@ -90,7 +90,7 @@ function closeDialog() {
 }
 
 async function saveEventFromForm(payload: EventPayload) {
-  if (submitting.value) return
+  if (submitting.value || creationUncertain.value) return
   submitting.value = true
   preview.markSaving()
   try {
@@ -100,7 +100,7 @@ async function saveEventFromForm(payload: EventPayload) {
       await eventApi.create(payload)
     }
     preview.commit()
-    await timeline.invalidateTimelineData()
+    timeline.invalidateTimelineData()
     ElMessage.success(dialogMode.value === 'edit' ? '已保存' : '已创建')
     dialogOpen.value = false
     dialogInitial.value = null
@@ -108,7 +108,8 @@ async function saveEventFromForm(payload: EventPayload) {
     if (typeof back === 'string' && /^\/(manage\/library|timeline\/day\/)[^\\\\]*$/.test(back)) {
       await router.push(back)
     } else void loadEventPage()
-  } catch {
+  } catch (cause) {
+    creationUncertain.value = dialogMode.value === 'create' && cause instanceof ApiError && cause.writeUncertain
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
     submitting.value = false
@@ -148,13 +149,9 @@ onMounted(async () => {
 
 <template>
   <div class="list-page scroll-page">
-    <header class="page-head">
-      <div>
-        <h1 class="page-title">重要事件</h1>
-        <p class="page-sub">共 {{ total }} 个事件</p>
-      </div>
+    <CatalogToolHeader title="重要事件" :count="total + ' 个事件'">
       <ElButton type="primary" @click="openCreate()">新建事件</ElButton>
-    </header>
+    </CatalogToolHeader>
 
     <AppLoading v-if="loading" text="正在加载事件…" />
     <div v-else-if="error" class="state-error" role="status">
@@ -176,13 +173,18 @@ onMounted(async () => {
 
     <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
 
-    <AppDialog :visible="dialogOpen" :title="dialogMode === 'edit' ? '编辑重要事件' : '新建重要事件'" width="620px" @close="closeDialog">
+    <AppDialog :visible="dialogOpen" :busy="submitting || uploading" :title="dialogMode === 'edit' ? '编辑重要事件' : '新建重要事件'" width="620px" @close="closeDialog">
+      <div v-if="creationUncertain" role="alert" class="verification-notice">
+        <p>保存结果待确认。请先核对列表，再决定是否重新创建。</p>
+        <ElButton @click="closeDialog">返回核对</ElButton>
+      </div>
       <EventForm
         v-if="dialogInitial"
         :mode="dialogMode"
         :initial="dialogInitial"
-        :submitting="submitting"
+        :submitting="submitting" :locked="creationUncertain"
         @submit="saveEventFromForm"
+        @uploading="uploading = $event"
         @cancel="closeDialog"
       />
     </AppDialog>
@@ -190,21 +192,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.page-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
-}
-.page-sub {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
+.verification-notice { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .state-error {
   padding: 48px 16px;
   text-align: center;

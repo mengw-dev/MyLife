@@ -38,6 +38,7 @@ public class ApiResponse<T> {
 
     /** 资源不存在或不属于当前用户（HTTP 404） */
     public static final int NOT_FOUND = 40401;
+    public static final int METHOD_NOT_ALLOWED = 40501;
 
     /** 业务冲突，如唯一键重复、资源被引用（HTTP 409） */
     public static final int CONFLICT = 40901;

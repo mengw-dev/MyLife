@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -34,6 +35,7 @@ import org.springframework.security.web.csrf.CsrfLogoutHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
@@ -41,6 +43,8 @@ import java.time.ZoneOffset;
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
+
+    private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
@@ -55,11 +59,17 @@ public class AuthServiceImpl implements AuthService {
     private boolean registrationEnabled;
 
     @Override
+    public boolean isRegistrationEnabled() {
+        return registrationEnabled;
+    }
+
+    @Override
     @Transactional
     public UserVO register(RegisterRequest request) {
-        if (!registrationEnabled) {
+        if (!isRegistrationEnabled()) {
             throw new BusinessException(ApiResponse.REGISTRATION_CLOSED, "注册暂未开放，请使用已分配的账号");
         }
+        requireSupportedPasswordLength(request.password());
         Long exists = userMapper.selectCount(
             Wrappers.<User>lambdaQuery().eq(User::getUsername, request.username())
         );
@@ -86,6 +96,9 @@ public class AuthServiceImpl implements AuthService {
         }
 
         try {
+            if (exceedsPasswordByteLimit(request.password())) {
+                throw new BadCredentialsException("密码超过编码长度限制");
+            }
             Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.username(), request.password())
             );
@@ -123,7 +136,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserVO updateNickname(String nickname) {
-        userMapper.update(null, Wrappers.<User>lambdaUpdate()
+        userMapper.update(new User(), Wrappers.<User>lambdaUpdate()
             .eq(User::getId, CurrentUser.requireUserId()).set(User::getNickname, nickname));
         return getCurrentUser();
     }
@@ -142,11 +155,12 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void changePassword(ChangePasswordRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         User user = requireCurrentUserAccount();
-        if (!passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
+        if (exceedsPasswordByteLimit(request.oldPassword()) || !passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "原密码错误");
         }
 
-        userMapper.update(null, Wrappers.<User>lambdaUpdate().eq(User::getId, user.getId())
+        requireSupportedPasswordLength(request.newPassword());
+        userMapper.update(new User(), Wrappers.<User>lambdaUpdate().eq(User::getId, user.getId())
             .set(User::getPasswordHash, passwordEncoder.encode(request.newPassword())));
 
         logout(httpRequest, httpResponse);
@@ -169,9 +183,17 @@ public class AuthServiceImpl implements AuthService {
         log.info("账号已注销: userId={}", userId);
     }
 
-    /**
-     * 当前登录用户实体（附带存在性校验）
-     */
+    private void requireSupportedPasswordLength(String password) {
+        if (exceedsPasswordByteLimit(password)) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "密码的 UTF-8 编码长度不能超过 72 字节");
+        }
+    }
+
+    private boolean exceedsPasswordByteLimit(String password) {
+        return password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_PASSWORD_BYTES;
+    }
+
+    /** 当前登录用户实体。 */
     private User requireCurrentUserAccount() {
         Long userId = CurrentUser.requireUserId();
         User user = userMapper.selectById(userId);

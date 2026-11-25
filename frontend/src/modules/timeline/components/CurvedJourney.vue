@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timelineScene } from '../composables/useJourneyPreferences'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ENTRY_LABELS } from '../types/timeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
@@ -44,19 +45,19 @@ const headings = computed(() => {
   const camera = props.camera.position.value
   const first = period(timeAt(0, camera, width.value), parent)
   const right = timeAt(width.value, camera, width.value)
-  const monthNames = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月']
-  const groups: { day: number; level: typeof parent; text: string; left: number; boundary: number; top: number }[] = []
+  const groups: { day: number; level: typeof parent; text: string; fullLabel: string; left: number; boundary: number; top: number }[] = []
   let range = first
   while (range.start <= right) {
     const date = calendar(range.start)
     const showYear = range.start === first.start || date.month === 1
-    const text = parent === 'year' ? date.year + ' 年' : (showYear ? date.year + ' ' : '') + monthNames[date.month - 1]
+    const fullLabel = parent === 'year' ? `${date.year} 年` : `${date.year} 年 ${date.month} 月`
+    const text = parent === 'month' && !showYear ? `${date.month} 月` : fullLabel
     const boundary = screenX(range.start, camera, width.value)
     const left = Math.max(8, Math.min(boundary, width.value - measureViewport(text, 15) - 8))
     const y = pathY(timeAt(left, camera, width.value), camera.scale, height.value)
     const previous = groups.at(-1)
     const stagger = previous && left < previous.left + measureViewport(previous.text, 15) + 12 ? 26 : 0
-    groups.push({ day:range.start, level:parent, text, left, boundary, top:y + (level === 'day' ? 20 + stagger : -62 - stagger) })
+    groups.push({ day:range.start, level:parent, text, fullLabel, left, boundary, top:y + (level === 'day' ? 20 + stagger : -62 - stagger) })
     const next = period(range.end, parent)
     if (next.start <= range.start) break
     range = next
@@ -130,12 +131,13 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
     :data-scale="camera.position.value.scale" :data-center="camera.position.value.center" :data-level="activeLevel"
     @pointerdown="camera.handlePointerDown" @pointermove="camera.handlePointerMove" @pointerup="camera.handlePointerEnd" @pointercancel="camera.handlePointerEnd" @lostpointercapture="camera.handlePointerEnd" @keydown="handleTimelineKeydown">
+    <div v-if="timelineScene === 'lake' && activeLevel !== 'day'" class="shoreline lake-art" aria-hidden="true"></div>
     <svg class="journey-route" aria-hidden="true"><path :d="path" />
       <line v-for="group in headings" :key="group.day" :x1="group.boundary" :x2="group.boundary"
         :y1="pathY(group.day,camera.position.value.scale,height)-5" :y2="pathY(group.day,camera.position.value.scale,height)+10" stroke="var(--line-strong)" /></svg>
     <button v-for="group in headings" :key="group.day" type="button" class="period-heading"
       :style="{left:group.left+'px', top:group.top+'px'}"
-      :aria-label="'查看' + group.text + '概览'" @click="!camera.shouldSuppressClick($event) && $emit('inspect', group)">
+      :aria-label="'查看' + group.fullLabel + '概览'" @click="!camera.shouldSuppressClick($event) && $emit('inspect', group)">
       <span>{{ group.text }}</span>
     </button>
     <template v-for="tick in ticks" :key="tick.level + tick.key">
@@ -157,7 +159,7 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
       :data-label-time="label.key" :data-label-level="label.level" @click="handleTickClick(label, $event)"
       :style="{ left:label.x+'px', top:label.y+'px', width:label.width+'px', fontSize:label.fontSize+'px', opacity:label.labelOpacity }">{{ label.label }}</button>
     <button v-for="note in memories" :key="note.label.key" type="button" class="node-memory"
-      :class="{ below: note.below, 'day-note': note.label.level === 'day' }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
+      :class="{ below: note.below, 'day-note': note.label.level === 'day', 'focused-year': note.label.level === 'year' && note.label.key === selectedKey }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
       :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'day' ? '，查看当天记录' : '，展开时间线')"
       :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.column+'px', opacity:note.alpha }"
       @click="handleTickClick(note.label, $event)">
@@ -179,8 +181,15 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
 .node-memory { transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .node-memory.below { transform: translateX(-50%); flex-direction: column-reverse; }
 .node-cover { width: min(78px, 85%); pointer-events: none; }
-.period-heading { position:absolute; display:flex; gap:10px; align-items:center; padding:4px 0; background:none; border:0; text-align:start; color:var(--ink-2); font:550 13px/1.5 var(--font-sans); white-space:nowrap; }
-.period-heading { font:500 15px/1.45 var(--font-serif); }
+.shoreline {
+  position:absolute; inset:45% 0 0; pointer-events:none; opacity:.32;
+  background-size:225% auto; background-position:left 53%; background-repeat:no-repeat;
+  mask-image:radial-gradient(ellipse 62% 50% at 50% 50%, black 15%, transparent 99%);
+}
+[data-level="month"] .shoreline { opacity:.14; }
+@media (min-width:600px) and (min-height:600px) { .focused-year .node-cover { width:min(120px,88%); } }
+@media (forced-colors:active) { .shoreline { display:none; } }
+.period-heading { position:absolute; padding:4px 0; background:none; border:0; color:var(--ink-2); font:500 15px/1.45 var(--font-serif); white-space:nowrap; }
 .kind-marks { display:inline-flex; gap:4px; align-items:center; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:var(--bg); border-radius:8px; padding:2px 3px; }
 .kind-marks i { display:block; width:6px; height:6px; background:currentColor; }
 .kind-marks .diary { border-radius:50%; }

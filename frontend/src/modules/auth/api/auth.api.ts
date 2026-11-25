@@ -19,6 +19,7 @@ export interface ChangePasswordPayload {
 
 export const authApi = {
   csrf: () => get<{ token: string }>('/auth/csrf'),
+  registrationStatus: () => get<{ enabled: boolean }>('/auth/registration', undefined, { quiet: true }),
   register: (payload: RegisterPayload) => post<User>('/auth/register', payload),
   login: (payload: LoginPayload) => post<User>('/auth/login', payload),
   logout: () => post<null>('/auth/logout'),

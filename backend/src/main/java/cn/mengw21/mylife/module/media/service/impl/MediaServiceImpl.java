@@ -98,10 +98,15 @@ public class MediaServiceImpl implements MediaService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MediaVO upload(MultipartFile file) {
+    public MediaVO upload(MultipartFile file, String description) {
         Long userId = CurrentUser.requireUserId();
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "请选择要上传的文件");
+        }
+
+        String normalizedDescription = description == null || description.isBlank() ? null : description.strip();
+        if (normalizedDescription != null && normalizedDescription.length() > 500) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "照片描述最长 500 字");
         }
 
         String ext = resolveExtension(file.getOriginalFilename());
@@ -142,6 +147,7 @@ public class MediaServiceImpl implements MediaService {
         media.setStorageKey(storageKey);
         media.setOriginalName(file.getOriginalFilename());
         media.setMimeType(mimeType);
+        media.setDescription(normalizedDescription);
         media.setSizeBytes((long) bytes.length);
         media.setSha256(sha256(bytes));
         mediaFileMapper.insert(media);

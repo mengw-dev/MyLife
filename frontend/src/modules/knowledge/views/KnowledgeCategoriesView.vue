@@ -18,13 +18,14 @@ const loadFailed = ref(false)
 const tree = ref<KnowledgeCategory[]>([])
 
 const dialogVisible = ref(false)
+const saving = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const editingId = ref<string | null>(null)
 const formRef = ref<FormInstance>()
 const form = reactive({ name: '', parentId: '' })
 
 const rules: FormRules = {
-  name: [{ required: true, message: '请输入分类名称', trigger: 'blur' }],
+  name: [{ required: true, whitespace: true, message: '请输入分类名称', trigger: 'blur' }],
 }
 
 const parentOptions = computed(() => {
@@ -63,16 +64,23 @@ function openEdit(category: KnowledgeCategory) {
 
 async function saveCategory() {
   const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
-  if (dialogMode.value === 'create') {
-    await knowledgeApi.createCategory({ name: form.name, parentId: form.parentId || null })
-    ElMessage.success('分类已创建')
-  } else {
-    await knowledgeApi.updateCategory(editingId.value!, { name: form.name, parentId: form.parentId || null })
-    ElMessage.success('分类已更新')
+  if (!valid || saving.value) return
+  saving.value = true
+  try {
+    const payload = { name: form.name.trim(), parentId: form.parentId || null }
+    if (dialogMode.value === 'create') {
+      await knowledgeApi.createCategory(payload)
+    } else {
+      await knowledgeApi.updateCategory(editingId.value!, payload)
+    }
+    ElMessage.success(dialogMode.value === 'create' ? '分类已创建' : '分类已更新')
+    dialogVisible.value = false
+    await loadCategoryTree()
+  } catch {
+    // 请求层提示错误，保留输入以便重试。
+  } finally {
+    saving.value = false
   }
-  dialogVisible.value = false
-  await loadCategoryTree()
 }
 
 async function confirmCategoryDeletion(category: KnowledgeCategory) {
@@ -113,6 +121,7 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
     <div v-else class="tree-card scroll-content" tabindex="0" aria-label="知识分类树">
       <CategoryTree
         :categories="tree"
+        @select="openEdit"
         @new="openCreate($event.id)"
         @edit="openEdit"
         @delete="confirmCategoryDeletion"
@@ -121,23 +130,24 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
 
     <AppDialog
       :visible="dialogVisible"
-      :title="dialogMode === 'create' ? '新建分类' : '重命名分类'"
+      :busy="saving"
+      :title="dialogMode === 'create' ? '新建分类' : '编辑分类'"
       @close="dialogVisible = false"
     >
-      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top">
+      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="saving" @submit.prevent="saveCategory">
         <ElFormItem label="分类名称" prop="name">
-          <ElInput v-model="form.name" placeholder="分类名称" />
+          <ElInput v-model="form.name" maxlength="100" />
         </ElFormItem>
-        <ElFormItem label="父分类">
-          <ElSelect v-model="form.parentId" placeholder="不选择则为顶级分类">
+        <ElFormItem label="上一级分类">
+          <ElSelect v-model="form.parentId" :empty-values="[null, undefined]" placeholder="选择上一级分类">
             <ElOption label="无（顶级分类）" :value="''" />
             <ElOption v-for="opt in parentOptions" :key="opt.id" :label="`${'　'.repeat(opt.depth)}${opt.name}`" :value="opt.id" />
           </ElSelect>
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton @click="dialogVisible = false">取消</ElButton>
-        <ElButton type="primary" @click="saveCategory">保存</ElButton>
+        <ElButton :disabled="saving" @click="dialogVisible = false">取消</ElButton>
+        <ElButton type="primary" :loading="saving" @click="saveCategory">保存</ElButton>
       </template>
     </AppDialog>
   </section>

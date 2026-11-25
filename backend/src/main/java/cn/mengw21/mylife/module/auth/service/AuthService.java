@@ -16,6 +16,8 @@ public interface AuthService {
      * @param request 注册请求
      * @return 新用户信息
      */
+    boolean isRegistrationEnabled();
+
     UserVO register(RegisterRequest request);
 
     /**

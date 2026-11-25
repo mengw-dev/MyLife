@@ -66,12 +66,16 @@
         </choose>
     </sql>
 
-    <sql id="bucketDate">
+    <sql id="summaryBucket">
         <choose>
-            <when test='bucket.name() == "YEAR"'>YEAR(<include refid="recordDate"/>)</when>
-            <when test='bucket.name() == "MONTH"'>MONTH(<include refid="recordDate"/>)</when>
-            <otherwise>DAYOFMONTH(<include refid="recordDate"/>)</otherwise>
+            <when test='bucket.name() == "YEAR"'>YEAR(record_date)</when>
+            <when test='bucket.name() == "MONTH"'>MONTH(record_date)</when>
+            <otherwise>DAYOFMONTH(record_date)</otherwise>
         </choose>
+    </sql>
+
+    <sql id="summaryDateRange">
+        user_id = #{userId} AND record_type = #{type} AND record_date BETWEEN #{start} AND #{end}
     </sql>
 
     <sql id="dateRange">
@@ -106,20 +110,22 @@
         r.stage_id, <include refid="coverMediaId"/> AS cover_media_id, r.created_at, r.updated_at
     </sql>
 
-    <sql id="searchText">
-        CONCAT_WS(' ', r.title, <include refid="recordBody"/>
-        <if test='type == "study"'>, r.understanding, r.questions</if>)
-    </sql>
-
-    <sql id="searchMatch">
-        LOCATE(#{keyword}, <include refid="searchText"/>)
+    <sql id="matchedText">
+        CASE
+            WHEN LOCATE(#{keyword}, r.title) > 0 THEN r.title
+            WHEN LOCATE(#{keyword}, <include refid="recordBody"/>) > 0 THEN <include refid="recordBody"/>
+            <if test='type == "study"'>
+                WHEN LOCATE(#{keyword}, r.understanding) > 0 THEN r.understanding
+                WHEN LOCATE(#{keyword}, r.questions) > 0 THEN r.questions
+            </if>
+        END
     </sql>
 
     <sql id="librarySource">
         FROM <include refid="recordTable"/> r
         WHERE r.user_id = #{userId}
         <if test="keyword != ''">
-            AND <include refid="searchMatch"/> &gt; 0
+            AND <include refid="matchedText"/> IS NOT NULL
         </if>
     </sql>
 
@@ -136,9 +142,10 @@
             SELECT #{type} AS kind, r.id, <include refid="recordDate"/> AS day_key, r.title,
             <choose>
                 <when test="keyword != ''">
-                    SUBSTRING(<include refid="searchText"/>, GREATEST(1, <include refid="searchMatch"/> - 24), 160)
+                    SUBSTRING(<include refid="matchedText"/>,
+                        GREATEST(1, LOCATE(#{keyword}, <include refid="matchedText"/>) - 24), 160)
                 </when>
-                <otherwise>LEFT(<include refid="recordBody"/>, 160)</otherwise>
+                <otherwise>LEFT(COALESCE(<include refid="recordBody"/>, ''), 160)</otherwise>
             </choose>
             AS snippet <include refid="librarySource"/>
         </foreach>
@@ -147,12 +154,12 @@
     </select>
 
     <select id="selectRecordDateBounds" resultMap="boundsResult">
-        SELECT MIN(<include refid="recordDate"/>) AS first_date,
-               MAX(<include refid="recordDate"/>) AS last_date,
-               MAX(CASE WHEN <include refid="recordDate"/> &lt;= #{today}
-                   THEN <include refid="recordDate"/> END) AS recent_date
-        FROM <include refid="recordTable"/> r
-        WHERE r.user_id = #{userId}
+        SELECT MIN(record_date) AS first_date,
+               MAX(record_date) AS last_date,
+               (SELECT MAX(record_date) FROM timeline_daily_summary
+                WHERE user_id = #{userId} AND record_type = #{type} AND record_date &lt;= #{today}) AS recent_date
+        FROM timeline_daily_summary
+        WHERE user_id = #{userId} AND record_type = #{type}
     </select>
 
     <select id="selectYearProfileDateBounds" resultMap="boundsResult">
@@ -161,10 +168,10 @@
         WHERE user_id = #{userId}
     </select>
 
-    <select id="countRecordsByBucket" resultMap="bucketCountResult">
-        SELECT <include refid="bucketDate"/> AS bucket, COUNT(*) AS record_count
-        FROM <include refid="recordTable"/> r
-        WHERE <include refid="dateRange"/>
+    <select id="sumDailyRecordCountsByBucket" resultMap="bucketCountResult">
+        SELECT <include refid="summaryBucket"/> AS bucket, SUM(record_count) AS record_count
+        FROM timeline_daily_summary
+        WHERE <include refid="summaryDateRange"/>
         GROUP BY bucket
     </select>
 
@@ -181,18 +188,17 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
-    <select id="selectPreviewCandidates" resultMap="entryResult">
-        WITH ranked AS (
-            SELECT r.id, ROW_NUMBER() OVER (
-                PARTITION BY <include refid="bucketDate"/>
-                ORDER BY <include refid="recordDate"/>, r.created_at, r.id
-            ) AS rn
-            FROM <include refid="recordTable"/> r
-            WHERE <include refid="dateRange"/>
+    <select id="selectPeriodPreviewCandidates" resultMap="entryResult">
+        WITH first_dates AS (
+            SELECT MIN(record_date) AS first_date
+            FROM timeline_daily_summary
+            WHERE <include refid="summaryDateRange"/>
+            GROUP BY <include refid="summaryBucket"/>
         )
         SELECT <include refid="entryColumns"/>
-        FROM <include refid="recordTable"/> r
-        JOIN ranked k ON k.id = r.id AND k.rn = 1
-        WHERE r.user_id = #{userId}
+        FROM first_dates d
+        JOIN timeline_daily_summary s ON s.user_id = #{userId} AND s.record_type = #{type}
+            AND s.record_date = d.first_date
+        JOIN <include refid="recordTable"/> r ON r.id = s.preview_record_id AND r.user_id = s.user_id
     </select>
 </mapper>

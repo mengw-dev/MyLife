@@ -5,7 +5,7 @@
   "type": "module",
   "description": "MyLife 个人生活与知识成长记录系统前端（Vue 3）",
   "scripts": {
-    "test": "node --test scripts/test-journey.mjs",
+    "test": "node --test scripts/test-journey.mjs scripts/test-record-search.mjs",
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview"

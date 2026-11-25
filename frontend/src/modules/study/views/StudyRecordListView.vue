@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 学习记录列表：分页 + 新建/编辑弹窗 + 删除确认。
@@ -9,6 +10,8 @@ import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
+import { ApiError } from '@/shared/api/http'
+import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
@@ -17,14 +20,12 @@ import StudyRecordForm from '../components/StudyRecordForm.vue'
 import { studyApi, type StudyFormValue, type StudyRecordPayload } from '../api/study.api'
 import type { StudyRecord } from '@/shared/types/entities'
 
-const route=useRoute(), router=useRouter()
+const route = useRoute()
+const router = useRouter()
 const preview = usePreviewStore()
 const timeline = useTimelineStore()
 
-const loading = ref(false)
-const error = ref(false)
-const list = ref<StudyRecord[]>([])
-const total = ref(0)
+const { loading, failed: error, records: list, total, loadPage } = useLatestPage<StudyRecord>()
 const page = ref(1)
 const pageSize = ref(10)
 
@@ -32,19 +33,10 @@ const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const dialogInitial = ref<StudyFormValue | null>(null)
 const submitting = ref(false)
+const creationUncertain = ref(false)
 
-async function loadStudyRecordPage() {
-  loading.value = true
-  error.value = false
-  try {
-    const res = await studyApi.list({ page: page.value, pageSize: pageSize.value })
-    list.value = res.records
-    total.value = res.total
-  } catch {
-    error.value = true
-  } finally {
-    loading.value = false
-  }
+function loadStudyRecordPage() {
+  return loadPage(() => studyApi.list({ page: page.value, pageSize: pageSize.value }))
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
@@ -54,6 +46,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 function openCreate(date: string = todayKey()) {
+  creationUncertain.value = false
   dialogMode.value = 'create'
   dialogInitial.value = {
     title: '',
@@ -68,6 +61,7 @@ function openCreate(date: string = todayKey()) {
 }
 
 function openEdit(r: StudyRecord) {
+  creationUncertain.value = false
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: r.id,
@@ -84,6 +78,11 @@ function openEdit(r: StudyRecord) {
 
 function closeDialog() {
   if (submitting.value) return
+  if (creationUncertain.value) {
+    timeline.invalidateTimelineData()
+    page.value = 1
+    void loadStudyRecordPage()
+  }
   preview.discard()
   dialogOpen.value = false
   dialogInitial.value = null
@@ -92,7 +91,7 @@ function closeDialog() {
 }
 
 async function saveStudyRecordFromForm(payload: StudyRecordPayload) {
-  if (submitting.value) return
+  if (submitting.value || creationUncertain.value) return
   submitting.value = true
   preview.markSaving()
   try {
@@ -102,7 +101,7 @@ async function saveStudyRecordFromForm(payload: StudyRecordPayload) {
       await studyApi.create(payload)
     }
     preview.commit()
-    await timeline.invalidateTimelineData()
+    timeline.invalidateTimelineData()
     ElMessage.success(dialogMode.value === 'edit' ? '已保存' : '已创建')
     dialogOpen.value = false
     dialogInitial.value = null
@@ -110,7 +109,8 @@ async function saveStudyRecordFromForm(payload: StudyRecordPayload) {
     if (typeof back === 'string' && /^\/(manage\/library|timeline\/day\/)[^\\\\]*$/.test(back)) {
       await router.push(back)
     } else void loadStudyRecordPage()
-  } catch {
+  } catch (cause) {
+    creationUncertain.value = dialogMode.value === 'create' && cause instanceof ApiError && cause.writeUncertain
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
     submitting.value = false
@@ -150,13 +150,9 @@ onMounted(async () => {
 
 <template>
   <div class="list-page scroll-page">
-    <header class="page-head">
-      <div>
-        <h1 class="page-title">学习记录</h1>
-        <p class="page-sub">共 {{ total }} 条记录</p>
-      </div>
+    <CatalogToolHeader title="学习记录" :count="total + ' 条记录'">
       <ElButton type="primary" @click="openCreate()">新建学习记录</ElButton>
-    </header>
+    </CatalogToolHeader>
 
     <AppLoading v-if="loading" text="正在加载学习记录…" />
     <div v-else-if="error" class="state-error" role="status">
@@ -181,12 +177,16 @@ onMounted(async () => {
 
     <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
 
-    <AppDialog :visible="dialogOpen" :title="dialogMode === 'edit' ? '编辑学习记录' : '新建学习记录'" width="620px" @close="closeDialog">
+    <AppDialog :visible="dialogOpen" :busy="submitting" :title="dialogMode === 'edit' ? '编辑学习记录' : '新建学习记录'" width="620px" @close="closeDialog">
+      <div v-if="creationUncertain" role="alert" class="verification-notice">
+        <p>保存结果待确认。请先核对列表，再决定是否重新创建。</p>
+        <ElButton @click="closeDialog">返回核对</ElButton>
+      </div>
       <StudyRecordForm
         v-if="dialogInitial"
         :mode="dialogMode"
         :initial="dialogInitial"
-        :submitting="submitting"
+        :submitting="submitting" :locked="creationUncertain"
         @submit="saveStudyRecordFromForm"
         @cancel="closeDialog"
       />
@@ -195,21 +195,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.page-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
-}
-.page-sub {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
+.verification-notice { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .state-error {
   padding: 48px 16px;
   text-align: center;

@@ -66,7 +66,7 @@ async function closeRecordEditor() {
   emit('close')
 }
 
-async function saveRecord(date: string, write: () => Promise<{ id: string } | void>) {
+async function saveRecord(date: string, write: () => Promise<{ id: string } | null>) {
   if (saving.value || uploading.value || uncertain.value) return
   saving.value = true
   error.value = ''
@@ -100,9 +100,9 @@ async function saveRecord(date: string, write: () => Promise<{ id: string } | vo
         <DiaryForm v-if="initial.type === 'diary'" :initial="initial.value" :mode="mode" :draft-key="key" :locked="uncertain"
           :submitting="saving" @uploading="uploading = $event" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.recordDate, () => id ? diaryApi.update(id, payload) : diaryApi.create(payload))" />
-        <StudyRecordForm v-else-if="initial.type === 'study'" :initial="initial.value" :mode="mode" :submitting="saving || uncertain"
+        <StudyRecordForm v-else-if="initial.type === 'study'" :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @cancel="closeRecordEditor" @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyApi.create(payload))" />
-        <EventForm v-else :initial="initial.value" :mode="mode" :submitting="saving || uncertain"
+        <EventForm v-else :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @uploading="uploading = $event" @media-changed="edited = true" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.eventDate, () => id ? eventApi.update(id, payload) : eventApi.create(payload))" />
       </div>

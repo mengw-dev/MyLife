@@ -1,9 +1,7 @@
 import type { Router } from 'vue-router'
 import { fetchTimelineBounds } from '@/modules/timeline/api/timeline.api'
 import { useAuthStore } from '@/stores/auth'
-
-export const registrationOpen = import.meta.env.DEV &&
-  (import.meta.env.VITE_ALLOW_REGISTRATION === 'true' || import.meta.env.VITE_USE_MOCK === 'true')
+import { authApi } from '@/modules/auth/api/auth.api'
 
 export function setupGuards(router: Router) {
   router.beforeEach(async (to) => {
@@ -26,7 +24,10 @@ export function setupGuards(router: Router) {
       }
     }
     if (auth.isLoggedIn) return isAuthPage ? { path: '/timeline' } : true
-    if (to.name === 'register' && !registrationOpen) return { path: '/login' }
+    if (to.name === 'register') {
+      const status = await authApi.registrationStatus().catch(() => null)
+      if (!status?.enabled) return { path: '/login', query: { redirect: to.query.redirect } }
+    }
     if (isAuthPage) return true
     if (to.redirectedFrom?.path === '/') return { path: '/demo' }
     return { path: '/login', query: { redirect: to.fullPath } }

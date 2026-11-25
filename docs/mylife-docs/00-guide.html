@@ -16,7 +16,9 @@
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="17-almanac-library.html">年鉴与记录库设计</a>
+<a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-当前唯一产品方向">1. 当前唯一产品方向</a>
 <a class="toc-link toc-h2" href="#2-阅读顺序与职责">2. 阅读顺序与职责</a>
 <a class="toc-link toc-h2" href="#3-决策状态与优先级">3. 决策状态与优先级</a>
@@ -27,6 +29,9 @@
 <a class="toc-link toc-h2" href="#3-决策状态与优先级">3. 决策状态与优先级</a>
 <a class="toc-link toc-h2" href="#4-本次文档修订范围">4. 本次文档修订范围</a>
 <a class="toc-link toc-h2" href="#5-文档同步与维护">5. 文档同步与维护</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-文档导航与决策基线">MyLife 文档导航与决策基线</h1>
+<blockquote>
+<p><strong>2026-11-16 设计基线（待实施）</strong>。登录、年鉴阅读布局、记录库、草稿与配色采用<a href="17-almanac-library.html">年鉴与记录库体验设计及实测</a>。14 继续定义连续镜头；旧的一屏上限、常驻第三栏及绿色主题属于历史方案。</p>
+</blockquote>
 <blockquote>
 <p><strong>V1.3进度（2026-11-11）</strong>：S1连续缩放与一屏回顾已改造并完成部分本机验证，结果及限制见<a href="16-immersive-delivery.html">S1连续时间线交付记录</a>；S2年度心路仍待实施。目标细则见<a href="14-immersive-journey.html">14实现方案</a>。旧V1.2证据保留原含义，不代替新验收。</p>
 </blockquote>
@@ -46,8 +51,12 @@
 </tr>
 </thead>
 <tbody><tr>
+<td><a href="17-almanac-library.html">年鉴与记录库体验设计及实测</a></td>
+<td>本轮设计决定、两张概念稿、本机实测与实施顺序</td>
+</tr>
+<tr>
 <td><a href="16-immersive-delivery.html">S1连续时间线交付记录</a></td>
-<td>当前S1代码、42后端测试/5数学测试/真实浏览器证据及未运行项</td>
+<td>S1代码与历次验证；最新一轮见交付记录 §5</td>
 </tr>
 <tr>
 <td><a href="14-immersive-journey.html">14-沉浸式连续时间线与心路编辑实现方案</a></td>
@@ -135,6 +144,6 @@
 <pre><code class="language-text">node docs/scripts/build-docs.mjs
 node docs/scripts/check-docs.mjs
 </code></pre>
-<p>生成器依赖 marked，可复用已安装的前端依赖，或在 docs/scripts 下安装独立文档依赖。只生成文档站，不构建产品前端。变更后检查文档覆盖、内部链接、锚点、Markdown/HTML 正文同步；产品 UI 的浏览器验收另行进行。</p>
+<p>在 <code>docs/scripts</code> 下运行 <code>npm ci</code>，按该目录的锁文件安装文档生成器依赖。只生成文档站，不构建产品前端。变更后检查文档覆盖、内部链接、锚点、Markdown/HTML 正文同步；产品 UI 的浏览器验收另行进行。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

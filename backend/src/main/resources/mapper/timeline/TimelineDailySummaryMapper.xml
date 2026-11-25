@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.mengw21.mylife.module.timeline.TimelineDailySummaryMapper">
+    <resultMap id="dailySummaryResult" type="cn.mengw21.mylife.module.timeline.TimelineDailySummaryMapper$DailySummary">
+        <constructor>
+            <arg column="record_count" javaType="_long"/>
+            <arg column="preview_record_id" javaType="java.lang.Long"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="recordsOnDate">
+        FROM <include refid="cn.mengw21.mylife.module.timeline.TimelineReadMapper.recordTable"/> r
+        WHERE r.user_id = #{userId}
+          AND <include refid="cn.mengw21.mylife.module.timeline.TimelineReadMapper.recordDate"/> = #{date}
+    </sql>
+
+    <select id="selectDailySummary" resultMap="dailySummaryResult">
+        SELECT COUNT(*) AS record_count,
+               (SELECT r.id <include refid="recordsOnDate"/>
+                ORDER BY r.created_at, r.id LIMIT 1) AS preview_record_id
+        <include refid="recordsOnDate"/>
+    </select>
+
+    <insert id="upsertDailySummary">
+        INSERT INTO timeline_daily_summary (user_id, record_type, record_date, record_count, preview_record_id)
+        VALUES (#{userId}, #{type}, #{date}, #{summary.recordCount}, #{summary.previewRecordId})
+        ON DUPLICATE KEY UPDATE record_count = #{summary.recordCount}, preview_record_id = #{summary.previewRecordId}
+    </insert>
+
+    <delete id="deleteDailySummary">
+        DELETE FROM timeline_daily_summary
+        WHERE user_id = #{userId} AND record_type = #{type} AND record_date = #{date}
+    </delete>
+</mapper>

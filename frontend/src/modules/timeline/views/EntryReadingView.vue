@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElDialog } from 'element-plus'
+import AppDialog from '@/shared/components/AppDialog.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
@@ -91,9 +91,9 @@ watch(loading, async busy => {
     </ResourceState>
     <DayRecordDialog v-if="editing && !timeline.demo.value" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"
       @close="editing = false" @saved="onSaved" @recheck="store.invalidateTimelineData()" />
-    <ElDialog v-model="openPhoto" title="记录照片" width="min(880px, calc(100vw - 32px))" destroy-on-close>
+    <AppDialog :visible="openPhoto" title="记录照片" width="880px" @close="openPhoto = false">
       <img :src="photo" alt="记录照片原图" class="full-photo">
-    </ElDialog>
+    </AppDialog>
   </div>
 </template>
 

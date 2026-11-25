@@ -43,11 +43,12 @@ public class MediaController {
     private final MediaService mediaService;
 
     /** 上传照片 */
-    @Operation(summary = "上传照片", description = "multipart/form-data，字段 file；仅支持 JPEG/PNG/WebP/GIF，单张最大 10MB，服务端校验真实文件签名")
+    @Operation(summary = "上传照片", description = "multipart/form-data，必填 file，可选 description；仅支持 JPEG/PNG/WebP/GIF，单张最大 10MB，服务端校验真实文件签名")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<MediaVO> upload(@RequestPart("file") MultipartFile file) {
-        return ApiResponse.success(mediaService.upload(file));
+    public ApiResponse<MediaVO> upload(@RequestPart("file") MultipartFile file,
+                                        @RequestParam(required = false) String description) {
+        return ApiResponse.success(mediaService.upload(file, description));
     }
 
     /** 照片列表 */

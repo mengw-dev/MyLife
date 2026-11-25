@@ -1,0 +1,6 @@
+.lake-art {
+  background-image: url('@/modules/auth/assets/riverside-journal.webp');
+  background-size: cover;
+  background-position: center 60%;
+}
+:root.dark .lake-art { background-image: url('@/modules/auth/assets/riverside-journal-night.webp'); }

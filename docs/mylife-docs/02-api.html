@@ -16,7 +16,9 @@
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="17-almanac-library.html">年鉴与记录库设计</a>
+<a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-全局约定">1. 全局约定</a>
 <a class="toc-link toc-h3" href="#11-基础信息">1.1 基础信息</a>
 <a class="toc-link toc-h3" href="#12-用户身份">1.2 用户身份</a>
@@ -27,10 +29,11 @@
 <a class="toc-link toc-h3" href="#17-请求与分页通则">1.7 请求与分页通则</a>
 <a class="toc-link toc-h2" href="#2-用户认证接口">2. 用户认证接口</a>
 <a class="toc-link toc-h3" href="#21-认证行为">2.1 认证行为</a>
-<a class="toc-link toc-h2" href="#3-人生阶段接口后续完整管理">3. 人生阶段接口（后续完整管理）</a>
+<a class="toc-link toc-h3" href="#修改本人昵称">修改本人昵称</a>
+<a class="toc-link toc-h2" href="#3-人生阶段接口">3. 人生阶段接口</a>
 <a class="toc-link toc-h2" href="#4-日记接口">4. 日记接口</a>
-<a class="toc-link toc-h2" href="#5-知识分类接口后续">5. 知识分类接口（后续）</a>
-<a class="toc-link toc-h2" href="#6-知识笔记接口后续">6. 知识笔记接口（后续）</a>
+<a class="toc-link toc-h2" href="#5-知识分类接口">5. 知识分类接口</a>
+<a class="toc-link toc-h2" href="#6-知识笔记接口">6. 知识笔记接口</a>
 <a class="toc-link toc-h2" href="#7-学习记录接口">7. 学习记录接口</a>
 <a class="toc-link toc-h2" href="#8-重要事件接口">8. 重要事件接口</a>
 <a class="toc-link toc-h2" href="#9-照片接口">9. 照片接口</a>
@@ -44,7 +47,8 @@
 <a class="toc-link toc-h3" href="#116-后续月内片段">11.6 后续月内片段</a>
 <a class="toc-link toc-h3" href="#117-v12-长廊代表记录扩展">11.7 V1.2 长廊代表记录扩展</a>
 <a class="toc-link toc-h3" href="#118-已实现浏览定位范围">11.8 已实现：浏览定位范围</a>
-<a class="toc-link toc-h2" href="#12-搜索接口后续">12. 搜索接口（后续）</a>
+<a class="toc-link toc-h3" href="#119-私人记录库目录">11.9 私人记录库目录</a>
+<a class="toc-link toc-h2" href="#12-搜索接口">12. 搜索接口</a>
 <a class="toc-link toc-h2" href="#13-数据导出与备份">13. 数据导出与备份</a>
 <a class="toc-link toc-h3" href="#131-首版-json-导出">13.1 首版 JSON 导出</a>
 <a class="toc-link toc-h3" href="#132-后续普通导出扩展">13.2 后续普通导出扩展</a>
@@ -66,10 +70,11 @@
 <a class="toc-link toc-h3" href="#17-请求与分页通则">1.7 请求与分页通则</a>
 <a class="toc-link toc-h2" href="#2-用户认证接口">2. 用户认证接口</a>
 <a class="toc-link toc-h3" href="#21-认证行为">2.1 认证行为</a>
-<a class="toc-link toc-h2" href="#3-人生阶段接口后续完整管理">3. 人生阶段接口（后续完整管理）</a>
+<a class="toc-link toc-h3" href="#修改本人昵称">修改本人昵称</a>
+<a class="toc-link toc-h2" href="#3-人生阶段接口">3. 人生阶段接口</a>
 <a class="toc-link toc-h2" href="#4-日记接口">4. 日记接口</a>
-<a class="toc-link toc-h2" href="#5-知识分类接口后续">5. 知识分类接口（后续）</a>
-<a class="toc-link toc-h2" href="#6-知识笔记接口后续">6. 知识笔记接口（后续）</a>
+<a class="toc-link toc-h2" href="#5-知识分类接口">5. 知识分类接口</a>
+<a class="toc-link toc-h2" href="#6-知识笔记接口">6. 知识笔记接口</a>
 <a class="toc-link toc-h2" href="#7-学习记录接口">7. 学习记录接口</a>
 <a class="toc-link toc-h2" href="#8-重要事件接口">8. 重要事件接口</a>
 <a class="toc-link toc-h2" href="#9-照片接口">9. 照片接口</a>
@@ -83,7 +88,8 @@
 <a class="toc-link toc-h3" href="#116-后续月内片段">11.6 后续月内片段</a>
 <a class="toc-link toc-h3" href="#117-v12-长廊代表记录扩展">11.7 V1.2 长廊代表记录扩展</a>
 <a class="toc-link toc-h3" href="#118-已实现浏览定位范围">11.8 已实现：浏览定位范围</a>
-<a class="toc-link toc-h2" href="#12-搜索接口后续">12. 搜索接口（后续）</a>
+<a class="toc-link toc-h3" href="#119-私人记录库目录">11.9 私人记录库目录</a>
+<a class="toc-link toc-h2" href="#12-搜索接口">12. 搜索接口</a>
 <a class="toc-link toc-h2" href="#13-数据导出与备份">13. 数据导出与备份</a>
 <a class="toc-link toc-h3" href="#131-首版-json-导出">13.1 首版 JSON 导出</a>
 <a class="toc-link toc-h3" href="#132-后续普通导出扩展">13.2 后续普通导出扩展</a>
@@ -123,7 +129,7 @@
 </tr>
 </tbody></table></div>
 <blockquote>
-<p>首版范围按 PRD §1.4；本文保留后续接口蓝图，接口列出不表示已实现。首版只交付认证、三类记录、年度资料、基础媒体、四级时间线与 JSON 导出。公开虚构演示使用独立静态数据，不复用私人查询鉴权。</p>
+<p>当前后端提供账号认证、人生阶段、日记、学习记录、重要事件、知识分类与笔记、媒体、年度资料、时间线、搜索和 JSON 导出。后续章节另行标明尚未交付的接口。公开年鉴读取独立的虚构样本。</p>
 </blockquote>
 <h2 id="1-全局约定">1. 全局约定</h2>
 <h3 id="11-基础信息">1.1 基础信息</h3>
@@ -210,7 +216,7 @@
 </tr>
 <tr>
 <td>400</td>
-<td>参数错误</td>
+<td>参数错误。缺少必填查询参数时使用业务码 40001，并在 <code>data.fieldErrors</code> 中返回参数名</td>
 </tr>
 <tr>
 <td>401</td>
@@ -223,6 +229,10 @@
 <tr>
 <td>404</td>
 <td>资源不存在或不属于当前用户</td>
+</tr>
+<tr>
+<td>405</td>
+<td>请求方法不受支持。业务码 40501，<code>Allow</code> 响应头列出支持的方法</td>
 </tr>
 <tr>
 <td>409</td>
@@ -243,7 +253,7 @@
 </tbody></table></div>
 <h3 id="17-请求与分页通则">1.7 请求与分页通则</h3>
 <p>分页 page 默认 1、pageSize 默认 20，范围分别 ≥1、1—100；不合法返回 400。PUT 完整替换可编辑字段，必填字段不能省略；可空关联必须显式传 null 清空，数组传 [] 清空，不能靠省略保留旧值。ID 只能引用当前用户资源。创建三类记录返回 201 + data:{id}，更新/删除成功返回 200 + data:null；详情返回业务 VO。</p>
-<p>首版标题上限 200（学习标题可空），年度标题 120，年度简介 10000，标签名 50。正文、事件描述、学习理解和问题各最多 100000 字符，标签最多 20 个。编辑界面最多追加至 20 张照片，API 保留已有 50 张上限，以便编辑旧记录时保留全部关联。字段超限返回 400，不允许静默截断。所有个人资源跨用户返回 404。</p>
+<p>首版标题上限 200（学习标题可空），年度标题 120，年度简介 10000。正文、事件描述、学习理解和问题各最多 100000 字符。编辑界面最多追加至 20 张照片，API 保留已有 50 张上限，以便编辑旧记录时保留全部关联。字段超限返回 400，不允许静默截断。所有个人资源跨用户返回 404。</p>
 <h2 id="2-用户认证接口">2. 用户认证接口</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -257,6 +267,11 @@
 <td>GET</td>
 <td>/auth/csrf</td>
 <td>获取 CSRF Token</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/auth/registration</td>
+<td>查询注册是否开放</td>
 </tr>
 <tr>
 <td>POST</td>
@@ -282,6 +297,11 @@
 <td>PUT</td>
 <td>/auth/password</td>
 <td>修改密码</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td>/account/nickname</td>
+<td>修改本人昵称</td>
 </tr>
 <tr>
 <td>DELETE</td>
@@ -312,11 +332,14 @@
 </code></pre>
 <h3 id="21-认证行为">2.1 认证行为</h3>
 <p>GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录携带 X-XSRF-TOKEN。Session Cookie 为 HttpOnly，XSRF-TOKEN 是另一个前端可读 Cookie。生产 Session 使用 Secure 与适当 SameSite。</p>
+<p>注册状态可匿名查询，统一响应 data:{enabled}。注册默认关闭，由 MYLIFE_REGISTRATION_ENABLED 控制。关闭时注册返回 40303。注册与修改密码接受 8–64 个字符，UTF-8 编码最多 72 字节，超限返回 400。</p>
 <p>注册 201 + UserVO，不自动登录；登录 200 + UserVO 并建立 Session；登出 200 + data:null。登录/登出后重新获取 CSRF；401 清理认证、私人缓存及旧请求再跳登录。403 的 CSRF 失败采用 code=40302；其他拒绝为 40301。</p>
 <p>修改密码 PUT /auth/password 请求 {oldPassword,newPassword}，成功 200 + data:null 并使当前会话失效。注销账号 DELETE /account 在前端明确确认后执行，成功 200 + data:null，清理该用户数据与媒体并失效会话。是否增加近期密码复核和多设备会话政策，在面向公开注册前单独收敛，不能只依赖确认弹窗提高认证强度。</p>
 <p>首版采用受控注册/测试账号；关闭注册时 POST /auth/register 返回 403、code=40303，界面不提供无效注册入口。</p>
 <p>本机开发使用环境变量开启注册。登录轮换既有 Session ID，并使上一次 CSRF Cookie 失效。再次登录会使旧会话失效，旧会话请求返回 401。</p>
-<h2 id="3-人生阶段接口后续完整管理">3. 人生阶段接口（后续完整管理）</h2>
+<h3 id="修改本人昵称">修改本人昵称</h3>
+<p>登录后向 <code>PUT /api/v1/account/nickname</code> 发送包含 <code>nickname</code> 的 JSON 对象，并携带现有会话和 CSRF 令牌。昵称必填，最多 64 字，保存后返回当前用户资料。登录名仍用于登录。</p>
+<h2 id="3-人生阶段接口">3. 人生阶段接口</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -416,11 +439,10 @@
 <ul>
 <li><code>page</code></li>
 <li><code>pageSize</code></li>
-<li><code>keyword</code></li>
+<li><code>keyword</code> 在标题或正文中查找连续文字。首尾空白会去除，百分号、下划线和反斜杠均按原文匹配。</li>
 <li><code>from</code></li>
 <li><code>to</code></li>
 <li><code>stageId</code></li>
-<li><code>tag</code></li>
 </ul>
 <p>创建请求：</p>
 <pre><code class="language-json">{
@@ -428,13 +450,12 @@
   &quot;content&quot;: &quot;今天学习了 Spring Boot。&quot;,
   &quot;recordDate&quot;: &quot;2026-11-06&quot;,
   &quot;stageId&quot;: &quot;1&quot;,
-  &quot;tagNames&quot;: [&quot;学习&quot;, &quot;Java&quot;],
   &quot;mediaIds&quot;: [&quot;100&quot;, &quot;101&quot;]
 }
 </code></pre>
 <p>修改请求与创建请求使用相同结构。</p>
-<p><code>tagNames</code> 和 <code>mediaIds</code> 在 PUT 时表示完整替换对应关联集合。</p>
-<h2 id="5-知识分类接口后续">5. 知识分类接口（后续）</h2>
+<p><code>mediaIds</code> 在 PUT 时表示完整替换照片关联。</p>
+<h2 id="5-知识分类接口">5. 知识分类接口</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -472,8 +493,8 @@
 }
 </code></pre>
 <p>删除规则：</p>
-<p>存在子分类或知识笔记时返回 409。</p>
-<h2 id="6-知识笔记接口后续">6. 知识笔记接口（后续）</h2>
+<p>分类根节点为第 1 层，最多 21 层。创建超出深度的节点，或将子树移到超出深度的位置会返回 400。存在子分类或知识笔记时删除返回 409。</p>
+<h2 id="6-知识笔记接口">6. 知识笔记接口</h2>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -513,12 +534,12 @@
 <td>查看历史学习记录</td>
 </tr>
 </tbody></table></div>
+<p>列表支持 <code>keyword</code> 匹配标题或 Markdown 正文，支持 <code>categoryId</code> 筛选。按更新时间倒序，同一时间按 ID 倒序。</p>
 <p>创建请求：</p>
 <pre><code class="language-json">{
   &quot;title&quot;: &quot;Java 线程池&quot;,
   &quot;contentMarkdown&quot;: &quot;# Java 线程池\n\n线程池的核心参数...&quot;,
   &quot;categoryId&quot;: &quot;10&quot;,
-  &quot;tagNames&quot;: [&quot;Java&quot;, &quot;并发&quot;],
   &quot;mediaIds&quot;: []
 }
 </code></pre>
@@ -571,8 +592,7 @@
 <li><code>to</code></li>
 <li><code>noteId</code></li>
 <li><code>stageId</code></li>
-<li><code>keyword</code></li>
-<li><code>tag</code></li>
+<li><code>keyword</code> 按原文查找标题、内容、理解或问题。</li>
 </ul>
 <p>创建请求：</p>
 <pre><code class="language-json">{
@@ -582,8 +602,7 @@
   &quot;questions&quot;: &quot;拒绝策略还需要进一步研究。&quot;,
   &quot;studyDate&quot;: &quot;2026-11-06&quot;,
   &quot;noteId&quot;: &quot;100&quot;,
-  &quot;stageId&quot;: &quot;1&quot;,
-  &quot;tagNames&quot;: [&quot;Java&quot;]
+  &quot;stageId&quot;: &quot;1&quot;
 }
 </code></pre>
 <h2 id="8-重要事件接口">8. 重要事件接口</h2>
@@ -628,8 +647,7 @@
   &quot;description&quot;: &quot;完成个人生活记录系统的设计。&quot;,
   &quot;stageId&quot;: &quot;1&quot;,
   &quot;diaryId&quot;: &quot;100&quot;,
-  &quot;mediaIds&quot;: [],
-  &quot;tagNames&quot;: [&quot;项目&quot;]
+  &quot;mediaIds&quot;: []
 }
 </code></pre>
 <h2 id="9-照片接口">9. 照片接口</h2>
@@ -680,7 +698,8 @@
 <p>上传使用 <code>multipart/form-data</code>。</p>
 <p>上传字段：</p>
 <ul>
-<li><code>file</code></li>
+<li>必填 <code>file</code>，照片文件</li>
+<li>可选 <code>description</code>，照片描述，去除首尾空白后最多 500 字符</li>
 </ul>
 <p>上传成功返回：</p>
 <pre><code class="language-json">{
@@ -763,16 +782,16 @@
 </tr>
 </tbody></table></div>
 <h3 id="111-公共统计规则">11.1 公共统计规则</h3>
-<p>四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。后续支持 stageId/tag，统计和明细必须应用相同条件。首版若未实现这两项，不展示相应筛选入口。</p>
+<p>四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。后续支持 stageId，统计和明细必须应用相同条件。首版若未实现阶段筛选，不展示相应筛选入口。</p>
 <p>日记用 recordDate，学习用 studyDate，事件用 eventDate。各业务对象分别计一条，事件关联日记仍为不同类型；UI 不把总数说成发生了几件事。筛选未选中的类型数量为 0、数组为空。hasRecords 等于筛选后数量之和大于 0，年度资料不计数。</p>
-<p>合法空日期返回 200 空数组/零计数，非法年月日 400。月份稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段/标签筛选必须加入缓存键。</p>
+<p>合法空日期返回 200 空数组/零计数，非法年月日 400。月份稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段筛选必须加入缓存键。</p>
 <h3 id="112-年份总览">11.2 年份总览</h3>
 <p>fromYear/toYear 必须同时提供或同时省略，显式范围含边界且跨度 ≤200 年。省略时返回当前用户所有有业务记录或年度资料的年份，不固定演示年份；响应只含这些年份，空节点由前端补。只有年度资料的年份仍返回，但 hasRecords=false。</p>
 <pre><code class="language-json">{
   &quot;code&quot;:0,&quot;message&quot;:&quot;success&quot;,&quot;data&quot;:[
     {&quot;year&quot;:2025,&quot;title&quot;:&quot;慢慢找到方向&quot;,&quot;summary&quot;:&quot;这一年的回顾&quot;,&quot;coverMediaId&quot;:null,
      &quot;diaryCount&quot;:3,&quot;studyCount&quot;:2,&quot;eventCount&quot;:1,&quot;hasRecords&quot;:true,
-     &quot;preview&quot;:{&quot;type&quot;:&quot;diary&quot;,&quot;id&quot;:&quot;100&quot;,&quot;date&quot;:&quot;2025-11-09&quot;,&quot;title&quot;:&quot;开始记录自己&quot;,&quot;snippet&quot;:&quot;今天想把这些日子留住。&quot;,&quot;stageId&quot;:null,&quot;tagNames&quot;:[],&quot;coverMediaId&quot;:null,&quot;createdAt&quot;:&quot;2025-11-09T08:00:00Z&quot;,&quot;updatedAt&quot;:&quot;2025-11-09T08:00:00Z&quot;}}
+     &quot;preview&quot;:{&quot;type&quot;:&quot;diary&quot;,&quot;id&quot;:&quot;100&quot;,&quot;date&quot;:&quot;2025-11-09&quot;,&quot;title&quot;:&quot;开始记录自己&quot;,&quot;snippet&quot;:&quot;今天想把这些日子留住。&quot;,&quot;stageId&quot;:null,&quot;coverMediaId&quot;:null,&quot;createdAt&quot;:&quot;2025-11-09T08:00:00Z&quot;,&quot;updatedAt&quot;:&quot;2025-11-09T08:00:00Z&quot;}}
   ]
 }
 </code></pre>
@@ -786,7 +805,7 @@
 <p>事件按 eventDate 升序、数值 ID 升序；全年所有匹配事件参与统计，但摘要只返回当前页，禁止偷偷截断。筛选不含 event 时 events=[]、total/pages=0。</p>
 <h3 id="114-月份详情">11.4 月份详情</h3>
 <pre><code class="language-json">{&quot;date&quot;:&quot;2025-11-09&quot;,&quot;diaryCount&quot;:2,&quot;studyCount&quot;:1,&quot;eventCount&quot;:0,&quot;hasRecords&quot;:true,
- &quot;preview&quot;:{&quot;type&quot;:&quot;diary&quot;,&quot;id&quot;:&quot;100&quot;,&quot;date&quot;:&quot;2025-11-09&quot;,&quot;title&quot;:&quot;开始记录自己&quot;,&quot;snippet&quot;:&quot;今天想把这些日子留住。&quot;,&quot;stageId&quot;:null,&quot;tagNames&quot;:[],&quot;coverMediaId&quot;:null,&quot;createdAt&quot;:&quot;2025-11-09T08:00:00Z&quot;,&quot;updatedAt&quot;:&quot;2025-11-09T08:00:00Z&quot;}}
+ &quot;preview&quot;:{&quot;type&quot;:&quot;diary&quot;,&quot;id&quot;:&quot;100&quot;,&quot;date&quot;:&quot;2025-11-09&quot;,&quot;title&quot;:&quot;开始记录自己&quot;,&quot;snippet&quot;:&quot;今天想把这些日子留住。&quot;,&quot;stageId&quot;:null,&quot;coverMediaId&quot;:null,&quot;createdAt&quot;:&quot;2025-11-09T08:00:00Z&quot;,&quot;updatedAt&quot;:&quot;2025-11-09T08:00:00Z&quot;}}
 </code></pre>
 <p>以上为 data 数组中的一项。只返回当月有匹配记录的日期，空月 data=[]。不是分页，不含正文，不加载图片文件。</p>
 <h3 id="115-日期详情与摘要">11.5 日期详情与摘要</h3>
@@ -799,13 +818,13 @@
 <p>counts 是当日所有匹配记录数，不能用当前页数组长度计算当日总数。未选择的类型 total/pages 为 0；超出页码返回空数组但保留真实 total/pages。</p>
 <p>统一 TimelineEntrySummary：</p>
 <pre><code class="language-json">{&quot;type&quot;:&quot;diary&quot;,&quot;id&quot;:&quot;100&quot;,&quot;date&quot;:&quot;2025-11-09&quot;,&quot;title&quot;:&quot;开始记录自己&quot;,
- &quot;snippet&quot;:&quot;今天想把这些日子留住。&quot;,&quot;stageId&quot;:null,&quot;tagNames&quot;:[],
+ &quot;snippet&quot;:&quot;今天想把这些日子留住。&quot;,&quot;stageId&quot;:null,
  &quot;coverMediaId&quot;:null,&quot;createdAt&quot;:&quot;2025-11-09T08:00:00Z&quot;,&quot;updatedAt&quot;:&quot;2025-11-09T08:00:00Z&quot;}
 </code></pre>
 <p>snippet 为不超过 160 Unicode 字符的纯文本摘要，无 HTML；学习无标题时允许 null，由 UI 显示“学习记录”。coverMediaId 为可空的关联照片 ID，不返回文件路径。点击后调用 /diaries/{id}、/study-records/{id}、/events/{id} 获取完整 VO。</p>
 <p>该摘要/分页设计改变早期日期详情整篇正文的假设。前端类型、Mock 和后端需一并升级；当前没有消费者完成声明，不宣称向旧前端完全兼容。</p>
 <h3 id="116-后续月内片段">11.6 后续月内片段</h3>
-<p>新增 GET /timeline/entries，参数 from/to（必填，范围不超过 366 天）、types、stageId、tag、page/pageSize，返回标准 PageResponse<TimelineEntrySummary>；按 date、type（diary/study/event 顺序）、数值 ID 升序。首版长廊使用 §11.7 的单条代表摘要，无需完整混合片段接口，不因规范保留而提前实现。</p>
+<p>新增 GET /timeline/entries，参数 from/to（必填，范围不超过 366 天）、types、stageId、page/pageSize，返回标准 PageResponse<TimelineEntrySummary>；按 date、type（diary/study/event 顺序）、数值 ID 升序。首版长廊使用 §11.7 的单条代表摘要，无需完整混合片段接口，不因规范保留而提前实现。</p>
 <h3 id="117-v12-长廊代表记录扩展">11.7 V1.2 长廊代表记录扩展</h3>
 <p>2026-11-11 新增目标契约。§11.2—11.4 示例中的 <code>preview</code> 已在本次代码改造中实现，本机验证与未运行项见 <a href="13-journey-delivery.html">长廊交付记录</a>。URL 仍为 <code>/api/v1</code>，统计、事件分页、日期分页和已有字段含义保持不变；实施时同步后端 DTO、查询、前端类型和 Mock。</p>
 <div class="table-wrap"><table>
@@ -832,10 +851,10 @@
 <td>每个返回日期最多 1 条；前端补的空日为 null</td>
 </tr>
 </tbody></table></div>
-<p>代表记录在该时间桶内应用当前用户、业务日期和 <code>types</code> 等已支持筛选后，按 <code>date ASC → type(diary,study,event) → createdAt ASC → 数值 id ASC</code> 选第一条。它是一条明确来源的真实记录，不是 AI 总结、情绪评分或人工精选。日期同类分页原有排序不改。</p>
+<p>代表记录在该时间桶内应用当前用户、业务日期和 <code>types</code> 等已支持筛选后，优先取重要事件。候选记录按业务日期升序，同日依次取事件、日记、学习，同类再按创建时间和数值 ID 升序。它是一条明确来源的真实记录，不是 AI 总结、情绪评分或人工精选。日期同类分页原有排序不改。</p>
 <p>复用 §11.5 摘要定义，<code>snippet</code> 最多 160 Unicode 字符；封面只取所选记录已有合法关联照片，无图为 null，不跨记录找装饰图，不为学习记录新增媒体模型。显示正文仍请求对应业务详情接口，禁止将代表摘要当作完整内容。</p>
 <p>年度 <code>title/summary/coverMediaId</code> 仍是用户维护的年度资料，各字段显示时可在缺失处回退到 <code>preview</code>，并标为“记录片段”；筛选不改写年度资料。月份不新增可编辑 title/summary 字段、月份资料表或保存接口。前端基于 <code>preview</code> 展示月度代表片段；旧响应缺失该字段时可暂按 null 做兼容显示，但不能把正式新能力标为已通过。</p>
-<p>统计与代表记录读取使用相同筛选，但不因摘要关联照片或标签而重复计数；禁止循环调用每个月/每天的详情接口或逐桶 SQL。实现用批量查询/分桶选取并检查实际查询次数和计划。年份代表摘要按显式 <code>fromYear/toYear</code> 窗口获取（既有上限 200 年）；客户端只请求当前所需范围，不因首屏展示四个年份就拉取全部历史摘要/原图。省略范围时仍保留既有“所有有资料年份”契约，调用者须控制使用场景。</p>
+<p>统计与代表记录读取使用相同筛选，但不因摘要关联照片而重复计数；禁止循环调用每个月/每天的详情接口或逐桶 SQL。实现用批量查询/分桶选取并检查实际查询次数和计划。年份代表摘要按显式 <code>fromYear/toYear</code> 窗口获取（既有上限 200 年）；客户端只请求当前所需范围，不因首屏展示四个年份就拉取全部历史摘要/原图。省略范围时仍保留既有“所有有资料年份”契约，调用者须控制使用场景。</p>
 <p>代表记录无匹配时为 null；删除、日期迁移、照片引用改变后，失效原/新年、月、日的统计与代表摘要缓存。所有媒体仍走鉴权读取。切层与手势坐标属于前端状态，不增加“缩放”“惯性”或像素位置后端接口。</p>
 <h3 id="118-已实现浏览定位范围">11.8 已实现：浏览定位范围</h3>
 <p><code>GET /timeline/bounds?types=diary,study</code>，沿用登录及类型校验规则。types可省略，不接受客户端指定用户归属。成功200，data为：</p>
@@ -844,21 +863,19 @@
 <p>firstDate/lastDate为当前用户、当前筛选下的业务记录日期及年度资料锚点的最小/最大值。年度资料以该年1月1日作时间锚，不计入业务记录数。recentDate仅取筛选后、不晚于服务端业务今日（Asia/Shanghai）的最近业务日期，不使用preview的最早代表记录，也不把未来记录当成“最近已发生”。没有匹配时对应字段显式null；只有年度资料时范围可有值，recentDate仍为null。</p>
 <p>服务端按类型做日期MIN/MAX聚合，另查年度资料年份界限，不返回正文、标题、用户ID或全部记录。公开静态demo和显式Mock采用同样语义。写入、删除、改期、筛选和身份变化后，定位操作须读取新范围；迟到响应不可改变另一身份/筛选的镜头。</p>
 <p>“查看全部记录”按真实范围拟合；前端单个视口最多200年，更长跨度明确提示分段定位，不假装已经显示全部。宽范围按20年桶加载摘要，普通范围按4年桶；不是在每个滚轮事件请求bounds。“回到最近记录”在recentDate为null时提示当前筛选没有已发生记录，失败不跳到今天代替。</p>
-<h2 id="12-搜索接口后续">12. 搜索接口（后续）</h2>
-<p>GET /search，参数 q、types、from、to、stageId、tag、page/pageSize。q 去首尾空白后 1—100 字符；types 为 diary,note,study,event，省略全部，未知/空值 400。</p>
-<p>使用参数化 MySQL LIKE，按字面处理用户输入的百分号和下划线，不拼接 SQL。搜索日记/笔记标题和正文、学习标题/内容/理解/问题、事件标题/描述。</p>
-<p>有业务日期的类型按业务日期筛选；笔记按 createdAt 的 UTC 日期筛选，dateKind=created，界面显示“创建于”；不能把修改日期当学习日期。指定 stageId 时排除没有阶段字段的 note，不通过关联学习间接扩大结果。类型/标签/日期筛选组合使用 AND。</p>
-<p>返回标准分页，records 每项：</p>
-<pre><code class="language-json">{&quot;type&quot;:&quot;diary&quot;,&quot;id&quot;:&quot;100&quot;,&quot;title&quot;:&quot;今天的记录&quot;,&quot;date&quot;:&quot;2025-11-09&quot;,&quot;dateKind&quot;:&quot;record&quot;,&quot;snippet&quot;:&quot;今天学习了...&quot;}
-</code></pre>
-<p>dateKind 可为 record/study/event/created。全结果按 date 降序，再 type（diary/note/study/event）、数值 ID 降序稳定排序；首版不承诺相关性排名。snippet 纯文本最多 160 字符，高亮由前端安全构建，不返回未净化 HTML。</p>
+<h3 id="119-私人记录库目录">11.9 私人记录库目录</h3>
+<p><code>GET /api/v1/timeline/records</code> 使用当前会话，types 沿用三类时间线筛选，q 最多 200 字符，按字面匹配标题、正文和学习理解/问题。page 从 1 开始，pageSize 默认 20、最大 100。返回统一分页结构，records 每条含 type、字符串 id、date、可空 title、snippet。按业务日期降序、类型代码升序、数值 ID 降序稳定混排，统计与分页使用同一账号和条件。全文与照片按选中项另行读取。</p>
+<h2 id="12-搜索接口">12. 搜索接口</h2>
+<p>GET /api/v1/search，参数 q、types、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。</p>
+<p>按字面查找标题或正文中的连续片段。学习记录还匹配理解和问题。每次在单个字段内匹配，百分号、下划线和反斜杠都是普通字符。结果摘要取自命中的字段，空关键词返回正文开头，正文为空时摘要为空字符串。数据库查询绑定关键词和当前用户 ID。记录库接口沿用年鉴的三种类型。</p>
+<p>返回统一分页，记录含 type、字符串 id、可空 title、date 及纯文本 snippet。笔记日期取创建日期，其余取业务日期。结果按日期降序、类型代码升序、数值 ID 降序。摘要最多 160 字符，包含命中位置附近的文本。</p>
 <h2 id="13-数据导出与备份">13. 数据导出与备份</h2>
 <h3 id="131-首版-json-导出">13.1 首版 JSON 导出</h3>
 <p>POST /exports，请求：</p>
 <pre><code class="language-json">{&quot;format&quot;:&quot;json&quot;,&quot;include&quot;:[&quot;diaries&quot;,&quot;studyRecords&quot;,&quot;events&quot;,&quot;yearProfiles&quot;]}
 </code></pre>
 <p>首版只接受 format=json 及上述四类的非空子集，未知类型或未开放格式返回 400；不支持日期/分类筛选时明确返回 400，不能忽略参数。成功为 200 application/json 文件下载，Content-Disposition: attachment；这份文件不套 ApiResponse。错误仍返回 JSON ApiResponse 与相应非 2xx 状态。</p>
-<p>文件包含 schemaVersion、exportedAt、scope、各选中类型数组，以及 limitations:[&quot;不含媒体原文件，不可作为完整备份&quot;]。保留现有可选关联 ID 与标签文本，媒体仅 ID 引用；不含密码、会话、服务器路径。导出数据必须来自当前用户。</p>
+<p>文件包含 schemaVersion、exportedAt、scope、各选中类型数组，以及 limitations:[&quot;不含媒体原文件，不可作为完整备份&quot;]。保留现有可选关联 ID，媒体仅 ID 引用；不含密码、会话、服务器路径。导出数据必须来自当前用户。</p>
 <p>同步导出最多 5000 条且最多 16 MiB，超限返回 413。单实例同时生成一个导出文件，忙时返回 409，等待后可重试或按类型分批导出。</p>
 <h3 id="132-后续普通导出扩展">13.2 后续普通导出扩展</h3>
 <p>增加 markdown/json/zip，include 增加 knowledge/stages，from/to 可空且含边界，categoryId 只作用于 knowledge（含其子分类）。diaries/studyRecords/events 按业务日期，knowledge 按 UTC 创建日期，stages 按阶段与区间相交，yearProfiles 按年份区间相交。没有选中 knowledge 却传 categoryId 返回 400。</p>
@@ -963,7 +980,7 @@
 </tr>
 </tbody></table></div>
 <p>双主题仅本地外观状态，不新增接口。年度心路的 V1.3 待实施协议见 §16；追加回望、精选、模糊日期仍未冻结结构，不添加“占位可调用”的 API。文档有接口不等于服务器支持。</p>
-<p>详情 VO 需在模块实施时补齐 OpenAPI，至少覆盖 ID、所有公开业务字段、tagNames/mediaIds、createdAt/updatedAt 和可空关联；不得返回 Entity 的内部字段。尚待实施时收敛的内容：全模块完整 VO 字段表、多设备会话政策、账号资料修改、近期密码复核、后台长任务协议与部署资源上限。公开功能前补齐对应契约和测试，不猜测兼容性。</p>
+<p>详情 VO 需在模块实施时补齐 OpenAPI，至少覆盖 ID、所有公开业务字段、mediaIds、createdAt/updatedAt 和可空关联；不得返回 Entity 的内部字段。尚待实施时收敛的内容：全模块完整 VO 字段表、多设备会话政策、账号资料修改、近期密码复核、后台长任务协议与部署资源上限。公开功能前补齐对应契约和测试，不猜测兼容性。</p>
 <h2 id="16-v13-年度心路接口待实施">16. V1.3 年度心路接口（待实施）</h2>
 <p>2026-11-11 仅确定目标协议，当前服务器不因此自动支持这些端点。S1 连续缩放复用 §11，不新增缩放请求、不传鼠标坐标。S2 年度心路的交互及分期见 <a href="14-immersive-journey.html">14 实现方案</a>，数据库见 <a href="03-database.html#10-v13-%E5%B9%B4%E5%BA%A6%E5%BF%83%E8%B7%AF%E5%AD%98%E5%82%A8%E5%BE%85%E5%AE%9E%E6%96%BD">03 §10</a>。本节覆盖的未来扩展启用前，§13.1 仍只接受原有四类导出。</p>
 <h3 id="161-范围读取">16.1 范围读取</h3>
@@ -1009,4 +1026,4 @@
 <p>S2 开放真实保存时，<code>POST /exports</code> 的 include 同步增加 <code>yearReflections</code>，允许它单独导出或与原四类组合；原四类请求继续可用。界面的“全部文字记录”必须选入新类型。包含新类型的文件增加 <code>yearReflections</code> 数组，每项含 year/position/note/updatedAt，省略 position=null 的清除行、userId、内部主键和并发版本；未知年份不补0。</p>
 <p>新格式的 schemaVersion 相对实际已发布导出格式升级一个版本，并在编码时核对现有值后记录最终字面量；本轮未检查导出实现，不猜测原值。原四类请求保持原格式兼容。原有 5000 条/16 MiB 限额、身份隔离、文件响应和“不含媒体原文件”提示仍适用，心路计入记录及字节上限。新增类型保存、导出与契约验证必须同批完成，不承诺自动导入或用户自助恢复。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

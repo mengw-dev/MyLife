@@ -11,6 +11,8 @@ function toUserVO(user: User) {
 export function registerAuthMock(): void {
   registerMock('GET', '/auth/csrf', () => ok({ token: 'mock-csrf-token' }))
 
+  registerMock('GET', '/auth/registration', () => ok({ enabled: true }))
+
   registerMock('POST', '/auth/register', (_, body) => {
     const { username, password, nickname } = (body ?? {}) as { username?: string; password?: string; nickname?: string }
     if (!username || !password) {

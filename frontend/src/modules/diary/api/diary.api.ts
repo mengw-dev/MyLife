@@ -34,7 +34,7 @@ export const diaryApi = {
   list: (query: DiaryQuery) => get<PageResponse<Diary>>('/diaries', query),
   get: (id: string) => get<Diary>(`/diaries/${id}`),
   create: (payload: DiaryPayload) => post<{ id: string }>('/diaries', payload),
-  update: (id: string, payload: DiaryPayload) => put<Diary>(`/diaries/${id}`, payload),
+  update: (id: string, payload: DiaryPayload) => put<null>(`/diaries/${id}`, payload),
   remove: (id: string) => del<null>(`/diaries/${id}`),
 }
 

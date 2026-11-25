@@ -16,7 +16,9 @@
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="17-almanac-library.html">年鉴与记录库设计</a>
+<a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-数据库设计原则">1. 数据库设计原则</a>
 <a class="toc-link toc-h2" href="#2-数据表总览">2. 数据表总览</a>
 <a class="toc-link toc-h2" href="#3-数据表详细设计">3. 数据表详细设计</a>
@@ -29,7 +31,6 @@
 <a class="toc-link toc-h3" href="#37-studyrecord-学习记录表">3.7 study_record 学习记录表</a>
 <a class="toc-link toc-h3" href="#38-importantevent-重要事件表">3.8 important_event 重要事件表</a>
 <a class="toc-link toc-h3" href="#39-mediafile-媒体文件表">3.9 media_file 媒体文件表</a>
-<a class="toc-link toc-h3" href="#310-tag-标签表">3.10 tag 标签表</a>
 <a class="toc-link toc-h2" href="#4-多对多关联表">4. 多对多关联表</a>
 <a class="toc-link toc-h2" href="#5-数据表关系">5. 数据表关系</a>
 <a class="toc-link toc-h2" href="#6-重要数据库约束">6. 重要数据库约束</a>
@@ -57,7 +58,6 @@
 <a class="toc-link toc-h3" href="#37-studyrecord-学习记录表">3.7 study_record 学习记录表</a>
 <a class="toc-link toc-h3" href="#38-importantevent-重要事件表">3.8 important_event 重要事件表</a>
 <a class="toc-link toc-h3" href="#39-mediafile-媒体文件表">3.9 media_file 媒体文件表</a>
-<a class="toc-link toc-h3" href="#310-tag-标签表">3.10 tag 标签表</a>
 <a class="toc-link toc-h2" href="#4-多对多关联表">4. 多对多关联表</a>
 <a class="toc-link toc-h2" href="#5-数据表关系">5. 数据表关系</a>
 <a class="toc-link toc-h2" href="#6-重要数据库约束">6. 重要数据库约束</a>
@@ -104,16 +104,15 @@
 </tr>
 </tbody></table></div>
 <blockquote>
-<p>19 张表保留为完整业务模型，不要求第一版开放所有模块。首版交付按 PRD §1.4；本次只修订文档，不修改或执行任何 SQL。新字段必须新建 Flyway 迁移，部署现状须在实施时另行核验。</p>
+<p>通过 Flyway V1 至 V5 建立当前结构。V4 移除内容标签及关联表。V5 建立并回填时间线日汇总表。</p>
 </blockquote>
 <h2 id="1-数据库设计原则">1. 数据库设计原则</h2>
 <ol>
 <li>所有个人业务数据通过 <code>user_id</code> 关联用户。</li>
-<li>时间线聚合不复制业务记录建立独立表；V1.3 的用户自述年度心路是独立输入，未来存储按 §10，不属于聚合副本。</li>
+<li>时间线按账号、日期和记录类型保存汇总。正文、标题、照片关系和年度心路等业务数据由各自模块管理。</li>
 <li>日记、知识笔记、学习记录和重要事件分别存储。</li>
 <li>知识笔记与学习记录一对多关联。</li>
 <li>照片文件独立存储，数据库只保存文件信息。</li>
-<li>标签通过关联表与业务数据建立多对多关系。</li>
 <li>通过外键和索引保证基本数据完整性。</li>
 <li>通过 Service 层保证跨用户关联安全。</li>
 </ol>
@@ -121,9 +120,7 @@
 <pre><code class="language-sql">CHARACTER SET utf8mb4
 COLLATE utf8mb4_0900_ai_ci
 </code></pre>
-<p>主键统一使用：</p>
-<pre><code class="language-sql">BIGINT UNSIGNED AUTO_INCREMENT
-</code></pre>
+<p>实体表使用 <code>BIGINT AUTO_INCREMENT</code> 主键。时间线日汇总按账号、类型和日期使用组合主键。</p>
 <h2 id="2-数据表总览">2. 数据表总览</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -165,12 +162,12 @@ COLLATE utf8mb4_0900_ai_ci
 <td>重要事件</td>
 </tr>
 <tr>
-<td>media_file</td>
-<td>照片及媒体文件</td>
+<td>timeline_daily_summary</td>
+<td>每日分类计数与预览记录 ID</td>
 </tr>
 <tr>
-<td>tag</td>
-<td>标签</td>
+<td>media_file</td>
+<td>照片及媒体文件</td>
 </tr>
 <tr>
 <td>diary_media</td>
@@ -188,28 +185,8 @@ COLLATE utf8mb4_0900_ai_ci
 <td>event_media</td>
 <td>事件照片关联</td>
 </tr>
-<tr>
-<td>diary_tag</td>
-<td>日记标签关联</td>
-</tr>
-<tr>
-<td>knowledge_note_tag</td>
-<td>知识标签关联</td>
-</tr>
-<tr>
-<td>study_record_tag</td>
-<td>学习记录标签关联</td>
-</tr>
-<tr>
-<td>important_event_tag</td>
-<td>事件标签关联</td>
-</tr>
-<tr>
-<td>media_tag</td>
-<td>照片标签关联</td>
-</tr>
 </tbody></table></div>
-<p><strong>原完整业务模型共 19 张表。V1.3 S2 计划另增 1 张 year_reflection（见 §10）；本轮未创建表，不能把 20 张目标表当作已部署现状。</strong></p>
+<p>迁移到 V4 后，业务模型共 13 张表。</p>
 <h2 id="3-数据表详细设计">3. 数据表详细设计</h2>
 <h3 id="31-tuser-用户表">3.1 t_user 用户表</h3>
 <div class="table-wrap"><table>
@@ -751,39 +728,6 @@ COLLATE utf8mb4_0900_ai_ci
 </code></pre>
 <p>实际文件存储在服务器本地私有目录。</p>
 <p>数据库不保存图片二进制。</p>
-<h3 id="310-tag-标签表">3.10 tag 标签表</h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>字段</th>
-<th>类型</th>
-<th>说明</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>id</td>
-<td>BIGINT</td>
-<td>主键</td>
-</tr>
-<tr>
-<td>user_id</td>
-<td>BIGINT</td>
-<td>所属用户</td>
-</tr>
-<tr>
-<td>name</td>
-<td>VARCHAR(50)</td>
-<td>标签名称</td>
-</tr>
-<tr>
-<td>created_at</td>
-<td>DATETIME(3)</td>
-<td>创建时间</td>
-</tr>
-</tbody></table></div>
-<p>唯一索引：</p>
-<pre><code class="language-sql">UNIQUE(user_id, name)
-</code></pre>
 <h2 id="4-多对多关联表">4. 多对多关联表</h2>
 <p>照片关联：</p>
 <div class="table-wrap"><table>
@@ -810,39 +754,10 @@ COLLATE utf8mb4_0900_ai_ci
 <td>重要事件与照片</td>
 </tr>
 </tbody></table></div>
-<p>标签关联：</p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>表</th>
-<th>关联对象</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>diary_tag</td>
-<td>日记与标签</td>
-</tr>
-<tr>
-<td>knowledge_note_tag</td>
-<td>知识笔记与标签</td>
-</tr>
-<tr>
-<td>study_record_tag</td>
-<td>学习记录与标签</td>
-</tr>
-<tr>
-<td>important_event_tag</td>
-<td>重要事件与标签</td>
-</tr>
-<tr>
-<td>media_tag</td>
-<td>照片与标签</td>
-</tr>
-</tbody></table></div>
 <p>所有关联表至少包含：</p>
 <ul>
 <li>业务记录 ID</li>
-<li><code>media_id</code> 或 <code>tag_id</code></li>
+<li><code>media_id</code></li>
 </ul>
 <p>关联字段建立外键。</p>
 <p>同一组关联不允许重复。</p>
@@ -867,13 +782,6 @@ COLLATE utf8mb4_0900_ai_ci
   │     ├── life_stage_media
   │     ├── knowledge_note_media
   │     └── event_media
-  │
-  ├── tag
-  │     ├── diary_tag
-  │     ├── knowledge_note_tag
-  │     ├── study_record_tag
-  │     ├── important_event_tag
-  │     └── media_tag
   │
   └── year_profile
 </code></pre>
@@ -918,10 +826,6 @@ COLLATE utf8mb4_0900_ai_ci
 <td>存在引用时禁止删除</td>
 </tr>
 <tr>
-<td>标签</td>
-<td>删除关联后可清理无引用标签</td>
-</tr>
-<tr>
 <td>用户</td>
 <td>通过专门的注销业务清理全部数据和文件</td>
 </tr>
@@ -935,7 +839,6 @@ COLLATE utf8mb4_0900_ai_ci
 <li>关联的知识笔记属于当前用户。</li>
 <li>关联的日记属于当前用户。</li>
 <li>关联的照片属于当前用户。</li>
-<li>关联的标签属于当前用户。</li>
 </ul>
 <p><strong>禁止只凭客户端传入的 ID 建立关联。</strong></p>
 <h2 id="7-数据库索引规范">7. 数据库索引规范</h2>
@@ -985,8 +888,8 @@ life_stage:
 <p>新增下一可用版本的 Flyway 迁移，验证历史数据、上传/更新/读取及备份往返。不要修改已执行的 <code>V1__init_schema.sql</code>。若采用缩略图或去重，另行定义存储生命周期与迁移，不借此次元数据补充隐式加表。</p>
 <h3 id="92-时间线聚合">9.2 时间线聚合</h3>
 <ul>
-<li>不新增时间线业务表。日期条件优先使用用户 ID + 日期区间，利用已有复合索引。</li>
-<li>分别聚合日记、学习和事件后再合并，避免同时 JOIN 多张一对多关系表使计数相乘。</li>
+<li><code>timeline_daily_summary</code> 的主键为 <code>(user_id, record_type, record_date)</code>。每行保存该日该类型的记录数和预览记录 ID。删除账号时，外键级联清理汇总。</li>
+<li>年、月和日视图从日汇总计算数量与候选记录。新增和删除在业务事务中重算当天，改期重算两个日期。预览的标题、摘要与照片继续读取原记录。</li>
 <li>年度资料与计数独立；有年度资料不代表有业务记录。</li>
 <li>分类移动必须防止自身引用及祖先环；跨用户关联继续在 Service 验证，外键存在不代表归属合法。</li>
 </ul>
@@ -1056,4 +959,4 @@ life_stage:
 <p>删除日记/年度资料不级联此表；真正删除用户账户时纳入已有的用户数据清理事务/外键策略，不为本功能新建注销流程。不增加心路媒体关系、不复制业务正文、不把曲线像素或镜头状态写进该表。</p>
 <p>使用新的 Flyway 版本，不改已应用迁移；迁移文件名须实施时依据目录确定，本文不猜测下一个编号。旧用户不回填0，不从记录自动推断心路；新表初始为空。S2 验证空库和含旧数据的隔离库迁移、唯一约束、null与0、同版本并发保存、原子回滚、跨用户访问与导出。实际迁移/测试未执行前保持待实施状态。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

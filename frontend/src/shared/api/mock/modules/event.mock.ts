@@ -25,7 +25,7 @@ export function registerEventMock(): void {
       && (!q.to || e.eventDate <= q.to)
       && (!q.stageId || e.stageId === q.stageId)
     )
-    list = [...list].sort((a, b) => b.eventDate.localeCompare(a.eventDate))
+    list = [...list].sort((a, b) => b.eventDate.localeCompare(a.eventDate) || b.id.localeCompare(a.id, undefined, { numeric: true }))
     return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
   })
 
@@ -67,7 +67,7 @@ export function registerEventMock(): void {
     event.diaryId = b.diaryId ?? null
     event.mediaIds = b.mediaIds ?? []
     event.updatedAt = new Date().toISOString()
-    return ok(event)
+    return ok(null)
   })
 
   registerMock('DELETE', '/events/:id', (p, _b, _q, cfg) => {

@@ -11,10 +11,10 @@ const router = useRouter()
 const previewOpen = ref(false)
 const library = computed(() => route.path.startsWith('/manage/library'))
 const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit'].includes(String(route.name)))
+const organizeList = computed(() => ['manage-diaries','manage-events','manage-study'].includes(String(route.name)))
 const destinations = [
   { name: 'library', label: '记录目录' },
   { name: 'manage-years', label: '年度回顾' },
-  { name: 'manage-settings', label: '账号设置' },
 ]
 const section = computed(() => destinations.find(item => item.name === route.name)?.name ?? 'library')
 watch(() => route.path, () => { previewOpen.value = false })
@@ -26,14 +26,12 @@ function openDay(date: string) {
 <template>
   <div class="manage-shell">
     <AppHeader managing />
-    <div class="manage-layout">
+    <div class="manage-layout" :class="{ organizing:organizeList }">
       <nav class="workspace-nav" aria-label="记录库工作区">
         <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
       </nav>
-      <main class="manage-main" :class="{ secondary: !library }">
-        <RouterLink v-if="['manage-diaries','manage-events','manage-study'].includes(String(route.name))"
-          class="catalog-return quiet-button" :to="{name:'library'}">← 返回记录目录</RouterLink>
+      <main class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList }">
         <div v-if="diaryEditor" class="preview-tools">
           <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
             {{ previewOpen ? '收起时间线预览' : '查看效果' }}
@@ -52,20 +50,25 @@ function openDay(date: string) {
 </template>
 
 <style scoped>
-.catalog-return { align-self:flex-start; margin-bottom:12px; }
 .manage-main.secondary { width:100%; max-width:1080px; margin:0 auto; }
 .workspace-nav { display:flex; flex-wrap:wrap; gap:clamp(8px,2vw,24px); border-bottom:1px solid var(--line); margin-bottom:clamp(18px,3vh,32px); }
 .workspace-nav a { display:inline-flex; align-items:center; padding:9px 4px; min-height:42px; color:var(--muted); font:500 14px/1.4 var(--font-sans); border-bottom:2px solid transparent; }
 .workspace-nav a[aria-current] { color:var(--accent-deep); border-color:var(--accent); }
 .workspace-nav a:hover { color:var(--ink); }
 .secondary :deep(.page-head) { padding-bottom:18px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
-.secondary :deep(.page-head .page-title) { font:500 clamp(26px,3.2vw,38px)/1.3 var(--font-serif); }
+.secondary :deep(.page-head .page-title) { font:600 clamp(26px,3.2vw,36px)/1.35 var(--font-sans); }
+.secondary :deep(.page-head .el-button) { min-height:38px; }
 .secondary :deep(.filter-bar) { padding:12px; background:var(--bg-soft); border-radius:var(--radius); }
 .secondary :deep(:is(.diary-list,.record-list,.event-list,.note-list)) { overflow-wrap:anywhere; display:grid; gap:0; border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:0 clamp(12px,2vw,24px); }
 .secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item)) { padding:18px 0; border:0; border-radius:0; background:transparent; box-shadow:none; align-items:flex-start; }
 .secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item) + *) { border-top:1px solid var(--line); }
 .secondary :deep(.card-excerpt) { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .secondary :deep(.stage-card .record-actions) { margin-top:12px; }
+.organizing .workspace-nav { margin-bottom:14px; }
+.manage-main.organize-list { max-width:960px; }
+.organize-list :deep(:is(.record-list,.event-list,.diary-list)) { margin-top:0; align-content:start; }
+.organize-list :deep(.filter-bar) { margin:0 0 12px; }
+.organize-list :deep(.card-main) { flex:1; min-width:0; }
 @media(max-width:580px) {
   .secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item)) { flex-direction:column; gap:8px; }
   .secondary :deep(.record-actions) { align-self:flex-end; }

@@ -16,15 +16,19 @@
 <a href="13-journey-delivery.html" class="active" aria-current="page">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a></nav></div></header>
+<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="17-almanac-library.html">年鉴与记录库设计</a>
+<a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-实际变更">1. 实际变更</a>
 <a class="toc-link toc-h2" href="#2-本次实际验证">2. 本次实际验证</a>
 <a class="toc-link toc-h2" href="#3-新验收边界与未运行项">3. 新验收边界与未运行项</a>
-<a class="toc-link toc-h2" href="#4-本地查看与继续维护">4. 本地查看与继续维护</a></nav></details>
+<a class="toc-link toc-h2" href="#4-本地查看与继续维护">4. 本地查看与继续维护</a>
+<a class="toc-link toc-h2" href="#5-时间线查询迁移方案2026-11-20">5. 时间线查询迁移方案（2026-11-20）</a></nav></details>
 <div class="layout"><aside class="toc"><p class="toc-title">本页目录</p><nav id="toc-desktop" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-实际变更">1. 实际变更</a>
 <a class="toc-link toc-h2" href="#2-本次实际验证">2. 本次实际验证</a>
 <a class="toc-link toc-h2" href="#3-新验收边界与未运行项">3. 新验收边界与未运行项</a>
-<a class="toc-link toc-h2" href="#4-本地查看与继续维护">4. 本地查看与继续维护</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-曲折长廊改造交付记录">MyLife 曲折长廊改造交付记录</h1>
+<a class="toc-link toc-h2" href="#4-本地查看与继续维护">4. 本地查看与继续维护</a>
+<a class="toc-link toc-h2" href="#5-时间线查询迁移方案2026-11-20">5. 时间线查询迁移方案（2026-11-20）</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-曲折长廊改造交付记录">MyLife 曲折长廊改造交付记录</h1>
 <blockquote>
 <p>2026-11-11｜本记录只描述此次 V1.2 实际改造及验证。此前 V1.1 的保存、隔离等证据保留在首版交付记录；真实手机与生产性能没有据此变成已验证。</p>
 </blockquote>
@@ -119,5 +123,12 @@
 <p>前端目录运行 <code>npm run dev</code>，打开 <code>/demo</code> 可直接体验新长廊。真实记录需启动配置好数据库的后端，进入 <code>/timeline</code>；已有服务需要重启后端以取得 preview 新字段。启动命令沿用根目录及 backend/frontend README。</p>
 <p>长廊源代码集中于 <code>frontend/src/modules/timeline/views/JourneyView.vue</code>、<code>components/CurvedJourney.vue</code>、<code>composables/useJourneyMotion.ts</code>。后端在 <code>module/timeline</code>，新增测试在 <code>TimelineExportFlowTest</code>。旧三个页面文件仍保留在仓库，路由已统一指向新入口，后续修改以路由可达实现为准。</p>
 <p>正式新页面与独立静态原型是不同产物；原型继续保留为设计参考，不能代替真实前后端验收。后续优先完成本节未运行项与真实使用反馈，再依路线图新增功能。</p>
+<h2 id="5-时间线查询迁移方案2026-11-20">5. 时间线查询迁移方案（2026-11-20）</h2>
+<ul>
+<li>时间线的日期边界、年/月/日聚合、代表摘要、记录目录及搜索统一使用 MyBatis Mapper 接口与 XML。表名和列名由 XML 中的固定分支选择，用户 ID、日期、关键词和分页参数使用 <code>#{}</code> 绑定。</li>
+<li>时间线继续读取业务表。接口结果、记录优先级、照片归属检查和日期范围保持现有行为。</li>
+<li>在独立 MySQL 测试库验证时间线和查询接口，再提交时间线迁移及其依赖。</li>
+</ul>
+<p>当前工作区在独立 MySQL 8.0.46 上运行 <code>mvn -B -o verify</code>，46 项测试全部通过，其中 12 项属于 <code>TimelineExportFlowTest</code>。时间线测试覆盖日期范围、代表摘要、目录分页、关键词匹配、改期、照片归属和账号隔离。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">V1.3 目标方案 · 2026-11-11 · S1连续时间线已改造 · S2心路待实施 · 验证范围见最新交付 · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

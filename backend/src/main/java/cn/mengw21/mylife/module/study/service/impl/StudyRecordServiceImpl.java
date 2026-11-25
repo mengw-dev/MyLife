@@ -13,6 +13,8 @@ import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import cn.mengw21.mylife.module.study.mapper.StudyRecordMapper;
 import cn.mengw21.mylife.module.study.service.StudyRecordService;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
+import cn.mengw21.mylife.module.timeline.EntryType;
+import cn.mengw21.mylife.module.timeline.TimelineDailySummaryService;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -35,6 +37,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     private final StudyRecordMapper studyRecordMapper;
     private final KnowledgeNoteMapper noteMapper;
     private final LifeStageMapper stageMapper;
+    private final TimelineDailySummaryService timelineSummaries;
 
     @Override
     public PageResponse<StudyRecordVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
@@ -56,7 +59,11 @@ public class StudyRecordServiceImpl implements StudyRecordService {
             query.eq(StudyRecord::getStageId, stageId);
         }
         if (StringUtils.hasText(keyword)) {
-            query.and(w -> w.like(StudyRecord::getTitle, keyword).or().like(StudyRecord::getContent, keyword));
+            String term = keyword.strip();
+            query.and(w -> w.apply("LOCATE({0}, title) > 0", term)
+                .or().apply("LOCATE({0}, content) > 0", term)
+                .or().apply("LOCATE({0}, understanding) > 0", term)
+                .or().apply("LOCATE({0}, questions) > 0", term));
         }
         query.orderByDesc(StudyRecord::getStudyDate).orderByDesc(StudyRecord::getId);
 
@@ -74,6 +81,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     @Transactional(rollbackFor = Exception.class)
     public Long create(StudyRecordSaveRequest request) {
         Long userId = CurrentUser.requireUserId();
+        timelineSummaries.lockUserForRecordWrite(userId);
         // 关联归属校验：笔记 / 阶段（外键只保证存在，归属必须 Service 校验）
         String noteTitle = resolveOwnedNoteTitle(userId, request.noteId());
         requireOwnedStage(userId, request.stageId());
@@ -83,26 +91,32 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         applyStudyRecordFields(record, request, noteTitle);
         studyRecordMapper.insert(record);
 
+        timelineSummaries.refreshDate(userId, EntryType.STUDY, record.getStudyDate());
         return record.getId();
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, StudyRecordSaveRequest request) {
+        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
         StudyRecord record = requireOwnedStudyRecord(id);
+        LocalDate previousDate = record.getStudyDate();
         String noteTitle = resolveOwnedNoteTitle(record.getUserId(), request.noteId());
         requireOwnedStage(record.getUserId(), request.stageId());
 
         // noteId 有值时重写快照；noteId 置空时保留原快照（历史痕迹不丢）
         applyStudyRecordFields(record, request, noteTitle);
         studyRecordMapper.updateById(record);
-
+        timelineSummaries.refreshAfterDateChange(record.getUserId(), EntryType.STUDY, previousDate, record.getStudyDate());
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
+        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
         StudyRecord record = requireOwnedStudyRecord(id);
         studyRecordMapper.deleteById(record.getId());
+        timelineSummaries.refreshDate(record.getUserId(), EntryType.STUDY, record.getStudyDate());
     }
 
     /**

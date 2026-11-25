@@ -31,9 +31,9 @@ export interface EventFormValue {
 }
 
 export const eventApi = {
-  list: (query: EventQuery) => get<PageResponse<ImportantEvent>>('/events', query),
+  list: (query: EventQuery) => get<PageResponse<ImportantEvent>>('/events', query, { quiet: true }),
   get: (id: string) => get<ImportantEvent>(`/events/${id}`),
   create: (payload: EventPayload) => post<{ id: string }>('/events', payload),
-  update: (id: string, payload: EventPayload) => put<ImportantEvent>(`/events/${id}`, payload),
+  update: (id: string, payload: EventPayload) => put<null>(`/events/${id}`, payload),
   remove: (id: string) => del<null>(`/events/${id}`),
 }
