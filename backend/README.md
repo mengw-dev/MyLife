@@ -65,7 +65,25 @@ SQL 继续位于 `src/main/resources/mapper/timeline`，其 namespace、结果�
 
 ### 时间线响应对象关系
 
-以下类均位于 `src/main/java/cn/mengw21/mylife/module/timeline/vo`。
+以下类位于 `src/main/java/cn/mengw21/mylife/module/timeline/vo` 及其年、月、日子包：
+
+```text
+vo/
+├── year/
+│   ├── TimelineYearOverviewVO.java
+│   └── TimelineYearDetailVO.java
+├── month/
+│   └── TimelineMonthOverviewVO.java
+├── day/
+│   ├── TimelineDayOverviewVO.java
+│   ├── TimelineDayDetailVO.java
+│   └── TimelineDayPaginationVO.java
+├── TimelineEntrySummaryVO.java
+├── TimelineCountsVO.java
+├── TimelinePaginationVO.java
+├── TimelineBoundsVO.java
+└── TimelineLibraryItemVO.java
+```
 
 | 查询动作 | 返回类型 | 内容 |
 | --- | --- | --- |

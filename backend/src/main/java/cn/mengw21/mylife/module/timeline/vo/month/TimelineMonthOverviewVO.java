@@ -1,12 +1,11 @@
-package cn.mengw21.mylife.module.timeline.vo;
+package cn.mengw21.mylife.module.timeline.vo.month;
 
+import cn.mengw21.mylife.module.timeline.vo.TimelineEntrySummaryVO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import java.time.LocalDate;
-
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record TimelineDayOverviewVO(
-    LocalDate date,
+public record TimelineMonthOverviewVO(
+    int month,
     long diaryCount,
     long studyCount,
     long eventCount,

@@ -1,5 +1,8 @@
-package cn.mengw21.mylife.module.timeline.vo;
+package cn.mengw21.mylife.module.timeline.vo.year;
 
+import cn.mengw21.mylife.module.timeline.vo.TimelineEntrySummaryVO;
+import cn.mengw21.mylife.module.timeline.vo.TimelinePaginationVO;
+import cn.mengw21.mylife.module.timeline.vo.month.TimelineMonthOverviewVO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;

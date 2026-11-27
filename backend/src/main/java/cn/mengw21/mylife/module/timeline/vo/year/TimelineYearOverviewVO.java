@@ -1,5 +1,6 @@
-package cn.mengw21.mylife.module.timeline.vo;
+package cn.mengw21.mylife.module.timeline.vo.year;
 
+import cn.mengw21.mylife.module.timeline.vo.TimelineEntrySummaryVO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.ALWAYS)

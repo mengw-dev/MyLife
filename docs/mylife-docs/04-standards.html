@@ -24,6 +24,7 @@
 <a class="toc-link toc-h3" href="#12-前端">1.2 前端</a>
 <a class="toc-link toc-h3" href="#13-架构要求">1.3 架构要求</a>
 <a class="toc-link toc-h2" href="#2-后端项目目录结构">2. 后端项目目录结构</a>
+<a class="toc-link toc-h3" href="#21-包的可浏览性与分包评估">2.1 包的可浏览性与分包评估</a>
 <a class="toc-link toc-h2" href="#3-分层职责">3. 分层职责</a>
 <a class="toc-link toc-h3" href="#31-controller">3.1 Controller</a>
 <a class="toc-link toc-h3" href="#32-service">3.2 Service</a>
@@ -62,6 +63,7 @@
 <a class="toc-link toc-h3" href="#12-前端">1.2 前端</a>
 <a class="toc-link toc-h3" href="#13-架构要求">1.3 架构要求</a>
 <a class="toc-link toc-h2" href="#2-后端项目目录结构">2. 后端项目目录结构</a>
+<a class="toc-link toc-h3" href="#21-包的可浏览性与分包评估">2.1 包的可浏览性与分包评估</a>
 <a class="toc-link toc-h2" href="#3-分层职责">3. 分层职责</a>
 <a class="toc-link toc-h3" href="#31-controller">3.1 Controller</a>
 <a class="toc-link toc-h3" href="#32-service">3.2 Service</a>
@@ -104,7 +106,7 @@
 </thead>
 <tbody><tr>
 <td>文档版本</td>
-<td>V1.1（2026-11-09；2026-11-27 补充业务命名、易读排版与本地提交约定）</td>
+<td>V1.1（2026-11-09；2026-11-27 补充分包评估、业务命名、易读排版与本地提交约定）</td>
 </tr>
 </tbody></table></div>
 <h2 id="1-项目技术规范">1. 项目技术规范</h2>
@@ -189,6 +191,16 @@ dto/
 vo/
 </code></pre>
 <p>不要求每个模块为了形式完整而创建无意义的空类。</p>
+<h3 id="21-包的可浏览性与分包评估">2.1 包的可浏览性与分包评估</h3>
+<p>本要求适用于所有业务模块及其 <code>vo</code>、<code>dto</code>、<code>service</code> 等包。生成、修改和审查代码时，除了检查分层职责，还必须检查目录是否方便阅读、定位和扩展。尤其在把嵌套类型拆成独立类后，重新查看整个包，不能只确认每个文件各自正确。</p>
+<ol>
+<li>同包文件较多、包含多个稳定的业务概念，或查找某条业务主线需要反复翻找时，应主动评估分包。文件数量是提示，不设“达到固定数量就必须拆”的机械规则。</li>
+<li>优先按业务概念、功能场景或使用层级划分。例如时间线 VO 按 <code>year</code>、<code>month</code>、<code>day</code> 分组，让同一层级的概况、详情和专用分页放在一起。</li>
+<li>跨组使用的记录摘要、数量和通用分页等类型保留在合适的上层包。不要复制共用类型，也不要把无关内容都塞入含义不明的 <code>misc</code>、<code>other</code> 等包。</li>
+<li>先考虑增加一层；小包保持简单，不为形式一致创建空包或过深目录。单类子包仅在业务边界清楚、能够帮助定位时采用，不要求所有模块照搬同一套子包。</li>
+<li>分包时同步 Java 的 <code>package</code>、<code>import</code>、MyBatis namespace 和结果类型、框架扫描配置、相关测试与文档；保持原有依赖方向及对外契约，并按影响验证。</li>
+</ol>
+<p>时间线当前将年度类型放在 <code>module.timeline.vo.year</code>，月份类型放在 <code>module.timeline.vo.month</code>，日期类型和日期专用分页放在 <code>module.timeline.vo.day</code>；其余响应对象留在 <code>module.timeline.vo</code>。完整目录与响应关系记录在项目根目录下的 <code>backend/README.md</code>“时间线响应对象关系”小节。其他模块按自身业务评估，这项规范不代表立即执行全项目分包。</p>
 <h2 id="3-分层职责">3. 分层职责</h2>
 <p><code>common</code> 提供通用响应、异常和工具，依赖方向由业务模块指向 <code>common</code>。多个业务模块使用同一条业务规则时，由拥有该规则的模块提供组件。照片归属校验和关联前的行锁由 <code>module.media.service.MediaOwnershipGuard</code> 负责。</p>
 <p>源码注释优先记录调用约束和实现原因，例如事务与文件操作的顺序、数据归属、空值更新语义、稳定排序和缓存失效。公开 API 可用 Javadoc 补充调用约定，接口字段和示例集中在 OpenAPI 与接口文档中。命名、类型和注解已经表达清楚的内容直接读代码，分阶段说明和教程示例放在项目文档。</p>
@@ -343,6 +355,7 @@ vo/
 <li>比较相邻类的职责、字段和调用关系，为同层概念选定统一术语，不逐文件孤立命名。</li>
 <li>区分数据库实体、输入 DTO、查询计算结果和输出 VO，名称与实际用途对应。</li>
 <li>对新增的术语或确需保留的差异，说明理由；避免用注释长期弥补可直接改清楚的名称。</li>
+<li>检查新增或拆出的类会如何改变整个包的浏览体验，按 §2.1 评估是否需要按子业务分包。</li>
 </ol>
 <h3 id="43-代码审查与重命名检查">4.3 代码审查与重命名检查</h3>
 <ol>
@@ -351,6 +364,7 @@ vo/
 <li>同时检查功能、边界和命名；发现同层命名不一致时明确列出，不能事后仅为每个旧名称分别寻找解释。</li>
 <li>获得修改授权后，同步受影响的声明与引用、MyBatis namespace 和结果类型、跨文件 SQL 引用、前端类型及 Mock、测试和文档；按改动影响验证，不把编译通过作为唯一证据。</li>
 <li>区分“提出规范”“记录待办”和“已修改验证”。尚未实施的名称调整继续保留待办状态，不宣称已经完成。</li>
+<li>查看受影响包的整体目录，检查同包是否混合多个业务概念、文件是否难以定位、是否存在无意义的过度分包；不只逐文件审查。</li>
 </ol>
 <h3 id="44-易读排版">4.4 易读排版</h3>
 <p>Java 使用四空格缩进。多个组件的 <code>record</code> 每个组件单独一行；较长的方法声明、构造器调用和链式操作按语义换行，避免把不同字段或多个逻辑步骤压在一行。短小、清楚的表达式可以保留单行，不为排版拆散完整语义。前端沿用已有的两空格缩进。</p>
@@ -556,12 +570,13 @@ fix/security
 </code></pre>
 <p>每项修改准备可独立审阅的变更。用户已明确要求：每次修改完成并经过适当验证后，提交到本地 Git。只纳入本次任务相关内容，保留其他任务的未提交修改。<strong>本地提交授权不包含远程推送；git push 仍需用户另行明确要求。</strong></p>
 <p>提交信息示例：</p>
-<pre><code class="language-text">feat: add diary CRUD
-feat: add knowledge category
-feat: implement timeline aggregation
-fix: correct session authentication
-test: add user isolation tests
+<pre><code class="language-text">feat: 新增日记增删改查功能
+feat: 新增知识分类管理
+feat: 实现时间线聚合查询
+fix: 修复会话认证处理
+test: 补充用户数据隔离测试
 </code></pre>
+<p>提交说明使用中文，准确概括本次实际完成的工作；类型前缀可沿用 <code>feat</code>、<code>fix</code>、<code>refactor</code>、<code>docs</code>、<code>test</code> 等约定。多个事项在正文分条说明，并写明实际验证结果；待办、建议和未执行的测试不能描述为已经完成。</p>
 <h2 id="13-协作规范">13. 协作规范</h2>
 <p>为确保代码风格一致、边界清晰，所有参与本项目开发的协作者必须遵守以下约定：</p>
 <ol>
