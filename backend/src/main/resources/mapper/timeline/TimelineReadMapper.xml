@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="cn.mengw21.mylife.module.timeline.TimelineReadMapper">
-    <resultMap id="boundsResult" type="cn.mengw21.mylife.module.timeline.TimelineData$Bounds">
+<mapper namespace="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper">
+    <resultMap id="boundsResult" type="cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO">
         <constructor>
             <arg column="first_date" javaType="java.time.LocalDate"/>
             <arg column="last_date" javaType="java.time.LocalDate"/>
@@ -9,14 +9,14 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="bucketCountResult" type="cn.mengw21.mylife.module.timeline.TimelineReadMapper$BucketCount">
+    <resultMap id="bucketCountResult" type="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper$BucketCount">
         <constructor>
             <arg column="bucket" javaType="_int"/>
             <arg column="record_count" javaType="_long"/>
         </constructor>
     </resultMap>
 
-    <resultMap id="entryResult" type="cn.mengw21.mylife.module.timeline.TimelineData$Entry">
+    <resultMap id="entryResult" type="cn.mengw21.mylife.module.timeline.vo.TimelineEntrySummaryVO">
         <constructor>
             <arg column="kind" javaType="String"/>
             <arg column="id" javaType="String"/>
@@ -30,7 +30,7 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="libraryItemResult" type="cn.mengw21.mylife.module.timeline.TimelineData$LibraryItem">
+    <resultMap id="libraryItemResult" type="cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO">
         <constructor>
             <arg column="kind" javaType="String"/>
             <arg column="id" javaType="String"/>

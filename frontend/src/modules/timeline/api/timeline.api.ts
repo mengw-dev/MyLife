@@ -1,6 +1,15 @@
 import { get } from '@/shared/api/http'
 import type { Diary, ImportantEvent, StudyRecord } from '@/shared/types/entities'
-import type { DayQuery, EntryType, ReadingEntry, TimelineBounds, TimelineDay, TimelineDayStat, TimelineYearDetail, TimelineYearSummary } from '../types/timeline'
+import type {
+  DayQuery,
+  EntryType,
+  ReadingEntry,
+  TimelineBounds,
+  TimelineDayDetail,
+  TimelineDayOverview,
+  TimelineYearDetail,
+  TimelineYearOverview,
+} from '../types/timeline'
 
 const quiet = { quiet: true }
 
@@ -9,7 +18,7 @@ export function fetchTimelineBounds(types?: string) {
 }
 
 export function fetchTimelineYears(types?: string, fromYear?: number, toYear?: number) {
-  return get<TimelineYearSummary[]>('/timeline/years', { types, fromYear, toYear }, quiet)
+  return get<TimelineYearOverview[]>('/timeline/years', { types, fromYear, toYear }, quiet)
 }
 
 export function fetchYearDetail(year: number, types?: string, eventPage = 1) {
@@ -17,11 +26,11 @@ export function fetchYearDetail(year: number, types?: string, eventPage = 1) {
 }
 
 export function fetchMonthDetail(year: number, month: number, types?: string) {
-  return get<TimelineDayStat[]>(`/timeline/months/${year}/${month}`, { types }, quiet)
+  return get<TimelineDayOverview[]>(`/timeline/months/${year}/${month}`, { types }, quiet)
 }
 
 export function fetchDayDetail(date: string, params: DayQuery = {}) {
-  return get<TimelineDay>(`/timeline/days/${date}`, params, quiet)
+  return get<TimelineDayDetail>(`/timeline/days/${date}`, params, quiet)
 }
 
 export async function fetchEntry(type: EntryType, id: string): Promise<ReadingEntry> {

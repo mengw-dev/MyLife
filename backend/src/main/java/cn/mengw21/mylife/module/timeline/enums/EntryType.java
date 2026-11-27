@@ -1,4 +1,4 @@
-package cn.mengw21.mylife.module.timeline;
+package cn.mengw21.mylife.module.timeline.enums;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
@@ -11,13 +11,17 @@ public enum EntryType {
     STUDY("study"),
     EVENT("event");
 
-    final String code;
+    private final String code;
 
     EntryType(String code) {
         this.code = code;
     }
 
-    static Set<EntryType> parse(String types) {
+    public String getCode() {
+        return code;
+    }
+
+    public static Set<EntryType> parse(String types) {
         if (types == null) {
             return EnumSet.allOf(EntryType.class);
         }

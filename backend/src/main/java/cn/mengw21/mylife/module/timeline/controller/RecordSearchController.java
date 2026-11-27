@@ -1,8 +1,9 @@
-package cn.mengw21.mylife.module.timeline;
+package cn.mengw21.mylife.module.timeline.controller;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
-import cn.mengw21.mylife.module.timeline.TimelineData.LibraryItem;
+import cn.mengw21.mylife.module.timeline.service.TimelineService;
+import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -21,7 +22,7 @@ public class RecordSearchController {
     private final TimelineService timeline;
 
     @GetMapping
-    public ApiResponse<PageResponse<LibraryItem>> search(
+    public ApiResponse<PageResponse<TimelineLibraryItemVO>> search(
         @RequestParam @Size(max = 100) String q,
         @RequestParam(required = false) String types,
         @RequestParam(defaultValue = "1") @Min(1) int page,

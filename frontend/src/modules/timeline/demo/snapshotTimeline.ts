@@ -1,7 +1,7 @@
 import type { Diary, ImportantEvent, StudyRecord, YearProfile } from '@/shared/types/entities'
 import { todayKey } from '@/shared/utils/date'
 import { diaryReading, eventReading, studyReading } from '../api/timeline.api'
-import type { Counts, DayQuery, EntryType, ReadingEntry, TimelineEntrySummary } from '../types/timeline'
+import type { TimelineCounts, DayQuery, EntryType, ReadingEntry, TimelineEntrySummary } from '../types/timeline'
 
 interface Snapshot {
   diaries: readonly Diary[]
@@ -24,7 +24,7 @@ function pageOf<T>(records: readonly T[], page: number, pageSize: number) {
   }
 }
 
-function countsOf(entries: TimelineEntrySummary[]): Counts {
+function countsOf(entries: TimelineEntrySummary[]): TimelineCounts {
   return {
     diaryCount: entries.filter(e => e.type === 'diary').length,
     studyCount: entries.filter(e => e.type === 'study').length,

@@ -44,3 +44,36 @@ $env:MYLIFE_TEST_DB_PASSWORD = Read-Host '隔离测试库密码' -MaskInput
 ## 运维备份
 
 暂停应用写入后，备份同一时点的 MySQL 数据库和整个私有媒体目录。恢复演练要使用新库和新目录，逐表比对记录和关系，再比对媒体文件数量与 SHA-256。启动恢复副本后，验证私人照片仍能通过会话读取。文字 JSON 导出用于带走记录，完整恢复依赖数据库及原图备份。
+
+## 时间线模块目录
+
+`src/main/java/cn/mengw21/mylife/module/timeline` 与其他业务模块按职责分包：
+
+```text
+timeline/
+├── controller/       时间线与搜索接口
+├── service/          查询及日汇总维护接口
+│   └── impl/         业务实现与事务边界
+├── mapper/           MyBatis 查询与汇总写入接口
+├── entity/           日汇总表的完整数据实体
+├── vo/               独立的年、月、日及分页响应对象
+├── enums/            记录类型枚举
+└── util/             预览摘要规范化
+```
+
+SQL 继续位于 `src/main/resources/mapper/timeline`，其 namespace、结果类型和跨文件 SQL 引用与 Java 包名同步。`entity/TimelineDailySummary` 承载汇总表的一行完整数据，Service 组装实体后交给 Mapper 写入；Mapper 内的 `DailySummary` record 只承接重算得到的数量和预览 ID。组合主键继续由自定义 SQL 处理，实体不继承含独立 ID 和审计时间的 `BaseEntity`。GET 接口沿用路径及查询参数，当前不额外建立请求 DTO。目录重构保持接口 JSON 字段、空值规则、摘要规范化、预览顺序和事务行为。
+
+### 时间线响应对象关系
+
+以下类均位于 `src/main/java/cn/mengw21/mylife/module/timeline/vo`。
+
+| 查询动作 | 返回类型 | 内容 |
+| --- | --- | --- |
+| 查看年份列表 | `List<TimelineYearOverviewVO>` | 每项是一个年份的概况：年度资料、数量和预览 |
+| 展开某一年 | `TimelineYearDetailVO` | `months` 中每项为 `TimelineMonthOverviewVO`，另含重要事件当前页及其分页 |
+| 展开某月 | `List<TimelineDayOverviewVO>` | 每项是有记录的一天的概况：日期、数量和预览 |
+| 查看某天 | `TimelineDayDetailVO` | 日记、学习记录、事件三组 `TimelineEntrySummaryVO` 列表，以及数量和各组分页 |
+
+`months` 固定包含 12 个月；月概况不嵌入日期集合，日期概况也不嵌入记录列表，展开时分别请求对应接口。`TimelineEntrySummaryVO` 用于预览和列表，完整正文由业务模块的详情接口提供。
+
+`TimelineCountsVO` 仅包含三类数量；`TimelineDayPaginationVO` 包含三组 `TimelinePaginationVO`。`TimelineBoundsVO` 提供导航日期边界，`TimelineLibraryItemVO` 用于记录库和搜索结果。

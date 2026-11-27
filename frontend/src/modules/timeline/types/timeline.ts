@@ -6,25 +6,25 @@ export type EntryType = 'diary' | 'study' | 'event'
 export const ENTRY_TYPES: EntryType[] = ['diary', 'study', 'event']
 export const ENTRY_LABELS: Record<EntryType, string> = { diary: '生活日记', study: '学习记录', event: '重要事件' }
 
-export interface Counts {
+export interface TimelineCounts {
   diaryCount: number
   studyCount: number
   eventCount: number
 }
 
-export interface TimelineStats extends Counts {
+export interface TimelinePeriodOverview extends TimelineCounts {
   preview?: TimelineEntrySummary | null
   hasRecords: boolean
 }
 
-export interface TimelineYearSummary extends TimelineStats {
+export interface TimelineYearOverview extends TimelinePeriodOverview {
   year: number
   title: string | null
   summary: string | null
   coverMediaId: string | null
 }
 
-export interface YearMonthStat extends TimelineStats {
+export interface TimelineMonthOverview extends TimelinePeriodOverview {
   month: number
 }
 
@@ -33,12 +33,12 @@ export interface TimelineYearDetail {
   title: string | null
   summary: string | null
   coverMediaId: string | null
-  months: YearMonthStat[]
+  months: TimelineMonthOverview[]
   events: TimelineEntrySummary[]
   eventPagination: Pagination
 }
 
-export interface TimelineDayStat extends TimelineStats {
+export interface TimelineDayOverview extends TimelinePeriodOverview {
   date: string
 }
 
@@ -54,12 +54,12 @@ export interface TimelineEntrySummary {
   updatedAt: string
 }
 
-export interface TimelineDay {
+export interface TimelineDayDetail {
   date: string
   diaries: TimelineEntrySummary[]
   studyRecords: TimelineEntrySummary[]
   events: TimelineEntrySummary[]
-  counts: Counts
+  counts: TimelineCounts
   pagination: Record<EntryType, Pagination>
 }
 
