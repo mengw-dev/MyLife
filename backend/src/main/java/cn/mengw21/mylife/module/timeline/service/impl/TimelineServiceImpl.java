@@ -12,6 +12,7 @@ import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayOverviewVO;
 import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayPaginationVO;
+import cn.mengw21.mylife.module.timeline.vo.month.TimelineMonthDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.month.TimelineMonthOverviewVO;
 import cn.mengw21.mylife.module.timeline.vo.shared.TimelineCountsVO;
 import cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO;
@@ -189,7 +190,11 @@ public class TimelineServiceImpl implements TimelineService {
     }
 
     @Override
-    public List<TimelineDayOverviewVO> listMonthDayOverviews(int year, int month, String types) {
+    public TimelineMonthDetailVO getMonthDetail(
+        int year,
+        int month,
+        String types
+    ) {
         YearMonth yearMonth = YearMonth.of(year, month);
         LocalDate start = yearMonth.atDay(1);
         LocalDate end = yearMonth.atEndOfMonth();
@@ -197,7 +202,7 @@ public class TimelineServiceImpl implements TimelineService {
         long userId = CurrentUser.requireUserId();
         var grouped = loadCountsByType(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
         var previews = selectPeriodPreviews(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
-        return IntStream.rangeClosed(1, yearMonth.lengthOfMonth())
+        var days = IntStream.rangeClosed(1, yearMonth.lengthOfMonth())
             .mapToObj(day -> {
                 var count = readBucketCounts(grouped, day);
                 return new TimelineDayOverviewVO(
@@ -211,6 +216,7 @@ public class TimelineServiceImpl implements TimelineService {
             })
             .filter(TimelineDayOverviewVO::hasRecords)
             .toList();
+        return new TimelineMonthDetailVO(year, month, days);
     }
 
     @Override

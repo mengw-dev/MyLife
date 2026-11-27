@@ -775,7 +775,7 @@
 <tr>
 <td>GET</td>
 <td>/timeline/months/{year}/{month}</td>
-<td>有匹配记录日期的稀疏统计数组</td>
+<td>月份详情对象：year、month、days 日期概况列表</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -786,7 +786,7 @@
 <h3 id="111-公共统计规则">11.1 公共统计规则</h3>
 <p>四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。后续支持 stageId，统计和明细必须应用相同条件。首版若未实现阶段筛选，不展示相应筛选入口。</p>
 <p>日记用 recordDate，学习用 studyDate，事件用 eventDate。各业务对象分别计一条，事件关联日记仍为不同类型；UI 不把总数说成发生了几件事。筛选未选中的类型数量为 0、数组为空。hasRecords 等于筛选后数量之和大于 0，年度资料不计数。</p>
-<p>合法空日期返回 200 空数组/零计数，非法年月日 400。月份稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段筛选必须加入缓存键。</p>
+<p>合法但无记录的时间段返回 200；空月份详情保留请求的 year、month，days=[]；空日期详情的记录列表为空、数量为 0。非法年月日 400。月份 days 的稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段筛选必须加入缓存键。</p>
 <h3 id="112-年份总览">11.2 年份总览</h3>
 <p>fromYear/toYear 必须同时提供或同时省略，显式范围含边界且跨度 ≤200 年。省略时返回当前用户所有有业务记录或年度资料的年份，不固定演示年份；响应只含这些年份，空节点由前端补。只有年度资料的年份仍返回，但 hasRecords=false。</p>
 <pre><code class="language-json">{
@@ -806,10 +806,34 @@
 </code></pre>
 <p>事件按 eventDate 升序、数值 ID 升序；全年所有匹配事件参与统计，但摘要只返回当前页，禁止偷偷截断。筛选不含 event 时 events=[]、total/pages=0。</p>
 <h3 id="114-月份详情">11.4 月份详情</h3>
-<pre><code class="language-json">{&quot;date&quot;:&quot;2025-11-09&quot;,&quot;diaryCount&quot;:2,&quot;studyCount&quot;:1,&quot;eventCount&quot;:0,&quot;hasRecords&quot;:true,
- &quot;preview&quot;:{&quot;type&quot;:&quot;diary&quot;,&quot;id&quot;:&quot;100&quot;,&quot;date&quot;:&quot;2025-11-09&quot;,&quot;title&quot;:&quot;开始记录自己&quot;,&quot;snippet&quot;:&quot;今天想把这些日子留住。&quot;,&quot;stageId&quot;:null,&quot;coverMediaId&quot;:null,&quot;createdAt&quot;:&quot;2025-11-09T08:00:00Z&quot;,&quot;updatedAt&quot;:&quot;2025-11-09T08:00:00Z&quot;}}
+<p>参数 <code>types</code> 可选。data 为 <code>TimelineMonthDetail</code>，包含请求的年月及日期概况列表：</p>
+<pre><code class="language-json">{
+  &quot;year&quot;: 2025,
+  &quot;month&quot;: 11,
+  &quot;days&quot;: [
+    {
+      &quot;date&quot;: &quot;2025-11-09&quot;,
+      &quot;diaryCount&quot;: 2,
+      &quot;studyCount&quot;: 1,
+      &quot;eventCount&quot;: 0,
+      &quot;hasRecords&quot;: true,
+      &quot;preview&quot;: {
+        &quot;type&quot;: &quot;diary&quot;,
+        &quot;id&quot;: &quot;100&quot;,
+        &quot;date&quot;: &quot;2025-11-09&quot;,
+        &quot;title&quot;: &quot;开始记录自己&quot;,
+        &quot;snippet&quot;: &quot;今天想把这些日子留住。&quot;,
+        &quot;stageId&quot;: null,
+        &quot;coverMediaId&quot;: null,
+        &quot;createdAt&quot;: &quot;2025-11-09T08:00:00Z&quot;,
+        &quot;updatedAt&quot;: &quot;2025-11-09T08:00:00Z&quot;
+      }
+    }
+  ]
+}
 </code></pre>
-<p>以上为 data 数组中的一项。只返回当月有匹配记录的日期，空月 data=[]。不是分页，不含正文，不加载图片文件。</p>
+<p>days 只返回当月有匹配记录的日期，按日期升序。空月仍返回对象，例如 <code>{&quot;year&quot;:2025,&quot;month&quot;:11,&quot;days&quot;:[]}</code>。不是分页，不含正文，不加载图片文件。</p>
+<p>2026-11-27 起，月份 data 从日期概况数组调整为详情对象，旧客户端改为读取 <code>data.days</code>；后端、前端、演示数据和 Mock 必须一起更新。原有日期统计、筛选和 preview 含义保留。月份图文继续来自年度详情中各月的 preview，不新增可编辑月度资料。</p>
 <h3 id="115-日期详情与摘要">11.5 日期详情与摘要</h3>
 <p>参数：types；diaryPage/studyPage/eventPage 各默认 1；pageSize 默认 20、最大 100，分别作用于三类分组。</p>
 <pre><code class="language-text">{date,
@@ -848,7 +872,7 @@
 <td>每月最多 1 条；12 个月均保留，空月 null</td>
 </tr>
 <tr>
-<td><code>/timeline/months/{year}/{month}</code> 每个日期项</td>
+<td><code>/timeline/months/{year}/{month}</code> 的 <code>days[]</code> 每项</td>
 <td><code>preview: TimelineEntrySummary</code> 或 null</td>
 <td>每个返回日期最多 1 条；前端补的空日为 null</td>
 </tr>

@@ -465,7 +465,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 | --- | --- | --- |
 | GET | /timeline/years | 年份摘要数组 |
 | GET | /timeline/years/{year} | 年度资料、12 月统计、事件摘要分页 |
-| GET | /timeline/months/{year}/{month} | 有匹配记录日期的稀疏统计数组 |
+| GET | /timeline/months/{year}/{month} | 月份详情对象：year、month、days 日期概况列表 |
 | GET | /timeline/days/{date} | 当日三类摘要与独立分页元数据 |
 
 ### 11.1 公共统计规则
@@ -474,7 +474,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 日记用 recordDate，学习用 studyDate，事件用 eventDate。各业务对象分别计一条，事件关联日记仍为不同类型；UI 不把总数说成发生了几件事。筛选未选中的类型数量为 0、数组为空。hasRecords 等于筛选后数量之和大于 0，年度资料不计数。
 
-合法空日期返回 200 空数组/零计数，非法年月日 400。月份稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段筛选必须加入缓存键。
+合法但无记录的时间段返回 200；空月份详情保留请求的 year、month，days=[]；空日期详情的记录列表为空、数量为 0。非法年月日 400。月份 days 的稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段筛选必须加入缓存键。
 
 ### 11.2 年份总览
 
@@ -505,12 +505,38 @@ fromYear/toYear 必须同时提供或同时省略，显式范围含边界且跨�
 
 ### 11.4 月份详情
 
+参数 `types` 可选。data 为 `TimelineMonthDetail`，包含请求的年月及日期概况列表：
+
 ```json
-{"date":"2025-11-09","diaryCount":2,"studyCount":1,"eventCount":0,"hasRecords":true,
- "preview":{"type":"diary","id":"100","date":"2025-11-09","title":"开始记录自己","snippet":"今天想把这些日子留住。","stageId":null,"coverMediaId":null,"createdAt":"2025-11-09T08:00:00Z","updatedAt":"2025-11-09T08:00:00Z"}}
+{
+  "year": 2025,
+  "month": 11,
+  "days": [
+    {
+      "date": "2025-11-09",
+      "diaryCount": 2,
+      "studyCount": 1,
+      "eventCount": 0,
+      "hasRecords": true,
+      "preview": {
+        "type": "diary",
+        "id": "100",
+        "date": "2025-11-09",
+        "title": "开始记录自己",
+        "snippet": "今天想把这些日子留住。",
+        "stageId": null,
+        "coverMediaId": null,
+        "createdAt": "2025-11-09T08:00:00Z",
+        "updatedAt": "2025-11-09T08:00:00Z"
+      }
+    }
+  ]
+}
 ```
 
-以上为 data 数组中的一项。只返回当月有匹配记录的日期，空月 data=[]。不是分页，不含正文，不加载图片文件。
+days 只返回当月有匹配记录的日期，按日期升序。空月仍返回对象，例如 `{"year":2025,"month":11,"days":[]}`。不是分页，不含正文，不加载图片文件。
+
+2026-11-27 起，月份 data 从日期概况数组调整为详情对象，旧客户端改为读取 `data.days`；后端、前端、演示数据和 Mock 必须一起更新。原有日期统计、筛选和 preview 含义保留。月份图文继续来自年度详情中各月的 preview，不新增可编辑月度资料。
 
 ### 11.5 日期详情与摘要
 
@@ -549,7 +575,7 @@ snippet 为不超过 160 Unicode 字符的纯文本摘要，无 HTML；学习无
 | --- | --- | --- |
 | `/timeline/years` 每个年份项 | `preview: TimelineEntrySummary` 或 null | 每年最多 1 条；只有年度资料或筛选无匹配时 null |
 | `/timeline/years/{year}` 的 `months[]` 每项 | `preview: TimelineEntrySummary` 或 null | 每月最多 1 条；12 个月均保留，空月 null |
-| `/timeline/months/{year}/{month}` 每个日期项 | `preview: TimelineEntrySummary` 或 null | 每个返回日期最多 1 条；前端补的空日为 null |
+| `/timeline/months/{year}/{month}` 的 `days[]` 每项 | `preview: TimelineEntrySummary` 或 null | 每个返回日期最多 1 条；前端补的空日为 null |
 
 代表记录在该时间桶内应用当前用户、业务日期和 `types` 等已支持筛选后，优先取重要事件。候选记录按业务日期升序，同日依次取事件、日记、学习，同类再按创建时间和数值 ID 升序。它是一条明确来源的真实记录，不是 AI 总结、情绪评分或人工精选。日期同类分页原有排序不改。
 

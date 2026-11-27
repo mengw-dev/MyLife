@@ -7,7 +7,7 @@ import cn.mengw21.mylife.module.timeline.service.TimelineService;
 import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayDetailVO;
-import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayOverviewVO;
+import cn.mengw21.mylife.module.timeline.vo.month.TimelineMonthDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.year.TimelineYearDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.year.TimelineYearOverviewVO;
 import jakarta.validation.constraints.Max;
@@ -64,12 +64,12 @@ public class TimelineController {
     }
 
     @GetMapping("/months/{year}/{month}")
-    public ApiResponse<List<TimelineDayOverviewVO>> month(
+    public ApiResponse<TimelineMonthDetailVO> month(
         @PathVariable @Min(1000) @Max(9999) int year,
         @PathVariable @Min(1) @Max(12) int month,
         @RequestParam(required = false) String types
     ) {
-        return ApiResponse.success(service.listMonthDayOverviews(year, month, types));
+        return ApiResponse.success(service.getMonthDetail(year, month, types));
     }
 
     @GetMapping("/days/{date}")

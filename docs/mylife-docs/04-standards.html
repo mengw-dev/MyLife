@@ -37,6 +37,7 @@
 <a class="toc-link toc-h3" href="#42-生成代码前的检查">4.2 生成代码前的检查</a>
 <a class="toc-link toc-h3" href="#43-代码审查与重命名检查">4.3 代码审查与重命名检查</a>
 <a class="toc-link toc-h3" href="#44-易读排版">4.4 易读排版</a>
+<a class="toc-link toc-h3" href="#45-同类接口的业务语义一致性">4.5 同类接口的业务语义一致性</a>
 <a class="toc-link toc-h2" href="#5-spring-security-规范">5. Spring Security 规范</a>
 <a class="toc-link toc-h3" href="#51-登录流程">5.1 登录流程</a>
 <a class="toc-link toc-h3" href="#52-安全要求">5.2 安全要求</a>
@@ -49,6 +50,7 @@
 <a class="toc-link toc-h2" href="#11-测试规范">11. 测试规范</a>
 <a class="toc-link toc-h2" href="#12-git-规范">12. Git 规范</a>
 <a class="toc-link toc-h2" href="#13-协作规范">13. 协作规范</a>
+<a class="toc-link toc-h3" href="#131-文档职责与变更留痕">13.1 文档职责与变更留痕</a>
 <a class="toc-link toc-h2" href="#14-模块验收标准">14. 模块验收标准</a>
 <a class="toc-link toc-h2" href="#附录四份文档的使用方式">附录：四份文档的使用方式</a>
 <a class="toc-link toc-h2" href="#15-2026-11-09-评审补充前端与真实联调">15. 2026-11-09 评审补充：前端与真实联调</a>
@@ -76,6 +78,7 @@
 <a class="toc-link toc-h3" href="#42-生成代码前的检查">4.2 生成代码前的检查</a>
 <a class="toc-link toc-h3" href="#43-代码审查与重命名检查">4.3 代码审查与重命名检查</a>
 <a class="toc-link toc-h3" href="#44-易读排版">4.4 易读排版</a>
+<a class="toc-link toc-h3" href="#45-同类接口的业务语义一致性">4.5 同类接口的业务语义一致性</a>
 <a class="toc-link toc-h2" href="#5-spring-security-规范">5. Spring Security 规范</a>
 <a class="toc-link toc-h3" href="#51-登录流程">5.1 登录流程</a>
 <a class="toc-link toc-h3" href="#52-安全要求">5.2 安全要求</a>
@@ -88,6 +91,7 @@
 <a class="toc-link toc-h2" href="#11-测试规范">11. 测试规范</a>
 <a class="toc-link toc-h2" href="#12-git-规范">12. Git 规范</a>
 <a class="toc-link toc-h2" href="#13-协作规范">13. 协作规范</a>
+<a class="toc-link toc-h3" href="#131-文档职责与变更留痕">13.1 文档职责与变更留痕</a>
 <a class="toc-link toc-h2" href="#14-模块验收标准">14. 模块验收标准</a>
 <a class="toc-link toc-h2" href="#附录四份文档的使用方式">附录：四份文档的使用方式</a>
 <a class="toc-link toc-h2" href="#15-2026-11-09-评审补充前端与真实联调">15. 2026-11-09 评审补充：前端与真实联调</a>
@@ -378,6 +382,10 @@ vo/
 ) {
 }
 </code></pre>
+<h3 id="45-同类接口的业务语义一致性">4.5 同类接口的业务语义一致性</h3>
+<p>设计或审查同类业务操作时，先统一“概况、详情、列表、分页”等含义，再确定响应对象，避免同一组操作无明确理由地混用详情对象和裸数组。时间线节点使用 <code>Year/Month/DayOverviewVO</code>，展开对应时间段使用 <code>Year/Month/DayDetailVO</code>；年份集合仍是概况列表。各层级字段按实际内容决定，不要求字段完全相同。</p>
+<p>月份详情使用 <code>{year, month, days}</code>，<code>days</code> 是日期概况列表。展示月份图文使用既有代表记录 <code>preview</code>，不因新增详情响应而自动引入可编辑月份资料或数据库表。</p>
+<p>响应结构变化必须同步 Controller、Service、前端类型与调用、缓存读取、演示数据、Mock、针对性测试及 API 文档，说明旧结构和新结构的差异。不能仅新增一个未被实际接口使用的 VO，或以新增字段的名义隐藏数组改对象等兼容性变化。其他模块依据自身语义约定，不机械给所有列表套 <code>Detail</code>。</p>
 <h2 id="5-spring-security-规范">5. Spring Security 规范</h2>
 <p>使用 Session 认证。</p>
 <h3 id="51-登录流程">5.1 登录流程</h3>
@@ -609,6 +617,41 @@ test: 补充用户数据隔离测试
       ↓
 统一交付运行说明、证据与用户体验入口
 </code></pre>
+<h3 id="131-文档职责与变更留痕">13.1 文档职责与变更留痕</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>文档</th>
+<th>负责内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>docs/04-项目开发规范.md</code></td>
+<td>全项目长期规则：职责、命名、分包、易读排版、接口一致性、测试和协作</td>
+</tr>
+<tr>
+<td>根目录 <code>AGENTS.md</code></td>
+<td>执行入口和关键约束，指向开发规范及相关记录</td>
+</tr>
+<tr>
+<td><code>docs/implementation/</code> 下的独立变更记录</td>
+<td>某次修改的问题、原因、实际改动、涉及文件、兼容性影响和验证结果</td>
+</tr>
+<tr>
+<td><code>docs/02-API接口文档.md</code></td>
+<td>当前接口路径、参数、响应结构和空值规则</td>
+</tr>
+<tr>
+<td><code>docs/03-数据库设计文档.md</code></td>
+<td>当前数据模型、约束和迁移要求</td>
+</tr>
+<tr>
+<td><code>docs/代码改进待办.md</code></td>
+<td>既有改进历史与待办索引，链接具体变更记录及全局规范</td>
+</tr>
+</tbody></table></div>
+<p>一次修改形成可追溯的独立记录；其中发现的普遍要求应提炼到开发规范，不只埋在某次交付说明中。独立记录写事实和原因，通过链接引用全局规则，避免复制整套规范后各版本相互矛盾。历史证据保留当时含义，当前契约以维护后的接口和数据库文档为准。</p>
+<p>变更记录应区分已实施内容、待办、实际运行验证和未覆盖项，写明测试环境及数据影响。仅记录计划时明确标为计划，不能写成已经实现或验证。</p>
 <h2 id="14-模块验收标准">14. 模块验收标准</h2>
 <p>一个模块只有满足以下要求才算完成：</p>
 <ul>

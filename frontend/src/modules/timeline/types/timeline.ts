@@ -42,6 +42,12 @@ export interface TimelineDayOverview extends TimelinePeriodOverview {
   date: string
 }
 
+export interface TimelineMonthDetail {
+  year: number
+  month: number
+  days: TimelineDayOverview[]
+}
+
 export interface TimelineEntrySummary {
   type: EntryType
   id: string

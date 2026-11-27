@@ -255,12 +255,48 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.months[1].preview.id").value(expectedId))
             .andExpect(jsonPath("$.data.months[11].preview.coverMediaId").value(Long.toString(photo)));
         mockMvc.perform(get(TIMELINE + "/months/2024/2").session(session))
-            .andExpect(jsonPath("$.data[0].preview.id").value(expectedId));
+            .andExpect(jsonPath("$.data.days[0].preview.id").value(expectedId));
         mockMvc.perform(get(TIMELINE + "/years/2024?types=study").session(session))
             .andExpect(jsonPath("$.data.months[1].preview").isEmpty());
         var other = registerAndLogin(randomUsername(), "a-long-test-password");
         mockMvc.perform(get(TIMELINE + "/years/2024").session(other))
             .andExpect(jsonPath("$.data.months[1].preview").isEmpty());
+    }
+
+    @Test
+    void monthDetailKeepsRequestedPeriodAndSparseScopedDays() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        createDiary(owner, "2024-02-29", List.of());
+        createDiary(owner, "2024-02-01", List.of());
+        createDiary(owner, "2024-03-01", List.of());
+        createDiary(other, "2024-02-15", List.of());
+
+        mockMvc.perform(get(TIMELINE + "/months/2024/2").session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.year").value(2024))
+            .andExpect(jsonPath("$.data.month").value(2))
+            .andExpect(jsonPath("$.data.days", hasSize(2)))
+            .andExpect(jsonPath("$.data.days[0].date").value("2024-02-01"))
+            .andExpect(jsonPath("$.data.days[1].date").value("2024-02-29"));
+        mockMvc.perform(get(TIMELINE + "/months/2024/2").session(owner).param("types", "study"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.year").value(2024))
+            .andExpect(jsonPath("$.data.month").value(2))
+            .andExpect(jsonPath("$.data.days", hasSize(0)));
+        mockMvc.perform(get(TIMELINE + "/months/2024/2").session(other))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.days", hasSize(1)))
+            .andExpect(jsonPath("$.data.days[0].date").value("2024-02-15"));
+        mockMvc.perform(get(TIMELINE + "/months/2023/2").session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.year").value(2023))
+            .andExpect(jsonPath("$.data.month").value(2))
+            .andExpect(jsonPath("$.data.days", hasSize(0)));
+        mockMvc.perform(get(TIMELINE + "/months/2024/13").session(owner))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get(TIMELINE + "/months/2024/2").session(owner).param("types", ""))
+            .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -356,9 +392,9 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data[1].diaryCount").value(1))
             .andExpect(jsonPath("$.data[1].studyCount").value(1));
         mockMvc.perform(get(TIMELINE + "/months/2024/12").session(first).param("types", "diary"))
-            .andExpect(jsonPath("$.data", hasSize(1)))
-            .andExpect(jsonPath("$.data[0].diaryCount").value(1))
-            .andExpect(jsonPath("$.data[0].studyCount").value(0));
+            .andExpect(jsonPath("$.data.days", hasSize(1)))
+            .andExpect(jsonPath("$.data.days[0].diaryCount").value(1))
+            .andExpect(jsonPath("$.data.days[0].studyCount").value(0));
         mockMvc.perform(get(TIMELINE + "/days/2024-12-31").session(first))
             .andExpect(jsonPath("$.data.diaries[0].id").value(Long.toString(id)))
             .andExpect(jsonPath("$.data.diaries[0].coverMediaId").value(Long.toString(mediaA)))
@@ -373,7 +409,7 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.counts.diaryCount").value(1))
             .andExpect(jsonPath("$.data.counts.eventCount").value(1));
         mockMvc.perform(get(TIMELINE + "/months/2024/2").session(first))
-            .andExpect(jsonPath("$.data", hasSize(0)));
+            .andExpect(jsonPath("$.data.days", hasSize(0)));
         mockMvc.perform(get(TIMELINE + "/days/2024-02-30").session(first)).andExpect(status().isBadRequest());
         mockMvc.perform(get(TIMELINE + "/years").session(first).param("types", "")).andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/v1/diaries").session(first).param("from", "2025-01-01").param("to", "2024-01-01"))
@@ -433,17 +469,17 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
             var month = get(TIMELINE + "/months/2024/2").session(session);
             String response = mockMvc.perform(month)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].diaryCount").value(2))
+                .andExpect(jsonPath("$.data.days[0].diaryCount").value(2))
                 .andReturn().getResponse().getContentAsString();
-            long previewId = idOf(response, "$.data[0].preview.id");
+            long previewId = idOf(response, "$.data.days[0].preview.id");
             long remainingId = previewId == firstId ? secondId : firstId;
             var csrf = fetchCsrfToken();
             mockMvc.perform(withCsrf(delete("/api/v1/diaries/{id}", previewId), csrf).session(session))
                 .andExpect(status().isOk());
             mockMvc.perform(month)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].diaryCount").value(1))
-                .andExpect(jsonPath("$.data[0].preview.id").value(Long.toString(remainingId)));
+                .andExpect(jsonPath("$.data.days[0].diaryCount").value(1))
+                .andExpect(jsonPath("$.data.days[0].preview.id").value(Long.toString(remainingId)));
         }
     }
 
@@ -459,7 +495,7 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
         });
         assertEquals(0L, jdbc.queryForObject(countSummaries, Long.class, userId));
         mockMvc.perform(get(TIMELINE + "/months/2024/2").session(session))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.days", hasSize(0)));
     }
 
     @ParameterizedTest
@@ -481,16 +517,16 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(payload.replace("2025-09-30", "2025-10-01")))
             .andExpect(status().isOk());
         mockMvc.perform(get(TIMELINE + "/months/2025/9").session(session))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.days", hasSize(0)));
         mockMvc.perform(get(TIMELINE + "/months/2025/10").session(session))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data[0]." + countField).value(1))
-            .andExpect(jsonPath("$.data[0].preview.id").value(Long.toString(id)));
+            .andExpect(jsonPath("$.data.days[0]." + countField).value(1))
+            .andExpect(jsonPath("$.data.days[0].preview.id").value(Long.toString(id)));
 
         mockMvc.perform(withCsrf(delete(endpoint + "/{id}", id), csrf).session(session))
             .andExpect(status().isOk());
         mockMvc.perform(get(TIMELINE + "/months/2025/10").session(session))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.days", hasSize(0)));
     }
 
     @Test

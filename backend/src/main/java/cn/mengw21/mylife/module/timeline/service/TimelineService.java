@@ -4,7 +4,7 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayDetailVO;
-import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayOverviewVO;
+import cn.mengw21.mylife.module.timeline.vo.month.TimelineMonthDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.year.TimelineYearDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.year.TimelineYearOverviewVO;
 
@@ -41,7 +41,7 @@ public interface TimelineService {
         int size
     );
 
-    List<TimelineDayOverviewVO> listMonthDayOverviews(
+    TimelineMonthDetailVO getMonthDetail(
         int year,
         int month,
         String types

@@ -1,7 +1,14 @@
 import type { Diary, ImportantEvent, StudyRecord, YearProfile } from '@/shared/types/entities'
 import { todayKey } from '@/shared/utils/date'
 import { diaryReading, eventReading, studyReading } from '../api/timeline.api'
-import type { TimelineCounts, DayQuery, EntryType, ReadingEntry, TimelineEntrySummary } from '../types/timeline'
+import type {
+  TimelineCounts,
+  DayQuery,
+  EntryType,
+  ReadingEntry,
+  TimelineEntrySummary,
+  TimelineMonthDetail,
+} from '../types/timeline'
 
 interface Snapshot {
   diaries: readonly Diary[]
@@ -76,11 +83,12 @@ export function snapshotTimeline(snapshot: Snapshot) {
         }),
       }
     },
-    month(year: number, month: number, types?: string) {
+    month(year: number, month: number, types?: string): TimelineMonthDetail {
       const rows = matching(`${year}-${String(month).padStart(2, '0')}`, types)
-      return [...new Set(rows.map(e => e.date))].sort().map(date => ({
+      const days = [...new Set(rows.map(e => e.date))].sort().map(date => ({
         date, ...statsOf(rows.filter(e => e.date === date)),
       }))
+      return { year, month, days }
     },
     day(date: string, query: DayQuery = {}) {
       const rows = matching(date, query.types).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, 'en', { numeric: true }))

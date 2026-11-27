@@ -6,7 +6,7 @@ import type {
   ReadingEntry,
   TimelineBounds,
   TimelineDayDetail,
-  TimelineDayOverview,
+  TimelineMonthDetail,
   TimelineYearDetail,
   TimelineYearOverview,
 } from '../types/timeline'
@@ -26,7 +26,7 @@ export function fetchYearDetail(year: number, types?: string, eventPage = 1) {
 }
 
 export function fetchMonthDetail(year: number, month: number, types?: string) {
-  return get<TimelineDayOverview[]>(`/timeline/months/${year}/${month}`, { types }, quiet)
+  return get<TimelineMonthDetail>(`/timeline/months/${year}/${month}`, { types }, quiet)
 }
 
 export function fetchDayDetail(date: string, params: DayQuery = {}) {

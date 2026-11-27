@@ -73,7 +73,8 @@ vo/
 │   ├── TimelineYearOverviewVO.java
 │   └── TimelineYearDetailVO.java
 ├── month/
-│   └── TimelineMonthOverviewVO.java
+│   ├── TimelineMonthOverviewVO.java
+│   └── TimelineMonthDetailVO.java
 ├── day/
 │   ├── TimelineDayOverviewVO.java
 │   ├── TimelineDayDetailVO.java
@@ -94,9 +95,11 @@ Controller、Service、Mapper 等包按技术职责组织，当前文件数量�
 | --- | --- | --- |
 | 查看年份列表 | `List<TimelineYearOverviewVO>` | 每项是一个年份的概况：年度资料、数量和预览 |
 | 展开某一年 | `TimelineYearDetailVO` | `months` 中每项为 `TimelineMonthOverviewVO`，另含重要事件当前页及其分页 |
-| 展开某月 | `List<TimelineDayOverviewVO>` | 每项是有记录的一天的概况：日期、数量和预览 |
+| 展开某月 | `TimelineMonthDetailVO` | 包含 `year`、`month`，以及有记录日期的 `days: List<TimelineDayOverviewVO>` |
 | 查看某天 | `TimelineDayDetailVO` | 日记、学习记录、事件三组 `TimelineEntrySummaryVO` 列表，以及数量和各组分页 |
 
-`months` 固定包含 12 个月；月概况不嵌入日期集合，日期概况也不嵌入记录列表，展开时分别请求对应接口。`TimelineEntrySummaryVO` 用于预览和列表，完整正文由业务模块的详情接口提供。
+`months` 固定包含 12 个月；月概况不嵌入日期集合，展开月份后由月份详情的 `days` 提供日期概况，空月保留年月且 `days=[]`。日期概况不嵌入记录列表，打开日期时另行请求日期详情。`TimelineEntrySummaryVO` 用于预览和列表，完整正文由业务模块的详情接口提供。
+
+年、月、日节点统一使用 `Overview`，展开后使用 `Detail`。月份图文继续来自 `TimelineMonthOverviewVO.preview`，不增加月份资料表。此次接口变更的原因、兼容性和验证记录见 [月份详情统一记录](../docs/implementation/2026-11-27-时间线月份详情统一记录.md)；长期规范见开发规范 §4.5 与 §13.1。
 
 `TimelineCountsVO` 仅包含三类数量；`TimelineDayPaginationVO` 包含三组 `TimelinePaginationVO`。`TimelineBoundsVO` 提供导航日期边界，`TimelineLibraryItemVO` 用于记录库和搜索结果。

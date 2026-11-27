@@ -2,10 +2,15 @@ import { computed, onBeforeUnmount, ref, shallowReactive, watch, type Ref } from
 import { useTimeline } from './useTimeline'
 import { calendar, clamp, MAX_DAY, MIN_DAY, period, timeAt, type CameraPosition, type JourneyLevel } from '../utils/journeyTime'
 import type { JourneyMemory } from '../types/journey'
-import type { TimelineYearOverview, TimelineYearDetail, TimelineDayOverview, TimelinePeriodOverview } from '../types/timeline'
+import type {
+  TimelineYearOverview,
+  TimelineYearDetail,
+  TimelineMonthDetail,
+  TimelinePeriodOverview,
+} from '../types/timeline'
 import { todayKey } from '@/shared/utils/date'
 
-type BucketValue = TimelineYearOverview[] | TimelineYearDetail | TimelineDayOverview[]
+type BucketValue = TimelineYearOverview[] | TimelineYearDetail | TimelineMonthDetail
 interface Bucket { status: 'loading' | 'ready' | 'error'; value?: BucketValue; error?: string }
 interface Job { key: string; generation: number; load: () => Promise<BucketValue> }
 const MAX_BUCKETS = 48, CONCURRENCY = 3
@@ -80,7 +85,7 @@ export function useJourneyData(scope: Ref<string>) {
     if (status === 'ready') {
       if (level === 'year') { profile = (bucket!.value as TimelineYearOverview[]).find(r => r.year === year); row = profile }
       else if (level === 'month') row = (bucket!.value as TimelineYearDetail).months.find(r => r.month === month)
-      else row = (bucket!.value as TimelineDayOverview[]).find(r => r.date === p.key)
+      else row = (bucket!.value as TimelineMonthDetail).days.find(r => r.date === p.key)
     }
     const preview = row?.preview, own = !!(profile?.title || profile?.summary || profile?.coverMediaId)
     const entryTitle = preview?.title || (level === 'day' ? preview?.snippet : undefined)
