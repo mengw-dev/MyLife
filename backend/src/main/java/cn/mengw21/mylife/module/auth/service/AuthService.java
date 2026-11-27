@@ -10,12 +10,6 @@ import jakarta.servlet.http.HttpServletResponse;
 /** 认证状态取自服务端会话。 */
 public interface AuthService {
 
-    /**
-     * 注册：创建用户（用户名唯一、密码 BCrypt 存储）
-     *
-     * @param request 注册请求
-     * @return 新用户信息
-     */
     boolean isRegistrationEnabled();
 
     UserVO register(RegisterRequest request);
@@ -43,12 +37,12 @@ public interface AuthService {
     UserVO updateNickname(String nickname);
 
     /**
-     * 修改密码：校验原密码，成功后注销当前会话要求重新登录
+     * 修改密码并在事务提交后退出当前会话。
      */
     void changePassword(ChangePasswordRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse);
 
     /**
-     * 注销账号：清理当前用户的全部业务数据与媒体文件后删除账号，并使会话失效
+     * 注销账号和关联数据，提交后清理文件并退出当前会话。
      */
     void deleteAccount(HttpServletRequest httpRequest, HttpServletResponse httpResponse);
 }

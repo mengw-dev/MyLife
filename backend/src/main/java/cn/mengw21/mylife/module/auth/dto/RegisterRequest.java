@@ -19,7 +19,7 @@ public record RegisterRequest(
 
     @Schema(description = "登录名", example = "testuser")
     @NotBlank(message = "用户名不能为空")
-    @Pattern(regexp = "^[a-zA-Z0-9_]{4,20}$", message = "用户名需为 4-20 位字母、数字或下划线")
+    @Pattern(regexp = USERNAME_PATTERN, message = "用户名需为 4-20 位字母、数字或下划线")
     String username,
 
     @Schema(description = "密码（服务端 BCrypt 加密存储）", example = "12345678")
@@ -36,4 +36,5 @@ public record RegisterRequest(
     @Size(max = 100, message = "邮箱最长 100 字")
     String email
 ) {
+    public static final String USERNAME_PATTERN = "^[a-zA-Z0-9_]{4,20}$";
 }

@@ -2,7 +2,7 @@ package cn.mengw21.mylife.module.knowledge.category.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
-import cn.mengw21.mylife.module.auth.mapper.UserMapper;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.knowledge.category.dto.KnowledgeCategorySaveRequest;
 import cn.mengw21.mylife.module.knowledge.category.entity.KnowledgeCategory;
 import cn.mengw21.mylife.module.knowledge.category.mapper.KnowledgeCategoryMapper;
@@ -35,7 +35,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
 
     private final KnowledgeCategoryMapper categoryMapper;
     private final KnowledgeNoteMapper noteMapper;
-    private final UserMapper userMapper;
+    private final AccountWriteLock accountWriteLock;
 
     @Override
     public List<KnowledgeCategoryVO> tree() {
@@ -46,7 +46,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     @Override
     @Transactional
     public Long create(KnowledgeCategorySaveRequest request) {
-        Long userId = lockCategoryOwner();
+        long userId = accountWriteLock.lockCurrentUser();
         List<KnowledgeCategory> categories = listOwnedCategories(userId);
         int parentDepth = resolveParentDepth(categories, request.parentId(), null);
         requireAllowedDepth(parentDepth + 1);
@@ -61,7 +61,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     @Override
     @Transactional
     public void update(Long id, KnowledgeCategorySaveRequest request) {
-        Long userId = lockCategoryOwner();
+        long userId = accountWriteLock.lockCurrentUser();
         KnowledgeCategory category = requireOwnedCategory(userId, id);
         List<KnowledgeCategory> categories = listOwnedCategories(userId);
         int parentDepth = resolveParentDepth(categories, request.parentId(), id);
@@ -74,7 +74,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        Long userId = lockCategoryOwner();
+        long userId = accountWriteLock.lockCurrentUser();
         KnowledgeCategory category = requireOwnedCategory(userId, id);
 
         // 存在子分类 → 409
@@ -112,15 +112,6 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
             throw new BusinessException(ApiResponse.NOT_FOUND, "分类不存在");
         }
         return category;
-    }
-
-    private Long lockCategoryOwner() {
-        Long userId = CurrentUser.requireUserId();
-        // 先序列化同一账号的分类写入，再读取树结构。
-        if (userMapper.selectUserIdForUpdate(userId) == null) {
-            throw new BusinessException(ApiResponse.UNAUTHORIZED, "账号已失效，请重新登录");
-        }
-        return userId;
     }
 
     private List<KnowledgeCategory> listOwnedCategories(Long userId) {

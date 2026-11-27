@@ -5,12 +5,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -18,6 +22,7 @@ import java.util.concurrent.TimeoutException;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doAnswer;
@@ -34,6 +39,92 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LifeStageFlowTest extends BaseIntegrationTest {
     @MockitoSpyBean
     MediaOwnershipGuard mediaOwnershipGuard;
+    @Autowired PlatformTransactionManager transactionManager;
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void accountDeletionWaitsForCoverWrite(boolean annualCover) throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        long userId = currentUserId(session);
+        long mediaId = uploadPng(session);
+        var csrf = fetchCsrfToken();
+        var coverWrite = annualCover
+            ? put("/api/v1/year-profiles/2025").content("""
+                {"title":"年度回顾","coverMediaId":"%d"}
+                """.formatted(mediaId))
+            : post("/api/v1/life-stages").content("""
+                {"name":"阶段","startDate":"2025-01-01","coverMediaId":"%d"}
+                """.formatted(mediaId));
+        var beforePhotoLock = new CountDownLatch(1);
+        var finishSaving = new CountDownLatch(1);
+        var deletionStarted = new CountDownLatch(1);
+        MediaOwnershipGuard guardSpy = AopTestUtils.getUltimateTargetObject(mediaOwnershipGuard);
+        doAnswer(invocation -> {
+            beforePhotoLock.countDown();
+            assertTrue(finishSaving.await(10, SECONDS));
+            return invocation.callRealMethod();
+        }).when(guardSpy).lockOwnedMediaFileIfPresent(userId, mediaId);
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var save = executor.submit(() -> mockMvc.perform(withCsrf(coverWrite, csrf).session(session)
+                    .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(annualCover ? status().isOk() : status().isCreated()).andReturn());
+            try {
+                assertTrue(beforePhotoLock.await(10, SECONDS));
+                var deletion = executor.submit(() -> {
+                    deletionStarted.countDown();
+                    return mockMvc.perform(withCsrf(delete("/api/v1/account"), csrf).session(session))
+                        .andExpect(status().isOk()).andReturn();
+                });
+                assertTrue(deletionStarted.await(10, SECONDS));
+                assertThrows(TimeoutException.class, () -> deletion.get(250, MILLISECONDS));
+                finishSaving.countDown();
+                save.get(10, SECONDS);
+                deletion.get(10, SECONDS);
+            } finally {
+                finishSaving.countDown();
+            }
+        }
+        mockMvc.perform(get("/api/v1/auth/me").session(session)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void diaryWriteWaitsForStageDeletionBeforeCheckingAssociation() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        var csrf = fetchCsrfToken();
+        var created = mockMvc.perform(withCsrf(post("/api/v1/life-stages"), csrf).session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"阶段","startDate":"2025-01-01"}
+                    """))
+            .andExpect(status().isCreated()).andReturn();
+        long stageId = idOf(created.getResponse().getContentAsString(), "$.data.id");
+        var transaction = new TransactionTemplate(transactionManager);
+        var diaryStarted = new CountDownLatch(1);
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var diary = transaction.execute(ignored -> {
+                assertDoesNotThrow(() -> mockMvc.perform(withCsrf(delete("/api/v1/life-stages/{id}", stageId), csrf)
+                        .session(session))
+                    .andExpect(status().isOk()));
+                var request = executor.submit(() -> {
+                    diaryStarted.countDown();
+                    return mockMvc.perform(withCsrf(post("/api/v1/diaries"), csrf).session(session)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                {"title":"日记","content":"正文","recordDate":"2025-01-03","stageId":"%d"}
+                                """.formatted(stageId)))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.message").value("阶段不存在"))
+                        .andReturn();
+                });
+                assertTrue(assertDoesNotThrow(() -> diaryStarted.await(5, SECONDS)));
+                assertThrows(TimeoutException.class, () -> request.get(250, MILLISECONDS));
+                return request;
+            });
+            diary.get(5, SECONDS);
+        }
+    }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
@@ -54,19 +145,16 @@ class LifeStageFlowTest extends BaseIntegrationTest {
         }
 
         var coverLocked = new CountDownLatch(1);
-        var deleteAttemptingLock = new CountDownLatch(1);
+        var deleteStarted = new CountDownLatch(1);
         var finishSaving = new CountDownLatch(1);
+        MediaOwnershipGuard guardSpy = AopTestUtils.getUltimateTargetObject(mediaOwnershipGuard);
         doAnswer(invocation -> {
-            if (coverLocked.getCount() == 0) {
-                deleteAttemptingLock.countDown();
-                return invocation.callRealMethod();
-            }
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
             var photo = invocation.callRealMethod();
             coverLocked.countDown();
             assertTrue(finishSaving.await(10, SECONDS));
             return photo;
-        }).when(mediaOwnershipGuard).lockOwnedMediaFileIfPresent(userId, mediaId);
+        }).when(guardSpy).lockOwnedMediaFileIfPresent(userId, mediaId);
 
         var saveRequest = withCsrf(update ? put("/api/v1/life-stages/{id}", stageId) : post("/api/v1/life-stages"), csrf)
             .session(session).contentType(MediaType.APPLICATION_JSON)
@@ -78,10 +166,12 @@ class LifeStageFlowTest extends BaseIntegrationTest {
                 .andExpect(update ? status().isOk() : status().isCreated()).andReturn());
             try {
                 assertTrue(coverLocked.await(10, SECONDS), "阶段保存未取得照片锁");
-                var photoDelete = executor.submit(() -> mockMvc.perform(
-                        withCsrf(delete("/api/v1/media/{id}", mediaId), csrf).session(session))
-                    .andExpect(status().isConflict()).andReturn());
-                assertTrue(deleteAttemptingLock.await(10, SECONDS), "删除请求未到达照片加锁方法");
+                var photoDelete = executor.submit(() -> {
+                    deleteStarted.countDown();
+                    return mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", mediaId), csrf).session(session))
+                        .andExpect(status().isConflict()).andReturn();
+                });
+                assertTrue(deleteStarted.await(10, SECONDS));
                 assertThrows(TimeoutException.class, () -> photoDelete.get(250, MILLISECONDS));
                 finishSaving.countDown();
                 var response = save.get(10, SECONDS).getResponse();
@@ -94,6 +184,48 @@ class LifeStageFlowTest extends BaseIntegrationTest {
                 finishSaving.countDown();
             }
         }
+    }
+
+    @Test
+    void longStageDescriptionReturnsBadRequest() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        var csrf = fetchCsrfToken();
+        var request = objectMapper.createObjectNode()
+            .put("name", "大学生活")
+            .put("startDate", "2020-01-01")
+            .put("description", "记".repeat(10001));
+
+        mockMvc.perform(withCsrf(post("/api/v1/life-stages"), csrf).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.data.fieldErrors[0].field").value("description"));
+        mockMvc.perform(withCsrf(post("/api/v1/life-stages"), csrf).session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(request.put("description", "记".repeat(10000)))))
+            .andExpect(status().isCreated());
+    }
+
+    @Test
+    void duplicateStageInOrderRequestDoesNotChangeStoredOrder() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        var csrf = fetchCsrfToken();
+        var created = mockMvc.perform(withCsrf(post("/api/v1/life-stages"), csrf).session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"阶段","startDate":"2020-01-01","sortOrder":5}
+                    """))
+            .andExpect(status().isCreated()).andReturn();
+        long id = idOf(created.getResponse().getContentAsString(), "$.data.id");
+
+        mockMvc.perform(withCsrf(put("/api/v1/life-stages/order"), csrf).session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"items":[{"id":"%d","sortOrder":1},{"id":"%d","sortOrder":9}]}
+                    """.formatted(id, id)))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/life-stages/{id}", id).session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.sortOrder").value(5));
     }
 
     @Test

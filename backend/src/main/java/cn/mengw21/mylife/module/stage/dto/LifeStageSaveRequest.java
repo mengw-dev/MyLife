@@ -33,6 +33,7 @@ public record LifeStageSaveRequest(
     LocalDate endDate,
 
     @Schema(description = "阶段介绍")
+    @Size(max = 10000, message = "阶段介绍最长 10000 字")
     String description,
 
     @Schema(description = "封面照片 ID", example = "100")

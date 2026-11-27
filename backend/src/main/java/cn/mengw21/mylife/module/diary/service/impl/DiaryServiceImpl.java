@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.diary.dto.DiarySaveRequest;
 import cn.mengw21.mylife.module.diary.entity.Diary;
@@ -42,6 +43,7 @@ public class DiaryServiceImpl implements DiaryService {
     private final LifeStageMapper lifeStageMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
+    private final AccountWriteLock accountWriteLock;
 
     @Override
     public PageResponse<DiaryVO> page(long pageNo, long pageSize, String keyword, LocalDate from,
@@ -82,8 +84,7 @@ public class DiaryServiceImpl implements DiaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(DiarySaveRequest request) {
-        Long userId = CurrentUser.requireUserId();
-        timelineSummaries.lockUserForRecordWrite(userId);
+        long userId = accountWriteLock.lockCurrentUser();
         requireOwnedStage(userId, request.stageId());
         // 照片归属校验（他人照片 / 不存在 → 404）
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
@@ -102,7 +103,7 @@ public class DiaryServiceImpl implements DiaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, DiarySaveRequest request) {
-        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
+        accountWriteLock.lockCurrentUser();
         Diary diary = requireOwnedDiary(id);
         LocalDate previousDate = diary.getRecordDate();
         requireOwnedStage(diary.getUserId(), request.stageId());
@@ -120,7 +121,7 @@ public class DiaryServiceImpl implements DiaryService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
+        accountWriteLock.lockCurrentUser();
         Diary diary = requireOwnedDiary(id);
         // 关联表随外键级联删除；事件保留并解除 diary_id；被引用的照片不删除
         diaryMapper.deleteById(diary.getId());

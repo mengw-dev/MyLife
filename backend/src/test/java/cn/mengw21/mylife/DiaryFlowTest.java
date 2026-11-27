@@ -94,6 +94,10 @@ class DiaryFlowTest extends BaseIntegrationTest {
                 .param("from", "2026-11-01").param("to", "2026-11-15"))
             .andExpect(jsonPath("$.data.total").value(2));
 
+        mockMvc.perform(get("/api/v1/diaries").session(session).param("stageId", Long.toString(stageId)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].title").value("Java 学习"));
 
         // ID 输出为字符串
         mockMvc.perform(get("/api/v1/diaries").session(session))

@@ -2,6 +2,7 @@ package cn.mengw21.mylife.module.yearprofile.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.yearprofile.dto.YearProfileSaveRequest;
 import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
@@ -16,19 +17,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/**
- * 年度资料服务实现
- * <p>
- * upsert 依赖 (user_id, year) 唯一索引；并发下唯一键冲突时回退为更新。
- */
+/** 按账号和年份的唯一键保存年度资料。 */
 @Service
 @RequiredArgsConstructor
 public class YearProfileServiceImpl implements YearProfileService {
 
     private final YearProfileMapper yearProfileMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
+    private final AccountWriteLock accountWriteLock;
 
     @Override
+    @Transactional(readOnly = true)
     public List<YearProfileVO> list() {
         return list(1000, 9999);
     }
@@ -53,7 +52,7 @@ public class YearProfileServiceImpl implements YearProfileService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public YearProfileVO upsert(Integer year, YearProfileSaveRequest request) {
-        Long userId = CurrentUser.requireUserId();
+        long userId = accountWriteLock.lockCurrentUser();
         // 封面照片归属校验（可选引用）
         mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
 
@@ -71,7 +70,7 @@ public class YearProfileServiceImpl implements YearProfileService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Integer year) {
-        Long userId = CurrentUser.requireUserId();
+        long userId = accountWriteLock.lockCurrentUser();
         // 不存在时删除 0 行，幂等成功
         yearProfileMapper.delete(Wrappers.<YearProfile>lambdaQuery()
             .eq(YearProfile::getUserId, userId)

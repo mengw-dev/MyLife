@@ -21,7 +21,7 @@ public class MyBatisPlusConfig {
         PaginationInnerInterceptor pagination = new PaginationInnerInterceptor(DbType.MYSQL);
         // 分页默认 20 条、最大 100 条（《02-API接口文档》14.7），防止恶意传超大 size
         pagination.setMaxLimit(100L);
-        // 溢出总页数后不进行处理（返回空数据），避免 count 查询浪费
+        // 超过最后一页时返回空列表，由客户端决定是否回到有效页。
         pagination.setOverflow(false);
         interceptor.addInnerInterceptor(pagination);
         return interceptor;

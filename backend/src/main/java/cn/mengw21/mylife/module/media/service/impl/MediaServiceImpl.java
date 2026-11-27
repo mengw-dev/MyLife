@@ -3,8 +3,7 @@ package cn.mengw21.mylife.module.media.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
-import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
-import cn.mengw21.mylife.module.auth.mapper.UserMapper;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.diary.entity.DiaryMedia;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMediaMapper;
 import cn.mengw21.mylife.module.event.entity.EventMedia;
@@ -14,6 +13,7 @@ import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaMapper;
 import cn.mengw21.mylife.module.media.entity.MediaFile;
 import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
 import cn.mengw21.mylife.module.media.service.MediaContent;
+import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.media.service.MediaService;
 import cn.mengw21.mylife.module.media.service.MediaStorageService;
 import cn.mengw21.mylife.module.media.vo.MediaVO;
@@ -67,6 +67,7 @@ public class MediaServiceImpl implements MediaService {
     /** 单张最大体积（字节），与 spring.servlet.multipart.max-file-size 保持一致 */
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
     private static final long MAX_PIXELS = 20_000_000;
+    private static final int MAX_ORIGINAL_NAME_LENGTH = 255;
 
     /**
      * 扩展名 → 魔数前缀（文件真实签名校验）
@@ -85,7 +86,7 @@ public class MediaServiceImpl implements MediaService {
     private final MediaFileMapper mediaFileMapper;
     private final MediaStorageService mediaStorageService;
     private final MediaOwnershipGuard mediaOwnershipGuard;
-    private final UserMapper userMapper;
+    private final AccountWriteLock accountWriteLock;
     private final DiaryMediaMapper diaryMediaMapper;
     private final LifeStageMediaMapper lifeStageMediaMapper;
     private final KnowledgeNoteMediaMapper knowledgeNoteMediaMapper;
@@ -99,7 +100,6 @@ public class MediaServiceImpl implements MediaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public MediaVO upload(MultipartFile file, String description) {
-        Long userId = CurrentUser.requireUserId();
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "请选择要上传的文件");
         }
@@ -109,7 +109,11 @@ public class MediaServiceImpl implements MediaService {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "照片描述最长 500 字");
         }
 
-        String ext = resolveExtension(file.getOriginalFilename());
+        String originalName = file.getOriginalFilename();
+        if (originalName != null && originalName.codePointCount(0, originalName.length()) > MAX_ORIGINAL_NAME_LENGTH) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "照片文件名最长 255 字符");
+        }
+        String ext = resolveExtension(originalName);
         if (!ALLOWED_EXTENSIONS.contains(ext)) {
             throw new BusinessException(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "不支持的文件类型（仅支持 JPEG / PNG / WebP / GIF）");
         }
@@ -136,16 +140,14 @@ public class MediaServiceImpl implements MediaService {
 
         MediaFile media = new MediaFile();
         validateImageAndSetDimensions(bytes, media);
-        if (userMapper.selectUserIdForUpdate(userId) == null) {
-            throw new BusinessException(ApiResponse.UNAUTHORIZED, "账号已失效，请重新登录");
-        }
+        long userId = accountWriteLock.lockCurrentUser();
         if (mediaFileMapper.usedBytes(userId) > mediaQuotaBytes - bytes.length) {
             throw new BusinessException(ApiResponse.PAYLOAD_TOO_LARGE, "照片存储空间已用完");
         }
         String storageKey = mediaStorageService.store(bytes, userId, ext);
         media.setUserId(userId);
         media.setStorageKey(storageKey);
-        media.setOriginalName(file.getOriginalFilename());
+        media.setOriginalName(originalName);
         media.setMimeType(mimeType);
         media.setDescription(normalizedDescription);
         media.setSizeBytes((long) bytes.length);
@@ -187,7 +189,8 @@ public class MediaServiceImpl implements MediaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        MediaFile media = mediaOwnershipGuard.lockOwnedMediaFileIfPresent(CurrentUser.requireUserId(), id);
+        long userId = accountWriteLock.lockCurrentUser();
+        MediaFile media = mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, id);
 
         // 引用检查：任一引用存在即拒绝删除（409）
         long refCount = diaryMediaMapper.selectCount(

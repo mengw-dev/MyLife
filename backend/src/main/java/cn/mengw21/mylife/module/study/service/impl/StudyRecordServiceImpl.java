@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNote;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMapper;
 import cn.mengw21.mylife.module.stage.entity.LifeStage;
@@ -38,6 +39,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     private final KnowledgeNoteMapper noteMapper;
     private final LifeStageMapper stageMapper;
     private final TimelineDailySummaryService timelineSummaries;
+    private final AccountWriteLock accountWriteLock;
 
     @Override
     public PageResponse<StudyRecordVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
@@ -80,8 +82,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(StudyRecordSaveRequest request) {
-        Long userId = CurrentUser.requireUserId();
-        timelineSummaries.lockUserForRecordWrite(userId);
+        long userId = accountWriteLock.lockCurrentUser();
         // 关联归属校验：笔记 / 阶段（外键只保证存在，归属必须 Service 校验）
         String noteTitle = resolveOwnedNoteTitle(userId, request.noteId());
         requireOwnedStage(userId, request.stageId());
@@ -98,7 +99,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, StudyRecordSaveRequest request) {
-        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
+        accountWriteLock.lockCurrentUser();
         StudyRecord record = requireOwnedStudyRecord(id);
         LocalDate previousDate = record.getStudyDate();
         String noteTitle = resolveOwnedNoteTitle(record.getUserId(), request.noteId());
@@ -113,7 +114,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
+        accountWriteLock.lockCurrentUser();
         StudyRecord record = requireOwnedStudyRecord(id);
         studyRecordMapper.deleteById(record.getId());
         timelineSummaries.refreshDate(record.getUserId(), EntryType.STUDY, record.getStudyDate());

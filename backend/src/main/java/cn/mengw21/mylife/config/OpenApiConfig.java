@@ -31,7 +31,7 @@ public class OpenApiConfig {
             .info(new Info()
                 .title("MyLife API")
                 .description("MyLife 个人生活与知识成长记录系统接口契约（V1.0）。"
-                    + "除注册 / 登录 / CSRF 外，所有接口需要登录（Session Cookie 认证）。")
+                    + "业务数据接口使用 Session Cookie 认证；健康检查、注册状态、注册、登录和 CSRF 令牌支持匿名访问。")
                 .version("1.0")
                 .contact(new Contact().name("MyLife Team")))
             .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME))

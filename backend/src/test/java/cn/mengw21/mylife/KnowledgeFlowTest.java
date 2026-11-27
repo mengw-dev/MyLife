@@ -2,9 +2,22 @@ package cn.mengw21.mylife;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeoutException;
+
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,6 +30,51 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 知识库全链路集成测试：分类树/防环/删除保护 + 笔记 CRUD + 学习记录与快照规则
  */
 class KnowledgeFlowTest extends BaseIntegrationTest {
+
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactionManager;
+
+    @Test
+    void creatingNoteWaitsForCategoryDeletionAndReturnsNotFound() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        long userId = currentUserId(session);
+        var csrf = fetchCsrfToken();
+        var category = mockMvc.perform(withCsrf(post("/api/v1/knowledge/categories"), csrf)
+                .session(session).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"待删除分类\"}"))
+            .andExpect(status().isCreated()).andReturn();
+        long categoryId = idOf(category.getResponse().getContentAsString(), "$.data.id");
+        var createRequest = withCsrf(post("/api/v1/knowledge/notes"), csrf)
+            .session(session).contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                {"title":"并发笔记","contentMarkdown":"正文","categoryId":"%d"}
+                """.formatted(categoryId));
+
+        var transaction = new TransactionTemplate(transactionManager);
+        var createStarted = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var create = transaction.execute(ignored -> {
+                jdbc.queryForObject("SELECT id FROM t_user WHERE id = ? FOR UPDATE", Long.class, userId);
+                var request = executor.submit(() -> {
+                    createStarted.countDown();
+                    return mockMvc.perform(createRequest)
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.message").value("分类不存在"))
+                        .andReturn();
+                });
+                try {
+                    assertTrue(createStarted.await(5, SECONDS));
+                    assertThrows(TimeoutException.class, () -> request.get(250, MILLISECONDS));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+                jdbc.update("DELETE FROM knowledge_category WHERE id = ? AND user_id = ?", categoryId, userId);
+                return request;
+            });
+            create.get(5, SECONDS);
+        }
+    }
 
     @Test
     @DisplayName("多级分类树 + 防环校验 + 删除保护（子分类/笔记 → 409）")

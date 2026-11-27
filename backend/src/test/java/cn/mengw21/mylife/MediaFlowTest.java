@@ -20,6 +20,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MediaFlowTest extends BaseIntegrationTest {
 
     @Test
+    void photoNameMustFitTheOriginalNameColumn() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        byte[] png = pngBytes();
+        String longestValidName = "照".repeat(251) + ".png";
+        var tooLong = new MockMultipartFile("file", "图" + longestValidName, "image/png", png);
+        var valid = new MockMultipartFile("file", longestValidName, "image/png", png);
+        var csrf = fetchCsrfToken();
+
+        mockMvc.perform(withCsrf(multipart("/api/v1/media").file(tooLong), csrf).session(session))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("照片文件名最长 255 字符"));
+        mockMvc.perform(get("/api/v1/media").session(session))
+            .andExpect(jsonPath("$.data.total").value(0));
+        mockMvc.perform(withCsrf(multipart("/api/v1/media").file(valid), csrf).session(session))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.data.originalName").value(longestValidName));
+    }
+    @Test
     @DisplayName("上传 PNG 成功：返回字符串 ID、MIME、大小，原图可鉴权读取")
     void uploadAndRead() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");

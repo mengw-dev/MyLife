@@ -2,6 +2,7 @@ package cn.mengw21.mylife.module.stage.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.stage.dto.LifeStageMediaRequest;
 import cn.mengw21.mylife.module.stage.dto.LifeStageOrderRequest;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -32,6 +34,7 @@ public class LifeStageServiceImpl implements LifeStageService {
     private final LifeStageMapper lifeStageMapper;
     private final LifeStageMediaMapper lifeStageMediaMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
+    private final AccountWriteLock accountWriteLock;
 
     @Override
     public List<LifeStageVO> list() {
@@ -57,8 +60,8 @@ public class LifeStageServiceImpl implements LifeStageService {
     @Override
     @Transactional
     public Long create(LifeStageSaveRequest request) {
-        Long userId = CurrentUser.requireUserId();
         validateDateRange(request.startDate(), request.endDate());
+        long userId = accountWriteLock.lockCurrentUser();
         mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
 
         LifeStage stage = new LifeStage();
@@ -71,6 +74,7 @@ public class LifeStageServiceImpl implements LifeStageService {
     @Override
     @Transactional
     public void update(Long id, LifeStageSaveRequest request) {
+        accountWriteLock.lockCurrentUser();
         LifeStage stage = requireOwnedLifeStage(id);
         validateDateRange(request.startDate(), request.endDate());
         mediaOwnershipGuard.lockOwnedMediaFileIfPresent(stage.getUserId(), request.coverMediaId());
@@ -82,6 +86,7 @@ public class LifeStageServiceImpl implements LifeStageService {
     @Override
     @Transactional
     public void delete(Long id) {
+        accountWriteLock.lockCurrentUser();
         LifeStage stage = requireOwnedLifeStage(id);
         // 阶段照片关联随外键级联删除；日记/学习记录/事件的 stage_id 由外键置空
         lifeStageMapper.deleteById(stage.getId());
@@ -90,15 +95,17 @@ public class LifeStageServiceImpl implements LifeStageService {
     @Override
     @Transactional
     public void updateOrder(LifeStageOrderRequest request) {
-        Long userId = CurrentUser.requireUserId();
-        // 先校验全部阶段归属，防止批量更新中混入他人资源
         List<Long> ids = request.items().stream().map(LifeStageOrderRequest.OrderItem::id).toList();
+        if (new HashSet<>(ids).size() != ids.size()) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "排序项不能包含重复的阶段");
+        }
+        long userId = accountWriteLock.lockCurrentUser();
         Long ownedCount = lifeStageMapper.selectCount(
             Wrappers.<LifeStage>lambdaQuery()
                 .eq(LifeStage::getUserId, userId)
                 .in(LifeStage::getId, ids)
         );
-        if (ownedCount != ids.stream().distinct().count()) {
+        if (ownedCount != ids.size()) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "阶段不存在");
         }
         LocalDateTime updatedAt = LocalDateTime.now(ZoneOffset.UTC);
@@ -114,6 +121,7 @@ public class LifeStageServiceImpl implements LifeStageService {
     @Override
     @Transactional
     public void updateMedia(Long id, LifeStageMediaRequest request) {
+        accountWriteLock.lockCurrentUser();
         LifeStage stage = requireOwnedLifeStage(id);
         // 照片归属校验（不存在的照片或他人照片 → 404）
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();

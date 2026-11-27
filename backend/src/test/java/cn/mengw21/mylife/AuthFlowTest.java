@@ -3,14 +3,33 @@ package cn.mengw21.mylife;
 import cn.mengw21.mylife.module.auth.dto.ChangePasswordRequest;
 import cn.mengw21.mylife.module.auth.dto.LoginRequest;
 import cn.mengw21.mylife.module.auth.dto.RegisterRequest;
-import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeoutException;
+
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,6 +41,93 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 认证全链路集成测试：注册 → 登录 → me → 改密 → 退出 + 注销账号（对齐《02-API接口文档》第 2 节）
  */
 class AuthFlowTest extends BaseIntegrationTest {
+
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactionManager;
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void rollingBackAccountWriteKeepsSessionAndPassword(boolean deleteAccount) throws Exception {
+        String username = randomUsername();
+        var session = registerAndLogin(username, "pass12345");
+        var csrf = fetchCsrfToken();
+        var request = deleteAccount
+            ? delete("/api/v1/account")
+            : put("/api/v1/auth/password").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"oldPassword":"pass12345","newPassword":"newpass12345"}
+                    """);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
+            assertDoesNotThrow(() -> mockMvc.perform(withCsrf(request, csrf).session(session))
+                .andExpect(status().isOk()));
+            transaction.setRollbackOnly();
+        });
+
+        mockMvc.perform(get("/api/v1/auth/me").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.username").value(username));
+        mockMvc.perform(withCsrf(post("/api/v1/auth/login"), fetchCsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(new LoginRequest(username, "pass12345"))))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void concurrentPasswordChangesCannotBothUseTheOriginalPassword() throws Exception {
+        String username = randomUsername();
+        var session = registerAndLogin(username, "pass12345");
+        var csrf = fetchCsrfToken();
+        var secondChangeStarted = new CountDownLatch(1);
+        var transaction = new TransactionTemplate(transactionManager);
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var secondChange = transaction.execute(ignored -> {
+                assertDoesNotThrow(() -> mockMvc.perform(withCsrf(put("/api/v1/auth/password"), csrf)
+                        .session(session).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"oldPassword":"pass12345","newPassword":"firstPassword123"}
+                            """))
+                    .andExpect(status().isOk()));
+                var request = executor.submit(() -> {
+                    secondChangeStarted.countDown();
+                    return mockMvc.perform(withCsrf(put("/api/v1/auth/password"), csrf)
+                            .session(session).contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                {"oldPassword":"pass12345","newPassword":"secondPassword123"}
+                                """))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.message").value("原密码错误"))
+                        .andReturn();
+                });
+                assertTrue(assertDoesNotThrow(() -> secondChangeStarted.await(5, SECONDS)));
+                assertThrows(TimeoutException.class, () -> request.get(250, MILLISECONDS));
+                return request;
+            });
+            secondChange.get(5, SECONDS);
+        }
+        mockMvc.perform(withCsrf(post("/api/v1/auth/login"), fetchCsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(new LoginRequest(username, "firstPassword123"))))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void loginSucceedsWhenLastLoginTimestampCannotBeWritten() throws Exception {
+        jdbc.execute("""
+            CREATE TRIGGER reject_last_login_for_test BEFORE UPDATE ON t_user FOR EACH ROW
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test timestamp write failure'
+            """);
+        try {
+            String username = randomUsername();
+            MockHttpSession session = registerAndLogin(username, "pass12345");
+            mockMvc.perform(get("/api/v1/auth/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value(username));
+        } finally {
+            jdbc.execute("DROP TRIGGER reject_last_login_for_test");
+        }
+    }
 
     @Test
     @DisplayName("注册(201)-重复注册(409)-登录-me(字符串ID)-退出 完整流程")
@@ -115,7 +221,7 @@ class AuthFlowTest extends BaseIntegrationTest {
         CsrfToken csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(post("/api/v1/auth/login"), csrf)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsBytes(new LoginRequest(username, "pass12345"))))
+                .content(objectMapper.writeValueAsBytes(new LoginRequest(username.toUpperCase(Locale.ROOT), "pass12345"))))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.message").value("登录尝试次数过多，请 15 分钟后再试"));
     }
@@ -170,7 +276,7 @@ class AuthFlowTest extends BaseIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"第一篇\",\"content\":\"正文\",\"recordDate\":\"2026-11-06\"}"))
             .andExpect(status().isCreated());
-        long mediaId = uploadPng(session);
+        uploadPng(session);
 
         // 注销账号
         csrf = fetchCsrfToken();
@@ -189,15 +295,16 @@ class AuthFlowTest extends BaseIntegrationTest {
                 .content(objectMapper.writeValueAsBytes(new LoginRequest(username, "pass12345"))))
             .andExpect(status().isUnauthorized());
 
-        // 已上传的照片物理文件被清理（目录可能残留空文件夹，但不应再有文件）
-        java.nio.file.Path userDir = java.nio.file.Path.of(TEST_UPLOAD_DIR, String.valueOf(userId));
-        org.springframework.util.Assert.isTrue(
-            !java.nio.file.Files.exists(userDir)
-                || java.nio.file.Files.list(userDir).findAny().isEmpty(),
-            "注销后该用户的媒体文件应被清理"
-        );
-        // 说明：mediaId 变量用于可读性（终止未使用告警）
-        org.springframework.util.Assert.isTrue(mediaId > 0, "上传应成功");
+        for (String table : List.of("life_stage", "diary", "media_file", "timeline_daily_summary")) {
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE user_id = ?",
+                Integer.class, userId), table);
+        }
+        Path userDir = Path.of(TEST_UPLOAD_DIR, String.valueOf(userId));
+        if (Files.exists(userDir)) {
+            try (var files = Files.walk(userDir)) {
+                assertTrue(files.noneMatch(Files::isRegularFile), "注销后该用户的媒体文件应被清理");
+            }
+        }
     }
 
     @Test

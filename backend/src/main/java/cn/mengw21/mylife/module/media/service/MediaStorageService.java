@@ -2,6 +2,8 @@ package cn.mengw21.mylife.module.media.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +43,7 @@ public class MediaStorageService {
      * @param ext    扩展名（已通过白名单校验，不含点）
      * @return storageKey（{userId}/{uuid}.{ext}）
      */
+    @Transactional(propagation = Propagation.MANDATORY)
     public String store(byte[] bytes, Long userId, String ext) {
         String dir = userId.toString();
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
@@ -92,6 +95,7 @@ public class MediaStorageService {
         }
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
     public void deleteAfterCommit(String key) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override

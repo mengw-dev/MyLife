@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.diary.entity.Diary;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMapper;
@@ -45,6 +46,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     private final LifeStageMapper stageMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
+    private final AccountWriteLock accountWriteLock;
 
     @Override
     public PageResponse<ImportantEventVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
@@ -78,8 +80,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(ImportantEventSaveRequest request) {
-        Long userId = CurrentUser.requireUserId();
-        timelineSummaries.lockUserForRecordWrite(userId);
+        long userId = accountWriteLock.lockCurrentUser();
         // 关联归属校验：阶段 / 日记（外键只保证 ID 存在）
         requireOwnedStage(userId, request.stageId());
         requireOwnedDiary(userId, request.diaryId());
@@ -99,7 +100,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, ImportantEventSaveRequest request) {
-        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
+        accountWriteLock.lockCurrentUser();
         ImportantEvent event = requireOwnedEvent(id);
         LocalDate previousDate = event.getEventDate();
         requireOwnedStage(event.getUserId(), request.stageId());
@@ -118,7 +119,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        timelineSummaries.lockUserForRecordWrite(CurrentUser.requireUserId());
+        accountWriteLock.lockCurrentUser();
         ImportantEvent event = requireOwnedEvent(id);
         // 关联表随外键级联删除
         eventMapper.deleteById(event.getId());

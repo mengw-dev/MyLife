@@ -34,6 +34,11 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
         <!-- 参数校验（Jakarta Validation） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

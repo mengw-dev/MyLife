@@ -7,22 +7,24 @@ import cn.mengw21.mylife.module.auth.dto.LoginRequest;
 import cn.mengw21.mylife.module.auth.dto.RegisterRequest;
 import cn.mengw21.mylife.module.auth.entity.User;
 import cn.mengw21.mylife.module.auth.mapper.UserMapper;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.auth.service.AuthService;
 import cn.mengw21.mylife.module.auth.service.UserCleanupService;
 import cn.mengw21.mylife.module.auth.vo.UserVO;
 import cn.mengw21.mylife.security.CurrentUser;
 import cn.mengw21.mylife.security.LoginAttemptLimiter;
+import cn.mengw21.mylife.security.LoginUser;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,6 +36,8 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfLogoutHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -47,6 +51,7 @@ public class AuthServiceImpl implements AuthService {
     private static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
 
     private final UserMapper userMapper;
+    private final AccountWriteLock accountWriteLock;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
@@ -95,6 +100,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(ApiResponse.UNAUTHORIZED, "登录尝试次数过多，请 15 分钟后再试");
         }
 
+        UserVO account;
         try {
             if (exceedsPasswordByteLimit(request.password())) {
                 throw new BadCredentialsException("密码超过编码长度限制");
@@ -102,6 +108,8 @@ public class AuthServiceImpl implements AuthService {
             Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.username(), request.password())
             );
+            LoginUser principal = (LoginUser) authentication.getPrincipal();
+            account = UserVO.from(requireUserAccount(principal.getId()));
             sessionAuthenticationStrategy.onAuthentication(authentication, httpRequest, httpResponse);
 
             // 自定义登录需要显式保存认证上下文，供后续请求恢复登录状态。
@@ -111,7 +119,7 @@ public class AuthServiceImpl implements AuthService {
             securityContextRepository.saveContext(context, httpRequest, httpResponse);
         } catch (SessionAuthenticationException e) {
             throw new BusinessException(ApiResponse.CONFLICT, "该账号已在其他设备登录");
-        } catch (AuthenticationException e) {
+        } catch (BadCredentialsException e) {
             loginAttemptLimiter.recordFailure(request.username());
             // 统一提示，不区分"用户不存在"与"密码错误"，防止用户名枚举
             throw new BusinessException(ApiResponse.UNAUTHORIZED, "用户名或密码错误");
@@ -119,18 +127,20 @@ public class AuthServiceImpl implements AuthService {
 
         // 最后登录时间用于记录，更新失败仍保留已建立的会话。
         loginAttemptLimiter.reset(request.username());
-        updateLastLoginAt(request.username());
-
-        return getCurrentUser();
+        updateLastLoginAt(account.id());
+        return account;
     }
 
     @Override
     public void logout(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        logout(httpRequest, httpResponse, SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    private void logout(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
         if (authentication != null) {
-            new SecurityContextLogoutHandler().logout(httpRequest, httpResponse, authentication);
+            new SecurityContextLogoutHandler().logout(request, response, authentication);
         }
-        new CsrfLogoutHandler(csrfTokens).logout(httpRequest, httpResponse, authentication);
+        new CsrfLogoutHandler(csrfTokens).logout(request, response, authentication);
     }
 
     @Override
@@ -143,44 +153,45 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public UserVO getCurrentUser() {
-        Long userId = CurrentUser.requireUserId();
-        User user = userMapper.selectById(userId);
-        if (user == null) {
-            throw new BusinessException(ApiResponse.UNAUTHORIZED, "用户不存在，请重新登录");
-        }
-        return UserVO.from(user);
+        return UserVO.from(requireUserAccount(CurrentUser.requireUserId()));
     }
 
     @Override
     @Transactional
     public void changePassword(ChangePasswordRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        User user = requireCurrentUserAccount();
+        requireSupportedPasswordLength(request.newPassword());
+        long userId = accountWriteLock.lockCurrentUser();
+        User user = requireUserAccount(userId);
         if (exceedsPasswordByteLimit(request.oldPassword()) || !passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "原密码错误");
         }
 
-        requireSupportedPasswordLength(request.newPassword());
-        userMapper.update(new User(), Wrappers.<User>lambdaUpdate().eq(User::getId, user.getId())
+        userMapper.update(new User(), Wrappers.<User>lambdaUpdate().eq(User::getId, userId)
             .set(User::getPasswordHash, passwordEncoder.encode(request.newPassword())));
 
-        logout(httpRequest, httpResponse);
+        logoutAfterCommit(httpRequest, httpResponse);
     }
 
     @Override
     @Transactional
     public void deleteAccount(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        Long userId = CurrentUser.requireUserId();
-        if (userMapper.selectUserIdForUpdate(userId) == null) {
-            throw new BusinessException(ApiResponse.UNAUTHORIZED, "账号已失效，请重新登录");
-        }
+        long userId = accountWriteLock.lockCurrentUser();
 
         // 先按依赖顺序清理全部个人数据与媒体文件
         userCleanupService.cleanupAllUserData(userId);
 
         userMapper.deleteById(userId);
-        logout(httpRequest, httpResponse);
+        logoutAfterCommit(httpRequest, httpResponse);
+    }
 
-        log.info("账号已注销: userId={}", userId);
+    private void logoutAfterCommit(HttpServletRequest request, HttpServletResponse response) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                logout(request, response, authentication);
+            }
+        });
     }
 
     private void requireSupportedPasswordLength(String password) {
@@ -193,9 +204,7 @@ public class AuthServiceImpl implements AuthService {
         return password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_PASSWORD_BYTES;
     }
 
-    /** 当前登录用户实体。 */
-    private User requireCurrentUserAccount() {
-        Long userId = CurrentUser.requireUserId();
+    private User requireUserAccount(Long userId) {
         User user = userMapper.selectById(userId);
         if (user == null) {
             throw new BusinessException(ApiResponse.UNAUTHORIZED, "用户不存在，请重新登录");
@@ -206,13 +215,12 @@ public class AuthServiceImpl implements AuthService {
     /**
      * 登录成功后刷新 last_login_at（UTC）
      */
-    private void updateLastLoginAt(String username) {
-        User user = userMapper.selectOne(
-            Wrappers.<User>lambdaQuery().eq(User::getUsername, username)
-        );
-        if (user != null) {
-            userMapper.update(null, Wrappers.<User>lambdaUpdate().eq(User::getId, user.getId())
+    private void updateLastLoginAt(Long userId) {
+        try {
+            userMapper.update(null, Wrappers.<User>lambdaUpdate().eq(User::getId, userId)
                 .set(User::getLastLoginAt, LocalDateTime.now(ZoneOffset.UTC)));
+        } catch (DataAccessException e) {
+            log.warn("更新最后登录时间失败，userId={}", userId, e);
         }
     }
 }

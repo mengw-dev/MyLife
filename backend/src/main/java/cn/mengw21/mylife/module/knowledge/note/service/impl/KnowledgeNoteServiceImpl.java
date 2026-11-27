@@ -3,7 +3,7 @@ package cn.mengw21.mylife.module.knowledge.note.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
-import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.knowledge.category.entity.KnowledgeCategory;
 import cn.mengw21.mylife.module.knowledge.category.mapper.KnowledgeCategoryMapper;
 import cn.mengw21.mylife.module.knowledge.note.dto.KnowledgeNoteSaveRequest;
@@ -13,6 +13,7 @@ import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMapper;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaMapper;
 import cn.mengw21.mylife.module.knowledge.note.service.KnowledgeNoteService;
 import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteVO;
+import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import cn.mengw21.mylife.module.study.mapper.StudyRecordMapper;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
@@ -42,6 +43,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     private final KnowledgeCategoryMapper categoryMapper;
     private final StudyRecordMapper studyRecordMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
+    private final AccountWriteLock accountWriteLock;
 
     @Override
     public PageResponse<KnowledgeNoteVO> page(long pageNo, long pageSize, String keyword, Long categoryId) {
@@ -73,7 +75,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(KnowledgeNoteSaveRequest request) {
-        Long userId = CurrentUser.requireUserId();
+        long userId = accountWriteLock.lockCurrentUser();
         requireOwnedCategory(userId, request.categoryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
@@ -90,8 +92,9 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, KnowledgeNoteSaveRequest request) {
+        long userId = accountWriteLock.lockCurrentUser();
         KnowledgeNote note = requireOwnedNote(id);
-        requireOwnedCategory(note.getUserId(), request.categoryId());
+        requireOwnedCategory(userId, request.categoryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(note.getUserId(), mediaIds);
 
@@ -105,8 +108,9 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
+        accountWriteLock.lockCurrentUser();
         KnowledgeNote note = requireOwnedNote(id);
-        // 学习记录保留（note_id / stage 外键置空由数据库完成），标题快照不丢
+        // 外键将学习记录的 note_id 置空，标题快照保留。
         noteMapper.deleteById(note.getId());
     }
 
@@ -157,12 +161,12 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
      * 分类归属校验（外键只保证 ID 存在）
      */
     private void requireOwnedCategory(Long userId, Long categoryId) {
-        Long count = categoryMapper.selectCount(
+        boolean exists = categoryMapper.exists(
             Wrappers.<KnowledgeCategory>lambdaQuery()
                 .eq(KnowledgeCategory::getId, categoryId)
                 .eq(KnowledgeCategory::getUserId, userId)
         );
-        if (count == 0) {
+        if (!exists) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "分类不存在");
         }
     }

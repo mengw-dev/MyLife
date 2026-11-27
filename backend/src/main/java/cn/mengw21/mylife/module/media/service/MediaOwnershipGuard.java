@@ -7,6 +7,8 @@ import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collections;
 import java.util.List;
@@ -14,6 +16,7 @@ import java.util.List;
 /** 在调用方事务中锁定照片，避免建立关联期间照片被删除。 */
 @Component
 @RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
 public class MediaOwnershipGuard {
 
     private final MediaFileMapper mediaFileMapper;
