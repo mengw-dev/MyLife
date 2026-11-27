@@ -16,7 +16,7 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="entryResult" type="cn.mengw21.mylife.module.timeline.vo.TimelineEntrySummaryVO">
+    <resultMap id="entryResult" type="cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO">
         <constructor>
             <arg column="kind" javaType="String"/>
             <arg column="id" javaType="String"/>

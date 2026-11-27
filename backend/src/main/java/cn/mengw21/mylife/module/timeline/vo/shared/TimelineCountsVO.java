@@ -1,4 +1,4 @@
-package cn.mengw21.mylife.module.timeline.vo;
+package cn.mengw21.mylife.module.timeline.vo.shared;
 
 public record TimelineCountsVO(
     long diaryCount,

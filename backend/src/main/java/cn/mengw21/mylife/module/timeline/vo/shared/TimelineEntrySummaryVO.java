@@ -1,4 +1,4 @@
-package cn.mengw21.mylife.module.timeline.vo;
+package cn.mengw21.mylife.module.timeline.vo.shared;
 
 import cn.mengw21.mylife.module.timeline.util.TimelineSnippetNormalizer;
 import com.fasterxml.jackson.annotation.JsonInclude;

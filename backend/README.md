@@ -65,7 +65,7 @@ SQL 继续位于 `src/main/resources/mapper/timeline`，其 namespace、结果�
 
 ### 时间线响应对象关系
 
-以下类位于 `src/main/java/cn/mengw21/mylife/module/timeline/vo` 及其年、月、日子包：
+以下类位于 `src/main/java/cn/mengw21/mylife/module/timeline/vo`，按年、月、日和共用结构组织：
 
 ```text
 vo/
@@ -78,12 +78,17 @@ vo/
 │   ├── TimelineDayOverviewVO.java
 │   ├── TimelineDayDetailVO.java
 │   └── TimelineDayPaginationVO.java
-├── TimelineEntrySummaryVO.java
-├── TimelineCountsVO.java
-├── TimelinePaginationVO.java
+├── shared/
+│   ├── TimelineCountsVO.java
+│   ├── TimelineEntrySummaryVO.java
+│   └── TimelinePaginationVO.java
 ├── TimelineBoundsVO.java
 └── TimelineLibraryItemVO.java
 ```
+
+`year`、`month`、`day` 放对应时间层级的响应对象；`shared` 只放多个层级共用的响应结构，不放独立接口响应。导航边界和记录库条目各有明确用途，保留在 `vo` 根包。日期专用分页属于 `day`，其中复用的通用分页属于 `shared`。
+
+Controller、Service、Mapper 等包按技术职责组织，当前文件数量少，不继续按时间层级细分。共用 VO 限于时间线模块，不移动到项目级 `common`。
 
 | 查询动作 | 返回类型 | 内容 |
 | --- | --- | --- |

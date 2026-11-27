@@ -196,11 +196,11 @@ vo/
 <ol>
 <li>同包文件较多、包含多个稳定的业务概念，或查找某条业务主线需要反复翻找时，应主动评估分包。文件数量是提示，不设“达到固定数量就必须拆”的机械规则。</li>
 <li>优先按业务概念、功能场景或使用层级划分。例如时间线 VO 按 <code>year</code>、<code>month</code>、<code>day</code> 分组，让同一层级的概况、详情和专用分页放在一起。</li>
-<li>跨组使用的记录摘要、数量和通用分页等类型保留在合适的上层包。不要复制共用类型，也不要把无关内容都塞入含义不明的 <code>misc</code>、<code>other</code> 等包。</li>
+<li>跨组使用的记录摘要、数量和通用分页等类型放在合适的上层包；共用结构集中时，可建立作用域明确的 <code>shared</code> 子包。例如 <code>timeline.vo.shared</code> 只收纳时间线 VO 共用的数量、记录摘要和通用分页，不混入实体、业务服务或独立接口响应。不要复制共用类型，也不要把无关内容都塞入含义不明的 <code>misc</code>、<code>other</code> 等包。</li>
 <li>先考虑增加一层；小包保持简单，不为形式一致创建空包或过深目录。单类子包仅在业务边界清楚、能够帮助定位时采用，不要求所有模块照搬同一套子包。</li>
 <li>分包时同步 Java 的 <code>package</code>、<code>import</code>、MyBatis namespace 和结果类型、框架扫描配置、相关测试与文档；保持原有依赖方向及对外契约，并按影响验证。</li>
 </ol>
-<p>时间线当前将年度类型放在 <code>module.timeline.vo.year</code>，月份类型放在 <code>module.timeline.vo.month</code>，日期类型和日期专用分页放在 <code>module.timeline.vo.day</code>；其余响应对象留在 <code>module.timeline.vo</code>。完整目录与响应关系记录在项目根目录下的 <code>backend/README.md</code>“时间线响应对象关系”小节。其他模块按自身业务评估，这项规范不代表立即执行全项目分包。</p>
+<p>时间线当前将年度类型放在 <code>module.timeline.vo.year</code>，月份类型放在 <code>module.timeline.vo.month</code>，日期类型和日期专用分页放在 <code>module.timeline.vo.day</code>；数量、记录摘要和通用分页放在 <code>module.timeline.vo.shared</code>；导航边界与记录库条目响应留在 <code>module.timeline.vo</code>。Controller、Service、Mapper 等包保留职责分层，不因 VO 分包而机械复制年、月、日目录。完整目录与响应关系记录在项目根目录下的 <code>backend/README.md</code>“时间线响应对象关系”小节。其他模块按自身业务评估，这项规范不代表立即执行全项目分包。</p>
 <h2 id="3-分层职责">3. 分层职责</h2>
 <p><code>common</code> 提供通用响应、异常和工具，依赖方向由业务模块指向 <code>common</code>。多个业务模块使用同一条业务规则时，由拥有该规则的模块提供组件。照片归属校验和关联前的行锁由 <code>module.media.service.MediaOwnershipGuard</code> 负责。</p>
 <p>源码注释优先记录调用约束和实现原因，例如事务与文件操作的顺序、数据归属、空值更新语义、稳定排序和缓存失效。公开 API 可用 Javadoc 补充调用约定，接口字段和示例集中在 OpenAPI 与接口文档中。命名、类型和注解已经表达清楚的内容直接读代码，分阶段说明和教程示例放在项目文档。</p>

@@ -1,6 +1,6 @@
 package cn.mengw21.mylife.module.timeline.vo.day;
 
-import cn.mengw21.mylife.module.timeline.vo.TimelineEntrySummaryVO;
+import cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.LocalDate;

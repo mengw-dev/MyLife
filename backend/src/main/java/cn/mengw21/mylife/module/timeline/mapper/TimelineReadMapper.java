@@ -1,8 +1,8 @@
 package cn.mengw21.mylife.module.timeline.mapper;
 
 import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
-import cn.mengw21.mylife.module.timeline.vo.TimelineEntrySummaryVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
+import cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
