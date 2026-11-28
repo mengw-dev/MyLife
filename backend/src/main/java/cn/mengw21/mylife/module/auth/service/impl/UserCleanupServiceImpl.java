@@ -32,7 +32,7 @@ import java.util.List;
  * 删除顺序严格遵守外键依赖：
  * <ol>
  *     <li>先删关联业务（学习、事件、日记、笔记、分类、阶段、年度资料），关联表随外键级联清理；</li>
- *     <li>再删媒体记录与素材文件；</li>
+ *     <li>再删媒体记录，事务提交后清理文件；</li>
  *     <li>最后删除用户本体（由调用方执行）。</li>
  * </ol>
  */
@@ -53,7 +53,7 @@ public class UserCleanupServiceImpl implements UserCleanupService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void cleanupAllUserData(Long userId) {
+    public void deleteUserOwnedData(Long userId) {
         // 先取出该用户全部媒体文件（数据库记录删除后再清理物理文件，
         // 保证"数据库事务"与"文件系统"分离时即使文件删除失败也不影响数据一致性）
         List<MediaFile> mediaFiles = mediaFileMapper.selectList(

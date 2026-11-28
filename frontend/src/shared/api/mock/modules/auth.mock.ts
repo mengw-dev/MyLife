@@ -1,3 +1,4 @@
+import type { ChangePasswordRequest, LoginRequest, RegisterRequest } from '@/modules/auth/api/auth.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
@@ -14,7 +15,7 @@ export function registerAuthMock(): void {
   registerMock('GET', '/auth/registration', () => ok({ enabled: true }))
 
   registerMock('POST', '/auth/register', (_, body) => {
-    const { username, password, nickname } = (body ?? {}) as { username?: string; password?: string; nickname?: string }
+    const { username, password, nickname } = (body ?? {}) as Partial<RegisterRequest>
     if (!username || !password) {
       return { status: 400, body: { code: 40001, message: '参数校验失败', data: null } }
     }
@@ -28,7 +29,7 @@ export function registerAuthMock(): void {
   })
 
   registerMock('POST', '/auth/login', (_, body, _q, cfg) => {
-    const { username, password } = (body ?? {}) as { username?: string; password?: string }
+    const { username, password } = (body ?? {}) as Partial<LoginRequest>
     if (!username || mockDb.userPasswords[username] !== password) {
       throw mockFail(cfg as unknown as InternalAxiosRequestConfig, 401, 40101, '用户名或密码错误')
     }
@@ -49,7 +50,7 @@ export function registerAuthMock(): void {
   })
 
   registerMock('PUT', '/auth/password', (_, body) => {
-    const { oldPassword, newPassword } = (body ?? {}) as { oldPassword?: string; newPassword?: string }
+    const { oldPassword, newPassword } = (body ?? {}) as Partial<ChangePasswordRequest>
     const id = mockCurrentUserId()
     const user = mockDb.users.find((u) => u.id === id)
     if (!user || mockDb.userPasswords[user.username] !== oldPassword) {

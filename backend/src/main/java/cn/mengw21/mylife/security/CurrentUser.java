@@ -18,7 +18,7 @@ public final class CurrentUser {
      *
      * @return 未登录或主体类型不匹配时返回 null
      */
-    public static LoginUser getLoginUser() {
+    private static LoginUser findAuthenticatedPrincipal() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null
             || !authentication.isAuthenticated()
@@ -35,8 +35,8 @@ public final class CurrentUser {
      * @return 未登录时返回 null
      */
     public static Long getUserId() {
-        LoginUser loginUser = getLoginUser();
-        return loginUser == null ? null : loginUser.getId();
+        LoginUser principal = findAuthenticatedPrincipal();
+        return principal == null ? null : principal.getId();
     }
 
     public static long requireUserId() {

@@ -4,23 +4,23 @@ export function useResource<T>(load: () => Promise<T>) {
   const data = shallowRef<T>()
   const error = ref('')
   const loading = ref(true)
-  const revision = ref(0)
+  const reloadCount = ref(0)
 
   watchEffect((onCleanup) => {
-    void revision.value
-    let current = true
-    onCleanup(() => { current = false })
+    void reloadCount.value
+    let requestIsCurrent = true
+    onCleanup(() => { requestIsCurrent = false })
     data.value = undefined
     error.value = ''
     loading.value = true
     void load().then((value) => {
-      if (current) data.value = value
+      if (requestIsCurrent) data.value = value
     }).catch((cause: unknown) => {
-      if (current) error.value = cause instanceof Error ? cause.message : '暂时无法加载，请重试'
+      if (requestIsCurrent) error.value = cause instanceof Error ? cause.message : '暂时无法加载，请重试'
     }).finally(() => {
-      if (current) loading.value = false
+      if (requestIsCurrent) loading.value = false
     })
   })
 
-  return { data, error, loading, retry: () => { revision.value++ } }
+  return { data, error, loading, retry: () => { reloadCount.value++ } }
 }

@@ -8,5 +8,5 @@ public interface UserCleanupService {
      *
      * @param userId 用户 ID
      */
-    void cleanupAllUserData(Long userId);
+    void deleteUserOwnedData(Long userId);
 }

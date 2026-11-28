@@ -134,7 +134,10 @@ public class GlobalExceptionHandler {
      * @param field   校验失败的字段名
      * @param message 校验失败原因
      */
-    public record FieldErrorVO(String field, String message) {
+    public record FieldErrorVO(
+        String field,
+        String message
+    ) {
     }
 
     public record ParamErrorData(List<FieldErrorVO> fieldErrors) {

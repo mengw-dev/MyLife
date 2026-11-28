@@ -109,7 +109,7 @@ public class AuthServiceImpl implements AuthService {
                 new UsernamePasswordAuthenticationToken(request.username(), request.password())
             );
             LoginUser principal = (LoginUser) authentication.getPrincipal();
-            account = UserVO.from(requireUserAccount(principal.getId()));
+            account = UserVO.from(requireUserById(principal.getId()));
             sessionAuthenticationStrategy.onAuthentication(authentication, httpRequest, httpResponse);
 
             // 自定义登录需要显式保存认证上下文，供后续请求恢复登录状态。
@@ -127,7 +127,7 @@ public class AuthServiceImpl implements AuthService {
 
         // 最后登录时间用于记录，更新失败仍保留已建立的会话。
         loginAttemptLimiter.reset(request.username());
-        updateLastLoginAt(account.id());
+        tryUpdateLastLoginAt(account.id());
         return account;
     }
 
@@ -153,7 +153,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public UserVO getCurrentUser() {
-        return UserVO.from(requireUserAccount(CurrentUser.requireUserId()));
+        return UserVO.from(requireUserById(CurrentUser.requireUserId()));
     }
 
     @Override
@@ -161,7 +161,7 @@ public class AuthServiceImpl implements AuthService {
     public void changePassword(ChangePasswordRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         requireSupportedPasswordLength(request.newPassword());
         long userId = accountWriteLock.lockCurrentUser();
-        User user = requireUserAccount(userId);
+        User user = requireUserById(userId);
         if (exceedsPasswordByteLimit(request.oldPassword()) || !passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "原密码错误");
         }
@@ -169,7 +169,7 @@ public class AuthServiceImpl implements AuthService {
         userMapper.update(new User(), Wrappers.<User>lambdaUpdate().eq(User::getId, userId)
             .set(User::getPasswordHash, passwordEncoder.encode(request.newPassword())));
 
-        logoutAfterCommit(httpRequest, httpResponse);
+        scheduleLogoutAfterCommit(httpRequest, httpResponse);
     }
 
     @Override
@@ -177,14 +177,14 @@ public class AuthServiceImpl implements AuthService {
     public void deleteAccount(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         long userId = accountWriteLock.lockCurrentUser();
 
-        // 先按依赖顺序清理全部个人数据与媒体文件
-        userCleanupService.cleanupAllUserData(userId);
+        // 先按外键依赖删除业务数据，照片文件在提交之后清理
+        userCleanupService.deleteUserOwnedData(userId);
 
         userMapper.deleteById(userId);
-        logoutAfterCommit(httpRequest, httpResponse);
+        scheduleLogoutAfterCommit(httpRequest, httpResponse);
     }
 
-    private void logoutAfterCommit(HttpServletRequest request, HttpServletResponse response) {
+    private void scheduleLogoutAfterCommit(HttpServletRequest request, HttpServletResponse response) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -204,7 +204,7 @@ public class AuthServiceImpl implements AuthService {
         return password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_PASSWORD_BYTES;
     }
 
-    private User requireUserAccount(Long userId) {
+    private User requireUserById(Long userId) {
         User user = userMapper.selectById(userId);
         if (user == null) {
             throw new BusinessException(ApiResponse.UNAUTHORIZED, "用户不存在，请重新登录");
@@ -215,7 +215,7 @@ public class AuthServiceImpl implements AuthService {
     /**
      * 登录成功后刷新 last_login_at（UTC）
      */
-    private void updateLastLoginAt(Long userId) {
+    private void tryUpdateLastLoginAt(Long userId) {
         try {
             userMapper.update(null, Wrappers.<User>lambdaUpdate().eq(User::getId, userId)
                 .set(User::getLastLoginAt, LocalDateTime.now(ZoneOffset.UTC)));
