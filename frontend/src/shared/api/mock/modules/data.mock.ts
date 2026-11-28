@@ -1,7 +1,7 @@
 import { registerMock, ok } from '@/shared/api/mock/registry'
 import { mockDb } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
-import type { ExportPayload } from '@/modules/data-management/api/data.api'
+import type { ExportRequest } from '@/modules/data-management/api/data.api'
 
 const textSize = (s: string) => new TextEncoder().encode(s).length
 
@@ -18,7 +18,7 @@ function serialize(include: string[]): Record<string, unknown> {
 export function registerDataMock(): void {
   registerMock('POST', '/exports', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const { include = [] } = (body ?? {}) as ExportPayload
+    const { include = [] } = (body ?? {}) as ExportRequest
     const content = JSON.stringify({
       schemaVersion: 1,
       exportedAt: new Date().toISOString(),

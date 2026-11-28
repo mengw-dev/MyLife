@@ -22,7 +22,7 @@ import java.util.function.LongFunction;
 @Service
 @RequiredArgsConstructor
 public class TextExportService {
-    static final List<String> SECTIONS = List.of("diaries", "studyRecords", "events", "yearProfiles");
+    static final List<String> SUPPORTED_SECTIONS = List.of("diaries", "studyRecords", "events", "yearProfiles");
     private static final int PAGE_SIZE = 20;
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     private static final int MAX_RECORDS = 5000;
@@ -34,7 +34,7 @@ public class TextExportService {
     private final YearProfileService years;
 
     @Transactional(readOnly = true)
-    public byte[] export(List<String> include) throws IOException {
+    public byte[] exportJson(List<String> include) throws IOException {
         var output = new BoundedBuffer();
         try (JsonGenerator generator = json.getFactory().createGenerator(output)) {
             generator.writeStartObject();

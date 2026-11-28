@@ -12,46 +12,62 @@ import { todayKey } from '@/shared/utils/date'
 
 type BucketValue = TimelineYearOverview[] | TimelineYearDetail | TimelineMonthDetail
 interface Bucket { status: 'loading' | 'ready' | 'error'; value?: BucketValue; error?: string }
-interface Job { key: string; generation: number; load: () => Promise<BucketValue> }
+interface BucketLoad { key: string; generation: number; load: () => Promise<BucketValue> }
 const MAX_BUCKETS = 48, CONCURRENCY = 3
 /** Scope-local bounded cache. Pending/empty/failed are deliberately different states. */
 export function useJourneyData(scope: Ref<string>) {
   const timeline = useTimeline()
   const buckets = shallowReactive(new Map<string, Bucket>())
   const pending = ref(0)
-  let generation = 0, active = 0, disposed = false
-  let queue: Job[] = [], wanted = new Set<string>()
+  let generation = 0
+  let active = 0
+  let disposed = false
+  let queue: BucketLoad[] = []
+  let visibleBucketKeys = new Set<string>()
   let lastView: { camera: CameraPosition; width: number } | undefined
   function evictUnusedBuckets() {
     for (const key of buckets.keys()) {
       if (buckets.size <= MAX_BUCKETS) break
-      if (!wanted.has(key) && buckets.get(key)?.status !== 'loading') buckets.delete(key)
+      if (!visibleBucketKeys.has(key) && buckets.get(key)?.status !== 'loading') buckets.delete(key)
     }
   }
   function startQueuedLoads() {
     if (disposed) return
     while (active < CONCURRENCY && queue.length) {
       const job = queue.shift()!
-      if (job.generation !== generation || !wanted.has(job.key)) { if (job.generation === generation) buckets.delete(job.key); continue }
-      active++; pending.value = active
+      if (job.generation !== generation || !visibleBucketKeys.has(job.key)) {
+        if (job.generation === generation) buckets.delete(job.key)
+        continue
+      }
+      active++
+      pending.value = active
       void job.load().then(value => {
         if (!disposed && job.generation === generation) buckets.set(job.key, { status: 'ready', value })
       }).catch(cause => {
         if (!disposed && job.generation === generation) buckets.set(job.key, { status: 'error', error: cause instanceof Error ? cause.message : '暂时无法读取回忆' })
-      }).finally(() => { active--; pending.value = active; evictUnusedBuckets(); startQueuedLoads() })
+      }).finally(() => {
+        active--
+        pending.value = active
+        evictUnusedBuckets()
+        startQueuedLoads()
+      })
     }
   }
-  function queueBucketLoad(key: string, load: Job['load']) {
-    wanted.add(key)
+  function queueBucketLoad(key: string, load: BucketLoad['load']) {
+    visibleBucketKeys.add(key)
     const old = buckets.get(key)
-    if (old) { buckets.delete(key); buckets.set(key, old); return }
+    if (old) {
+      buckets.delete(key)
+      buckets.set(key, old)
+      return
+    }
     buckets.set(key, { status: 'loading' })
     queue.push({ key, generation, load })
   }
   function loadVisiblePeriods(camera: CameraPosition, width: number) {
     if (disposed) return
     lastView = { camera: { ...camera }, width }
-    wanted = new Set()
+    visibleBucketKeys = new Set()
     // Read the visible range plus a small buffer, never all years or every date's full record.
     const left = calendar(clamp(timeAt(-100, camera, width), MIN_DAY, MAX_DAY))
     const right = calendar(clamp(timeAt(width + 100, camera, width), MIN_DAY, MAX_DAY))
@@ -67,7 +83,7 @@ export function useJourneyData(scope: Ref<string>) {
     }
     // A queued but obsolete bucket must not stay permanently in "loading" when revisited.
     queue = queue.filter(job => {
-      if (job.generation === generation && wanted.has(job.key)) return true
+      if (job.generation === generation && visibleBucketKeys.has(job.key)) return true
       if (job.generation === generation) buckets.delete(job.key)
       return false
     })
@@ -114,5 +130,5 @@ export function useJourneyData(scope: Ref<string>) {
   }
   watch(scope, () => { generation++; queue = []; buckets.clear(); if (lastView) loadVisiblePeriods(lastView.camera, lastView.width) }, { flush: 'sync' })
   onBeforeUnmount(() => { disposed = true; generation++; queue = []; buckets.clear() })
-  return { loadVisiblePeriods, getPeriodPreview, retryFailedPeriods, pending, errors: computed(() => [...wanted].filter(k => buckets.get(k)?.status === 'error').length) }
+  return { loadVisiblePeriods, getPeriodPreview, retryFailedPeriods, pending, errors: computed(() => [...visibleBucketKeys].filter(k => buckets.get(k)?.status === 'error').length) }
 }

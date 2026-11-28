@@ -1,15 +1,10 @@
 import { get } from '@/shared/api/http'
 import type { PageResponse } from '@/shared/types/http'
+import type { TimelineRecordListItem } from '@/modules/timeline/types/timeline'
 
 export type SearchType = 'diary' | 'note' | 'study' | 'event'
 
-export interface SearchItem {
-  type: SearchType
-  id: string
-  title?: string | null
-  date: string
-  snippet: string
-}
+export type SearchItem = TimelineRecordListItem<SearchType>
 
 export interface SearchParams {
   q: string

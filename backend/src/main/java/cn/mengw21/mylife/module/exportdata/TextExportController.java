@@ -34,7 +34,7 @@ public class TextExportController {
             throw new BusinessException(ApiResponse.CONFLICT, "正在生成其他导出文件，请稍后重试");
         }
         try {
-            byte[] file = service.export(include);
+            byte[] file = service.exportJson(include);
             String filename = "mylife-" + LocalDate.now(ZoneOffset.UTC) + ".json";
             return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
@@ -49,13 +49,13 @@ public class TextExportController {
     private static List<String> readIncludedSections(JsonNode request) {
         var sections = request.path("include");
         if (!request.isObject() || request.size() != 2 || !"json".equals(request.path("format").asText())
-            || !sections.isArray() || sections.isEmpty() || sections.size() > TextExportService.SECTIONS.size()) {
+            || !sections.isArray() || sections.isEmpty() || sections.size() > TextExportService.SUPPORTED_SECTIONS.size()) {
             throw invalidExportRequest();
         }
         var selected = new LinkedHashSet<String>();
         for (JsonNode section : sections) {
             String name = section.asText();
-            if (!section.isTextual() || !TextExportService.SECTIONS.contains(name) || !selected.add(name)) {
+            if (!section.isTextual() || !TextExportService.SUPPORTED_SECTIONS.contains(name) || !selected.add(name)) {
                 throw invalidExportRequest();
             }
         }

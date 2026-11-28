@@ -19,7 +19,7 @@ public class TimelineDailySummaryServiceImpl implements TimelineDailySummaryServ
 
     @Override
     public void refreshDate(long userId, EntryType type, LocalDate date) {
-        var calculated = summaryMapper.selectDailySummary(userId, type.getCode(), date);
+        var calculated = summaryMapper.selectCalculatedDailySummary(userId, type.getCode(), date);
         if (calculated.recordCount() == 0) {
             summaryMapper.deleteDailySummary(userId, type.getCode(), date);
         } else {

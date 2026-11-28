@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.mengw21.mylife.module.timeline.mapper.TimelineDailySummaryMapper">
-    <resultMap id="dailySummaryResult" type="cn.mengw21.mylife.module.timeline.mapper.TimelineDailySummaryMapper$DailySummary">
+    <resultMap id="calculatedDailySummaryResult" type="cn.mengw21.mylife.module.timeline.mapper.TimelineDailySummaryMapper$CalculatedDailySummary">
         <constructor>
             <arg column="record_count" javaType="_long"/>
             <arg column="preview_record_id" javaType="java.lang.Long"/>
@@ -14,7 +14,7 @@
           AND <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.recordDate"/> = #{date}
     </sql>
 
-    <select id="selectDailySummary" resultMap="dailySummaryResult">
+    <select id="selectCalculatedDailySummary" resultMap="calculatedDailySummaryResult">
         SELECT COUNT(*) AS record_count,
                (SELECT r.id <include refid="recordsOnDate"/>
                 ORDER BY r.created_at, r.id LIMIT 1) AS preview_record_id

@@ -52,7 +52,7 @@ public class TimelineServiceImpl implements TimelineService {
     @Override
     public PageResponse<TimelineLibraryItemVO> listLibraryRecords(String types, String q, int page, int size) {
         var codes = EntryType.parse(types).stream().map(EntryType::getCode).collect(Collectors.toSet());
-        return loadRecordPage(codes, CurrentUser.requireUserId(), q, page, size);
+        return queryRecordPage(codes, CurrentUser.requireUserId(), q, page, size);
     }
 
     @Override
@@ -62,10 +62,10 @@ public class TimelineServiceImpl implements TimelineService {
         if (!supported.containsAll(selected)) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "请选择有效的内容类型");
         }
-        return loadRecordPage(selected, CurrentUser.requireUserId(), q, page, size);
+        return queryRecordPage(selected, CurrentUser.requireUserId(), q, page, size);
     }
 
-    private PageResponse<TimelineLibraryItemVO> loadRecordPage(
+    private PageResponse<TimelineLibraryItemVO> queryRecordPage(
         Set<String> types,
         long userId,
         String keyword,
@@ -122,11 +122,11 @@ public class TimelineServiceImpl implements TimelineService {
         Set<EntryType> selectedTypes = EntryType.parse(types);
         LocalDate startDate = LocalDate.of(start, 1, 1);
         LocalDate endDate = LocalDate.of(end, 12, 31);
-        var grouped = loadCountsByType(selectedTypes, TimelineReadMapper.Bucket.YEAR, userId, startDate, endDate);
+        var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.YEAR, userId, startDate, endDate);
         var profileMap = profiles.list(start, end).stream()
             .collect(Collectors.toMap(YearProfileVO::year, Function.identity()));
         var years = new TreeSet<>(profileMap.keySet());
-        var previews = selectPeriodPreviews(
+        var previews = resolvePreviewsByBucket(
             selectedTypes,
             TimelineReadMapper.Bucket.YEAR,
             userId,
@@ -159,8 +159,8 @@ public class TimelineServiceImpl implements TimelineService {
         LocalDate start = LocalDate.of(year, 1, 1);
         LocalDate end = LocalDate.of(year, 12, 31);
         Set<EntryType> selectedTypes = EntryType.parse(types);
-        var grouped = loadCountsByType(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, start, end);
-        var previews = selectPeriodPreviews(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, start, end);
+        var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, start, end);
+        var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, start, end);
         var months = IntStream.rangeClosed(1, 12)
             .mapToObj(month -> {
                 var count = readBucketCounts(grouped, month);
@@ -200,8 +200,8 @@ public class TimelineServiceImpl implements TimelineService {
         LocalDate end = yearMonth.atEndOfMonth();
         Set<EntryType> selectedTypes = EntryType.parse(types);
         long userId = CurrentUser.requireUserId();
-        var grouped = loadCountsByType(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
-        var previews = selectPeriodPreviews(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
+        var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
+        var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
         var days = IntStream.rangeClosed(1, yearMonth.lengthOfMonth())
             .mapToObj(day -> {
                 var count = readBucketCounts(grouped, day);
@@ -230,7 +230,7 @@ public class TimelineServiceImpl implements TimelineService {
     ) {
         long userId = CurrentUser.requireUserId();
         var count = readBucketCounts(
-            loadCountsByType(EntryType.parse(types), TimelineReadMapper.Bucket.DAY, userId, date, date),
+            loadCountsByTypeAndBucket(EntryType.parse(types), TimelineReadMapper.Bucket.DAY, userId, date, date),
             date.getDayOfMonth()
         );
         var diary = buildPagination(diaryPage, size, count.diaryCount());
@@ -246,7 +246,7 @@ public class TimelineServiceImpl implements TimelineService {
         );
     }
 
-    private Map<EntryType, Map<Integer, Long>> loadCountsByType(
+    private Map<EntryType, Map<Integer, Long>> loadCountsByTypeAndBucket(
         Set<EntryType> selected,
         TimelineReadMapper.Bucket bucket,
         long userId,
@@ -296,7 +296,7 @@ public class TimelineServiceImpl implements TimelineService {
         );
     }
 
-    private Map<Integer, TimelineEntrySummaryVO> selectPeriodPreviews(
+    private Map<Integer, TimelineEntrySummaryVO> resolvePreviewsByBucket(
         Set<EntryType> selectedTypes,
         TimelineReadMapper.Bucket bucket,
         long userId,

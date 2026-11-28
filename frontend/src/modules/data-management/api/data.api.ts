@@ -4,7 +4,7 @@ const MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
 export type ExportFormat = 'markdown' | 'json' | 'zip'
 
-export interface ExportPayload {
+export interface ExportRequest {
   format: ExportFormat
   include: string[]
   from?: string
@@ -12,13 +12,13 @@ export interface ExportPayload {
 }
 
 /** Mock 环境下返回的可下载文件元信息（content 为文本内容） */
-export interface DownloadFile {
+export interface MockExportFile {
   fileName: string
   sizeBytes: number
   content: string
 }
 
-export interface DownloadMeta {
+export interface ExportDownloadMetadata {
   fileName: string
   sizeBytes: number
 }
@@ -43,9 +43,9 @@ function downloadBlob(blob: Blob, fileName: string): void {
 
 export const dataApi = {
   /** 普通导出 */
-  async exportFile(payload: ExportPayload): Promise<DownloadMeta> {
+  async exportFile(payload: ExportRequest): Promise<ExportDownloadMetadata> {
     if (MOCK) {
-      const data = await post<DownloadFile>('/exports', payload)
+      const data = await post<MockExportFile>('/exports', payload)
       downloadBlob(new Blob([data.content], { type: contentTypeOf[payload.format] }), data.fileName)
       return { fileName: data.fileName, sizeBytes: data.sizeBytes }
     }

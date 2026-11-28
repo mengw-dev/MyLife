@@ -45,7 +45,7 @@ public class YearProfileServiceImpl implements YearProfileService {
                     .between(YearProfile::getYear, fromYear, toYear)
                     .orderByDesc(YearProfile::getYear)
             ).stream()
-            .map(this::toVO)
+            .map(this::toYearProfileVO)
             .toList();
     }
 
@@ -63,8 +63,12 @@ public class YearProfileServiceImpl implements YearProfileService {
         profile.setSummary(request.summary());
         profile.setCoverMediaId(request.coverMediaId());
         yearProfileMapper.upsert(profile);
-        return toVO(yearProfileMapper.selectOne(Wrappers.<YearProfile>lambdaQuery()
-            .eq(YearProfile::getUserId, userId).eq(YearProfile::getYear, year)));
+        YearProfile savedProfile = yearProfileMapper.selectOne(
+            Wrappers.<YearProfile>lambdaQuery()
+                .eq(YearProfile::getUserId, userId)
+                .eq(YearProfile::getYear, year)
+        );
+        return toYearProfileVO(savedProfile);
     }
 
     @Override
@@ -77,7 +81,7 @@ public class YearProfileServiceImpl implements YearProfileService {
             .eq(YearProfile::getYear, year));
     }
 
-    private YearProfileVO toVO(YearProfile profile) {
+    private YearProfileVO toYearProfileVO(YearProfile profile) {
         return new YearProfileVO(
             profile.getId(),
             profile.getYear(),

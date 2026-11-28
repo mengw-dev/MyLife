@@ -8,13 +8,13 @@ import java.time.LocalDate;
 
 @Mapper
 public interface TimelineDailySummaryMapper {
-    record DailySummary(
+    record CalculatedDailySummary(
         long recordCount,
         Long previewRecordId
     ) {
     }
 
-    DailySummary selectDailySummary(
+    CalculatedDailySummary selectCalculatedDailySummary(
         @Param("userId") long userId,
         @Param("type") String type,
         @Param("date") LocalDate date

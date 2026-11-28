@@ -1,10 +1,22 @@
 import type { Pagination } from '@/shared/types/http'
 
-export interface TimelineBounds { firstDate: string | null; lastDate: string | null; recentDate: string | null }
+export interface TimelineBounds {
+  firstDate: string | null
+  lastDate: string | null
+  recentDate: string | null
+}
 
 export type EntryType = 'diary' | 'study' | 'event'
 export const ENTRY_TYPES: EntryType[] = ['diary', 'study', 'event']
 export const ENTRY_LABELS: Record<EntryType, string> = { diary: '生活日记', study: '学习记录', event: '重要事件' }
+
+export interface TimelineRecordListItem<Type extends string> {
+  type: Type
+  id: string
+  title?: string | null
+  date: string
+  snippet: string
+}
 
 export interface TimelineCounts {
   diaryCount: number
