@@ -64,7 +64,10 @@ public class ImportantEventController {
 
     @Operation(summary = "修改事件", description = "mediaIds 表示完整替换照片关联")
     @PutMapping("/{id}")
-    public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody ImportantEventSaveRequest request) {
+    public ApiResponse<Void> update(
+        @PathVariable Long id,
+        @Valid @RequestBody ImportantEventSaveRequest request
+    ) {
         eventService.update(id, request);
         return ApiResponse.success("事件已更新", null);
     }

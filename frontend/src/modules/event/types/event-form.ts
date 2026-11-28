@@ -1,0 +1,10 @@
+/** 重要事件表单初值（stageId/diaryId 空字符串表示未选择） */
+export interface EventFormInitialValues {
+  id?: string
+  title: string
+  eventDate: string
+  description: string
+  stageId: string
+  diaryId: string
+  mediaIds: string[]
+}

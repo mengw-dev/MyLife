@@ -22,18 +22,21 @@ public interface ImportantEventService {
      * @param to       事件日期上限，可空
      * @param stageId  人生阶段筛选，可空
      */
-    PageResponse<ImportantEventVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
-                                        Long stageId);
+    PageResponse<ImportantEventVO> page(
+        long pageNo,
+        long pageSize,
+        LocalDate from,
+        LocalDate to,
+        Long stageId
+    );
 
-    /** 事件详情 */
     ImportantEventVO getDetail(Long id);
 
-    /** 创建事件（stageId / diaryId 归属校验） */
+    /** 创建事件并返回新事件 ID。 */
     Long create(ImportantEventSaveRequest request);
 
     /** 修改事件（mediaIds 完整替换照片关联） */
     void update(Long id, ImportantEventSaveRequest request);
 
-    /** 删除事件 */
     void delete(Long id);
 }

@@ -6,8 +6,8 @@ import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.diary.entity.DiaryMedia;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMediaMapper;
-import cn.mengw21.mylife.module.event.entity.EventMedia;
-import cn.mengw21.mylife.module.event.mapper.EventMediaMapper;
+import cn.mengw21.mylife.module.event.entity.EventMediaLink;
+import cn.mengw21.mylife.module.event.mapper.EventMediaLinkMapper;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMedia;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaMapper;
 import cn.mengw21.mylife.module.media.entity.MediaFile;
@@ -90,7 +90,7 @@ public class MediaServiceImpl implements MediaService {
     private final DiaryMediaMapper diaryMediaMapper;
     private final LifeStageMediaMapper lifeStageMediaMapper;
     private final KnowledgeNoteMediaMapper knowledgeNoteMediaMapper;
-    private final EventMediaMapper eventMediaMapper;
+    private final EventMediaLinkMapper eventMediaLinkMapper;
     private final LifeStageMapper lifeStageMapper;
     private final YearProfileMapper yearProfileMapper;
 
@@ -199,8 +199,8 @@ public class MediaServiceImpl implements MediaService {
                 Wrappers.<LifeStageMedia>lambdaQuery().eq(LifeStageMedia::getMediaId, id))
             + knowledgeNoteMediaMapper.selectCount(
                 Wrappers.<KnowledgeNoteMedia>lambdaQuery().eq(KnowledgeNoteMedia::getMediaId, id))
-            + eventMediaMapper.selectCount(
-                Wrappers.<EventMedia>lambdaQuery().eq(EventMedia::getMediaId, id))
+            + eventMediaLinkMapper.selectCount(
+                Wrappers.<EventMediaLink>lambdaQuery().eq(EventMediaLink::getMediaId, id))
             + lifeStageMapper.selectCount(
                 Wrappers.<LifeStage>lambdaQuery().eq(LifeStage::getCoverMediaId, id))
             + yearProfileMapper.selectCount(

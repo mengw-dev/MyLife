@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 
-/** PUT 完整替换照片关联，事件可关联一篇日记。 */
+/** 创建和修改共用字段。修改时，未提供照片 ID 或传空集合都会清除旧关联。 */
 @Schema(description = "创建 / 修改重要事件请求")
 public record ImportantEventSaveRequest(
 

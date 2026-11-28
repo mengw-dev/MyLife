@@ -1,17 +1,9 @@
+import type { EventSaveRequest } from '@/modules/event/api/event.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import type { ImportantEvent } from '@/shared/types/entities'
-
-interface EventBody {
-  title?: string
-  eventDate?: string
-  description?: string | null
-  stageId?: string | null
-  diaryId?: string | null
-  mediaIds?: string[]
-}
 
 function notFound(cfg: InternalAxiosRequestConfig) {
   return mockFail(cfg, 404, 40401, '事件不存在')
@@ -20,27 +12,30 @@ function notFound(cfg: InternalAxiosRequestConfig) {
 export function registerEventMock(): void {
   registerMock('GET', '/events', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
-    let list = mockDb.events.filter((e) =>
-      (!q.from || e.eventDate >= q.from)
-      && (!q.to || e.eventDate <= q.to)
-      && (!q.stageId || e.stageId === q.stageId)
+    const matchingEvents = mockDb.events.filter((event) =>
+      (!q.from || event.eventDate >= q.from)
+      && (!q.to || event.eventDate <= q.to)
+      && (!q.stageId || event.stageId === q.stageId)
     )
-    list = [...list].sort((a, b) => b.eventDate.localeCompare(a.eventDate) || b.id.localeCompare(a.id, undefined, { numeric: true }))
-    return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
+    matchingEvents.sort((first, second) =>
+      second.eventDate.localeCompare(first.eventDate)
+      || second.id.localeCompare(first.id, undefined, { numeric: true })
+    )
+    return ok(paginate(matchingEvents, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
   })
 
   registerMock('POST', '/events', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const b = (body ?? {}) as EventBody
+    const request = (body ?? {}) as Partial<EventSaveRequest>
     const now = new Date().toISOString()
     const event: ImportantEvent = {
       id: nextId(),
-      title: b.title ?? '',
-      eventDate: b.eventDate ?? '',
-      description: b.description ?? null,
-      stageId: b.stageId ?? null,
-      diaryId: b.diaryId ?? null,
-      mediaIds: b.mediaIds ?? [],
+      title: request.title ?? '',
+      eventDate: request.eventDate ?? '',
+      description: request.description ?? null,
+      stageId: request.stageId ?? null,
+      diaryId: request.diaryId ?? null,
+      mediaIds: request.mediaIds ?? [],
       createdAt: now,
       updatedAt: now,
     }
@@ -59,13 +54,13 @@ export function registerEventMock(): void {
     requireMockUser(cfg)
     const event = mockDb.events.find((e) => e.id === p.id)
     if (!event) throw notFound(cfg)
-    const b = (body ?? {}) as EventBody
-    event.title = b.title ?? event.title
-    event.eventDate = b.eventDate ?? event.eventDate
-    event.description = b.description ?? null
-    event.stageId = b.stageId ?? null
-    event.diaryId = b.diaryId ?? null
-    event.mediaIds = b.mediaIds ?? []
+    const request = (body ?? {}) as Partial<EventSaveRequest>
+    event.title = request.title ?? event.title
+    event.eventDate = request.eventDate ?? event.eventDate
+    event.description = request.description ?? null
+    event.stageId = request.stageId ?? null
+    event.diaryId = request.diaryId ?? null
+    event.mediaIds = request.mediaIds ?? []
     event.updatedAt = new Date().toISOString()
     return ok(null)
   })

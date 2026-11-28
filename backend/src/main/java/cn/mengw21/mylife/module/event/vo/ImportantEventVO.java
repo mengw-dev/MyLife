@@ -36,7 +36,6 @@ public record ImportantEventVO(
     @JsonSerialize(contentUsing = ToStringSerializer.class)
     List<Long> mediaIds,
 
-
     @Schema(description = "创建时间", example = "2026-11-06T10:00:00Z")
     LocalDateTime createdAt,
 

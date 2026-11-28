@@ -652,6 +652,9 @@
   &quot;mediaIds&quot;: []
 }
 </code></pre>
+<p>列表支持 <code>from</code>、<code>to</code>（含边界）和 <code>stageId</code> 筛选，按事件日期、ID 依次倒序。列表记录与详情返回相同字段，照片 ID 列表无内容时返回 <code>[]</code>。</p>
+<p>创建和修改都要求 <code>title</code> 与 <code>eventDate</code>。指定的人生阶段、日记和照片须属于当前账号。修改时，省略 <code>stageId</code>、<code>diaryId</code>、<code>description</code> 或将其传为 <code>null</code> 会清除对应值。照片关联按 <code>mediaIds</code> 整组替换，省略、传 <code>null</code> 或 <code>[]</code> 均会清除原有照片关联。</p>
+<p>删除事件会解除其照片关联。日记、人生阶段和照片资源可继续使用。</p>
 <h2 id="9-照片接口">9. 照片接口</h2>
 <div class="table-wrap"><table>
 <thead>

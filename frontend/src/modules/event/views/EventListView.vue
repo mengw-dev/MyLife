@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
-/**
- * 重要事件列表：分页 + 新建/编辑弹窗 + 删除确认（视觉略醒目）。
- */
 import { useRoute, useRouter } from 'vue-router'
 import { onMounted, ref } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
@@ -17,7 +14,8 @@ import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import EventForm from '../components/EventForm.vue'
-import { eventApi, type EventFormValue, type EventPayload } from '../api/event.api'
+import { eventApi, type EventSaveRequest } from '../api/event.api'
+import type { EventFormInitialValues } from '../types/event-form'
 import type { ImportantEvent } from '@/shared/types/entities'
 
 const route = useRoute()
@@ -25,13 +23,13 @@ const router = useRouter()
 const preview = usePreviewStore()
 const timeline = useTimelineStore()
 
-const { loading, failed: error, records: list, total, loadPage } = useLatestPage<ImportantEvent>()
+const { loading, failed: error, records: events, total, loadPage } = useLatestPage<ImportantEvent>()
 const page = ref(1)
 const pageSize = ref(10)
 
 const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
-const dialogInitial = ref<EventFormValue | null>(null)
+const dialogInitial = ref<EventFormInitialValues | null>(null)
 const submitting = ref(false)
 const creationUncertain = ref(false)
 const uploading = ref(false)
@@ -60,17 +58,17 @@ function openCreate(date: string = todayKey()) {
   dialogOpen.value = true
 }
 
-function openEdit(e: ImportantEvent) {
+function openEdit(event: ImportantEvent) {
   creationUncertain.value = false
   dialogMode.value = 'edit'
   dialogInitial.value = {
-    id: e.id,
-    title: e.title,
-    eventDate: e.eventDate,
-    description: e.description ?? '',
-    stageId: e.stageId ?? '',
-    diaryId: e.diaryId ?? '',
-    mediaIds: [...e.mediaIds],
+    id: event.id,
+    title: event.title,
+    eventDate: event.eventDate,
+    description: event.description ?? '',
+    stageId: event.stageId ?? '',
+    diaryId: event.diaryId ?? '',
+    mediaIds: [...event.mediaIds],
   }
   dialogOpen.value = true
 }
@@ -89,15 +87,15 @@ function closeDialog() {
   if (typeof back === 'string' && back.startsWith('/timeline/day/')) void router.push(back)
 }
 
-async function saveEventFromForm(payload: EventPayload) {
+async function saveEventFromForm(request: EventSaveRequest) {
   if (submitting.value || creationUncertain.value) return
   submitting.value = true
   preview.markSaving()
   try {
     if (dialogMode.value === 'edit') {
-      await eventApi.update(dialogInitial.value!.id!, payload)
+      await eventApi.update(dialogInitial.value!.id!, request)
     } else {
-      await eventApi.create(payload)
+      await eventApi.create(request)
     }
     preview.commit()
     timeline.invalidateTimelineData()
@@ -116,17 +114,17 @@ async function saveEventFromForm(payload: EventPayload) {
   }
 }
 
-async function removeEvent(e: ImportantEvent) {
+async function removeEvent(event: ImportantEvent) {
   try {
-    await ElMessageBox.confirm(`确定删除事件「${e.title}」吗？`, '删除事件', { type: 'warning' })
+    await ElMessageBox.confirm(`确定删除事件「${event.title}」吗？`, '删除事件', { type: 'warning' })
   } catch {
     return
   }
   try {
-    await eventApi.remove(e.id)
+    await eventApi.remove(event.id)
     timeline.invalidateTimelineData()
     ElMessage.success('已删除')
-    if (list.value.length === 1 && page.value > 1) page.value -= 1
+    if (events.value.length === 1 && page.value > 1) page.value -= 1
     loadEventPage()
   } catch {
     /* 错误提示由 http 拦截器统一处理 */
@@ -142,7 +140,11 @@ onMounted(async () => {
   }
   const id = route.query.edit
   if (typeof id === 'string') {
-    try { openEdit(await eventApi.get(id)) } catch { error.value = true }
+    try {
+      openEdit(await eventApi.get(id))
+    } catch {
+      error.value = true
+    }
   }
 })
 </script>
@@ -158,16 +160,16 @@ onMounted(async () => {
       <p>加载失败，请稍后重试</p>
       <ElButton @click="loadEventPage">重试</ElButton>
     </div>
-    <AppEmpty v-else-if="!list.length" text="还没有重要事件，标记一个值得纪念的时刻" />
+    <AppEmpty v-else-if="!events.length" text="还没有重要事件，标记一个值得纪念的时刻" />
     <div v-else class="event-list scroll-content" tabindex="0" aria-label="重要事件列表">
-      <article v-for="e in list" :key="e.id" class="event-card">
+      <article v-for="event in events" :key="event.id" class="event-card">
         <div class="card-main">
-          <h2 class="card-title">{{ e.title }}</h2>
-          <p class="card-date">{{ e.eventDate }}{{ e.eventDate > todayKey() ? " · 计划" : "" }}</p>
-          <p v-if="e.description" class="card-desc">{{ e.description }}</p>
+          <h2 class="card-title">{{ event.title }}</h2>
+          <p class="card-date">{{ event.eventDate }}{{ event.eventDate > todayKey() ? " · 计划" : "" }}</p>
+          <p v-if="event.description" class="card-desc">{{ event.description }}</p>
 
         </div>
-        <RecordActions @edit="openEdit(e)" @remove="removeEvent(e)" />
+        <RecordActions @edit="openEdit(event)" @remove="removeEvent(event)" />
       </article>
     </div>
 

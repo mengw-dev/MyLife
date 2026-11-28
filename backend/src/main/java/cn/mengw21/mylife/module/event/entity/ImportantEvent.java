@@ -19,11 +19,10 @@ public class ImportantEvent extends BaseEntity {
 
     private Long userId;
 
-    /** 人生阶段 ID，可空（修改时允许置空） */
+    // 完整保存时，可空字段必须写入 null 才能清除已有内容或关联。
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long stageId;
 
-    /** 关联日记 ID，可空（修改时允许置空） */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long diaryId;
 

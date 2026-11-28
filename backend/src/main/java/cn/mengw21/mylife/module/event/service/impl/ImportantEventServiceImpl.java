@@ -5,16 +5,16 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
-import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.diary.entity.Diary;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMapper;
 import cn.mengw21.mylife.module.event.dto.ImportantEventSaveRequest;
-import cn.mengw21.mylife.module.event.entity.EventMedia;
+import cn.mengw21.mylife.module.event.entity.EventMediaLink;
 import cn.mengw21.mylife.module.event.entity.ImportantEvent;
-import cn.mengw21.mylife.module.event.mapper.EventMediaMapper;
+import cn.mengw21.mylife.module.event.mapper.EventMediaLinkMapper;
 import cn.mengw21.mylife.module.event.mapper.ImportantEventMapper;
 import cn.mengw21.mylife.module.event.service.ImportantEventService;
 import cn.mengw21.mylife.module.event.vo.ImportantEventVO;
+import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.stage.entity.LifeStage;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
@@ -28,20 +28,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * 重要事件服务实现
- */
 @Service
 @RequiredArgsConstructor
 public class ImportantEventServiceImpl implements ImportantEventService {
 
     private final ImportantEventMapper eventMapper;
-    private final EventMediaMapper eventMediaMapper;
+    private final EventMediaLinkMapper eventMediaLinkMapper;
     private final DiaryMapper diaryMapper;
     private final LifeStageMapper stageMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
@@ -64,26 +60,32 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         if (stageId != null) {
             query.eq(ImportantEvent::getStageId, stageId);
         }
-        query.orderByDesc(ImportantEvent::getEventDate).orderByDesc(ImportantEvent::getId);
+        // 日期相同的事件按 ID 倒序排列，分页时仍有确定顺序。
+        query.orderByDesc(ImportantEvent::getEventDate)
+            .orderByDesc(ImportantEvent::getId);
 
         IPage<ImportantEvent> result = eventMapper.selectPage(new Page<>(pageNo, pageSize), query);
-        Map<Long, List<Long>> mediaMap = findMediaIdsByEventId(result.getRecords());
-        return PageResponse.of(result, event -> toVO(event, mediaMap));
+        Map<Long, List<Long>> mediaIdsByEventId = findMediaIdsByEventId(result.getRecords());
+        return PageResponse.of(
+            result,
+            event -> toEventVO(event, mediaIdsByEventId.getOrDefault(event.getId(), List.of()))
+        );
     }
 
     @Override
     public ImportantEventVO getDetail(Long id) {
-        ImportantEvent event = requireOwnedEvent(id);
-        return toVO(event, findMediaIdsByEventId(List.of(event)));
+        ImportantEvent event = requireOwnedEvent(CurrentUser.requireUserId(), id);
+        List<Long> mediaIds = findMediaIdsByEventId(List.of(event)).getOrDefault(id, List.of());
+        return toEventVO(event, mediaIds);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(ImportantEventSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
-        // 关联归属校验：阶段 / 日记（外键只保证 ID 存在）
-        requireOwnedStage(userId, request.stageId());
-        requireOwnedDiary(userId, request.diaryId());
+        // 外键只保证关联记录存在，归属校验在账号行锁内进行。
+        verifyOwnedStageIfPresent(userId, request.stageId());
+        verifyOwnedDiaryIfPresent(userId, request.diaryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
@@ -100,40 +102,36 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, ImportantEventSaveRequest request) {
-        accountWriteLock.lockCurrentUser();
-        ImportantEvent event = requireOwnedEvent(id);
+        long userId = accountWriteLock.lockCurrentUser();
+        ImportantEvent event = requireOwnedEvent(userId, id);
         LocalDate previousDate = event.getEventDate();
-        requireOwnedStage(event.getUserId(), request.stageId());
-        requireOwnedDiary(event.getUserId(), request.diaryId());
+
+        verifyOwnedStageIfPresent(userId, request.stageId());
+        verifyOwnedDiaryIfPresent(userId, request.diaryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
-        mediaOwnershipGuard.lockOwnedMediaFiles(event.getUserId(), mediaIds);
+        mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
         applyEventFields(event, request);
         eventMapper.updateById(event);
 
-        eventMediaMapper.delete(Wrappers.<EventMedia>lambdaQuery().eq(EventMedia::getEventId, id));
-        insertEventMediaLinks(id, mediaIds);
-        timelineSummaries.refreshAfterDateChange(event.getUserId(), EntryType.EVENT, previousDate, event.getEventDate());
+        replaceEventMediaLinks(id, mediaIds);
+        timelineSummaries.refreshAfterDateChange(userId, EntryType.EVENT, previousDate, event.getEventDate());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        accountWriteLock.lockCurrentUser();
-        ImportantEvent event = requireOwnedEvent(id);
-        // 关联表随外键级联删除
+        long userId = accountWriteLock.lockCurrentUser();
+        ImportantEvent event = requireOwnedEvent(userId, id);
+        // event_media 随外键级联删除，照片文件仍可用于其他记录。
         eventMapper.deleteById(event.getId());
-        timelineSummaries.refreshDate(event.getUserId(), EntryType.EVENT, event.getEventDate());
+        timelineSummaries.refreshDate(userId, EntryType.EVENT, event.getEventDate());
     }
 
-    /**
-     * 校验事件存在且属于当前用户（跨用户 → 404）
-     */
-    private ImportantEvent requireOwnedEvent(Long id) {
-        Long userId = CurrentUser.requireUserId();
+    private ImportantEvent requireOwnedEvent(long userId, Long eventId) {
         ImportantEvent event = eventMapper.selectOne(
             Wrappers.<ImportantEvent>lambdaQuery()
-                .eq(ImportantEvent::getId, id)
+                .eq(ImportantEvent::getId, eventId)
                 .eq(ImportantEvent::getUserId, userId)
         );
         if (event == null) {
@@ -142,7 +140,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         return event;
     }
 
-    private void requireOwnedStage(Long userId, Long stageId) {
+    private void verifyOwnedStageIfPresent(long userId, Long stageId) {
         if (stageId == null) {
             return;
         }
@@ -156,7 +154,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         }
     }
 
-    private void requireOwnedDiary(Long userId, Long diaryId) {
+    private void verifyOwnedDiaryIfPresent(long userId, Long diaryId) {
         if (diaryId == null) {
             return;
         }
@@ -178,30 +176,41 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         event.setDiaryId(request.diaryId());
     }
 
+    private void replaceEventMediaLinks(Long eventId, List<Long> mediaIds) {
+        eventMediaLinkMapper.delete(
+            Wrappers.<EventMediaLink>lambdaQuery().eq(EventMediaLink::getEventId, eventId)
+        );
+        insertEventMediaLinks(eventId, mediaIds);
+    }
+
+    // 调用方已校验照片 ID 并持有行锁。同一照片在一个事件中只关联一次。
     private void insertEventMediaLinks(Long eventId, List<Long> mediaIds) {
-        mediaIds.stream().filter(id -> id != null).distinct().forEach(mediaId -> {
-            EventMedia link = new EventMedia();
+        for (Long mediaId : mediaIds.stream().distinct().toList()) {
+            EventMediaLink link = new EventMediaLink();
             link.setEventId(eventId);
             link.setMediaId(mediaId);
-            eventMediaMapper.insert(link);
-        });
+            eventMediaLinkMapper.insert(link);
+        }
     }
 
     private Map<Long, List<Long>> findMediaIdsByEventId(List<ImportantEvent> events) {
-        List<Long> eventIds = events.stream().map(ImportantEvent::getId).toList();
-        if (eventIds.isEmpty()) {
-            return Collections.emptyMap();
+        if (events.isEmpty()) {
+            return Map.of();
         }
-        return eventMediaMapper.selectList(
-                Wrappers.<EventMedia>lambdaQuery().in(EventMedia::getEventId, eventIds))
-            .stream()
+        List<Long> eventIds = events.stream()
+            .map(ImportantEvent::getId)
+            .toList();
+        List<EventMediaLink> links = eventMediaLinkMapper.selectList(
+            Wrappers.<EventMediaLink>lambdaQuery().in(EventMediaLink::getEventId, eventIds)
+        );
+        return links.stream()
             .collect(Collectors.groupingBy(
-                EventMedia::getEventId,
-                Collectors.mapping(EventMedia::getMediaId, Collectors.toList())
+                EventMediaLink::getEventId,
+                Collectors.mapping(EventMediaLink::getMediaId, Collectors.toList())
             ));
     }
 
-    private ImportantEventVO toVO(ImportantEvent event, Map<Long, List<Long>> mediaMap) {
+    private ImportantEventVO toEventVO(ImportantEvent event, List<Long> mediaIds) {
         return new ImportantEventVO(
             event.getId(),
             event.getTitle(),
@@ -209,7 +218,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
             event.getDescription(),
             event.getStageId(),
             event.getDiaryId(),
-            mediaMap.getOrDefault(event.getId(), List.of()),
+            mediaIds,
             event.getCreatedAt(),
             event.getUpdatedAt()
         );

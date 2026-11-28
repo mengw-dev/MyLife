@@ -2,13 +2,26 @@
 import { reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
-import type { EventFormValue, EventPayload } from '../api/event.api'
+import type { EventSaveRequest } from '../api/event.api'
+import type { EventFormInitialValues } from '../types/event-form'
 
-const props = defineProps<{ mode: 'create' | 'edit'; initial: EventFormValue | null; submitting?: boolean; locked?: boolean }>()
-const emit = defineEmits<{ submit: [payload: EventPayload]; cancel: []; uploading: [busy: boolean]; mediaChanged: [] }>()
+const props = defineProps<{
+  mode: 'create' | 'edit'
+  initial: EventFormInitialValues | null
+  submitting?: boolean
+  locked?: boolean
+}>()
+const emit = defineEmits<{
+  submit: [request: EventSaveRequest]
+  cancel: []
+  uploading: [busy: boolean]
+  mediaChanged: []
+}>()
 const form = reactive({
-  title: props.initial?.title ?? '', description: props.initial?.description ?? '',
-  eventDate: props.initial?.eventDate ?? '', mediaIds: [...(props.initial?.mediaIds ?? [])],
+  title: props.initial?.title ?? '',
+  description: props.initial?.description ?? '',
+  eventDate: props.initial?.eventDate ?? '',
+  mediaIds: [...(props.initial?.mediaIds ?? [])],
 })
 const error = ref('')
 const uploading = ref(false)
@@ -21,8 +34,12 @@ function submitEvent() {
     return
   }
   emit('submit', {
-    title: form.title.trim(), description: form.description.trim() || null, eventDate: form.eventDate,
-    mediaIds: [...form.mediaIds], stageId: props.initial?.stageId || null, diaryId: props.initial?.diaryId || null,
+    title: form.title.trim(),
+    description: form.description.trim() || null,
+    eventDate: form.eventDate,
+    mediaIds: [...form.mediaIds],
+    stageId: props.initial?.stageId || null,
+    diaryId: props.initial?.diaryId || null,
   })
 }
 </script>

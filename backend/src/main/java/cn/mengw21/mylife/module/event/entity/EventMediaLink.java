@@ -11,16 +11,13 @@ import java.time.LocalDateTime;
 
 @Data
 @TableName("event_media")
-public class EventMedia {
+public class EventMediaLink {
 
-    /** 主键，数据库自增 */
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 事件 ID */
     private Long eventId;
 
-    /** 照片 ID */
     private Long mediaId;
 
     /** 关联时间，插入时自动填充（UTC） */
