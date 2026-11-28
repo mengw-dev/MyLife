@@ -1,5 +1,6 @@
-package cn.mengw21.mylife;
+package cn.mengw21.mylife.module.event;
 
+import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

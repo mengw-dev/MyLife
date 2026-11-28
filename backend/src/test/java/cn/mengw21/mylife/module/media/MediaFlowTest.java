@@ -1,9 +1,11 @@
-package cn.mengw21.mylife;
+package cn.mengw21.mylife.module.media;
 
 import cn.mengw21.mylife.module.media.service.MediaStorageService;
+import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
@@ -14,13 +16,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -218,5 +225,53 @@ class MediaFlowTest extends BaseIntegrationTest {
         CsrfToken csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", mediaId), csrf).session(stranger))
             .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rolledBackUploadDoesNotLeaveItsFileBehind() throws Exception {
+        var session = registerAndLogin(randomUsername(), "a-long-test-password");
+        Path folder = Path.of(TEST_UPLOAD_DIR, Long.toString(currentUserId(session)));
+        long mediaId = new TransactionTemplate(transactions).execute(status -> {
+            try {
+                long id = uploadPng(session);
+                try (var files = Files.list(folder)) {
+                    assertEquals(1, files.count());
+                }
+                status.setRollbackOnly();
+                return id;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        try (var files = Files.list(folder)) {
+            assertEquals(0, files.count());
+        }
+        mockMvc.perform(get("/api/v1/media/{id}", mediaId).session(session)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void photoReferenceAndDeleteCannotBothSucceed() throws Exception {
+        var session = registerAndLogin(randomUsername(), "a-long-test-password");
+        long photo = uploadPng(session);
+        var csrf = fetchCsrfToken();
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var attach = executor.submit(() -> {
+                start.await();
+                return mockMvc.perform(withCsrf(post("/api/v1/diaries"), csrf).session(session)
+                    .contentType(MediaType.APPLICATION_JSON).content(diaryJson("2024-12-31", List.of(photo))))
+                    .andReturn().getResponse().getStatus();
+            });
+            var remove = executor.submit(() -> {
+                start.await();
+                return mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", photo), csrf).session(session))
+                    .andReturn().getResponse().getStatus();
+            });
+            start.countDown();
+            int created = attach.get();
+            int deleted = remove.get();
+            assertTrue((created == 201 && deleted == 409) || (created == 404 && deleted == 200),
+                "attach=" + created + ", delete=" + deleted);
+        }
     }
 }

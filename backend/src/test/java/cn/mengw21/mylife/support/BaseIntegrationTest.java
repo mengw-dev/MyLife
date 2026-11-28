@@ -1,7 +1,8 @@
-package cn.mengw21.mylife;
+package cn.mengw21.mylife.support;
 
 import cn.mengw21.mylife.module.auth.dto.LoginRequest;
 import cn.mengw21.mylife.module.auth.dto.RegisterRequest;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
@@ -25,12 +26,15 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -183,5 +187,27 @@ public abstract class BaseIntegrationTest {
     protected byte[] pngBytes() {
         return Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+    }
+
+    protected long createDiary(MockHttpSession session, String date, List<Long> media) throws Exception {
+        String response = mockMvc.perform(withCsrf(post("/api/v1/diaries"), fetchCsrfToken()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(diaryJson(date, media)))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return idOf(response, "$.data.id");
+    }
+
+    protected String diaryJson(String date, List<Long> media) throws Exception {
+        return objectMapper.writeValueAsString(java.util.Map.of(
+            "title", "日记标题", "content", "日记正文", "recordDate", date,
+            "mediaIds", media.stream().map(String::valueOf).toList()));
+    }
+
+    protected MockHttpServletRequestBuilder jsonRequest(MockHttpServletRequestBuilder builder, MockHttpSession session,
+                                                JsonNode content) throws Exception {
+        if (session != null) {
+            builder.session(session);
+        }
+        return withCsrf(builder, fetchCsrfToken()).contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsBytes(content));
     }
 }

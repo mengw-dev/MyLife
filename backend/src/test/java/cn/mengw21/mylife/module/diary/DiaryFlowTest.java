@@ -1,12 +1,17 @@
-package cn.mengw21.mylife;
+package cn.mengw21.mylife.module.diary;
 
-import com.jayway.jsonpath.JsonPath;
+import cn.mengw21.mylife.support.BaseIntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.web.servlet.MvcResult;
 
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -166,5 +171,31 @@ class DiaryFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/events/{id}", eventId).session(session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.diaryId").doesNotExist());
+    }
+
+    @Test
+    void editorRefreshesUpdatedAtWithoutChangingCreatedAt() throws Exception {
+        MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
+        var payload = objectMapper.createObjectNode().put("title", "原始标题")
+            .put("content", "正文").put("recordDate", "2026-11-23");
+        long id = idOf(mockMvc.perform(jsonRequest(post("/api/v1/diaries"), session, payload))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.data.id");
+
+        JsonNode before = diary(session, id);
+        // 留出超过 DATETIME(3) 精度的时间间隔。
+        Thread.sleep(25);
+        mockMvc.perform(jsonRequest(put("/api/v1/diaries/{id}", id), session, payload.put("title", "新标题")))
+            .andExpect(status().isOk());
+
+        JsonNode after = diary(session, id);
+        assertThat(after.get("title").asText()).isEqualTo("新标题");
+        assertThat(after.get("createdAt")).isEqualTo(before.get("createdAt"));
+        assertThat(Instant.parse(after.get("updatedAt").asText())).isAfter(Instant.parse(before.get("updatedAt").asText()));
+    }
+
+    private JsonNode diary(MockHttpSession session, long id) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
+            .andExpect(status().isOk()).andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsByteArray()).get("data");
     }
 }

@@ -1,4 +1,4 @@
-package cn.mengw21.mylife;
+package cn.mengw21.mylife.support;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;

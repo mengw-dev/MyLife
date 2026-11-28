@@ -1,8 +1,9 @@
-package cn.mengw21.mylife;
+package cn.mengw21.mylife.module.auth;
 
 import cn.mengw21.mylife.module.auth.dto.ChangePasswordRequest;
 import cn.mengw21.mylife.module.auth.dto.LoginRequest;
 import cn.mengw21.mylife.module.auth.dto.RegisterRequest;
+import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,12 +29,14 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -317,5 +320,41 @@ class AuthFlowTest extends BaseIntegrationTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value(40001))
             .andExpect(jsonPath("$.data.fieldErrors").isArray());
+    }
+
+    @Test
+    void passwordEncodingLimitReturns400AndKeepsExistingPassword() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/registration"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.enabled").value(true));
+
+        String longPassword = "中".repeat(25);
+        mockMvc.perform(jsonRequest(post("/api/v1/auth/register"), null,
+                objectMapper.createObjectNode().put("username", randomUsername()).put("password", longPassword)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(40001));
+
+        String password = "中".repeat(24);
+        MockHttpSession session = registerAndLogin(randomUsername(), password);
+        mockMvc.perform(jsonRequest(put("/api/v1/auth/password"), session,
+                objectMapper.createObjectNode().put("oldPassword", password).put("newPassword", longPassword)))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/auth/me").session(session)).andExpect(status().isOk());
+    }
+
+    @Test
+    void loginRotatesSessionIdAndInvalidatesCsrfToken() throws Exception {
+        String username = randomUsername();
+        String password = "test-long-password";
+        var session = registerAndLogin(username, password);
+        String prior = session.getId();
+        mockMvc.perform(withCsrf(post("/api/v1/auth/login"), fetchCsrfToken()).session(session)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(java.util.Map.of("username", username, "password", password))))
+            .andExpect(status().isOk()).andExpect(cookie().maxAge("XSRF-TOKEN", 0));
+        assertNotEquals(prior, session.getId());
+        mockMvc.perform(post("/api/v1/auth/logout").session(session))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
+        mockMvc.perform(get("/api/v1/auth/me").session(session)).andExpect(status().isOk());
     }
 }

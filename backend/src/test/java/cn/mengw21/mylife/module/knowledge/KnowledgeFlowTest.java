@@ -1,5 +1,7 @@
-package cn.mengw21.mylife;
+package cn.mengw21.mylife.module.knowledge;
 
+import cn.mengw21.mylife.support.BaseIntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7,18 +9,21 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -30,6 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 知识库全链路集成测试：分类树/防环/删除保护 + 笔记 CRUD + 学习记录与快照规则
  */
 class KnowledgeFlowTest extends BaseIntegrationTest {
+
+    private static final String CATEGORIES = "/api/v1/knowledge/categories";
 
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactionManager;
@@ -230,5 +237,67 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.total").value(1));
         mockMvc.perform(get("/api/v1/knowledge/notes").session(session).param("categoryId", String.valueOf(cat2)))
             .andExpect(jsonPath("$.data.total").value(1));
+    }
+
+    @Test
+    void categoryCreationAndSubtreeMovesUseTheSameDepthLimitAsReading() throws Exception {
+        MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
+        Long parent = null;
+        long depthNineteen = 0;
+        for (int depth = 1; depth <= 21; depth++) {
+            parent = createCategory(session, "depth_" + depth, parent);
+            if (depth == 19) {
+                depthNineteen = parent;
+            }
+        }
+        String deepestName = "$.data[0]" + ".children[0]".repeat(20) + ".name";
+        mockMvc.perform(get(CATEGORIES).session(session))
+            .andExpect(jsonPath(deepestName).value("depth_21"));
+        mockMvc.perform(jsonRequest(post(CATEGORIES), session, category("too_deep", parent)))
+            .andExpect(status().isBadRequest());
+
+        long root = createCategory(session, "moving", null);
+        long child = createCategory(session, "child", root);
+        createCategory(session, "grandchild", child);
+        mockMvc.perform(jsonRequest(put(CATEGORIES + "/{id}", root), session, category("moving", depthNineteen)))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get(CATEGORIES).session(session))
+            .andExpect(jsonPath("$.data[1].name").value("moving"))
+            .andExpect(jsonPath("$.data[1].children[0].name").value("child"));
+    }
+
+    @Test
+    void concurrentReciprocalMovesCannotCreateACategoryCycle() throws Exception {
+        MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
+        long left = createCategory(session, "left", null);
+        long right = createCategory(session, "right", null);
+        var moveLeft = jsonRequest(put(CATEGORIES + "/{id}", left), session, category("left", right));
+        var moveRight = jsonRequest(put(CATEGORIES + "/{id}", right), session, category("right", left));
+
+        var start = new CountDownLatch(1);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var first = workers.submit(() -> performAfterRelease(start, moveLeft));
+            var second = workers.submit(() -> performAfterRelease(start, moveRight));
+            start.countDown();
+            assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                .containsExactlyInAnyOrder(200, 400);
+        }
+        mockMvc.perform(get(CATEGORIES).session(session))
+            .andExpect(jsonPath("$.data.length()").value(1))
+            .andExpect(jsonPath("$.data[0].children.length()").value(1));
+    }
+
+    private int performAfterRelease(CountDownLatch start, MockHttpServletRequestBuilder request) throws Exception {
+        start.await();
+        return mockMvc.perform(request).andReturn().getResponse().getStatus();
+    }
+
+    private long createCategory(MockHttpSession session, String name, Long parentId) throws Exception {
+        return idOf(mockMvc.perform(jsonRequest(post(CATEGORIES), session, category(name, parentId)))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.data.id");
+    }
+
+    private JsonNode category(String name, Long parentId) {
+        return objectMapper.createObjectNode().put("name", name).put("parentId", parentId);
     }
 }

@@ -1,12 +1,17 @@
-package cn.mengw21.mylife;
+package cn.mengw21.mylife.web;
 
+import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -16,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>
  * 验证基础设施：认证拦截、CSRF、统一异常、参数校验（对齐《02-API接口文档》1.5/1.6）。
  */
-class MyLifeApplicationTests extends BaseIntegrationTest {
+class WebInfrastructureFlowTest extends BaseIntegrationTest {
 
     @Test
     @DisplayName("Spring 上下文加载成功")
@@ -63,5 +68,30 @@ class MyLifeApplicationTests extends BaseIntegrationTest {
             .andExpect(jsonPath("$.message").value("参数校验失败"))
             .andExpect(jsonPath("$.data.fieldErrors[0].field").value("title"))
             .andExpect(jsonPath("$.data.fieldErrors[0].message").value("标题不能为空"));
+    }
+
+    @Test
+    void requestMappingPreservesClientErrorsAndPersistsMediaDescription() throws Exception {
+        MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
+        mockMvc.perform(withCsrf(multipart("/api/v1/media"), fetchCsrfToken()).session(session))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.data.fieldErrors[0].field").value("file"));
+        mockMvc.perform(withCsrf(post("/api/v1/diaries"), fetchCsrfToken())
+                .session(session).contentType(MediaType.TEXT_PLAIN).content("text"))
+            .andExpect(status().isUnsupportedMediaType())
+            .andExpect(jsonPath("$.code").value(41501));
+        mockMvc.perform(jsonRequest(put("/api/v1/life-stages/order"), session,
+                objectMapper.readTree("{\"items\":[null]}")))
+            .andExpect(status().isBadRequest());
+
+        var file = new MockMultipartFile("file", "photo.png", "image/png", pngBytes());
+        var upload = withCsrf(multipart("/api/v1/media").file(file), fetchCsrfToken())
+            .session(session).param("description", "  散步照片  ");
+        long id = idOf(mockMvc.perform(upload).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.data.description").value("散步照片"))
+            .andReturn().getResponse().getContentAsString(), "$.data.id");
+        mockMvc.perform(get("/api/v1/media/{id}", id).session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.description").value("散步照片"));
     }
 }
