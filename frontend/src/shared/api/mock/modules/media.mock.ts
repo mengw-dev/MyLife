@@ -1,3 +1,4 @@
+import type { MockMediaUploadRequest } from '@/modules/media/api/media.api'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
@@ -21,12 +22,8 @@ export function registerMediaMock(): void {
 
   registerMock('POST', '/media', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const { originalName, mimeType, sizeBytes, description } = (body ?? {}) as {
-      originalName?: string
-      mimeType?: string
-      sizeBytes?: number
-      description?: string | null
-    }
+    const request = (body ?? {}) as Partial<MockMediaUploadRequest>
+    const { originalName, mimeType, sizeBytes, description } = request
     if (!originalName) {
       return { status: 400, body: { code: 40001, message: '缺少文件名', data: null } }
     }

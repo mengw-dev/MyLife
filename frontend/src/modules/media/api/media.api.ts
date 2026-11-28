@@ -6,6 +6,13 @@ import { mediaUrl } from '@/shared/utils/media'
 const MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 const BASE = '/media'
 
+export interface MockMediaUploadRequest {
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  description: string | null
+}
+
 export const mediaApi = {
   list: (page: number, pageSize: number) =>
     get<PageResponse<MediaFile>>(BASE, { page, pageSize }, { quiet: true }),
@@ -17,12 +24,13 @@ export const mediaApi = {
   /** 上传：Mock 提交 JSON 元信息，真实模式提交 FormData（file 字段，可选 description） */
   upload: (file: File, description?: string) => {
     if (MOCK) {
-      return post<MediaFile>(BASE, {
+      const request: MockMediaUploadRequest = {
         originalName: file.name,
         mimeType: file.type || 'application/octet-stream',
         sizeBytes: file.size,
         description: description || null,
-      }, { quiet: true })
+      }
+      return post<MediaFile>(BASE, request, { quiet: true })
     }
     const form = new FormData()
     form.append('file', file)

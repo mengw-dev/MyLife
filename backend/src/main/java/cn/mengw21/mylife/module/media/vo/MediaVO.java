@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.media.vo;
 
+import cn.mengw21.mylife.module.media.entity.MediaFile;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -50,7 +51,7 @@ public record MediaVO(
     /**
      * 实体 → VO（不暴露 storageKey / sha256 等内部信息）
      */
-    public static MediaVO from(cn.mengw21.mylife.module.media.entity.MediaFile media) {
+    public static MediaVO from(MediaFile media) {
         return new MediaVO(
             media.getId(),
             media.getOriginalName(),

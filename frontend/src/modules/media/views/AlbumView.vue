@@ -1,7 +1,4 @@
 <script setup lang="ts">
-/**
- * 相册页面：照片网格 + 详情弹窗 + 上传 + 删除（引用保护 409 由拦截器统一提示）。
- */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import { mediaApi } from '../api/media.api'
@@ -20,7 +17,7 @@ const pageSize = ref(12)
 
 const uploadOpen = ref(false)
 const uploadFile = ref<File | null>(null)
-const uploadPreview = ref('')
+const uploadPreviewUrl = ref('')
 const fileInput = ref<HTMLInputElement>()
 const uploadError = ref('')
 const uploadDescription = ref('')
@@ -51,17 +48,17 @@ function openUpload() {
   uploadOpen.value = true
 }
 
-function releaseUploadPreviewUrl() {
-  if (uploadPreview.value) {
-    URL.revokeObjectURL(uploadPreview.value)
-    uploadPreview.value = ''
+function clearSelectedUpload() {
+  if (uploadPreviewUrl.value) {
+    URL.revokeObjectURL(uploadPreviewUrl.value)
+    uploadPreviewUrl.value = ''
   }
   uploadFile.value = null
 }
 
 function closeUpload() {
   if (uploading.value) return
-  releaseUploadPreviewUrl()
+  clearSelectedUpload()
   uploadOpen.value = false
 }
 
@@ -70,11 +67,11 @@ function selectPhoto(event: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  releaseUploadPreviewUrl()
+  clearSelectedUpload()
   uploadError.value = photoValidationError(file)
   if (uploadError.value) return
   uploadFile.value = file
-  uploadPreview.value = URL.createObjectURL(file)
+  uploadPreviewUrl.value = URL.createObjectURL(file)
 }
 
 async function submitUpload() {
@@ -84,7 +81,7 @@ async function submitUpload() {
   try {
     await mediaApi.upload(uploadFile.value, uploadDescription.value || undefined)
     ElMessage.success('上传成功')
-    releaseUploadPreviewUrl()
+    clearSelectedUpload()
     uploadOpen.value = false
     page.value = 1
     loadMediaPage()
@@ -124,7 +121,7 @@ async function confirmDelete(media: MediaFile) {
 }
 
 onMounted(loadMediaPage)
-onBeforeUnmount(releaseUploadPreviewUrl)
+onBeforeUnmount(clearSelectedUpload)
 </script>
 
 <template>
@@ -181,8 +178,8 @@ onBeforeUnmount(releaseUploadPreviewUrl)
           <p class="field-hint">{{ photoHint }}</p>
           <p v-if="uploadError" class="upload-error" role="alert">{{ uploadError }}</p>
         </div>
-        <div v-if="uploadPreview" class="upload-preview">
-          <img :src="uploadPreview" :alt="uploadFile?.name ?? ''" />
+        <div v-if="uploadPreviewUrl" class="upload-preview">
+          <img :src="uploadPreviewUrl" :alt="uploadFile?.name ?? ''" />
         </div>
         <label for="photo-description">照片描述（可选）</label>
         <ElInput id="photo-description" :disabled="uploading"

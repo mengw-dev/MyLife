@@ -40,33 +40,33 @@ public class MediaStorageService {
      *
      * @param bytes  文件字节
      * @param userId 所属用户
-     * @param ext    扩展名（已通过白名单校验，不含点）
+     * @param extension 已校验的扩展名，不含点
      * @return storageKey（{userId}/{uuid}.{ext}）
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public String store(byte[] bytes, Long userId, String ext) {
-        String dir = userId.toString();
-        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + ext;
-        Path dest = rootDir.resolve(dir).resolve(fileName).normalize();
-        Path temp = dest.resolveSibling(fileName + ".part");
+    public String storeUpload(byte[] bytes, Long userId, String extension) {
+        String userDirectory = userId.toString();
+        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + extension;
+        Path destination = rootDir.resolve(userDirectory).resolve(fileName).normalize();
+        Path temporaryFile = destination.resolveSibling(fileName + ".part");
         try {
-            Files.createDirectories(dest.getParent());
-            Files.write(temp, bytes);
-            Files.move(temp, dest, StandardCopyOption.ATOMIC_MOVE);
+            Files.createDirectories(destination.getParent());
+            Files.write(temporaryFile, bytes);
+            Files.move(temporaryFile, destination, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
-            deleteQuietly(dir + "/" + temp.getFileName());
+            deleteQuietly(userDirectory + "/" + temporaryFile.getFileName());
             throw new IllegalStateException("文件保存失败", e);
         }
-        String key = dir + "/" + fileName;
+        String storageKey = userDirectory + "/" + fileName;
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
                 if (status == STATUS_ROLLED_BACK) {
-                    removeFile(key);
+                    deleteFileOrLogFailure(storageKey);
                 }
             }
         });
-        return key;
+        return storageKey;
     }
 
     /**
@@ -81,7 +81,7 @@ public class MediaStorageService {
     }
 
     /**
-     * 静默删除文件（文件系统失败只记日志，不影响数据库事务）
+     * 尝试删除文件，调用方根据结果记录失败或安排重试。
      *
      * @return true 删除成功或文件本就不存在
      */
@@ -90,7 +90,6 @@ public class MediaStorageService {
             Files.deleteIfExists(resolve(storageKey));
             return true;
         } catch (IOException e) {
-            // 文件系统与数据库不是同一个事务：失败只记日志
             return false;
         }
     }
@@ -100,12 +99,12 @@ public class MediaStorageService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                removeFile(key);
+                deleteFileOrLogFailure(key);
             }
         });
     }
 
-    private void removeFile(String key) {
+    private void deleteFileOrLogFailure(String key) {
         if (!deleteQuietly(key)) {
             log.warn("媒体文件待清理，storageKey={}", key);
         }

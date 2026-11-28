@@ -9,5 +9,9 @@ import org.springframework.core.io.Resource;
  * @param mimeType     文件 MIME 类型
  * @param originalName 原始文件名
  */
-public record MediaContent(Resource resource, String mimeType, String originalName) {
+public record MediaContent(
+    Resource resource,
+    String mimeType,
+    String originalName
+) {
 }

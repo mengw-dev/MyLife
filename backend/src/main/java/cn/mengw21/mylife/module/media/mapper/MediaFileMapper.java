@@ -8,5 +8,5 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface MediaFileMapper extends BaseMapper<MediaFile> {
     @Select("SELECT COALESCE(SUM(size_bytes), 0) FROM media_file WHERE user_id = #{userId}")
-    long usedBytes(long userId);
+    long sumOwnedMediaBytes(long userId);
 }

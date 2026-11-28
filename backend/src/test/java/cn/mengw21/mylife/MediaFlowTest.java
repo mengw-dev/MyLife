@@ -1,12 +1,23 @@
 package cn.mengw21.mylife;
 
+import cn.mengw21.mylife.module.media.service.MediaStorageService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -18,6 +29,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 照片全链路集成测试：上传校验 / 鉴权读取 / 引用保护删除 / 跨用户隔离
  */
 class MediaFlowTest extends BaseIntegrationTest {
+
+    @Autowired
+    private PlatformTransactionManager transactions;
+
+    @Autowired
+    private MediaStorageService storage;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void photoNameMustFitTheOriginalNameColumn() throws Exception {
@@ -37,6 +57,58 @@ class MediaFlowTest extends BaseIntegrationTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.data.originalName").value(longestValidName));
     }
+    @Test
+    @DisplayName("上传事务回滚时移除已经写入的照片文件")
+    void uploadRollbackRemovesStoredFile() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        Path storedFile = new TransactionTemplate(transactions).execute(transaction -> {
+            long mediaId = assertDoesNotThrow(() -> uploadPng(session));
+            Path path = findStoredMediaPath(mediaId);
+            assertTrue(Files.isRegularFile(path));
+            transaction.setRollbackOnly();
+            return path;
+        });
+
+        assertFalse(Files.exists(storedFile));
+        mockMvc.perform(get("/api/v1/media").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
+    @DisplayName("删除事务回滚时保留照片记录和文件，提交删除后清理文件")
+    void deleteOnlyRemovesFileAfterCommit() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        long mediaId = uploadPng(session);
+        Path storedFile = findStoredMediaPath(mediaId);
+        CsrfToken csrf = fetchCsrfToken();
+
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            assertDoesNotThrow(() ->
+                mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", mediaId), csrf).session(session))
+                    .andExpect(status().isOk()));
+            assertTrue(Files.isRegularFile(storedFile));
+            transaction.setRollbackOnly();
+        });
+
+        mockMvc.perform(get("/api/v1/media/{id}", mediaId).session(session))
+            .andExpect(status().isOk());
+        assertTrue(Files.isRegularFile(storedFile));
+
+        mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", mediaId), csrf).session(session))
+            .andExpect(status().isOk());
+        assertFalse(Files.exists(storedFile));
+    }
+
+    private Path findStoredMediaPath(long mediaId) {
+        String storageKey = jdbc.queryForObject(
+            "SELECT storage_key FROM media_file WHERE id = ?",
+            String.class,
+            mediaId
+        );
+        return storage.resolve(storageKey);
+    }
+
     @Test
     @DisplayName("上传 PNG 成功：返回字符串 ID、MIME、大小，原图可鉴权读取")
     void uploadAndRead() throws Exception {
