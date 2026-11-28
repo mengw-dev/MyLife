@@ -1,17 +1,9 @@
+import type { LifeStageOrderItem, LifeStageSaveRequest } from '@/modules/life-stage/api/life-stage.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import type { LifeStage } from '@/shared/types/entities'
-
-interface StageBody {
-  name?: string
-  startDate?: string
-  endDate?: string | null
-  description?: string | null
-  coverMediaId?: string | null
-  sortOrder?: number
-}
 
 function notFound(cfg: InternalAxiosRequestConfig) {
   return mockFail(cfg, 404, 40401, '阶段不存在')
@@ -21,7 +13,7 @@ export function registerLifeStageMock(): void {
   // 注意：/life-stages/order 必须注册在 /life-stages/:id 之前，避免被 :id 段拦截
   registerMock('PUT', '/life-stages/order', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const items = ((body as { items?: { id: string; sortOrder: number }[] })?.items) ?? []
+    const items = ((body as { items?: LifeStageOrderItem[] })?.items) ?? []
     for (const it of items) {
       const stage = mockDb.stages.find((s) => s.id === it.id)
       if (stage) stage.sortOrder = it.sortOrder
@@ -31,23 +23,23 @@ export function registerLifeStageMock(): void {
 
   registerMock('GET', '/life-stages', (_p, _b, _q, cfg) => {
     requireMockUser(cfg)
-    const list = [...mockDb.stages].sort((a, b) => a.sortOrder - b.sortOrder)
+    const list = [...mockDb.stages].sort((first, second) => first.sortOrder - second.sortOrder)
     return ok(list)
   })
 
   registerMock('POST', '/life-stages', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const b = (body ?? {}) as StageBody
+    const request = (body ?? {}) as Partial<LifeStageSaveRequest>
     const now = new Date().toISOString()
     const maxOrder = mockDb.stages.reduce((m, s) => Math.max(m, s.sortOrder), 0)
     const stage: LifeStage = {
       id: nextId(),
-      name: b.name ?? '',
-      startDate: b.startDate ?? '',
-      endDate: b.endDate ?? null,
-      description: b.description ?? null,
-      coverMediaId: b.coverMediaId ?? null,
-      sortOrder: b.sortOrder ?? maxOrder + 1,
+      name: request.name ?? '',
+      startDate: request.startDate ?? '',
+      endDate: request.endDate ?? null,
+      description: request.description ?? null,
+      coverMediaId: request.coverMediaId ?? null,
+      sortOrder: request.sortOrder ?? maxOrder + 1,
       mediaIds: [],
       createdAt: now,
       updatedAt: now,
@@ -67,13 +59,13 @@ export function registerLifeStageMock(): void {
     requireMockUser(cfg)
     const stage = mockDb.stages.find((s) => s.id === p.id)
     if (!stage) throw notFound(cfg)
-    const b = (body ?? {}) as StageBody
-    stage.name = b.name ?? stage.name
-    stage.startDate = b.startDate ?? stage.startDate
-    stage.endDate = b.endDate ?? null
-    stage.description = b.description ?? null
-    stage.coverMediaId = b.coverMediaId ?? null
-    if (typeof b.sortOrder === 'number') stage.sortOrder = b.sortOrder
+    const request = (body ?? {}) as Partial<LifeStageSaveRequest>
+    stage.name = request.name ?? stage.name
+    stage.startDate = request.startDate ?? stage.startDate
+    stage.endDate = request.endDate ?? null
+    stage.description = request.description ?? null
+    stage.coverMediaId = request.coverMediaId ?? null
+    if (typeof request.sortOrder === 'number') stage.sortOrder = request.sortOrder
     stage.updatedAt = new Date().toISOString()
     return ok(null)
   })

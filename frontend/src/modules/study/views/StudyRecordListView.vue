@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { StudyRecordFormInitialValues } from '../types/study-record-form'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
@@ -17,7 +18,7 @@ import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import StudyRecordForm from '../components/StudyRecordForm.vue'
-import { studyApi, type StudyFormValue, type StudyRecordPayload } from '../api/study.api'
+import { studyApi, type StudyRecordSaveRequest } from '../api/study.api'
 import type { StudyRecord } from '@/shared/types/entities'
 
 const route = useRoute()
@@ -31,7 +32,7 @@ const pageSize = ref(10)
 
 const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
-const dialogInitial = ref<StudyFormValue | null>(null)
+const dialogInitial = ref<StudyRecordFormInitialValues | null>(null)
 const submitting = ref(false)
 const creationUncertain = ref(false)
 
@@ -90,7 +91,7 @@ function closeDialog() {
   if (typeof back === 'string' && back.startsWith('/timeline/day/')) void router.push(back)
 }
 
-async function saveStudyRecordFromForm(payload: StudyRecordPayload) {
+async function saveStudyRecordFromForm(payload: StudyRecordSaveRequest) {
   if (submitting.value || creationUncertain.value) return
   submitting.value = true
   preview.markSaving()

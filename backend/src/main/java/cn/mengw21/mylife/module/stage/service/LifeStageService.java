@@ -36,5 +36,5 @@ public interface LifeStageService {
     void updateOrder(LifeStageOrderRequest request);
 
     /** 完整替换阶段照片关联（对应 life_stage_media 表） */
-    void updateMedia(Long id, LifeStageMediaRequest request);
+    void replaceMediaLinks(Long id, LifeStageMediaRequest request);
 }

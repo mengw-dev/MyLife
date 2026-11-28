@@ -4,8 +4,8 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
-import cn.mengw21.mylife.module.diary.entity.DiaryMedia;
-import cn.mengw21.mylife.module.diary.mapper.DiaryMediaMapper;
+import cn.mengw21.mylife.module.diary.entity.DiaryMediaLink;
+import cn.mengw21.mylife.module.diary.mapper.DiaryMediaLinkMapper;
 import cn.mengw21.mylife.module.event.entity.EventMediaLink;
 import cn.mengw21.mylife.module.event.mapper.EventMediaLinkMapper;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMedia;
@@ -20,9 +20,9 @@ import cn.mengw21.mylife.module.media.service.upload.MediaUploadValidator;
 import cn.mengw21.mylife.module.media.service.upload.ValidatedMediaUpload;
 import cn.mengw21.mylife.module.media.vo.MediaVO;
 import cn.mengw21.mylife.module.stage.entity.LifeStage;
-import cn.mengw21.mylife.module.stage.entity.LifeStageMedia;
+import cn.mengw21.mylife.module.stage.entity.LifeStageMediaLink;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
-import cn.mengw21.mylife.module.stage.mapper.LifeStageMediaMapper;
+import cn.mengw21.mylife.module.stage.mapper.LifeStageMediaLinkMapper;
 import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
 import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
 import cn.mengw21.mylife.security.CurrentUser;
@@ -49,8 +49,8 @@ public class MediaServiceImpl implements MediaService {
     private final MediaStorageService mediaStorageService;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final AccountWriteLock accountWriteLock;
-    private final DiaryMediaMapper diaryMediaMapper;
-    private final LifeStageMediaMapper lifeStageMediaMapper;
+    private final DiaryMediaLinkMapper diaryMediaLinkMapper;
+    private final LifeStageMediaLinkMapper lifeStageMediaLinkMapper;
     private final KnowledgeNoteMediaMapper knowledgeNoteMediaMapper;
     private final EventMediaLinkMapper eventMediaLinkMapper;
     private final LifeStageMapper lifeStageMapper;
@@ -128,10 +128,10 @@ public class MediaServiceImpl implements MediaService {
     }
 
     private void requireMediaUnreferenced(Long mediaId) {
-        long referenceCount = diaryMediaMapper.selectCount(
-            Wrappers.<DiaryMedia>lambdaQuery().eq(DiaryMedia::getMediaId, mediaId)
-        ) + lifeStageMediaMapper.selectCount(
-            Wrappers.<LifeStageMedia>lambdaQuery().eq(LifeStageMedia::getMediaId, mediaId)
+        long referenceCount = diaryMediaLinkMapper.selectCount(
+            Wrappers.<DiaryMediaLink>lambdaQuery().eq(DiaryMediaLink::getMediaId, mediaId)
+        ) + lifeStageMediaLinkMapper.selectCount(
+            Wrappers.<LifeStageMediaLink>lambdaQuery().eq(LifeStageMediaLink::getMediaId, mediaId)
         ) + knowledgeNoteMediaMapper.selectCount(
             Wrappers.<KnowledgeNoteMedia>lambdaQuery().eq(KnowledgeNoteMedia::getMediaId, mediaId)
         ) + eventMediaLinkMapper.selectCount(

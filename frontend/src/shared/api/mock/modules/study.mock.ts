@@ -1,18 +1,9 @@
+import type { StudyRecordSaveRequest } from '@/modules/study/api/study.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import type { StudyRecord } from '@/shared/types/entities'
-
-interface StudyBody {
-  title?: string | null
-  content?: string
-  understanding?: string | null
-  questions?: string | null
-  studyDate?: string
-  noteId?: string | null
-  stageId?: string | null
-}
 
 function notFound(cfg: InternalAxiosRequestConfig) {
   return mockFail(cfg, 404, 40401, '学习记录不存在')
@@ -35,24 +26,24 @@ export function registerStudyMock(): void {
         && (!q.noteId || r.noteId === q.noteId)
         && (!q.stageId || r.stageId === q.stageId)
     })
-    list = [...list].sort((a, b) => b.studyDate.localeCompare(a.studyDate) || b.id.localeCompare(a.id, undefined, { numeric: true }))
+    list = [...list].sort((first, second) => second.studyDate.localeCompare(first.studyDate) || second.id.localeCompare(first.id, undefined, { numeric: true }))
     return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
   })
 
   registerMock('POST', '/study-records', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const b = (body ?? {}) as StudyBody
+    const request = (body ?? {}) as Partial<StudyRecordSaveRequest>
     const now = new Date().toISOString()
     const record: StudyRecord = {
       id: nextId(),
-      title: b.title ?? null,
-      content: b.content ?? '',
-      understanding: b.understanding ?? null,
-      questions: b.questions ?? null,
-      studyDate: b.studyDate ?? '',
-      noteId: b.noteId ?? null,
-      noteTitleSnapshot: noteSnapshot(b.noteId),
-      stageId: b.stageId ?? null,
+      title: request.title ?? null,
+      content: request.content ?? '',
+      understanding: request.understanding ?? null,
+      questions: request.questions ?? null,
+      studyDate: request.studyDate ?? '',
+      noteId: request.noteId ?? null,
+      noteTitleSnapshot: noteSnapshot(request.noteId),
+      stageId: request.stageId ?? null,
       createdAt: now,
       updatedAt: now,
     }
@@ -71,15 +62,15 @@ export function registerStudyMock(): void {
     requireMockUser(cfg)
     const record = mockDb.records.find((r) => r.id === p.id)
     if (!record) throw notFound(cfg)
-    const b = (body ?? {}) as StudyBody
-    record.title = b.title ?? record.title
-    record.content = b.content ?? record.content
-    record.understanding = b.understanding ?? null
-    record.questions = b.questions ?? null
-    record.studyDate = b.studyDate ?? record.studyDate
-    record.noteId = b.noteId ?? null
-    record.noteTitleSnapshot = noteSnapshot(b.noteId)
-    record.stageId = b.stageId ?? null
+    const request = (body ?? {}) as Partial<StudyRecordSaveRequest>
+    record.title = request.title ?? record.title
+    record.content = request.content ?? record.content
+    record.understanding = request.understanding ?? null
+    record.questions = request.questions ?? null
+    record.studyDate = request.studyDate ?? record.studyDate
+    record.noteId = request.noteId ?? null
+    record.noteTitleSnapshot = noteSnapshot(request.noteId)
+    record.stageId = request.stageId ?? null
     record.updatedAt = new Date().toISOString()
     return ok(null)
   })

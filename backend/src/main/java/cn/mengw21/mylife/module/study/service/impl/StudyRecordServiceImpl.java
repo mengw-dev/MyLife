@@ -7,8 +7,7 @@ import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNote;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMapper;
-import cn.mengw21.mylife.module.stage.entity.LifeStage;
-import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
+import cn.mengw21.mylife.module.stage.service.LifeStageOwnershipGuard;
 import cn.mengw21.mylife.module.study.dto.StudyRecordSaveRequest;
 import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import cn.mengw21.mylife.module.study.mapper.StudyRecordMapper;
@@ -26,7 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
-import java.util.Collections;
 
 /**
  * 学习记录服务实现
@@ -37,7 +35,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
 
     private final StudyRecordMapper studyRecordMapper;
     private final KnowledgeNoteMapper noteMapper;
-    private final LifeStageMapper stageMapper;
+    private final LifeStageOwnershipGuard lifeStageOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
     private final AccountWriteLock accountWriteLock;
 
@@ -70,13 +68,13 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         query.orderByDesc(StudyRecord::getStudyDate).orderByDesc(StudyRecord::getId);
 
         IPage<StudyRecord> result = studyRecordMapper.selectPage(new Page<>(pageNo, pageSize), query);
-        return PageResponse.of(result, record -> toVO(record));
+        return PageResponse.of(result, this::toStudyRecordVO);
     }
 
     @Override
     public StudyRecordVO getDetail(Long id) {
-        StudyRecord record = requireOwnedStudyRecord(id);
-        return toVO(record);
+        StudyRecord record = requireOwnedStudyRecord(CurrentUser.requireUserId(), id);
+        return toStudyRecordVO(record);
     }
 
     @Override
@@ -85,7 +83,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         long userId = accountWriteLock.lockCurrentUser();
         // 关联归属校验：笔记 / 阶段（外键只保证存在，归属必须 Service 校验）
         String noteTitle = resolveOwnedNoteTitle(userId, request.noteId());
-        requireOwnedStage(userId, request.stageId());
+        lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
 
         StudyRecord record = new StudyRecord();
         record.setUserId(userId);
@@ -99,32 +97,31 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, StudyRecordSaveRequest request) {
-        accountWriteLock.lockCurrentUser();
-        StudyRecord record = requireOwnedStudyRecord(id);
+        long userId = accountWriteLock.lockCurrentUser();
+        StudyRecord record = requireOwnedStudyRecord(userId, id);
         LocalDate previousDate = record.getStudyDate();
-        String noteTitle = resolveOwnedNoteTitle(record.getUserId(), request.noteId());
-        requireOwnedStage(record.getUserId(), request.stageId());
+        String noteTitle = resolveOwnedNoteTitle(userId, request.noteId());
+        lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
 
         // noteId 有值时重写快照；noteId 置空时保留原快照（历史痕迹不丢）
         applyStudyRecordFields(record, request, noteTitle);
         studyRecordMapper.updateById(record);
-        timelineSummaries.refreshAfterDateChange(record.getUserId(), EntryType.STUDY, previousDate, record.getStudyDate());
+        timelineSummaries.refreshAfterDateChange(userId, EntryType.STUDY, previousDate, record.getStudyDate());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        accountWriteLock.lockCurrentUser();
-        StudyRecord record = requireOwnedStudyRecord(id);
+        long userId = accountWriteLock.lockCurrentUser();
+        StudyRecord record = requireOwnedStudyRecord(userId, id);
         studyRecordMapper.deleteById(record.getId());
-        timelineSummaries.refreshDate(record.getUserId(), EntryType.STUDY, record.getStudyDate());
+        timelineSummaries.refreshDate(userId, EntryType.STUDY, record.getStudyDate());
     }
 
     /**
      * 校验学习记录存在且属于当前用户（跨用户 → 404）
      */
-    private StudyRecord requireOwnedStudyRecord(Long id) {
-        Long userId = CurrentUser.requireUserId();
+    private StudyRecord requireOwnedStudyRecord(long userId, Long id) {
         StudyRecord record = studyRecordMapper.selectOne(
             Wrappers.<StudyRecord>lambdaQuery()
                 .eq(StudyRecord::getId, id)
@@ -154,23 +151,6 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         return note.getTitle();
     }
 
-    /**
-     * 关联阶段归属校验
-     */
-    private void requireOwnedStage(Long userId, Long stageId) {
-        if (stageId == null) {
-            return;
-        }
-        Long count = stageMapper.selectCount(
-            Wrappers.<LifeStage>lambdaQuery()
-                .eq(LifeStage::getId, stageId)
-                .eq(LifeStage::getUserId, userId)
-        );
-        if (count == 0) {
-            throw new BusinessException(ApiResponse.NOT_FOUND, "阶段不存在");
-        }
-    }
-
     private void applyStudyRecordFields(StudyRecord record, StudyRecordSaveRequest request, String noteTitleSnapshot) {
         record.setTitle(request.title());
         record.setContent(request.content());
@@ -185,7 +165,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         record.setStageId(request.stageId());
     }
 
-    private StudyRecordVO toVO(StudyRecord record) {
+    private StudyRecordVO toStudyRecordVO(StudyRecord record) {
         return new StudyRecordVO(
             record.getId(),
             record.getTitle(),

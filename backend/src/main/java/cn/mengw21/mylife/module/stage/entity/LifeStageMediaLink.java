@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 
 @Data
 @TableName("life_stage_media")
-public class LifeStageMedia {
+public class LifeStageMediaLink {
 
     /** 主键，数据库自增 */
     @TableId(type = IdType.AUTO)

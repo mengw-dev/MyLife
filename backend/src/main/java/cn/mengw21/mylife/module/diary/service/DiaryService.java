@@ -24,8 +24,14 @@ public interface DiaryService {
      * @param to       记录日期上限，可空
      * @param stageId  人生阶段筛选，可空
      */
-    PageResponse<DiaryVO> page(long pageNo, long pageSize, String keyword, LocalDate from,
-                               LocalDate to, Long stageId);
+    PageResponse<DiaryVO> page(
+        long pageNo,
+        long pageSize,
+        String keyword,
+        LocalDate from,
+        LocalDate to,
+        Long stageId
+    );
 
     /** 日记详情 */
     DiaryVO getDetail(Long id);

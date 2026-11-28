@@ -8,9 +8,9 @@ import cn.mengw21.mylife.module.stage.dto.LifeStageMediaRequest;
 import cn.mengw21.mylife.module.stage.dto.LifeStageOrderRequest;
 import cn.mengw21.mylife.module.stage.dto.LifeStageSaveRequest;
 import cn.mengw21.mylife.module.stage.entity.LifeStage;
-import cn.mengw21.mylife.module.stage.entity.LifeStageMedia;
+import cn.mengw21.mylife.module.stage.entity.LifeStageMediaLink;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
-import cn.mengw21.mylife.module.stage.mapper.LifeStageMediaMapper;
+import cn.mengw21.mylife.module.stage.mapper.LifeStageMediaLinkMapper;
 import cn.mengw21.mylife.module.stage.service.LifeStageService;
 import cn.mengw21.mylife.module.stage.vo.LifeStageVO;
 import cn.mengw21.mylife.security.CurrentUser;
@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
@@ -32,7 +33,7 @@ import java.util.List;
 public class LifeStageServiceImpl implements LifeStageService {
 
     private final LifeStageMapper lifeStageMapper;
-    private final LifeStageMediaMapper lifeStageMediaMapper;
+    private final LifeStageMediaLinkMapper lifeStageMediaLinkMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final AccountWriteLock accountWriteLock;
 
@@ -45,16 +46,19 @@ public class LifeStageServiceImpl implements LifeStageService {
                 .orderByAsc(LifeStage::getSortOrder)
                 .orderByAsc(LifeStage::getId)
         );
-        return stages.stream().map(stage -> toVO(stage, null)).toList();
+        return stages.stream().map(stage -> toLifeStageVO(stage, null)).toList();
     }
 
     @Override
     public LifeStageVO getDetail(Long id) {
-        LifeStage stage = requireOwnedLifeStage(id);
-        List<Long> mediaIds = lifeStageMediaMapper.selectList(
-                Wrappers.<LifeStageMedia>lambdaQuery().eq(LifeStageMedia::getStageId, id))
-            .stream().map(LifeStageMedia::getMediaId).toList();
-        return toVO(stage, mediaIds);
+        LifeStage stage = requireOwnedLifeStage(CurrentUser.requireUserId(), id);
+        List<LifeStageMediaLink> links = lifeStageMediaLinkMapper.selectList(
+            Wrappers.<LifeStageMediaLink>lambdaQuery().eq(LifeStageMediaLink::getStageId, id)
+        );
+        List<Long> mediaIds = links.stream()
+            .map(LifeStageMediaLink::getMediaId)
+            .toList();
+        return toLifeStageVO(stage, mediaIds);
     }
 
     @Override
@@ -74,10 +78,10 @@ public class LifeStageServiceImpl implements LifeStageService {
     @Override
     @Transactional
     public void update(Long id, LifeStageSaveRequest request) {
-        accountWriteLock.lockCurrentUser();
-        LifeStage stage = requireOwnedLifeStage(id);
+        long userId = accountWriteLock.lockCurrentUser();
+        LifeStage stage = requireOwnedLifeStage(userId, id);
         validateDateRange(request.startDate(), request.endDate());
-        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(stage.getUserId(), request.coverMediaId());
+        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
 
         applyLifeStageFields(stage, request);
         lifeStageMapper.updateById(stage);
@@ -86,8 +90,8 @@ public class LifeStageServiceImpl implements LifeStageService {
     @Override
     @Transactional
     public void delete(Long id) {
-        accountWriteLock.lockCurrentUser();
-        LifeStage stage = requireOwnedLifeStage(id);
+        long userId = accountWriteLock.lockCurrentUser();
+        LifeStage stage = requireOwnedLifeStage(userId, id);
         // 阶段照片关联随外键级联删除；日记/学习记录/事件的 stage_id 由外键置空
         lifeStageMapper.deleteById(stage.getId());
     }
@@ -120,29 +124,27 @@ public class LifeStageServiceImpl implements LifeStageService {
 
     @Override
     @Transactional
-    public void updateMedia(Long id, LifeStageMediaRequest request) {
-        accountWriteLock.lockCurrentUser();
-        LifeStage stage = requireOwnedLifeStage(id);
-        // 照片归属校验（不存在的照片或他人照片 → 404）
+    public void replaceMediaLinks(Long id, LifeStageMediaRequest request) {
+        long userId = accountWriteLock.lockCurrentUser();
+        requireOwnedLifeStage(userId, id);
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
-        mediaOwnershipGuard.lockOwnedMediaFiles(stage.getUserId(), mediaIds);
+        mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
-        // 完整替换关联集合
-        lifeStageMediaMapper.delete(Wrappers.<LifeStageMedia>lambdaQuery()
-            .eq(LifeStageMedia::getStageId, id));
-        mediaIds.stream().distinct().forEach(mediaId -> {
-            LifeStageMedia link = new LifeStageMedia();
+        lifeStageMediaLinkMapper.delete(
+            Wrappers.<LifeStageMediaLink>lambdaQuery().eq(LifeStageMediaLink::getStageId, id)
+        );
+        for (Long mediaId : mediaIds.stream().distinct().toList()) {
+            LifeStageMediaLink link = new LifeStageMediaLink();
             link.setStageId(id);
             link.setMediaId(mediaId);
-            lifeStageMediaMapper.insert(link);
-        });
+            lifeStageMediaLinkMapper.insert(link);
+        }
     }
 
     /**
      * 校验阶段存在且属于当前用户（跨用户 → 404，不暴露资源存在性）
      */
-    private LifeStage requireOwnedLifeStage(Long id) {
-        Long userId = CurrentUser.requireUserId();
+    private LifeStage requireOwnedLifeStage(long userId, Long id) {
         LifeStage stage = lifeStageMapper.selectOne(
             Wrappers.<LifeStage>lambdaQuery()
                 .eq(LifeStage::getId, id)
@@ -157,7 +159,7 @@ public class LifeStageServiceImpl implements LifeStageService {
     /**
      * 业务规则：start_date 必须 ≤ end_date（end_date 为空表示持续中）
      */
-    private void validateDateRange(java.time.LocalDate startDate, java.time.LocalDate endDate) {
+    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
         if (endDate != null && endDate.isBefore(startDate)) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "开始日期不能晚于结束日期");
         }
@@ -172,7 +174,7 @@ public class LifeStageServiceImpl implements LifeStageService {
         stage.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
     }
 
-    private LifeStageVO toVO(LifeStage stage, List<Long> mediaIds) {
+    private LifeStageVO toLifeStageVO(LifeStage stage, List<Long> mediaIds) {
         return new LifeStageVO(
             stage.getId(),
             stage.getName(),

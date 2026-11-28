@@ -12,7 +12,7 @@ export interface StudyRecordQuery {
   keyword?: string
 }
 
-export interface StudyRecordPayload {
+export interface StudyRecordSaveRequest {
   title?: string | null
   content: string
   understanding?: string | null
@@ -22,23 +22,11 @@ export interface StudyRecordPayload {
   stageId?: string | null
 }
 
-/** 学习记录表单初值（noteId/stageId 空字符串表示未选择） */
-export interface StudyFormValue {
-  id?: string
-  title: string
-  content: string
-  understanding: string
-  questions: string
-  studyDate: string
-  noteId: string
-  stageId: string
-}
-
 export const studyApi = {
   list: (query: StudyRecordQuery) => get<PageResponse<StudyRecord>>('/study-records', query, { quiet: true }),
   get: (id: string) => get<StudyRecord>(`/study-records/${id}`),
-  create: (payload: StudyRecordPayload) => post<{ id: string }>('/study-records', payload),
-  update: (id: string, payload: StudyRecordPayload) => put<null>(`/study-records/${id}`, payload),
+  create: (payload: StudyRecordSaveRequest) => post<{ id: string }>('/study-records', payload),
+  update: (id: string, payload: StudyRecordSaveRequest) => put<null>(`/study-records/${id}`, payload),
   remove: (id: string) => del<null>(`/study-records/${id}`),
 }
 

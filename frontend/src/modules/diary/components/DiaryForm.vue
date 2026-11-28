@@ -1,19 +1,20 @@
 <script setup lang="ts">
+import type { DiaryFormInitialValues } from '../types/diary-form'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { forgetDraft, keepDraft, readDraft } from '../draft'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { validDateKey } from '@/shared/utils/date'
-import type { DiaryFormValue, DiaryPayload } from '../api/diary.api'
+import type { DiarySaveRequest } from '../api/diary.api'
 
 const props = defineProps<{
   draftKey: string
   mode: 'create' | 'edit'
-  initial: DiaryFormValue
+  initial: DiaryFormInitialValues
   submitting?: boolean
   locked?: boolean
 }>()
-const emit = defineEmits<{ submit: [payload: DiaryPayload]; cancel: []; uploading: [busy: boolean] }>()
+const emit = defineEmits<{ submit: [payload: DiarySaveRequest]; cancel: []; uploading: [busy: boolean] }>()
 const preview = usePreviewStore()
 const form = reactive({ ...props.initial, mediaIds: [...props.initial.mediaIds] })
 const restored = readDraft(props.draftKey)

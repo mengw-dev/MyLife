@@ -1,7 +1,7 @@
 import { get, post, put, del } from '@/shared/api/http'
 import type { LifeStage } from '@/shared/types/entities'
 
-export interface LifeStagePayload {
+export interface LifeStageSaveRequest {
   name: string
   startDate: string
   endDate?: string | null
@@ -10,7 +10,7 @@ export interface LifeStagePayload {
   sortOrder?: number
 }
 
-export interface ReorderItem {
+export interface LifeStageOrderItem {
   id: string
   sortOrder: number
 }
@@ -18,9 +18,9 @@ export interface ReorderItem {
 export const lifeStageApi = {
   list: () => get<LifeStage[]>('/life-stages'),
   get: (id: string) => get<LifeStage>(`/life-stages/${id}`),
-  create: (payload: LifeStagePayload) => post<{ id: string }>('/life-stages', payload),
-  update: (id: string, payload: LifeStagePayload) => put<null>(`/life-stages/${id}`, payload),
+  create: (payload: LifeStageSaveRequest) => post<{ id: string }>('/life-stages', payload),
+  update: (id: string, payload: LifeStageSaveRequest) => put<null>(`/life-stages/${id}`, payload),
   remove: (id: string) => del<null>(`/life-stages/${id}`),
-  reorder: (items: ReorderItem[]) => put<null>('/life-stages/order', { items }),
+  reorder: (items: LifeStageOrderItem[]) => put<null>('/life-stages/order', { items }),
   setMedia: (id: string, mediaIds: string[]) => put<null>(`/life-stages/${id}/media`, { mediaIds }),
 }

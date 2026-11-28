@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { StudyRecordFormInitialValues } from '../types/study-record-form'
 import { reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
-import type { StudyFormValue, StudyRecordPayload } from '../api/study.api'
+import type { StudyRecordSaveRequest } from '../api/study.api'
 
-const props = defineProps<{ mode: 'create' | 'edit'; initial: StudyFormValue | null; submitting?: boolean; locked?: boolean }>()
-const emit = defineEmits<{ submit: [payload: StudyRecordPayload]; cancel: [] }>()
+const props = defineProps<{ mode: 'create' | 'edit'; initial: StudyRecordFormInitialValues | null; submitting?: boolean; locked?: boolean }>()
+const emit = defineEmits<{ submit: [payload: StudyRecordSaveRequest]; cancel: [] }>()
 const form = reactive({
   title: props.initial?.title ?? '', content: props.initial?.content ?? '',
   understanding: props.initial?.understanding ?? '', questions: props.initial?.questions ?? '',

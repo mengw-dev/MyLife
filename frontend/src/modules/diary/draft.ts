@@ -1,4 +1,4 @@
-import type { DiaryFormValue } from './api/diary.api'
+import type { DiaryFormInitialValues } from './types/diary-form'
 
 const prefix = 'mylife.diaryDraft.'
 export function draftKey(userId: string, record: string) { return prefix + userId + '.' + record }
@@ -15,7 +15,7 @@ export function clearDiaryDrafts() {
 export function forgetDraft(key: string) {
   try { sessionStorage.removeItem(key) } catch { /* No persistent storage. */ }
 }
-type WrittenFields = Pick<DiaryFormValue,'title'|'content'|'recordDate'|'mediaIds'>
+type WrittenFields = Pick<DiaryFormInitialValues,'title'|'content'|'recordDate'|'mediaIds'>
 export function readDraft(key: string): WrittenFields | undefined {
   try {
     const row = JSON.parse(sessionStorage.getItem(key) || 'null')

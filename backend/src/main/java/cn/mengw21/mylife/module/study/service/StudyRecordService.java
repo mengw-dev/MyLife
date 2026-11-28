@@ -25,8 +25,15 @@ public interface StudyRecordService {
      * @param stageId  人生阶段筛选，可空
      * @param keyword  内容关键词，可空
      */
-    PageResponse<StudyRecordVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
-                                     Long noteId, Long stageId, String keyword);
+    PageResponse<StudyRecordVO> page(
+        long pageNo,
+        long pageSize,
+        LocalDate from,
+        LocalDate to,
+        Long noteId,
+        Long stageId,
+        String keyword
+    );
 
     /** 学习记录详情 */
     StudyRecordVO getDetail(Long id);
@@ -34,7 +41,7 @@ public interface StudyRecordService {
     /** 创建学习记录（关联笔记时写入标题快照） */
     Long create(StudyRecordSaveRequest request);
 
-    /** 修改学习记录（noteId 变更时重新写入快照；置空时保留原快照） */
+    /** 修改学习记录（noteId 有值时更新标题快照；置空时保留原快照） */
     void update(Long id, StudyRecordSaveRequest request);
 
     /** 删除学习记录 */

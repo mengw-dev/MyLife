@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DiaryFormInitialValues } from '../types/diary-form'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
@@ -13,7 +14,7 @@ import { todayKey, validDateKey } from '@/shared/utils/date'
 import { ElMessageBox } from 'element-plus'
 import { draftKey, forgetDraft } from '../draft'
 import DiaryForm from '../components/DiaryForm.vue'
-import { diaryApi, type DiaryFormValue, type DiaryPayload } from '../api/diary.api'
+import { diaryApi, type DiarySaveRequest } from '../api/diary.api'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,10 +38,10 @@ async function cancel() {
 }
 const state = ref<'idle' | 'saving' | 'uncertain' | 'saved' | 'saved-stale'>('idle')
 const message = ref('')
-const submitted = ref<DiaryPayload>()
+const submitted = ref<DiarySaveRequest>()
 const checking = ref(false)
 const locked = computed(() => ['uncertain', 'saved', 'saved-stale'].includes(state.value))
-const { data: initial, loading, error, retry } = useResource<DiaryFormValue>(async () => {
+const { data: initial, loading, error, retry } = useResource<DiaryFormInitialValues>(async () => {
   if (isEdit) {
     const diary = await diaryApi.get(id)
     return { ...diary, stageId: diary.stageId ?? '', mediaIds: [...diary.mediaIds] }
@@ -68,7 +69,7 @@ async function verifySavedDiary() {
   }
 }
 
-async function saveDiary(payload: DiaryPayload) {
+async function saveDiary(payload: DiarySaveRequest) {
   if (state.value !== 'idle') return
   const generation = auth.generation
   state.value = 'saving'

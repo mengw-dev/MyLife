@@ -76,7 +76,7 @@ public class LifeStageController {
     @Operation(summary = "设置阶段照片", description = "mediaIds 表示完整替换该阶段的全部照片关联")
     @PutMapping("/{id}/media")
     public ApiResponse<Void> updateMedia(@PathVariable Long id, @Valid @RequestBody LifeStageMediaRequest request) {
-        lifeStageService.updateMedia(id, request);
+        lifeStageService.replaceMediaLinks(id, request);
         return ApiResponse.success("照片已更新", null);
     }
 }

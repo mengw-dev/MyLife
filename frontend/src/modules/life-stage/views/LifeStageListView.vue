@@ -13,7 +13,7 @@ import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
-import { lifeStageApi, type LifeStagePayload } from '../api/life-stage.api'
+import { lifeStageApi, type LifeStageSaveRequest } from '../api/life-stage.api'
 import type { LifeStage } from '@/shared/types/entities'
 
 const preview = usePreviewStore()
@@ -106,7 +106,7 @@ async function saveLifeStage() {
   if (submitting.value || uploadingCover.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
-  const payload: LifeStagePayload = {
+  const payload: LifeStageSaveRequest = {
     name: form.name,
     startDate: form.startDate,
     endDate: form.endDate || null,

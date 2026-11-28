@@ -15,8 +15,7 @@ import cn.mengw21.mylife.module.event.mapper.ImportantEventMapper;
 import cn.mengw21.mylife.module.event.service.ImportantEventService;
 import cn.mengw21.mylife.module.event.vo.ImportantEventVO;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
-import cn.mengw21.mylife.module.stage.entity.LifeStage;
-import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
+import cn.mengw21.mylife.module.stage.service.LifeStageOwnershipGuard;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.service.TimelineDailySummaryService;
 import cn.mengw21.mylife.security.CurrentUser;
@@ -39,7 +38,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     private final ImportantEventMapper eventMapper;
     private final EventMediaLinkMapper eventMediaLinkMapper;
     private final DiaryMapper diaryMapper;
-    private final LifeStageMapper stageMapper;
+    private final LifeStageOwnershipGuard lifeStageOwnershipGuard;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
     private final AccountWriteLock accountWriteLock;
@@ -84,7 +83,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     public Long create(ImportantEventSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
         // 外键只保证关联记录存在，归属校验在账号行锁内进行。
-        verifyOwnedStageIfPresent(userId, request.stageId());
+        lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
         verifyOwnedDiaryIfPresent(userId, request.diaryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
@@ -106,7 +105,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         ImportantEvent event = requireOwnedEvent(userId, id);
         LocalDate previousDate = event.getEventDate();
 
-        verifyOwnedStageIfPresent(userId, request.stageId());
+        lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
         verifyOwnedDiaryIfPresent(userId, request.diaryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
@@ -138,20 +137,6 @@ public class ImportantEventServiceImpl implements ImportantEventService {
             throw new BusinessException(ApiResponse.NOT_FOUND, "事件不存在");
         }
         return event;
-    }
-
-    private void verifyOwnedStageIfPresent(long userId, Long stageId) {
-        if (stageId == null) {
-            return;
-        }
-        Long count = stageMapper.selectCount(
-            Wrappers.<LifeStage>lambdaQuery()
-                .eq(LifeStage::getId, stageId)
-                .eq(LifeStage::getUserId, userId)
-        );
-        if (count == 0) {
-            throw new BusinessException(ApiResponse.NOT_FOUND, "阶段不存在");
-        }
     }
 
     private void verifyOwnedDiaryIfPresent(long userId, Long diaryId) {

@@ -12,7 +12,7 @@ export interface DiaryQuery {
 }
 
 /** 日记写请求体：PUT 全量替换语义 */
-export interface DiaryPayload {
+export interface DiarySaveRequest {
   title: string
   content: string
   recordDate: string
@@ -20,21 +20,11 @@ export interface DiaryPayload {
   mediaIds?: string[]
 }
 
-/** 日记表单初值（stageId 空字符串表示未选择） */
-export interface DiaryFormValue {
-  id?: string
-  title: string
-  content: string
-  recordDate: string
-  stageId: string
-  mediaIds: string[]
-}
-
 export const diaryApi = {
   list: (query: DiaryQuery) => get<PageResponse<Diary>>('/diaries', query),
   get: (id: string) => get<Diary>(`/diaries/${id}`),
-  create: (payload: DiaryPayload) => post<{ id: string }>('/diaries', payload),
-  update: (id: string, payload: DiaryPayload) => put<null>(`/diaries/${id}`, payload),
+  create: (payload: DiarySaveRequest) => post<{ id: string }>('/diaries', payload),
+  update: (id: string, payload: DiarySaveRequest) => put<null>(`/diaries/${id}`, payload),
   remove: (id: string) => del<null>(`/diaries/${id}`),
 }
 

@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 
 @Data
 @TableName("diary_media")
-public class DiaryMedia {
+public class DiaryMediaLink {
 
     /** 主键，数据库自增 */
     @TableId(type = IdType.AUTO)
