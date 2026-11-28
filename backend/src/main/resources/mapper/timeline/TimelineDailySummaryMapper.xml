@@ -8,27 +8,47 @@
         </constructor>
     </resultMap>
 
-    <sql id="recordsOnDate">
-        FROM <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.recordTable"/> r
-        WHERE r.user_id = #{userId}
-          AND <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.recordDate"/> = #{date}
+    <sql id="ownedRecordsOnDate">
+        <choose>
+            <when test='type == "diary"'>
+                FROM diary
+                WHERE user_id = #{userId} AND record_date = #{date}
+            </when>
+            <when test='type == "study"'>
+                FROM study_record
+                WHERE user_id = #{userId} AND study_date = #{date}
+            </when>
+            <when test='type == "event"'>
+                FROM important_event
+                WHERE user_id = #{userId} AND event_date = #{date}
+            </when>
+        </choose>
     </sql>
 
     <select id="selectCalculatedDailySummary" resultMap="calculatedDailySummaryResult">
-        SELECT COUNT(*) AS record_count,
-               (SELECT r.id <include refid="recordsOnDate"/>
-                ORDER BY r.created_at, r.id LIMIT 1) AS preview_record_id
-        <include refid="recordsOnDate"/>
+        SELECT
+            COUNT(*) AS record_count,
+            (
+                SELECT id
+                <include refid="ownedRecordsOnDate"/>
+                ORDER BY created_at, id
+                LIMIT 1
+            ) AS preview_record_id
+        <include refid="ownedRecordsOnDate"/>
     </select>
 
     <insert id="upsertDailySummary">
         INSERT INTO timeline_daily_summary (user_id, record_type, record_date, record_count, preview_record_id)
         VALUES (#{summary.userId}, #{summary.recordType}, #{summary.recordDate}, #{summary.recordCount}, #{summary.previewRecordId})
-        ON DUPLICATE KEY UPDATE record_count = #{summary.recordCount}, preview_record_id = #{summary.previewRecordId}
+        ON DUPLICATE KEY UPDATE
+            record_count = #{summary.recordCount},
+            preview_record_id = #{summary.previewRecordId}
     </insert>
 
     <delete id="deleteDailySummary">
         DELETE FROM timeline_daily_summary
-        WHERE user_id = #{userId} AND record_type = #{type} AND record_date = #{date}
+        WHERE user_id = #{userId}
+          AND record_type = #{type}
+          AND record_date = #{date}
     </delete>
 </mapper>

@@ -65,6 +65,36 @@ class TimelineExportFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void libraryMergesSameDayCandidatesAndSearchKeepsTheFirstMatchingField() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        String date = "2025-03-15";
+        long firstDiary = createDiary(owner, date, List.of());
+        long secondDiary = createDiary(owner, date, List.of());
+        var csrf = fetchCsrfToken();
+        mockMvc.perform(withCsrf(post("/api/v1/events"), csrf)
+                .session(owner).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"eventDate":"2025-03-15","title":"标题命中%_","description":"正文也命中%_"}
+                    """))
+            .andExpect(status().isCreated());
+
+        mockMvc.perform(get(TIMELINE + "/records").session(owner).param("pageSize", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(3))
+            .andExpect(jsonPath("$.data.records[0].id").value(Long.toString(secondDiary)));
+        mockMvc.perform(get(TIMELINE + "/records").session(owner).param("page", "2").param("pageSize", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.records[0].id").value(Long.toString(firstDiary)));
+        mockMvc.perform(get(TIMELINE + "/records").session(owner).param("page", "3").param("pageSize", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.records[0].type").value("event"));
+        mockMvc.perform(get("/api/v1/search").session(owner).param("q", "命中%_"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].snippet").value("标题命中%_"));
+    }
+
+    @Test
     void diaryFiltersTreatTypedSymbolsLiterally() throws Exception {
         var session = registerAndLogin(randomUsername(), "a-long-test-password");
         createDiary(session, "2024-01-01", List.of());

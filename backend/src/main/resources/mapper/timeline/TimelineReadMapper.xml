@@ -40,7 +40,7 @@
         </constructor>
     </resultMap>
 
-    <sql id="recordTable">
+    <sql id="sourceRecordTable">
         <choose>
             <when test='type == "diary"'>diary</when>
             <when test='type == "study"'>study_record</when>
@@ -49,20 +49,20 @@
         </choose>
     </sql>
 
-    <sql id="recordDate">
+    <sql id="sourceRecordDate">
         <choose>
-            <when test='type == "diary"'>r.record_date</when>
-            <when test='type == "study"'>r.study_date</when>
-            <when test='type == "event"'>r.event_date</when>
-            <when test='type == "note"'>DATE(r.created_at)</when>
+            <when test='type == "diary"'>source_record.record_date</when>
+            <when test='type == "study"'>source_record.study_date</when>
+            <when test='type == "event"'>source_record.event_date</when>
+            <when test='type == "note"'>DATE(source_record.created_at)</when>
         </choose>
     </sql>
 
-    <sql id="recordBody">
+    <sql id="sourceRecordBody">
         <choose>
-            <when test='type == "event"'>r.description</when>
-            <when test='type == "note"'>r.content_markdown</when>
-            <otherwise>r.content</otherwise>
+            <when test='type == "event"'>source_record.description</when>
+            <when test='type == "note"'>source_record.content_markdown</when>
+            <otherwise>source_record.content</otherwise>
         </choose>
     </sql>
 
@@ -74,96 +74,153 @@
         </choose>
     </sql>
 
-    <sql id="summaryDateRange">
-        user_id = #{userId} AND record_type = #{type} AND record_date BETWEEN #{start} AND #{end}
+    <sql id="ownedSummaryDateRange">
+            user_id = #{userId}
+          AND record_type = #{type}
+          AND record_date BETWEEN #{start} AND #{end}
     </sql>
 
-    <sql id="dateRange">
-        r.user_id = #{userId} AND <include refid="recordDate"/> BETWEEN #{start} AND #{end}
-    </sql>
-
-    <sql id="coverMediaId">
+    <sql id="firstOwnedCoverMediaId">
         <choose>
-            <when test='type == "diary" or type == "event"'>
-                (SELECT m.media_id
-                 FROM
-                 <choose>
-                     <when test='type == "diary"'>diary_media</when>
-                     <otherwise>event_media</otherwise>
-                 </choose>
-                 m JOIN media_file f ON f.id = m.media_id AND f.user_id = #{userId}
-                 WHERE
-                 <choose>
-                     <when test='type == "diary"'>m.diary_id</when>
-                     <otherwise>m.event_id</otherwise>
-                 </choose>
-                 = r.id
-                 ORDER BY m.id LIMIT 1)
+            <when test='type == "diary"'>
+                (
+                    SELECT media_link.media_id
+                    FROM diary_media AS media_link
+                    JOIN media_file AS owned_media
+                      ON owned_media.id = media_link.media_id AND owned_media.user_id = #{userId}
+                    WHERE media_link.diary_id = source_record.id
+                    ORDER BY media_link.id
+                    LIMIT 1
+                )
+            </when>
+            <when test='type == "event"'>
+                (
+                    SELECT media_link.media_id
+                    FROM event_media AS media_link
+                    JOIN media_file AS owned_media
+                      ON owned_media.id = media_link.media_id AND owned_media.user_id = #{userId}
+                    WHERE media_link.event_id = source_record.id
+                    ORDER BY media_link.id
+                    LIMIT 1
+                )
             </when>
             <otherwise>NULL</otherwise>
         </choose>
     </sql>
 
-    <sql id="entryColumns">
-        #{type} AS kind, r.id, <include refid="recordDate"/> AS record_date, r.title,
-        LEFT(<include refid="recordBody"/>, 160) AS snippet,
-        r.stage_id, <include refid="coverMediaId"/> AS cover_media_id, r.created_at, r.updated_at
+    <sql id="entrySummaryColumns">
+        #{type} AS kind,
+        source_record.id,
+        <include refid="sourceRecordDate"/> AS record_date,
+        source_record.title,
+        LEFT(<include refid="sourceRecordBody"/>, 160) AS snippet,
+        source_record.stage_id,
+        <include refid="firstOwnedCoverMediaId"/> AS cover_media_id,
+        source_record.created_at,
+        source_record.updated_at
     </sql>
 
-    <sql id="matchedText">
+    <sql id="firstMatchingSearchText">
         CASE
-            WHEN LOCATE(#{keyword}, r.title) > 0 THEN r.title
-            WHEN LOCATE(#{keyword}, <include refid="recordBody"/>) > 0 THEN <include refid="recordBody"/>
+            WHEN LOCATE(#{keyword}, source_record.title) > 0 THEN source_record.title
+            WHEN LOCATE(#{keyword}, <include refid="sourceRecordBody"/>) > 0 THEN <include refid="sourceRecordBody"/>
             <if test='type == "study"'>
-                WHEN LOCATE(#{keyword}, r.understanding) > 0 THEN r.understanding
-                WHEN LOCATE(#{keyword}, r.questions) > 0 THEN r.questions
+                WHEN LOCATE(#{keyword}, source_record.understanding) > 0 THEN source_record.understanding
+                WHEN LOCATE(#{keyword}, source_record.questions) > 0 THEN source_record.questions
             </if>
         END
     </sql>
 
-    <sql id="librarySource">
-        FROM <include refid="recordTable"/> r
-        WHERE r.user_id = #{userId}
-        <if test="keyword != ''">
-            AND <include refid="matchedText"/> IS NOT NULL
-        </if>
+    <sql id="ownedLibraryRecords">
+        FROM <include refid="sourceRecordTable"/> AS source_record
+        WHERE source_record.user_id = #{userId}
+    </sql>
+
+    <sql id="matchedSearchRecords">
+        FROM (
+            SELECT
+                source_record.id,
+                <include refid="sourceRecordDate"/> AS day_key,
+                source_record.title,
+                <include refid="firstMatchingSearchText"/> AS matched_text
+            <include refid="ownedLibraryRecords"/>
+        ) AS matched_record
+        WHERE matched_record.matched_text IS NOT NULL
     </sql>
 
     <select id="countRecords" resultType="long">
-        SELECT SUM(record_count) FROM (
-        <foreach collection="types" item="type" separator=" UNION ALL ">
-            SELECT COUNT(*) AS record_count <include refid="librarySource"/>
-        </foreach>
-        ) counts
+        SELECT SUM(record_count)
+        FROM (
+            <foreach collection="types" item="type" separator=" UNION ALL ">
+                SELECT COUNT(*) AS record_count
+                <choose>
+                    <when test="keyword != ''"><include refid="matchedSearchRecords"/></when>
+                    <otherwise><include refid="ownedLibraryRecords"/></otherwise>
+                </choose>
+            </foreach>
+        ) AS record_counts
     </select>
 
     <select id="selectRecords" resultMap="libraryItemResult">
+        <!-- 多类型合并时，每类最多有 offset + limit 条记录能进入此页。 -->
+        <bind name="candidateLimit" value="offset + limit"/>
         <foreach collection="types" item="type" separator=" UNION ALL ">
-            SELECT #{type} AS kind, r.id, <include refid="recordDate"/> AS day_key, r.title,
             <choose>
                 <when test="keyword != ''">
-                    SUBSTRING(<include refid="matchedText"/>,
-                        GREATEST(1, LOCATE(#{keyword}, <include refid="matchedText"/>) - 24), 160)
+                    SELECT
+                        #{type} AS kind,
+                        matched_record.id,
+                        matched_record.day_key,
+                        matched_record.title,
+                        SUBSTRING(
+                            matched_record.matched_text,
+                            GREATEST(1, LOCATE(#{keyword}, matched_record.matched_text) - 24),
+                            160
+                        ) AS snippet
+                    <include refid="matchedSearchRecords"/>
                 </when>
-                <otherwise>LEFT(COALESCE(<include refid="recordBody"/>, ''), 160)</otherwise>
+                <otherwise>
+                    <if test="types.size() > 1">(</if>
+                        SELECT
+                            #{type} AS kind,
+                            source_record.id,
+                            <include refid="sourceRecordDate"/> AS day_key,
+                            source_record.title,
+                            LEFT(COALESCE(<include refid="sourceRecordBody"/>, ''), 160) AS snippet
+                        <include refid="ownedLibraryRecords"/>
+                    <if test="types.size() > 1">
+                        ORDER BY day_key DESC, source_record.id DESC
+                        LIMIT #{candidateLimit}
+                    )
+                    </if>
+                </otherwise>
             </choose>
-            AS snippet <include refid="librarySource"/>
         </foreach>
         ORDER BY day_key DESC, kind ASC, id DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <select id="selectRecordDateBounds" resultMap="boundsResult">
-        SELECT MIN(record_date) AS first_date,
-               MAX(record_date) AS last_date,
-               (SELECT MAX(record_date) FROM timeline_daily_summary
-                WHERE user_id = #{userId} AND record_type = #{type} AND record_date &lt;= #{today}) AS recent_date
+        SELECT
+            MIN(record_date) AS first_date,
+            MAX(record_date) AS last_date,
+            (
+                SELECT MAX(record_date)
+                FROM timeline_daily_summary
+                WHERE user_id = #{userId}
+                  AND record_type = #{type}
+                  AND record_date &lt;= #{today}
+            ) AS recent_date
         FROM timeline_daily_summary
-        WHERE user_id = #{userId} AND record_type = #{type}
+        WHERE user_id = #{userId}
+          AND record_type = #{type}
     </select>
 
     <select id="selectYearProfileDateBounds" resultMap="boundsResult">
-        SELECT MAKEDATE(MIN(year), 1) AS first_date, MAKEDATE(MAX(year), 1) AS last_date, NULL AS recent_date
+        SELECT
+            MAKEDATE(MIN(year), 1) AS first_date,
+            MAKEDATE(MAX(year), 1) AS last_date,
+            NULL AS recent_date
         FROM year_profile
         WHERE user_id = #{userId}
     </select>
@@ -171,34 +228,41 @@
     <select id="sumDailyRecordCountsByBucket" resultMap="bucketCountResult">
         SELECT <include refid="summaryBucket"/> AS bucket, SUM(record_count) AS record_count
         FROM timeline_daily_summary
-        WHERE <include refid="summaryDateRange"/>
+        WHERE <include refid="ownedSummaryDateRange"/>
         GROUP BY bucket
     </select>
 
     <select id="selectEntryPage" resultMap="entryResult">
-        SELECT <include refid="entryColumns"/>
-        FROM <include refid="recordTable"/> r
-        WHERE <include refid="dateRange"/>
-        ORDER BY
+        SELECT <include refid="entrySummaryColumns"/>
+        FROM <include refid="sourceRecordTable"/> AS source_record
+        WHERE source_record.user_id = #{userId}
+          AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
         <choose>
-            <when test="byDate"><include refid="recordDate"/></when>
-            <otherwise>r.created_at</otherwise>
+            <when test="byDate">
+                ORDER BY <include refid="sourceRecordDate"/>, source_record.id
+            </when>
+            <otherwise>
+                ORDER BY source_record.created_at, source_record.id
+            </otherwise>
         </choose>
-        , r.id
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <select id="selectPeriodPreviewCandidates" resultMap="entryResult">
-        WITH first_dates AS (
+        WITH first_record_dates AS (
             SELECT MIN(record_date) AS first_date
             FROM timeline_daily_summary
-            WHERE <include refid="summaryDateRange"/>
+            WHERE <include refid="ownedSummaryDateRange"/>
             GROUP BY <include refid="summaryBucket"/>
         )
-        SELECT <include refid="entryColumns"/>
-        FROM first_dates d
-        JOIN timeline_daily_summary s ON s.user_id = #{userId} AND s.record_type = #{type}
-            AND s.record_date = d.first_date
-        JOIN <include refid="recordTable"/> r ON r.id = s.preview_record_id AND r.user_id = s.user_id
+        SELECT <include refid="entrySummaryColumns"/>
+        FROM first_record_dates
+        JOIN timeline_daily_summary AS daily_summary
+          ON daily_summary.user_id = #{userId}
+         AND daily_summary.record_type = #{type}
+         AND daily_summary.record_date = first_record_dates.first_date
+        JOIN <include refid="sourceRecordTable"/> AS source_record
+          ON source_record.id = daily_summary.preview_record_id
+         AND source_record.user_id = daily_summary.user_id
     </select>
 </mapper>
