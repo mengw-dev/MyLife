@@ -40,7 +40,7 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     @Override
     public List<KnowledgeCategoryVO> tree() {
         Long userId = CurrentUser.requireUserId();
-        return buildCategoryChildren(ROOT_ID, groupByParent(listOwnedCategories(userId)), 1);
+        return buildCategoryChildren(ROOT_ID, groupCategoriesByParentId(listOwnedCategories(userId)), 1);
     }
 
     @Override
@@ -48,8 +48,8 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     public Long create(KnowledgeCategorySaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
         List<KnowledgeCategory> categories = listOwnedCategories(userId);
-        int parentDepth = resolveParentDepth(categories, request.parentId(), null);
-        requireAllowedDepth(parentDepth + 1);
+        int parentDepth = validateParentAndResolveDepth(categories, request.parentId(), null);
+        verifyDepthLimit(parentDepth + 1);
 
         KnowledgeCategory category = new KnowledgeCategory();
         category.setUserId(userId);
@@ -64,8 +64,8 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
         long userId = accountWriteLock.lockCurrentUser();
         KnowledgeCategory category = requireOwnedCategory(userId, id);
         List<KnowledgeCategory> categories = listOwnedCategories(userId);
-        int parentDepth = resolveParentDepth(categories, request.parentId(), id);
-        requireSubtreeFits(id, parentDepth + 1, groupByParent(categories));
+        int parentDepth = validateParentAndResolveDepth(categories, request.parentId(), id);
+        verifySubtreeDepthLimit(id, parentDepth + 1, groupCategoriesByParentId(categories));
 
         applyCategoryFields(category, request);
         categoryMapper.updateById(category);
@@ -121,12 +121,12 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
             .orderByAsc(KnowledgeCategory::getId));
     }
 
-    private Map<Long, List<KnowledgeCategory>> groupByParent(List<KnowledgeCategory> categories) {
+    private Map<Long, List<KnowledgeCategory>> groupCategoriesByParentId(List<KnowledgeCategory> categories) {
         return categories.stream()
             .collect(Collectors.groupingBy(category -> category.getParentId() == null ? ROOT_ID : category.getParentId()));
     }
 
-    private int resolveParentDepth(List<KnowledgeCategory> categories, Long parentId, Long movingId) {
+    private int validateParentAndResolveDepth(List<KnowledgeCategory> categories, Long parentId, Long movingId) {
         if (parentId == null) {
             return 0;
         }
@@ -145,20 +145,20 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
             if (ancestor == null) {
                 throw new BusinessException(ApiResponse.NOT_FOUND, "父分类不存在");
             }
-            requireAllowedDepth(++depth);
+            verifyDepthLimit(++depth);
             ancestorId = ancestor.getParentId();
         }
         return depth;
     }
 
-    private void requireSubtreeFits(Long id, int depth, Map<Long, List<KnowledgeCategory>> byParent) {
-        requireAllowedDepth(depth);
+    private void verifySubtreeDepthLimit(Long id, int depth, Map<Long, List<KnowledgeCategory>> byParent) {
+        verifyDepthLimit(depth);
         for (KnowledgeCategory child : byParent.getOrDefault(id, List.of())) {
-            requireSubtreeFits(child.getId(), depth + 1, byParent);
+            verifySubtreeDepthLimit(child.getId(), depth + 1, byParent);
         }
     }
 
-    private void requireAllowedDepth(int depth) {
+    private void verifyDepthLimit(int depth) {
         if (depth > MAX_DEPTH) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "知识分类最多支持 " + MAX_DEPTH + " 层");
         }
@@ -177,10 +177,10 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
         List<KnowledgeCategory> children = byParent.getOrDefault(parentId, List.of());
         List<KnowledgeCategoryVO> result = new ArrayList<>(children.size());
         for (KnowledgeCategory child : children) {
-            List<KnowledgeCategoryVO> sub = depth >= MAX_DEPTH
+            List<KnowledgeCategoryVO> childNodes = depth >= MAX_DEPTH
                 ? List.of()
                 : buildCategoryChildren(child.getId(), byParent, depth + 1);
-            result.add(new KnowledgeCategoryVO(child.getId(), child.getName(), child.getParentId(), child.getSortOrder(), sub));
+            result.add(new KnowledgeCategoryVO(child.getId(), child.getName(), child.getParentId(), child.getSortOrder(), childNodes));
         }
         return result;
     }

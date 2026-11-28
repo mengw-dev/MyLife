@@ -8,8 +8,8 @@ import cn.mengw21.mylife.module.diary.entity.DiaryMediaLink;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMediaLinkMapper;
 import cn.mengw21.mylife.module.event.entity.EventMediaLink;
 import cn.mengw21.mylife.module.event.mapper.EventMediaLinkMapper;
-import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMedia;
-import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaMapper;
+import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMediaLink;
+import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaLinkMapper;
 import cn.mengw21.mylife.module.media.entity.MediaFile;
 import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
 import cn.mengw21.mylife.module.media.service.MediaContent;
@@ -51,7 +51,7 @@ public class MediaServiceImpl implements MediaService {
     private final AccountWriteLock accountWriteLock;
     private final DiaryMediaLinkMapper diaryMediaLinkMapper;
     private final LifeStageMediaLinkMapper lifeStageMediaLinkMapper;
-    private final KnowledgeNoteMediaMapper knowledgeNoteMediaMapper;
+    private final KnowledgeNoteMediaLinkMapper knowledgeNoteMediaLinkMapper;
     private final EventMediaLinkMapper eventMediaLinkMapper;
     private final LifeStageMapper lifeStageMapper;
     private final YearProfileMapper yearProfileMapper;
@@ -132,8 +132,8 @@ public class MediaServiceImpl implements MediaService {
             Wrappers.<DiaryMediaLink>lambdaQuery().eq(DiaryMediaLink::getMediaId, mediaId)
         ) + lifeStageMediaLinkMapper.selectCount(
             Wrappers.<LifeStageMediaLink>lambdaQuery().eq(LifeStageMediaLink::getMediaId, mediaId)
-        ) + knowledgeNoteMediaMapper.selectCount(
-            Wrappers.<KnowledgeNoteMedia>lambdaQuery().eq(KnowledgeNoteMedia::getMediaId, mediaId)
+        ) + knowledgeNoteMediaLinkMapper.selectCount(
+            Wrappers.<KnowledgeNoteMediaLink>lambdaQuery().eq(KnowledgeNoteMediaLink::getMediaId, mediaId)
         ) + eventMediaLinkMapper.selectCount(
             Wrappers.<EventMediaLink>lambdaQuery().eq(EventMediaLink::getMediaId, mediaId)
         ) + lifeStageMapper.selectCount(

@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 
 @Data
 @TableName("knowledge_note_media")
-public class KnowledgeNoteMedia {
+public class KnowledgeNoteMediaLink {
 
     /** 主键，数据库自增 */
     @TableId(type = IdType.AUTO)

@@ -68,13 +68,13 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         query.orderByDesc(StudyRecord::getStudyDate).orderByDesc(StudyRecord::getId);
 
         IPage<StudyRecord> result = studyRecordMapper.selectPage(new Page<>(pageNo, pageSize), query);
-        return PageResponse.of(result, this::toStudyRecordVO);
+        return PageResponse.of(result, StudyRecordVO::from);
     }
 
     @Override
     public StudyRecordVO getDetail(Long id) {
         StudyRecord record = requireOwnedStudyRecord(CurrentUser.requireUserId(), id);
-        return toStudyRecordVO(record);
+        return StudyRecordVO.from(record);
     }
 
     @Override
@@ -163,21 +163,5 @@ public class StudyRecordServiceImpl implements StudyRecordService {
             record.setNoteTitleSnapshot(noteTitleSnapshot);
         }
         record.setStageId(request.stageId());
-    }
-
-    private StudyRecordVO toStudyRecordVO(StudyRecord record) {
-        return new StudyRecordVO(
-            record.getId(),
-            record.getTitle(),
-            record.getContent(),
-            record.getUnderstanding(),
-            record.getQuestions(),
-            record.getStudyDate(),
-            record.getNoteId(),
-            record.getNoteTitleSnapshot(),
-            record.getStageId(),
-            record.getCreatedAt(),
-            record.getUpdatedAt()
-        );
     }
 }

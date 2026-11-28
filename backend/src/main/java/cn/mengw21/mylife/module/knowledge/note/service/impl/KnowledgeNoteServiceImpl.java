@@ -8,9 +8,9 @@ import cn.mengw21.mylife.module.knowledge.category.entity.KnowledgeCategory;
 import cn.mengw21.mylife.module.knowledge.category.mapper.KnowledgeCategoryMapper;
 import cn.mengw21.mylife.module.knowledge.note.dto.KnowledgeNoteSaveRequest;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNote;
-import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMedia;
+import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMediaLink;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMapper;
-import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaMapper;
+import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaLinkMapper;
 import cn.mengw21.mylife.module.knowledge.note.service.KnowledgeNoteService;
 import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteVO;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
@@ -26,7 +26,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -39,7 +38,7 @@ import java.util.stream.Collectors;
 public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
 
     private final KnowledgeNoteMapper noteMapper;
-    private final KnowledgeNoteMediaMapper noteMediaMapper;
+    private final KnowledgeNoteMediaLinkMapper noteMediaLinkMapper;
     private final KnowledgeCategoryMapper categoryMapper;
     private final StudyRecordMapper studyRecordMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
@@ -62,21 +61,25 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
         query.orderByDesc(KnowledgeNote::getUpdatedAt).orderByDesc(KnowledgeNote::getId);
 
         IPage<KnowledgeNote> result = noteMapper.selectPage(new Page<>(pageNo, pageSize), query);
-        Map<Long, List<Long>> mediaMap = findMediaIdsByNoteId(result.getRecords());
-        return PageResponse.of(result, note -> toVO(note, mediaMap));
+        Map<Long, List<Long>> mediaIdsByNoteId = findMediaIdsByNoteId(result.getRecords());
+        return PageResponse.of(
+            result,
+            note -> toNoteVO(note, mediaIdsByNoteId.getOrDefault(note.getId(), List.of()))
+        );
     }
 
     @Override
     public KnowledgeNoteVO getDetail(Long id) {
-        KnowledgeNote note = requireOwnedNote(id);
-        return toVO(note, findMediaIdsByNoteId(List.of(note)));
+        KnowledgeNote note = requireOwnedNote(CurrentUser.requireUserId(), id);
+        List<Long> mediaIds = findMediaIdsByNoteId(List.of(note)).getOrDefault(id, List.of());
+        return toNoteVO(note, mediaIds);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(KnowledgeNoteSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
-        requireOwnedCategory(userId, request.categoryId());
+        verifyOwnedCategory(userId, request.categoryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
@@ -93,59 +96,46 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, KnowledgeNoteSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
-        KnowledgeNote note = requireOwnedNote(id);
-        requireOwnedCategory(userId, request.categoryId());
+        KnowledgeNote note = requireOwnedNote(userId, id);
+        verifyOwnedCategory(userId, request.categoryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
-        mediaOwnershipGuard.lockOwnedMediaFiles(note.getUserId(), mediaIds);
+        mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
         applyNoteFields(note, request);
         noteMapper.updateById(note);
 
-        noteMediaMapper.delete(Wrappers.<KnowledgeNoteMedia>lambdaQuery().eq(KnowledgeNoteMedia::getNoteId, id));
-        insertNoteMediaLinks(id, mediaIds);
+        replaceNoteMediaLinks(id, mediaIds);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        accountWriteLock.lockCurrentUser();
-        KnowledgeNote note = requireOwnedNote(id);
+        long userId = accountWriteLock.lockCurrentUser();
+        KnowledgeNote note = requireOwnedNote(userId, id);
         // 外键将学习记录的 note_id 置空，标题快照保留。
         noteMapper.deleteById(note.getId());
     }
 
     @Override
     public List<StudyRecordVO> listStudyRecords(Long id) {
-        KnowledgeNote note = requireOwnedNote(id);
+        long userId = CurrentUser.requireUserId();
+        requireOwnedNote(userId, id);
         List<StudyRecord> records = studyRecordMapper.selectList(
             Wrappers.<StudyRecord>lambdaQuery()
-                .eq(StudyRecord::getUserId, note.getUserId())
+                .eq(StudyRecord::getUserId, userId)
                 .eq(StudyRecord::getNoteId, id)
                 .orderByDesc(StudyRecord::getStudyDate)
                 .orderByDesc(StudyRecord::getId)
         );
         return records.stream()
-            .map(record -> new StudyRecordVO(
-                record.getId(),
-                record.getTitle(),
-                record.getContent(),
-                record.getUnderstanding(),
-                record.getQuestions(),
-                record.getStudyDate(),
-                record.getNoteId(),
-                record.getNoteTitleSnapshot(),
-                record.getStageId(),
-                record.getCreatedAt(),
-                record.getUpdatedAt()
-            ))
+            .map(StudyRecordVO::from)
             .toList();
     }
 
     /**
      * 校验笔记存在且属于当前用户（跨用户 → 404）
      */
-    private KnowledgeNote requireOwnedNote(Long id) {
-        Long userId = CurrentUser.requireUserId();
+    private KnowledgeNote requireOwnedNote(long userId, Long id) {
         KnowledgeNote note = noteMapper.selectOne(
             Wrappers.<KnowledgeNote>lambdaQuery()
                 .eq(KnowledgeNote::getId, id)
@@ -160,7 +150,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     /**
      * 分类归属校验（外键只保证 ID 存在）
      */
-    private void requireOwnedCategory(Long userId, Long categoryId) {
+    private void verifyOwnedCategory(Long userId, Long categoryId) {
         boolean exists = categoryMapper.exists(
             Wrappers.<KnowledgeCategory>lambdaQuery()
                 .eq(KnowledgeCategory::getId, categoryId)
@@ -177,13 +167,20 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
         note.setCategoryId(request.categoryId());
     }
 
+    private void replaceNoteMediaLinks(Long noteId, List<Long> mediaIds) {
+        noteMediaLinkMapper.delete(
+            Wrappers.<KnowledgeNoteMediaLink>lambdaQuery().eq(KnowledgeNoteMediaLink::getNoteId, noteId)
+        );
+        insertNoteMediaLinks(noteId, mediaIds);
+    }
+
     private void insertNoteMediaLinks(Long noteId, List<Long> mediaIds) {
-        mediaIds.stream().filter(id -> id != null).distinct().forEach(mediaId -> {
-            KnowledgeNoteMedia link = new KnowledgeNoteMedia();
+        for (Long mediaId : mediaIds.stream().distinct().toList()) {
+            KnowledgeNoteMediaLink link = new KnowledgeNoteMediaLink();
             link.setNoteId(noteId);
             link.setMediaId(mediaId);
-            noteMediaMapper.insert(link);
-        });
+            noteMediaLinkMapper.insert(link);
+        }
     }
 
     /**
@@ -192,24 +189,25 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     private Map<Long, List<Long>> findMediaIdsByNoteId(List<KnowledgeNote> notes) {
         List<Long> noteIds = notes.stream().map(KnowledgeNote::getId).toList();
         if (noteIds.isEmpty()) {
-            return Collections.emptyMap();
+            return Map.of();
         }
-        return noteMediaMapper.selectList(
-                Wrappers.<KnowledgeNoteMedia>lambdaQuery().in(KnowledgeNoteMedia::getNoteId, noteIds))
-            .stream()
+        List<KnowledgeNoteMediaLink> links = noteMediaLinkMapper.selectList(
+            Wrappers.<KnowledgeNoteMediaLink>lambdaQuery().in(KnowledgeNoteMediaLink::getNoteId, noteIds)
+        );
+        return links.stream()
             .collect(Collectors.groupingBy(
-                KnowledgeNoteMedia::getNoteId,
-                Collectors.mapping(KnowledgeNoteMedia::getMediaId, Collectors.toList())
+                KnowledgeNoteMediaLink::getNoteId,
+                Collectors.mapping(KnowledgeNoteMediaLink::getMediaId, Collectors.toList())
             ));
     }
 
-    private KnowledgeNoteVO toVO(KnowledgeNote note, Map<Long, List<Long>> mediaMap) {
+    private KnowledgeNoteVO toNoteVO(KnowledgeNote note, List<Long> mediaIds) {
         return new KnowledgeNoteVO(
             note.getId(),
             note.getTitle(),
             note.getContentMarkdown(),
             note.getCategoryId(),
-            mediaMap.getOrDefault(note.getId(), List.of()),
+            mediaIds,
             note.getCreatedAt(),
             note.getUpdatedAt()
         );

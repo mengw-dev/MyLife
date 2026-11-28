@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.study.vo;
 
+import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -47,4 +48,20 @@ public record StudyRecordVO(
     @Schema(description = "修改时间", example = "2026-11-06T10:00:00Z")
     LocalDateTime updatedAt
 ) {
+
+    public static StudyRecordVO from(StudyRecord record) {
+        return new StudyRecordVO(
+            record.getId(),
+            record.getTitle(),
+            record.getContent(),
+            record.getUnderstanding(),
+            record.getQuestions(),
+            record.getStudyDate(),
+            record.getNoteId(),
+            record.getNoteTitleSnapshot(),
+            record.getStageId(),
+            record.getCreatedAt(),
+            record.getUpdatedAt()
+        );
+    }
 }

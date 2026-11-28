@@ -1,3 +1,4 @@
+import type { KnowledgeCategorySaveRequest, KnowledgeNoteSaveRequest } from '@/modules/knowledge/api/knowledge.api'
 /**
  * 知识库接口 Mock（分类树 + 笔记 CRUD + 学习记录关联）。
  */
@@ -40,7 +41,7 @@ export function registerKnowledgeMock(): void {
 
   registerMock('POST', '/knowledge/categories', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const { name, parentId, sortOrder } = (body ?? {}) as { name?: string; parentId?: string | null; sortOrder?: number }
+    const { name, parentId, sortOrder } = (body ?? {}) as Partial<KnowledgeCategorySaveRequest>
     if (!name?.trim()) {
       return { status: 400, body: { code: 40001, message: '分类名称不能为空', data: null } }
     }
@@ -60,7 +61,7 @@ export function registerKnowledgeMock(): void {
     requireMockUser(cfg)
     const category = mockDb.categories.find((c) => c.id === p.id)
     if (!category) throw mockFail(cfg, 404, 40401, '分类不存在')
-    const { name, parentId, sortOrder } = (body ?? {}) as { name?: string; parentId?: string | null; sortOrder?: number }
+    const { name, parentId, sortOrder } = (body ?? {}) as Partial<KnowledgeCategorySaveRequest>
     if (parentId != null && parentId !== '' && isSelfOrDescendant(p.id, parentId)) {
       throw mockFail(cfg, 400, 40001, '父分类不能是自身或其子孙分类')
     }
@@ -100,9 +101,7 @@ export function registerKnowledgeMock(): void {
 
   registerMock('POST', '/knowledge/notes', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as {
-      title?: string; contentMarkdown?: string; categoryId?: string; mediaIds?: string[]
-    }
+    const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as Partial<KnowledgeNoteSaveRequest>
     if (!title?.trim()) {
       return { status: 400, body: { code: 40001, message: '笔记标题不能为空', data: null } }
     }
@@ -131,9 +130,7 @@ export function registerKnowledgeMock(): void {
     requireMockUser(cfg)
     const note = mockDb.notes.find((n) => n.id === p.id)
     if (!note) throw mockFail(cfg, 404, 40401, '笔记不存在')
-    const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as {
-      title?: string; contentMarkdown?: string; categoryId?: string; mediaIds?: string[]
-    }
+    const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as Partial<KnowledgeNoteSaveRequest>
     if (title !== undefined) note.title = title.trim() || note.title
     if (contentMarkdown !== undefined) note.contentMarkdown = contentMarkdown
     if (categoryId !== undefined) note.categoryId = categoryId
