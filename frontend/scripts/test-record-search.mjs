@@ -8,7 +8,11 @@ let paginate
 let readPageNumber
 
 before(async () => {
-  server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom' })
+  server = await createServer({
+    server: { middlewareMode: true, hmr: false, watch: null },
+    appType: 'custom',
+    optimizeDeps: { noDiscovery: true, include: [] },
+  })
   ;({ listMatchingRecords } = await server.ssrLoadModule('/src/shared/api/mock/recordSearch.ts'))
   ;({ paginate } = await server.ssrLoadModule('/src/shared/api/mock/registry.ts'))
   ;({ readPageNumber } = await server.ssrLoadModule('/src/shared/utils/pagination.ts'))
