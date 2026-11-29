@@ -1,10 +1,10 @@
-package cn.mengw21.mylife.module.auth;
+package cn.mengw21.mylife.module.trial;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.auth.entity.User;
 import cn.mengw21.mylife.module.auth.mapper.UserMapper;
-import cn.mengw21.mylife.module.auth.service.TrialAccountService;
+import cn.mengw21.mylife.module.trial.service.TrialAccountService;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

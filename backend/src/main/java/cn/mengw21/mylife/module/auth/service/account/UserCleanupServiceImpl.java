@@ -1,6 +1,5 @@
-package cn.mengw21.mylife.module.auth.service.impl;
+package cn.mengw21.mylife.module.auth.service.account;
 
-import cn.mengw21.mylife.module.auth.service.UserCleanupService;
 import cn.mengw21.mylife.module.diary.entity.Diary;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMapper;
 import cn.mengw21.mylife.module.event.entity.ImportantEvent;
@@ -57,7 +56,8 @@ public class UserCleanupServiceImpl implements UserCleanupService {
         // 先取出该用户全部媒体文件（数据库记录删除后再清理物理文件，
         // 保证"数据库事务"与"文件系统"分离时即使文件删除失败也不影响数据一致性）
         List<MediaFile> mediaFiles = mediaFileMapper.selectList(
-            Wrappers.<MediaFile>lambdaQuery().eq(MediaFile::getUserId, userId));
+            Wrappers.<MediaFile>lambdaQuery().eq(MediaFile::getUserId, userId)
+        );
 
         // 1. 学习记录 / 重要事件 / 日记（关联表随外键级联删除）
         studyRecordMapper.delete(Wrappers.<StudyRecord>lambdaQuery().eq(StudyRecord::getUserId, userId));
@@ -66,7 +66,10 @@ public class UserCleanupServiceImpl implements UserCleanupService {
 
         // 2. 知识笔记 / 分类 / 阶段 / 年度资料
         knowledgeNoteMapper.delete(Wrappers.<KnowledgeNote>lambdaQuery().eq(KnowledgeNote::getUserId, userId));
-        knowledgeCategoryMapper.delete(Wrappers.<KnowledgeCategory>lambdaQuery().eq(KnowledgeCategory::getUserId, userId));
+        knowledgeCategoryMapper.delete(
+            Wrappers.<KnowledgeCategory>lambdaQuery()
+                .eq(KnowledgeCategory::getUserId, userId)
+        );
         lifeStageMapper.delete(Wrappers.<LifeStage>lambdaQuery().eq(LifeStage::getUserId, userId));
         yearProfileMapper.delete(Wrappers.<YearProfile>lambdaQuery().eq(YearProfile::getUserId, userId));
 

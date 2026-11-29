@@ -230,6 +230,26 @@ class AuthFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    @DisplayName("修改昵称后当前用户接口返回已保存的昵称")
+    void updateNicknameIsVisibleInCurrentUser() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        var csrf = fetchCsrfToken();
+
+        mockMvc.perform(withCsrf(put("/api/v1/account/nickname"), csrf)
+                .session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"nickname":"  新昵称  "}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.nickname").value("新昵称"));
+
+        mockMvc.perform(get("/api/v1/auth/me").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.nickname").value("新昵称"));
+    }
+
+    @Test
     @DisplayName("PUT /auth/password 修改密码后旧密码失效、新密码可登录")
     void changePasswordInvalidatesOldPassword() throws Exception {
         String username = randomUsername();

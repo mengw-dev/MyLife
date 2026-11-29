@@ -45,6 +45,19 @@ $env:MYLIFE_TEST_DB_PASSWORD = Read-Host '隔离测试库密码' -MaskInput
 
 暂停应用写入后，备份同一时点的 MySQL 数据库和整个私有媒体目录。恢复演练要使用新库和新目录，逐表比对记录和关系，再比对媒体文件数量与 SHA-256。启动恢复副本后，验证私人照片仍能通过会话读取。文字 JSON 导出用于带走记录，完整恢复依赖数据库及原图备份。
 
+## 认证与账号模块目录
+
+`src/main/java/cn/mengw21/mylife/module/auth` 按请求入口、账号操作和会话职责组织：
+
+- `controller/AuthController` 接收注册、登录、登出和当前用户请求，调用 `service/AuthService`。
+- `controller/AccountController` 接收改昵称、改密码和注销请求，调用 `service/account/AccountService`。改密的 HTTP 路径是 `PUT /api/v1/auth/password`。
+- `service/LoginSessionService` 建立和结束登录会话。改密和注销使用提交后结束会话的入口。
+- `service/AccountWriteLock` 管理账号行锁，`service/BcryptPasswordPolicy` 提供普通注册、登录和改密共用的 BCrypt 字节数规则。
+- `service/account/UserCleanupService` 按外键依赖清理用户的业务数据。账号行由发起注销的服务删除，媒体文件在提交后清理。
+- 体验账号创建代码位于同级的 `module/trial/service`。
+
+现行 HTTP 契约见 [API 接口文档](../docs/02-API接口文档.md)。本次职责调整与验证见 [认证包职责整理](../docs/implementation/2026-11-29-认证包职责整理.md)。
+
 ## 时间线模块目录
 
 `src/main/java/cn/mengw21/mylife/module/timeline` 与其他业务模块按职责分包：

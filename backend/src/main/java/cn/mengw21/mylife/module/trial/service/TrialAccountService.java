@@ -1,4 +1,4 @@
-package cn.mengw21.mylife.module.auth.service;
+package cn.mengw21.mylife.module.trial.service;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;

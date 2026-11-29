@@ -1,6 +1,5 @@
 package cn.mengw21.mylife.module.auth.service;
 
-import cn.mengw21.mylife.module.auth.dto.ChangePasswordRequest;
 import cn.mengw21.mylife.module.auth.dto.LoginRequest;
 import cn.mengw21.mylife.module.auth.dto.RegisterRequest;
 import cn.mengw21.mylife.module.auth.vo.UserVO;
@@ -22,7 +21,11 @@ public interface AuthService {
      * @param httpResponse HTTP 响应
      * @return 登录用户信息
      */
-    UserVO login(LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse);
+    UserVO login(
+        LoginRequest request,
+        HttpServletRequest httpRequest,
+        HttpServletResponse httpResponse
+    );
 
     /**
      * 登出：清理 SecurityContext 并使 Session 失效
@@ -33,16 +36,4 @@ public interface AuthService {
      * 获取当前登录用户信息
      */
     UserVO getCurrentUser();
-
-    UserVO updateNickname(String nickname);
-
-    /**
-     * 修改密码并在事务提交后退出当前会话。
-     */
-    void changePassword(ChangePasswordRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse);
-
-    /**
-     * 注销账号和关联数据，提交后清理文件并退出当前会话。
-     */
-    void deleteAccount(HttpServletRequest httpRequest, HttpServletResponse httpResponse);
 }
