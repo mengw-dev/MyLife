@@ -34,4 +34,10 @@ public class User extends BaseEntity {
 
     /** 最后登录时间（UTC） */
     private LocalDateTime lastLoginAt;
+
+    /** 本次体验使用的模板账号 ID，普通账号为空。 */
+    private Long trialTemplateUserId;
+
+    /** 本次体验的到期时间（UTC），普通账号为空。 */
+    private LocalDateTime trialExpiresAt;
 }
