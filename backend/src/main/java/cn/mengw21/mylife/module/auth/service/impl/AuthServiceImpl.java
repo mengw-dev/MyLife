@@ -9,6 +9,7 @@ import cn.mengw21.mylife.module.auth.entity.User;
 import cn.mengw21.mylife.module.auth.mapper.UserMapper;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.auth.service.AuthService;
+import cn.mengw21.mylife.module.auth.service.LoginSessionService;
 import cn.mengw21.mylife.module.auth.service.UserCleanupService;
 import cn.mengw21.mylife.module.auth.vo.UserVO;
 import cn.mengw21.mylife.security.CurrentUser;
@@ -25,13 +26,10 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.authentication.session.SessionAuthenticationException;
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfLogoutHandler;
 import org.springframework.stereotype.Service;
@@ -54,10 +52,9 @@ public class AuthServiceImpl implements AuthService {
     private final AccountWriteLock accountWriteLock;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
-    private final SecurityContextRepository securityContextRepository;
+    private final LoginSessionService loginSessionService;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final UserCleanupService userCleanupService;
-    private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final CookieCsrfTokenRepository csrfTokens;
 
     @Value("${mylife.registration-enabled:false}")
@@ -110,13 +107,7 @@ public class AuthServiceImpl implements AuthService {
             );
             LoginUser principal = (LoginUser) authentication.getPrincipal();
             account = UserVO.from(requireUserById(principal.getId()));
-            sessionAuthenticationStrategy.onAuthentication(authentication, httpRequest, httpResponse);
-
-            // 自定义登录需要显式保存认证上下文，供后续请求恢复登录状态。
-            SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();
-            context.setAuthentication(authentication);
-            SecurityContextHolder.getContextHolderStrategy().setContext(context);
-            securityContextRepository.saveContext(context, httpRequest, httpResponse);
+            loginSessionService.establishLoginSession(authentication, httpRequest, httpResponse);
         } catch (SessionAuthenticationException e) {
             throw new BusinessException(ApiResponse.CONFLICT, "该账号已在其他设备登录");
         } catch (BadCredentialsException e) {
