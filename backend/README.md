@@ -28,6 +28,20 @@ MySQL 只监听宿主机回环地址。空数据卷会初始化 mylife 库和 my
 - 上传上限为单张 10 MiB、2000 万像素，每账号 256 MiB。容量可通过 `MYLIFE_MEDIA_QUOTA_BYTES` 调整。实际支持 JPEG、PNG、GIF、WebP。
 - Flyway 使用 V1 至 V5。V5 建立时间线日汇总表并回填已有记录。升级已有库前先停止旧版本的写入，待迁移完成后再启动新版本。[日汇总表设计](../docs/implementation/时间线日汇总表.md)
 
+## 启用体验账号
+
+先在当前数据库准备专门给访客看的普通账号。查看它在 `t_user` 中的 ID，将下面的示例 ID 替换成实际 ID。在启动后端的 PowerShell 设置：
+
+```powershell
+$env:MYLIFE_TRIAL_ENABLED = 'true'
+$env:MYLIFE_TRIAL_PROGRAMMER_USER_ID = '10'
+$env:MYLIFE_TRIAL_TEACHER_USER_ID = '11'
+```
+
+模板项在 `src/main/resources/application.yaml` 的 `mylife.trial.templates` 下配置。未配置的账号 ID 默认为 0，此类模板不会显示。可用 `MYLIFE_TRIAL_IDLE_TIMEOUT` 调整空闲时限，默认 `30m`。配置在启动时读取，默认关闭。前端使用真实后端模式时，登录页会显示可用模板和随机选项。
+
+体验使用 Flyway V7 至 V9。升级时需要按目标环境的迁移历史核对版本顺序。完整流程和阅读顺序见 [体验账号交付记录](../docs/implementation/2026-11-29-体验账号模块.md)。
+
 ## 测试
 
 使用仅供测试的 MySQL 实例或独立数据库和受限账号。数据库名须为 `mylife_test` 或 `mylife_test_*`，连接到本机。集成测试会清理该库的业务表，并使用每次运行独立的媒体目录。回滚测试会临时创建触发器。隔离实例启用二进制日志时，由管理员在该测试实例上设置 log_bin_trust_function_creators=ON。

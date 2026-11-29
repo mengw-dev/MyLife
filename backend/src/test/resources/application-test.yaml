@@ -9,3 +9,5 @@ spring:
 
 mylife:
   registration-enabled: true
+  trial:
+    cleanup-cron: "-"

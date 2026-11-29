@@ -156,6 +156,8 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 | POST | /auth/login | 用户登录 |
 | POST | /auth/logout | 用户登出 |
 | GET | /auth/me | 获取当前用户 |
+| GET | /trial/templates | 查询体验开放状态与模板 |
+| POST | /trial/session | 开始体验并建立临时会话 |
 | PUT | /auth/password | 修改密码 |
 | PUT | /account/nickname | 修改本人昵称 |
 | DELETE | /account | 注销账号 |
@@ -209,6 +211,23 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 ### 修改本人昵称
 
 登录后向 `PUT /api/v1/account/nickname` 发送包含 `nickname` 的 JSON 对象，并携带现有会话和 CSRF 令牌。昵称必填，最多 64 字，保存后返回当前用户资料。登录名仍用于登录。
+
+### 2.2 体验账号
+
+- `GET /trial/templates` 允许匿名访问，返回 `data:{enabled,templates}`。每个模板包含 `key` 和 `name`。关闭或无可用模板时返回 `{enabled:false,templates:[]}`。目录仅包含服务器配置且仍为启用普通账户的项。
+- `POST /trial/session` 允许匿名发起，需要 CSRF Token。请求字段 `templateKey` 指定模板，省略该字段（或请求体）时从可用模板随机选择。例子：
+
+```json
+{
+  "templateKey": "programmer"
+}
+```
+
+- 成功返回 200 和 UserVO，并像普通登录一样建立 Session、更新 CSRF Token。临时账号的 UserVO 含 `trial:true`，`GET /auth/me` 可恢复该标记。关闭时返回 403，指定模板不可用或随机池为空时返回 404，已有登录时返回 409。
+- 体验会话通过原有日记、学习记录、重要事件接口增删改查。模板记录的接口 ID 始终为其原始 ID，首次修改产生自己的副本，删除只对本次体验隐藏。在列表筛选、分页、记录库、搜索和时间线统计之前先应用覆盖关系。
+- 模板只提供日记、学习和事件记录内容。模板账号的私人照片、人生阶段、笔记及关联 ID 仍受原有归属校验；借用记录的响应省略这些关联。访客可为自己的记录添加自己的关联资源。事件可关联访客自己的日记，模板日记有私人副本后才可以关联。
+- 有效的业务 API 请求会续期。认证状态查询、CSRF、模板目录和照片原图加载不会续期。默认空闲时限是 30 分钟，已过期或禁用的会话返回 401。体验账号禁用修改密码。
+- `POST /auth/logout` 结束体验并清理临时账号数据。过期账号由后台定时清理。再次体验分配新账号并从模板开始。
 
 ## 3. 人生阶段接口
 

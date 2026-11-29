@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.mengw21.mylife.module.trial.mapper.TrialRecordMapper">
+    <resultMap id="recordReference" type="cn.mengw21.mylife.module.trial.service.record.TrialRecordReference">
+        <constructor>
+            <arg column="record_id" javaType="_long"/>
+            <arg column="visible_id" javaType="_long"/>
+            <arg column="owner_user_id" javaType="_long"/>
+        </constructor>
+    </resultMap>
+
+    <sql id="recordTable">
+        <choose>
+            <when test='type == "diary"'>diary</when>
+            <when test='type == "study"'>study_record</when>
+            <when test='type == "event"'>important_event</when>
+        </choose>
+    </sql>
+
+    <sql id="recordDate">
+        <choose>
+            <when test='type == "diary"'>source_record.record_date</when>
+            <when test='type == "study"'>source_record.study_date</when>
+            <when test='type == "event"'>source_record.event_date</when>
+        </choose>
+    </sql>
+
+    <sql id="visibleId">
+        COALESCE(private_copy.template_record_id, source_record.id)
+    </sql>
+
+    <sql id="trialRecordJoins">
+        LEFT JOIN trial_record_override AS private_copy
+          ON source_record.user_id = #{userId}
+         AND private_copy.trial_user_id = #{userId}
+         AND private_copy.record_type = #{type}
+         AND private_copy.copied_record_id = source_record.id
+        LEFT JOIN trial_record_override AS template_override
+          ON source_record.user_id = #{templateUserId}
+         AND template_override.trial_user_id = #{userId}
+         AND template_override.record_type = #{type}
+         AND template_override.template_record_id = source_record.id
+    </sql>
+
+    <sql id="visibleTrialOwners">
+        (
+            source_record.user_id = #{userId}
+            OR (
+                source_record.user_id = #{templateUserId}
+                AND template_override.template_record_id IS NULL
+            )
+        )
+    </sql>
+
+    <sql id="trialReferences">
+        SELECT
+            source_record.id AS record_id,
+            <include refid="visibleId"/> AS visible_id,
+            source_record.user_id AS owner_user_id
+        FROM <include refid="recordTable"/> AS source_record
+        <include refid="trialRecordJoins"/>
+        WHERE <include refid="visibleTrialOwners"/>
+    </sql>
+
+    <select id="selectVisibleRecord" resultMap="recordReference">
+        <include refid="trialReferences"/>
+          AND <include refid="visibleId"/> = #{visibleId}
+    </select>
+
+    <select id="selectVisiblePage" resultMap="recordReference">
+        <include refid="trialReferences"/>
+        <if test="filter.from != null">
+          AND <include refid="recordDate"/> &gt;= #{filter.from}
+        </if>
+        <if test="filter.to != null">
+          AND <include refid="recordDate"/> &lt;= #{filter.to}
+        </if>
+        <if test="filter.stageId != null">
+          AND source_record.user_id = #{userId}
+          AND source_record.stage_id = #{filter.stageId}
+        </if>
+        <if test='type == "study" and filter.noteId != null'>
+          AND source_record.user_id = #{userId}
+          AND source_record.note_id = #{filter.noteId}
+        </if>
+        <if test='filter.keyword != null and filter.keyword != ""'>
+          AND (
+              LOCATE(#{filter.keyword}, source_record.title) &gt; 0
+              OR LOCATE(#{filter.keyword}, source_record.content) &gt; 0
+              <if test='type == "study"'>
+                  OR LOCATE(#{filter.keyword}, source_record.understanding) &gt; 0
+                  OR LOCATE(#{filter.keyword}, source_record.questions) &gt; 0
+              </if>
+          )
+        </if>
+        ORDER BY <include refid="recordDate"/> DESC, visible_id DESC
+    </select>
+</mapper>

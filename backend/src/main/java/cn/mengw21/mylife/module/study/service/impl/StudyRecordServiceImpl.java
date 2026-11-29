@@ -15,6 +15,9 @@ import cn.mengw21.mylife.module.study.service.StudyRecordService;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.service.TimelineDailySummaryService;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordFilter;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordReference;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordService;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -38,12 +41,22 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     private final LifeStageOwnershipGuard lifeStageOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
     private final AccountWriteLock accountWriteLock;
+    private final TrialRecordService trialRecords;
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<StudyRecordVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
                                             Long noteId, Long stageId, String keyword) {
         RecordDates.validateRange(from, to);
         Long userId = CurrentUser.requireUserId();
+
+        Long templateUserId = CurrentUser.getTrialTemplateUserId();
+        if (templateUserId != null) {
+            String term = StringUtils.hasText(keyword) ? keyword.strip() : null;
+            return pageTrialStudyRecords(
+                userId, templateUserId, pageNo, pageSize, new TrialRecordFilter(from, to, stageId, noteId, term)
+            );
+        }
 
         var query = Wrappers.<StudyRecord>lambdaQuery().eq(StudyRecord::getUserId, userId);
         if (from != null) {
@@ -71,10 +84,27 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         return PageResponse.of(result, StudyRecordVO::from);
     }
 
+    private PageResponse<StudyRecordVO> pageTrialStudyRecords(
+        long userId,
+        long templateUserId,
+        long pageNo,
+        long pageSize,
+        TrialRecordFilter filter
+    ) {
+        var page = trialRecords.pageVisibleRecords(EntryType.STUDY, userId, templateUserId, pageNo, pageSize, filter);
+        var records = trialRecords.loadPageRecords(page.getRecords(), studyRecordMapper);
+        return PageResponse.of(page, reference -> StudyRecordVO.from(
+            reference.visibleId(), records.get(reference.recordId()), reference.isOwnedBy(userId)
+        ));
+    }
+
     @Override
+    @Transactional(readOnly = true)
     public StudyRecordVO getDetail(Long id) {
-        StudyRecord record = requireOwnedStudyRecord(CurrentUser.requireUserId(), id);
-        return StudyRecordVO.from(record);
+        long userId = CurrentUser.requireUserId();
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.STUDY, userId, id, "学习记录不存在");
+        StudyRecord record = requireOwnedStudyRecord(reference.ownerUserId(), reference.recordId());
+        return StudyRecordVO.from(reference.visibleId(), record, reference.isOwnedBy(userId));
     }
 
     @Override
@@ -98,12 +128,23 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, StudyRecordSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
-        StudyRecord record = requireOwnedStudyRecord(userId, id);
-        LocalDate previousDate = record.getStudyDate();
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.STUDY, userId, id, "学习记录不存在");
+        StudyRecord record = requireOwnedStudyRecord(reference.ownerUserId(), reference.recordId());
         String noteTitle = resolveOwnedNoteTitle(userId, request.noteId());
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
 
-        // noteId 有值时重写快照；noteId 置空时保留原快照（历史痕迹不丢）
+        if (!reference.isOwnedBy(userId)) {
+            StudyRecord copy = new StudyRecord();
+            copy.setUserId(userId);
+            applyStudyRecordFields(copy, request, noteTitle);
+            studyRecordMapper.insert(copy);
+            trialRecords.insertPrivateCopy(EntryType.STUDY, userId, reference.visibleId(), copy.getId());
+            timelineSummaries.refreshDate(userId, EntryType.STUDY, copy.getStudyDate());
+            return;
+        }
+
+        // 关联了笔记才覆盖快照；解除关联时保留已有快照。
+        LocalDate previousDate = record.getStudyDate();
         applyStudyRecordFields(record, request, noteTitle);
         studyRecordMapper.updateById(record);
         timelineSummaries.refreshAfterDateChange(userId, EntryType.STUDY, previousDate, record.getStudyDate());
@@ -113,9 +154,13 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         long userId = accountWriteLock.lockCurrentUser();
-        StudyRecord record = requireOwnedStudyRecord(userId, id);
-        studyRecordMapper.deleteById(record.getId());
-        timelineSummaries.refreshDate(userId, EntryType.STUDY, record.getStudyDate());
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.STUDY, userId, id, "学习记录不存在");
+        StudyRecord record = requireOwnedStudyRecord(reference.ownerUserId(), reference.recordId());
+        trialRecords.hideTemplateRecordIfPresent(EntryType.STUDY, userId, reference);
+        if (reference.isOwnedBy(userId)) {
+            studyRecordMapper.deleteById(record.getId());
+            timelineSummaries.refreshDate(userId, EntryType.STUDY, record.getStudyDate());
+        }
     }
 
     /**

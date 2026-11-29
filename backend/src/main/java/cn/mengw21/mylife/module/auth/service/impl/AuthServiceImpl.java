@@ -11,6 +11,7 @@ import cn.mengw21.mylife.module.auth.service.BcryptPasswordPolicy;
 import cn.mengw21.mylife.module.auth.service.LoginSessionService;
 import cn.mengw21.mylife.module.auth.service.account.AccountService;
 import cn.mengw21.mylife.module.auth.vo.UserVO;
+import cn.mengw21.mylife.module.trial.service.TrialLifecycleService;
 import cn.mengw21.mylife.security.CurrentUser;
 import cn.mengw21.mylife.security.LoginAttemptLimiter;
 import cn.mengw21.mylife.security.LoginUser;
@@ -44,6 +45,7 @@ public class AuthServiceImpl implements AuthService {
     private final LoginSessionService loginSessionService;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final AccountService accountService;
+    private final TrialLifecycleService trialLifecycleService;
 
     @Value("${mylife.registration-enabled:false}")
     private boolean registrationEnabled;
@@ -116,6 +118,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void logout(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        if (CurrentUser.getTrialTemplateUserId() != null) {
+            trialLifecycleService.endTrial(CurrentUser.requireUserId());
+        }
         loginSessionService.endLoginSession(httpRequest, httpResponse);
     }
 

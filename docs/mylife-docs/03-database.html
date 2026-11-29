@@ -23,6 +23,7 @@
 <a class="toc-link toc-h2" href="#2-数据表总览">2. 数据表总览</a>
 <a class="toc-link toc-h2" href="#3-数据表详细设计">3. 数据表详细设计</a>
 <a class="toc-link toc-h3" href="#31-tuser-用户表">3.1 t_user 用户表</a>
+<a class="toc-link toc-h3" href="#311-trialrecordoverride-体验记录覆盖">3.1.1 trial_record_override 体验记录覆盖</a>
 <a class="toc-link toc-h3" href="#32-lifestage-人生阶段表">3.2 life_stage 人生阶段表</a>
 <a class="toc-link toc-h3" href="#33-yearprofile-年度资料表">3.3 year_profile 年度资料表</a>
 <a class="toc-link toc-h3" href="#34-diary-日记表">3.4 diary 日记表</a>
@@ -50,6 +51,7 @@
 <a class="toc-link toc-h2" href="#2-数据表总览">2. 数据表总览</a>
 <a class="toc-link toc-h2" href="#3-数据表详细设计">3. 数据表详细设计</a>
 <a class="toc-link toc-h3" href="#31-tuser-用户表">3.1 t_user 用户表</a>
+<a class="toc-link toc-h3" href="#311-trialrecordoverride-体验记录覆盖">3.1.1 trial_record_override 体验记录覆盖</a>
 <a class="toc-link toc-h3" href="#32-lifestage-人生阶段表">3.2 life_stage 人生阶段表</a>
 <a class="toc-link toc-h3" href="#33-yearprofile-年度资料表">3.3 year_profile 年度资料表</a>
 <a class="toc-link toc-h3" href="#34-diary-日记表">3.4 diary 日记表</a>
@@ -132,6 +134,10 @@ COLLATE utf8mb4_0900_ai_ci
 <tbody><tr>
 <td>t_user</td>
 <td>用户</td>
+</tr>
+<tr>
+<td>trial_record_override</td>
+<td>体验用户对模板记录的副本或隐藏关系</td>
 </tr>
 <tr>
 <td>life_stage</td>
@@ -228,6 +234,16 @@ COLLATE utf8mb4_0900_ai_ci
 <td>最后登录时间</td>
 </tr>
 <tr>
+<td>trial_template_user_id</td>
+<td>BIGINT</td>
+<td>临时账号绑定的普通模板账号，可空</td>
+</tr>
+<tr>
+<td>trial_expires_at</td>
+<td>DATETIME(3)</td>
+<td>临时账号的 UTC 到期时间，可空</td>
+</tr>
+<tr>
 <td>created_at</td>
 <td>DATETIME(3)</td>
 <td>创建时间</td>
@@ -241,6 +257,30 @@ COLLATE utf8mb4_0900_ai_ci
 <p>唯一索引：</p>
 <pre><code class="language-sql">uk_user_username(username)
 </code></pre>
+<p><code>trial_template_user_id</code> 和 <code>trial_expires_at</code> 同时为空或同时有值。普通账号和可供体验的模板账号使用空值。V8 加入两列及配对约束，V9 建立到期扫描索引。<code>t_user</code> 的其余字段沿用账号规则。</p>
+<h3 id="311-trialrecordoverride-体验记录覆盖">3.1.1 trial_record_override 体验记录覆盖</h3>
+<p>V7 建立覆盖表。联合主键是 <code>trial_user_id, record_type, template_record_id</code>，其中类型取 <code>diary</code>、<code>study</code>、<code>event</code>。记录只有三种读法：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>覆盖行</th>
+<th>读取结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>无对应行</td>
+<td>读取绑定模板账号下的记录</td>
+</tr>
+<tr>
+<td><code>copied_record_id</code> 有值</td>
+<td>读取体验用户自己的副本，对外继续使用模板记录 ID</td>
+</tr>
+<tr>
+<td><code>copied_record_id</code> 为空</td>
+<td>该记录对本次体验隐藏</td>
+</tr>
+</tbody></table></div>
+<p>V9 为 <code>trial_user_id, record_type, copied_record_id</code> 加唯一索引，支持反查副本和稳定接口 ID。业务表继续使用原自增主键及 <code>user_id</code>。模板关系与副本关系在业务层按类型和账号校验。首次写入按账号行锁串行，副本和覆盖行同事务提交。清理临时账号时，先清其私有业务行，账号删除后覆盖行由外键级联删除。</p>
 <h3 id="32-lifestage-人生阶段表">3.2 life_stage 人生阶段表</h3>
 <div class="table-wrap"><table>
 <thead>

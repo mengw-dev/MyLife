@@ -37,3 +37,13 @@ mybatis-plus:
 mylife:
   upload-dir: ./uploads
   registration-enabled: ${MYLIFE_REGISTRATION_ENABLED:false}
+  trial:
+    enabled: ${MYLIFE_TRIAL_ENABLED:false}
+    idle-timeout: ${MYLIFE_TRIAL_IDLE_TIMEOUT:30m}
+    templates:
+      - key: programmer
+        name: 程序员的一生
+        user-id: ${MYLIFE_TRIAL_PROGRAMMER_USER_ID:0}
+      - key: teacher
+        name: 教师的一生
+        user-id: ${MYLIFE_TRIAL_TEACHER_USER_ID:0}

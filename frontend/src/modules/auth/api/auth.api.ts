@@ -17,11 +17,18 @@ export interface ChangePasswordRequest {
   newPassword: string
 }
 
+export interface TrialTemplates {
+  enabled: boolean
+  templates: { key: string; name: string }[]
+}
+
 export const authApi = {
   csrf: () => get<{ token: string }>('/auth/csrf'),
   registrationStatus: () => get<{ enabled: boolean }>('/auth/registration', undefined, { quiet: true }),
   register: (payload: RegisterRequest) => post<User>('/auth/register', payload),
   login: (payload: LoginRequest) => post<User>('/auth/login', payload),
+  trialTemplates: () => get<TrialTemplates>('/trial/templates', undefined, { quiet: true }),
+  startTrial: (templateKey?: string) => post<User>('/trial/session', { templateKey }),
   logout: () => post<null>('/auth/logout'),
   me: () => get<User>('/auth/me'),
   changePassword: (payload: ChangePasswordRequest) => put<null>('/auth/password', payload),

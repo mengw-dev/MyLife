@@ -50,16 +50,20 @@ public record StudyRecordVO(
 ) {
 
     public static StudyRecordVO from(StudyRecord record) {
+        return from(record.getId(), record, true);
+    }
+
+    public static StudyRecordVO from(Long visibleId, StudyRecord record, boolean ownRecord) {
         return new StudyRecordVO(
-            record.getId(),
+            visibleId,
             record.getTitle(),
             record.getContent(),
             record.getUnderstanding(),
             record.getQuestions(),
             record.getStudyDate(),
-            record.getNoteId(),
-            record.getNoteTitleSnapshot(),
-            record.getStageId(),
+            ownRecord ? record.getNoteId() : null,
+            ownRecord ? record.getNoteTitleSnapshot() : null,
+            ownRecord ? record.getStageId() : null,
             record.getCreatedAt(),
             record.getUpdatedAt()
         );

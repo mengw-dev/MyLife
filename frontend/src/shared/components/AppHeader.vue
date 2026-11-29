@@ -35,8 +35,10 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 
 async function logout() {
   try {
-    if (preview.hasDraft) {
-      await ElMessageBox.confirm('退出会丢弃当前未保存的草稿。', '退出登录', {
+    if (auth.user?.trial || preview.hasDraft) {
+      const title = auth.user?.trial ? '退出体验' : '退出登录'
+      const message = auth.user?.trial ? '退出会清除本次体验数据和草稿。' : '退出会丢弃当前未保存的草稿。'
+      await ElMessageBox.confirm(message, title, {
         confirmButtonText: '退出', cancelButtonText: '继续编辑', type: 'warning',
       })
     }
@@ -65,7 +67,8 @@ async function logout() {
               <div class="menu-identity">
                 <span class="avatar-initial" aria-hidden="true">{{ initial }}</span>
                 <div><strong>{{ auth.displayName }}</strong>
-                  <small v-if="auth.user?.username !== auth.displayName">{{ auth.user?.username }}</small>
+                  <small v-if="auth.user?.trial">临时体验账号</small>
+                  <small v-else-if="auth.user?.username !== auth.displayName">{{ auth.user?.username }}</small>
                 </div>
               </div>
             </template>
@@ -73,7 +76,7 @@ async function logout() {
               <RouterLink :to="PATHS.settings" @click="accountOpen = false">外观与账号设置</RouterLink>
               <button type="button" @click="openExport">导出记录</button>
               <RouterLink to="/demo" @click="accountOpen = false">公开年鉴</RouterLink>
-              <button type="button" @click="logout">退出登录</button>
+              <button type="button" @click="logout">{{ auth.user?.trial ? '退出体验' : '退出登录' }}</button>
             </div>
           </AppPopover>
         </template>

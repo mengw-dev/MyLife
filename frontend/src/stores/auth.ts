@@ -38,6 +38,10 @@ export const useAuthStore = defineStore('auth', {
       const user = await authApi.login({ username, password })
       this.setSession(user)
     },
+    async startTrial(templateKey?: string) {
+      const user = await authApi.startTrial(templateKey)
+      this.setSession(user)
+    },
     async register(username: string, password: string, nickname?: string) {
       await authApi.register({ username, password, nickname })
     },

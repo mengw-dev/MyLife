@@ -18,6 +18,9 @@ import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.stage.service.LifeStageOwnershipGuard;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.service.TimelineDailySummaryService;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordFilter;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordReference;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordService;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -29,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -42,12 +46,21 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
     private final AccountWriteLock accountWriteLock;
+    private final TrialRecordService trialRecords;
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<ImportantEventVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
                                                Long stageId) {
         RecordDates.validateRange(from, to);
         Long userId = CurrentUser.requireUserId();
+
+        Long templateUserId = CurrentUser.getTrialTemplateUserId();
+        if (templateUserId != null) {
+            return pageTrialEvents(userId, templateUserId, pageNo, pageSize, new TrialRecordFilter(
+                from, to, stageId, null, null
+            ));
+        }
 
         var query = Wrappers.<ImportantEvent>lambdaQuery().eq(ImportantEvent::getUserId, userId);
         if (from != null) {
@@ -67,15 +80,50 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         Map<Long, List<Long>> mediaIdsByEventId = findMediaIdsByEventId(result.getRecords());
         return PageResponse.of(
             result,
-            event -> toEventVO(event, mediaIdsByEventId.getOrDefault(event.getId(), List.of()))
+            event -> toEventVO(event.getId(), event, true, event.getDiaryId(),
+                mediaIdsByEventId.getOrDefault(event.getId(), List.of()))
         );
     }
 
+    private PageResponse<ImportantEventVO> pageTrialEvents(
+        long userId,
+        long templateUserId,
+        long pageNo,
+        long pageSize,
+        TrialRecordFilter filter
+    ) {
+        var page = trialRecords.pageVisibleRecords(EntryType.EVENT, userId, templateUserId, pageNo, pageSize, filter);
+        var records = trialRecords.loadPageRecords(page.getRecords(), eventMapper);
+        var privateEvents = records.values().stream().filter(event -> event.getUserId() == userId).toList();
+        var diaryIds = privateEvents.stream().map(ImportantEvent::getDiaryId).filter(Objects::nonNull).toList();
+        var visibleDiaryIds = trialRecords.findVisibleDiaryIds(userId, diaryIds);
+        var media = findMediaIdsByEventId(privateEvents);
+        return PageResponse.of(page, reference -> {
+            var event = records.get(reference.recordId());
+            Long diaryId = event.getDiaryId();
+            if (reference.isOwnedBy(userId) && diaryId != null) {
+                diaryId = visibleDiaryIds.getOrDefault(diaryId, diaryId);
+            }
+            return toEventVO(reference.visibleId(), event, reference.isOwnedBy(userId), diaryId,
+                media.getOrDefault(reference.recordId(), List.of()));
+        });
+    }
+
     @Override
+    @Transactional(readOnly = true)
     public ImportantEventVO getDetail(Long id) {
-        ImportantEvent event = requireOwnedEvent(CurrentUser.requireUserId(), id);
-        List<Long> mediaIds = findMediaIdsByEventId(List.of(event)).getOrDefault(id, List.of());
-        return toEventVO(event, mediaIds);
+        long userId = CurrentUser.requireUserId();
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.EVENT, userId, id, "事件不存在");
+        ImportantEvent event = requireOwnedEvent(reference.ownerUserId(), reference.recordId());
+        if (!reference.isOwnedBy(userId)) {
+            return toEventVO(reference.visibleId(), event, false, null, List.of());
+        }
+        Long diaryId = event.getDiaryId();
+        if (diaryId != null) {
+            diaryId = trialRecords.findVisibleDiaryIds(userId, List.of(diaryId)).getOrDefault(diaryId, diaryId);
+        }
+        var media = findMediaIdsByEventId(List.of(event)).getOrDefault(event.getId(), List.of());
+        return toEventVO(reference.visibleId(), event, true, diaryId, media);
     }
 
     @Override
@@ -84,13 +132,13 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         long userId = accountWriteLock.lockCurrentUser();
         // 外键只保证关联记录存在，归属校验在账号行锁内进行。
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
-        verifyOwnedDiaryIfPresent(userId, request.diaryId());
+        Long ownedDiaryId = resolveOwnedDiaryId(userId, request.diaryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
         ImportantEvent event = new ImportantEvent();
         event.setUserId(userId);
-        applyEventFields(event, request);
+        applyEventFields(event, request, ownedDiaryId);
         eventMapper.insert(event);
 
         insertEventMediaLinks(event.getId(), mediaIds);
@@ -102,18 +150,28 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, ImportantEventSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
-        ImportantEvent event = requireOwnedEvent(userId, id);
-        LocalDate previousDate = event.getEventDate();
-
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.EVENT, userId, id, "事件不存在");
+        ImportantEvent event = requireOwnedEvent(reference.ownerUserId(), reference.recordId());
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
-        verifyOwnedDiaryIfPresent(userId, request.diaryId());
+        Long ownedDiaryId = resolveOwnedDiaryId(userId, request.diaryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
-        applyEventFields(event, request);
-        eventMapper.updateById(event);
+        if (!reference.isOwnedBy(userId)) {
+            ImportantEvent copy = new ImportantEvent();
+            copy.setUserId(userId);
+            applyEventFields(copy, request, ownedDiaryId);
+            eventMapper.insert(copy);
+            trialRecords.insertPrivateCopy(EntryType.EVENT, userId, reference.visibleId(), copy.getId());
+            insertEventMediaLinks(copy.getId(), mediaIds);
+            timelineSummaries.refreshDate(userId, EntryType.EVENT, copy.getEventDate());
+            return;
+        }
 
-        replaceEventMediaLinks(id, mediaIds);
+        LocalDate previousDate = event.getEventDate();
+        applyEventFields(event, request, ownedDiaryId);
+        eventMapper.updateById(event);
+        replaceEventMediaLinks(event.getId(), mediaIds);
         timelineSummaries.refreshAfterDateChange(userId, EntryType.EVENT, previousDate, event.getEventDate());
     }
 
@@ -121,10 +179,13 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         long userId = accountWriteLock.lockCurrentUser();
-        ImportantEvent event = requireOwnedEvent(userId, id);
-        // event_media 随外键级联删除，照片文件仍可用于其他记录。
-        eventMapper.deleteById(event.getId());
-        timelineSummaries.refreshDate(userId, EntryType.EVENT, event.getEventDate());
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.EVENT, userId, id, "事件不存在");
+        ImportantEvent event = requireOwnedEvent(reference.ownerUserId(), reference.recordId());
+        trialRecords.hideTemplateRecordIfPresent(EntryType.EVENT, userId, reference);
+        if (reference.isOwnedBy(userId)) {
+            eventMapper.deleteById(event.getId());
+            timelineSummaries.refreshDate(userId, EntryType.EVENT, event.getEventDate());
+        }
     }
 
     private ImportantEvent requireOwnedEvent(long userId, Long eventId) {
@@ -139,26 +200,28 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         return event;
     }
 
-    private void verifyOwnedDiaryIfPresent(long userId, Long diaryId) {
+    private Long resolveOwnedDiaryId(long userId, Long diaryId) {
         if (diaryId == null) {
-            return;
+            return null;
         }
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.DIARY, userId, diaryId, "日记不存在");
         Long count = diaryMapper.selectCount(
             Wrappers.<Diary>lambdaQuery()
-                .eq(Diary::getId, diaryId)
+                .eq(Diary::getId, reference.recordId())
                 .eq(Diary::getUserId, userId)
         );
         if (count == 0) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "日记不存在");
         }
+        return reference.recordId();
     }
 
-    private void applyEventFields(ImportantEvent event, ImportantEventSaveRequest request) {
+    private void applyEventFields(ImportantEvent event, ImportantEventSaveRequest request, Long ownedDiaryId) {
         event.setTitle(request.title());
         event.setEventDate(request.eventDate());
         event.setDescription(request.description());
         event.setStageId(request.stageId());
-        event.setDiaryId(request.diaryId());
+        event.setDiaryId(ownedDiaryId);
     }
 
     private void replaceEventMediaLinks(Long eventId, List<Long> mediaIds) {
@@ -195,14 +258,20 @@ public class ImportantEventServiceImpl implements ImportantEventService {
             ));
     }
 
-    private ImportantEventVO toEventVO(ImportantEvent event, List<Long> mediaIds) {
+    private ImportantEventVO toEventVO(
+        Long visibleId,
+        ImportantEvent event,
+        boolean ownRecord,
+        Long visibleDiaryId,
+        List<Long> mediaIds
+    ) {
         return new ImportantEventVO(
-            event.getId(),
+            visibleId,
             event.getTitle(),
             event.getEventDate(),
             event.getDescription(),
-            event.getStageId(),
-            event.getDiaryId(),
+            ownRecord ? event.getStageId() : null,
+            ownRecord ? visibleDiaryId : null,
             mediaIds,
             event.getCreatedAt(),
             event.getUpdatedAt()

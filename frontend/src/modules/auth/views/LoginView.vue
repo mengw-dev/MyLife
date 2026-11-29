@@ -8,7 +8,7 @@ import { ElForm, ElFormItem, ElInput, ElButton } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { PATHS } from '@/shared/constants/paths'
-import { authApi } from '../api/auth.api'
+import { authApi, type TrialTemplates } from '../api/auth.api'
 import AuthSpread from '../components/AuthSpread.vue'
 
 const auth = useAuthStore()
@@ -22,10 +22,17 @@ const form = reactive({ username: '', password: '' })
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const registrationOpen = ref(false)
+const trials = ref<TrialTemplates | null>(null)
+const selectedTemplate = ref('')
+const startingTrial = ref(false)
 
-onMounted(async () => {
-  const status = await authApi.registrationStatus().catch(() => null)
-  registrationOpen.value = status?.enabled ?? false
+onMounted(() => {
+  void authApi.registrationStatus().then(status => {
+    registrationOpen.value = status.enabled
+  }).catch(() => { registrationOpen.value = false })
+  void authApi.trialTemplates().then(status => {
+    trials.value = status
+  }).catch(() => { trials.value = null })
 })
 
 const rules: FormRules = {
@@ -34,11 +41,11 @@ const rules: FormRules = {
 }
 
 async function submitLogin() {
-  if (submitting.value) return
-  const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
+  if (submitting.value || startingTrial.value) return
   submitting.value = true
   try {
+    const valid = await formRef.value?.validate().catch(() => false)
+    if (!valid) return
     await auth.login(form.username, form.password)
     const target = route.query.redirect
     const redirect = typeof target === 'string' && /^\/(timeline|manage|account|search)(?:[/?#]|$)/.test(target) ? target : PATHS.timeline
@@ -47,6 +54,19 @@ async function submitLogin() {
     // 错误提示由 http 拦截器统一处理
   } finally {
     submitting.value = false
+  }
+}
+
+async function submitTrial() {
+  if (submitting.value || startingTrial.value) return
+  startingTrial.value = true
+  try {
+    await auth.startTrial(selectedTemplate.value || undefined)
+    await router.replace(PATHS.timeline)
+  } catch {
+    // 错误由请求层统一显示。
+  } finally {
+    startingTrial.value = false
   }
 }
 </script>
@@ -60,12 +80,59 @@ async function submitLogin() {
         <ElFormItem label="密码" prop="password">
           <ElInput v-model="form.password" type="password" show-password placeholder="密码" autocomplete="current-password" />
         </ElFormItem>
-        <ElButton class="submit-btn" native-type="submit" type="primary" :loading="submitting">登录</ElButton>
+        <ElButton class="submit-btn" native-type="submit" type="primary" :loading="submitting" :disabled="startingTrial">登录</ElButton>
       </ElForm>
 
       <nav v-if="registrationOpen" class="auth-links">
         <RouterLink :to="{ path: PATHS.register, query: { redirect: route.query.redirect } }">创建账号</RouterLink>
       </nav>
+      <form v-if="trials?.enabled" class="trial-entry" @submit.prevent="submitTrial">
+        <label for="trial-template">体验模板</label>
+        <select id="trial-template" v-model="selectedTemplate" :disabled="startingTrial || submitting">
+          <option value="">随机选择</option>
+          <option v-for="template in trials.templates" :key="template.key" :value="template.key">
+            {{ template.name }}
+          </option>
+        </select>
+        <ElButton
+          native-type="submit"
+          :loading="startingTrial"
+          :disabled="submitting"
+        >
+          开始体验
+        </ElButton>
+        <p>退出或长时间无操作后，体验数据会被清除。</p>
+      </form>
+
       <p v-if="isMock" class="mock-hint">演示账号：demo / 12345678</p>
   </AuthSpread>
 </template>
+
+<style scoped>
+.trial-entry {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.trial-entry label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.trial-entry select {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: var(--bg);
+  font: inherit;
+}
+
+.trial-entry button { min-height: 44px; }
+.trial-entry p { margin: 0; color: var(--muted); font-size: 13px; }
+</style>

@@ -30,6 +30,7 @@
 <a class="toc-link toc-h2" href="#2-用户认证接口">2. 用户认证接口</a>
 <a class="toc-link toc-h3" href="#21-认证行为">2.1 认证行为</a>
 <a class="toc-link toc-h3" href="#修改本人昵称">修改本人昵称</a>
+<a class="toc-link toc-h3" href="#22-体验账号">2.2 体验账号</a>
 <a class="toc-link toc-h2" href="#3-人生阶段接口">3. 人生阶段接口</a>
 <a class="toc-link toc-h2" href="#4-日记接口">4. 日记接口</a>
 <a class="toc-link toc-h2" href="#5-知识分类接口">5. 知识分类接口</a>
@@ -71,6 +72,7 @@
 <a class="toc-link toc-h2" href="#2-用户认证接口">2. 用户认证接口</a>
 <a class="toc-link toc-h3" href="#21-认证行为">2.1 认证行为</a>
 <a class="toc-link toc-h3" href="#修改本人昵称">修改本人昵称</a>
+<a class="toc-link toc-h3" href="#22-体验账号">2.2 体验账号</a>
 <a class="toc-link toc-h2" href="#3-人生阶段接口">3. 人生阶段接口</a>
 <a class="toc-link toc-h2" href="#4-日记接口">4. 日记接口</a>
 <a class="toc-link toc-h2" href="#5-知识分类接口">5. 知识分类接口</a>
@@ -294,6 +296,16 @@
 <td>获取当前用户</td>
 </tr>
 <tr>
+<td>GET</td>
+<td>/trial/templates</td>
+<td>查询体验开放状态与模板</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>/trial/session</td>
+<td>开始体验并建立临时会话</td>
+</tr>
+<tr>
 <td>PUT</td>
 <td>/auth/password</td>
 <td>修改密码</td>
@@ -340,6 +352,22 @@
 <p>本机开发使用环境变量开启注册。登录轮换既有 Session ID，并使上一次 CSRF Cookie 失效。再次登录会使旧会话失效，旧会话请求返回 401。</p>
 <h3 id="修改本人昵称">修改本人昵称</h3>
 <p>登录后向 <code>PUT /api/v1/account/nickname</code> 发送包含 <code>nickname</code> 的 JSON 对象，并携带现有会话和 CSRF 令牌。昵称必填，最多 64 字，保存后返回当前用户资料。登录名仍用于登录。</p>
+<h3 id="22-体验账号">2.2 体验账号</h3>
+<ul>
+<li><code>GET /trial/templates</code> 允许匿名访问，返回 <code>data:{enabled,templates}</code>。每个模板包含 <code>key</code> 和 <code>name</code>。关闭或无可用模板时返回 <code>{enabled:false,templates:[]}</code>。目录仅包含服务器配置且仍为启用普通账户的项。</li>
+<li><code>POST /trial/session</code> 允许匿名发起，需要 CSRF Token。请求字段 <code>templateKey</code> 指定模板，省略该字段（或请求体）时从可用模板随机选择。例子：</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;templateKey&quot;: &quot;programmer&quot;
+}
+</code></pre>
+<ul>
+<li>成功返回 200 和 UserVO，并像普通登录一样建立 Session、更新 CSRF Token。临时账号的 UserVO 含 <code>trial:true</code>，<code>GET /auth/me</code> 可恢复该标记。关闭时返回 403，指定模板不可用或随机池为空时返回 404，已有登录时返回 409。</li>
+<li>体验会话通过原有日记、学习记录、重要事件接口增删改查。模板记录的接口 ID 始终为其原始 ID，首次修改产生自己的副本，删除只对本次体验隐藏。在列表筛选、分页、记录库、搜索和时间线统计之前先应用覆盖关系。</li>
+<li>模板只提供日记、学习和事件记录内容。模板账号的私人照片、人生阶段、笔记及关联 ID 仍受原有归属校验；借用记录的响应省略这些关联。访客可为自己的记录添加自己的关联资源。事件可关联访客自己的日记，模板日记有私人副本后才可以关联。</li>
+<li>有效的业务 API 请求会续期。认证状态查询、CSRF、模板目录和照片原图加载不会续期。默认空闲时限是 30 分钟，已过期或禁用的会话返回 401。体验账号禁用修改密码。</li>
+<li><code>POST /auth/logout</code> 结束体验并清理临时账号数据。过期账号由后台定时清理。再次体验分配新账号并从模板开始。</li>
+</ul>
 <h2 id="3-人生阶段接口">3. 人生阶段接口</h2>
 <div class="table-wrap"><table>
 <thead>

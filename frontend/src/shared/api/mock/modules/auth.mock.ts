@@ -13,6 +13,10 @@ export function registerAuthMock(): void {
   registerMock('GET', '/auth/csrf', () => ok({ token: 'mock-csrf-token' }))
 
   registerMock('GET', '/auth/registration', () => ok({ enabled: true }))
+  registerMock('GET', '/trial/templates', () => ok({ enabled: false, templates: [] }))
+  registerMock('POST', '/trial/session', (_p, _b, _q, cfg) => {
+    throw mockFail(cfg, 403, 40301, '体验功能未开放')
+  })
 
   registerMock('POST', '/auth/register', (_, body) => {
     const { username, password, nickname } = (body ?? {}) as Partial<RegisterRequest>

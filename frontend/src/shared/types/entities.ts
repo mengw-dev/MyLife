@@ -8,6 +8,7 @@ export interface User {
   username: string
   nickname: string
   createdAt: string
+  trial?: boolean
 }
 
 export interface LifeStage {

@@ -1,9 +1,13 @@
 package cn.mengw21.mylife.config;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
+import cn.mengw21.mylife.module.auth.service.LoginSessionService;
+import cn.mengw21.mylife.module.trial.security.TrialSessionFilter;
+import cn.mengw21.mylife.module.trial.service.TrialLifecycleService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -23,6 +27,7 @@ import org.springframework.security.web.authentication.session.CompositeSessionA
 import org.springframework.security.web.authentication.session.ConcurrentSessionControlAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.RegisterSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -53,10 +58,14 @@ public class SecurityConfig {
     };
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http,
-                                           SecurityContextRepository securityContextRepository,
-                                           SessionRegistry sessionRegistry,
-                                           CookieCsrfTokenRepository csrfTokens) throws Exception {
+    public SecurityFilterChain filterChain(
+        HttpSecurity http,
+        SecurityContextRepository securityContextRepository,
+        SessionRegistry sessionRegistry,
+        CookieCsrfTokenRepository csrfTokens,
+        TrialLifecycleService trialLifecycleService,
+        LoginSessionService loginSessionService
+    ) throws Exception {
         http
             // 跨域：交给 CorsConfig 中的规则处理
             .cors(Customizer.withDefaults())
@@ -81,9 +90,16 @@ public class SecurityConfig {
                         ApiResponse.UNAUTHORIZED, "会话已失效，请重新登录"));
             })
 
+            .addFilterBefore(
+                new TrialSessionFilter(trialLifecycleService, loginSessionService),
+                AuthorizationFilter.class
+            )
+
             // 请求授权
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(PUBLIC_PATHS).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/trial/templates").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/trial/session").permitAll()
                 .anyRequest().authenticated()
             )
 

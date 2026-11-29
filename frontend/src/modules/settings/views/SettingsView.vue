@@ -139,7 +139,7 @@ async function deleteAccount() {
       </section>
       <section class="workspace-panel">
         <h2>账号与安全</h2>
-        <div class="security-row"><div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
+        <div v-if="!auth.user?.trial" class="security-row"><div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
           <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
         </div>
         <div class="security-row"><div><h3>注销账号</h3><p>永久删除账号和全部记录。</p></div>

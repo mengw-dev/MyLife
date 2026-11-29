@@ -23,12 +23,14 @@ public interface TimelineReadMapper {
     long countRecords(
         @Param("types") Set<String> types,
         @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
         @Param("keyword") String keyword
     );
 
     List<TimelineLibraryItemVO> selectRecords(
         @Param("types") Set<String> types,
         @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
         @Param("keyword") String keyword,
         @Param("offset") long offset,
         @Param("limit") int limit
@@ -37,6 +39,7 @@ public interface TimelineReadMapper {
     TimelineBoundsVO selectRecordDateBounds(
         @Param("type") String type,
         @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
         @Param("today") LocalDate today
     );
 
@@ -46,6 +49,7 @@ public interface TimelineReadMapper {
         @Param("type") String type,
         @Param("bucket") Bucket bucket,
         @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
         @Param("start") LocalDate start,
         @Param("end") LocalDate end
     );
@@ -53,6 +57,7 @@ public interface TimelineReadMapper {
     List<TimelineEntrySummaryVO> selectEntryPage(
         @Param("type") String type,
         @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
         @Param("start") LocalDate start,
         @Param("end") LocalDate end,
         @Param("offset") long offset,
@@ -64,6 +69,7 @@ public interface TimelineReadMapper {
         @Param("type") String type,
         @Param("bucket") Bucket bucket,
         @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
         @Param("start") LocalDate start,
         @Param("end") LocalDate end
     );

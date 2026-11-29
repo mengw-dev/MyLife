@@ -72,10 +72,10 @@ public class TimelineServiceImpl implements TimelineService {
         int page,
         int size
     ) {
-        long total = mapper.countRecords(types, userId, keyword);
+        long total = mapper.countRecords(types, userId, CurrentUser.getTrialTemplateUserId(), keyword);
         long offset = ((long) page - 1) * size;
         List<TimelineLibraryItemVO> records = offset < total
-            ? mapper.selectRecords(types, userId, keyword, offset, size)
+            ? mapper.selectRecords(types, userId, CurrentUser.getTrialTemplateUserId(), keyword, offset, size)
             : List.of();
         return new PageResponse<>(records, page, size, total, Math.ceilDiv(total, size));
     }
@@ -86,7 +86,7 @@ public class TimelineServiceImpl implements TimelineService {
         var values = new ArrayList<TimelineBoundsVO>();
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
         for (EntryType type : EntryType.parse(types)) {
-            values.add(mapper.selectRecordDateBounds(type.getCode(), userId, today));
+            values.add(mapper.selectRecordDateBounds(type.getCode(), userId, CurrentUser.getTrialTemplateUserId(), today));
         }
         values.add(mapper.selectYearProfileDateBounds(userId));
         values.removeIf(Objects::isNull);
@@ -255,7 +255,9 @@ public class TimelineServiceImpl implements TimelineService {
     ) {
         Map<EntryType, Map<Integer, Long>> result = new EnumMap<>(EntryType.class);
         for (EntryType type : selected) {
-            var counts = mapper.sumDailyRecordCountsByBucket(type.getCode(), bucket, userId, start, end).stream()
+            var counts = mapper.sumDailyRecordCountsByBucket(
+                type.getCode(), bucket, userId, CurrentUser.getTrialTemplateUserId(), start, end
+            ).stream()
                 .collect(Collectors.toMap(BucketCount::bucket, BucketCount::count));
             result.put(type, counts);
         }
@@ -288,6 +290,7 @@ public class TimelineServiceImpl implements TimelineService {
         return mapper.selectEntryPage(
             type.getCode(),
             userId,
+            CurrentUser.getTrialTemplateUserId(),
             start,
             end,
             (pagination.page() - 1) * pagination.pageSize(),
@@ -314,7 +317,10 @@ public class TimelineServiceImpl implements TimelineService {
             .thenComparing(TimelineEntrySummaryVO::createdAt)
             .thenComparing(e -> new java.math.BigInteger(e.id()));
         for (EntryType type : selectedTypes) {
-            for (var entry : mapper.selectPeriodPreviewCandidates(type.getCode(), bucket, userId, start, end)) {
+            var previews = mapper.selectPeriodPreviewCandidates(
+                type.getCode(), bucket, userId, CurrentUser.getTrialTemplateUserId(), start, end
+            );
+            for (var entry : previews) {
                 int key = switch (bucket) {
                     case YEAR -> entry.date().getYear();
                     case MONTH -> entry.date().getMonthValue();

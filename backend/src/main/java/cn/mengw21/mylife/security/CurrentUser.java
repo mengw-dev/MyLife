@@ -39,6 +39,12 @@ public final class CurrentUser {
         return principal == null ? null : principal.getId();
     }
 
+    public static Long getTrialTemplateUserId() {
+        return findAuthenticatedPrincipal() instanceof TrialLoginUser trialUser
+            ? trialUser.getTemplateUserId()
+            : null;
+    }
+
     public static long requireUserId() {
         Long userId = getUserId();
         if (userId == null) {

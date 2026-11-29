@@ -16,6 +16,9 @@ import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.stage.service.LifeStageOwnershipGuard;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.service.TimelineDailySummaryService;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordFilter;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordReference;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordService;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -42,12 +45,19 @@ public class DiaryServiceImpl implements DiaryService {
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
     private final AccountWriteLock accountWriteLock;
+    private final TrialRecordService trialRecords;
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<DiaryVO> page(long pageNo, long pageSize, String keyword, LocalDate from,
                                       LocalDate to, Long stageId) {
         RecordDates.validateRange(from, to);
         Long userId = CurrentUser.requireUserId();
+
+        Long templateUserId = CurrentUser.getTrialTemplateUserId();
+        if (templateUserId != null) {
+            return pageTrialDiaries(userId, templateUserId, pageNo, pageSize, keyword, from, to, stageId);
+        }
 
         var query = Wrappers.<Diary>lambdaQuery().eq(Diary::getUserId, userId);
         if (StringUtils.hasText(keyword)) {
@@ -71,15 +81,45 @@ public class DiaryServiceImpl implements DiaryService {
         Map<Long, List<Long>> mediaIdsByDiaryId = findMediaIdsByDiaryId(result.getRecords());
         return PageResponse.of(
             result,
-            diary -> toDiaryVO(diary, mediaIdsByDiaryId.getOrDefault(diary.getId(), List.of()))
+            diary -> toDiaryVO(diary.getId(), diary, true, mediaIdsByDiaryId.getOrDefault(diary.getId(), List.of()))
         );
     }
 
+    private PageResponse<DiaryVO> pageTrialDiaries(
+        long userId,
+        long templateUserId,
+        long pageNo,
+        long pageSize,
+        String keyword,
+        LocalDate from,
+        LocalDate to,
+        Long stageId
+    ) {
+        String term = StringUtils.hasText(keyword) ? keyword.strip() : null;
+        var page = trialRecords.pageVisibleRecords(
+            EntryType.DIARY, userId, templateUserId, pageNo, pageSize == 0 ? DEFAULT_PAGE_SIZE : pageSize,
+            new TrialRecordFilter(from, to, stageId, null, term)
+        );
+        var records = trialRecords.loadPageRecords(page.getRecords(), diaryMapper);
+        var media = findMediaIdsByDiaryId(records.values().stream()
+            .filter(diary -> diary.getUserId() == userId)
+            .toList());
+        return PageResponse.of(page, reference -> toDiaryVO(
+            reference.visibleId(), records.get(reference.recordId()), reference.isOwnedBy(userId),
+            media.getOrDefault(reference.recordId(), List.of())
+        ));
+    }
+
     @Override
+    @Transactional(readOnly = true)
     public DiaryVO getDetail(Long id) {
-        Diary diary = requireOwnedDiary(CurrentUser.requireUserId(), id);
-        List<Long> mediaIds = findMediaIdsByDiaryId(List.of(diary)).getOrDefault(id, List.of());
-        return toDiaryVO(diary, mediaIds);
+        long userId = CurrentUser.requireUserId();
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.DIARY, userId, id, "日记不存在");
+        Diary diary = requireOwnedDiary(reference.ownerUserId(), reference.recordId());
+        List<Long> mediaIds = reference.isOwnedBy(userId)
+            ? findMediaIdsByDiaryId(List.of(diary)).getOrDefault(diary.getId(), List.of())
+            : List.of();
+        return toDiaryVO(reference.visibleId(), diary, reference.isOwnedBy(userId), mediaIds);
     }
 
     @Override
@@ -105,16 +145,27 @@ public class DiaryServiceImpl implements DiaryService {
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, DiarySaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
-        Diary diary = requireOwnedDiary(userId, id);
-        LocalDate previousDate = diary.getRecordDate();
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.DIARY, userId, id, "日记不存在");
+        Diary diary = requireOwnedDiary(reference.ownerUserId(), reference.recordId());
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
+        if (!reference.isOwnedBy(userId)) {
+            Diary copy = new Diary();
+            copy.setUserId(userId);
+            applyDiaryFields(copy, request);
+            diaryMapper.insert(copy);
+            trialRecords.insertPrivateCopy(EntryType.DIARY, userId, reference.visibleId(), copy.getId());
+            insertDiaryMediaLinks(copy.getId(), mediaIds);
+            timelineSummaries.refreshDate(userId, EntryType.DIARY, copy.getRecordDate());
+            return;
+        }
+
+        LocalDate previousDate = diary.getRecordDate();
         applyDiaryFields(diary, request);
         diaryMapper.updateById(diary);
-
-        replaceDiaryMediaLinks(id, mediaIds);
+        replaceDiaryMediaLinks(diary.getId(), mediaIds);
         timelineSummaries.refreshAfterDateChange(userId, EntryType.DIARY, previousDate, diary.getRecordDate());
     }
 
@@ -122,10 +173,14 @@ public class DiaryServiceImpl implements DiaryService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         long userId = accountWriteLock.lockCurrentUser();
-        Diary diary = requireOwnedDiary(userId, id);
-        // 关联表随外键级联删除；事件保留并解除 diary_id；被引用的照片不删除
-        diaryMapper.deleteById(diary.getId());
-        timelineSummaries.refreshDate(userId, EntryType.DIARY, diary.getRecordDate());
+        TrialRecordReference reference = trialRecords.requireRecord(EntryType.DIARY, userId, id, "日记不存在");
+        Diary diary = requireOwnedDiary(reference.ownerUserId(), reference.recordId());
+        trialRecords.hideTemplateRecordIfPresent(EntryType.DIARY, userId, reference);
+        if (reference.isOwnedBy(userId)) {
+            // 关联表随外键级联删除；事件保留并解除 diary_id；被引用的照片不删除。
+            diaryMapper.deleteById(diary.getId());
+            timelineSummaries.refreshDate(userId, EntryType.DIARY, diary.getRecordDate());
+        }
     }
 
     /**
@@ -184,13 +239,18 @@ public class DiaryServiceImpl implements DiaryService {
             ));
     }
 
-    private DiaryVO toDiaryVO(Diary diary, List<Long> mediaIds) {
+    private DiaryVO toDiaryVO(
+        Long visibleId,
+        Diary diary,
+        boolean ownRecord,
+        List<Long> mediaIds
+    ) {
         return new DiaryVO(
-            diary.getId(),
+            visibleId,
             diary.getTitle(),
             diary.getContent(),
             diary.getRecordDate(),
-            diary.getStageId(),
+            ownRecord ? diary.getStageId() : null,
             mediaIds,
             diary.getCreatedAt(),
             diary.getUpdatedAt()

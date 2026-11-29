@@ -27,7 +27,9 @@ public class DbUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         User user = userMapper.selectOne(
-            Wrappers.<User>lambdaQuery().eq(User::getUsername, username)
+            Wrappers.<User>lambdaQuery()
+                .eq(User::getUsername, username)
+                .isNull(User::getTrialTemplateUserId)
         );
         // 不存在或已注销/停用 → 统一提示，防用户名枚举
         if (user == null || !Integer.valueOf(User.STATUS_ACTIVE).equals(user.getStatus())) {
