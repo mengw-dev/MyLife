@@ -34,6 +34,7 @@ export interface TimelineYearOverview extends TimelinePeriodOverview {
   title: string | null
   summary: string | null
   coverMediaId: string | null
+  illustrationId?: string | null
 }
 
 export interface TimelineMonthOverview extends TimelinePeriodOverview {
@@ -45,6 +46,7 @@ export interface TimelineYearDetail {
   title: string | null
   summary: string | null
   coverMediaId: string | null
+  illustrationId?: string | null
   months: TimelineMonthOverview[]
   events: TimelineEntrySummary[]
   eventPagination: Pagination
@@ -68,6 +70,7 @@ export interface TimelineEntrySummary {
   snippet: string
   stageId: string | null
   coverMediaId: string | null
+  illustrationId?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -94,6 +97,7 @@ export interface ReadingEntry {
   date: string
   content: string
   mediaIds: string[]
+  illustrationId?: string | null
   understanding?: string | null
   questions?: string | null
 }

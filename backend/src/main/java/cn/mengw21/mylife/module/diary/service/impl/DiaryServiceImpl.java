@@ -16,6 +16,7 @@ import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.stage.service.LifeStageOwnershipGuard;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.service.TimelineDailySummaryService;
+import cn.mengw21.mylife.module.trial.illustration.CollegeLifeIllustrations;
 import cn.mengw21.mylife.module.trial.service.record.TrialRecordFilter;
 import cn.mengw21.mylife.module.trial.service.record.TrialRecordReference;
 import cn.mengw21.mylife.module.trial.service.record.TrialRecordService;
@@ -46,6 +47,7 @@ public class DiaryServiceImpl implements DiaryService {
     private final TimelineDailySummaryService timelineSummaries;
     private final AccountWriteLock accountWriteLock;
     private final TrialRecordService trialRecords;
+    private final CollegeLifeIllustrations illustrations;
 
     @Override
     @Transactional(readOnly = true)
@@ -81,7 +83,9 @@ public class DiaryServiceImpl implements DiaryService {
         Map<Long, List<Long>> mediaIdsByDiaryId = findMediaIdsByDiaryId(result.getRecords());
         return PageResponse.of(
             result,
-            diary -> toDiaryVO(diary.getId(), diary, true, mediaIdsByDiaryId.getOrDefault(diary.getId(), List.of()))
+            diary -> toDiaryVO(
+                diary.getId(), diary, true, mediaIdsByDiaryId.getOrDefault(diary.getId(), List.of()), null
+            )
         );
     }
 
@@ -106,7 +110,7 @@ public class DiaryServiceImpl implements DiaryService {
             .toList());
         return PageResponse.of(page, reference -> toDiaryVO(
             reference.visibleId(), records.get(reference.recordId()), reference.isOwnedBy(userId),
-            media.getOrDefault(reference.recordId(), List.of())
+            media.getOrDefault(reference.recordId(), List.of()), null
         ));
     }
 
@@ -119,7 +123,10 @@ public class DiaryServiceImpl implements DiaryService {
         List<Long> mediaIds = reference.isOwnedBy(userId)
             ? findMediaIdsByDiaryId(List.of(diary)).getOrDefault(diary.getId(), List.of())
             : List.of();
-        return toDiaryVO(reference.visibleId(), diary, reference.isOwnedBy(userId), mediaIds);
+        LocalDate illustrationId = reference.isOwnedBy(userId) ? null : illustrations.findForCurrentTrial()
+            .map(catalog -> catalog.idForDiary(diary.getRecordDate(), diary.getTitle()))
+            .orElse(null);
+        return toDiaryVO(reference.visibleId(), diary, reference.isOwnedBy(userId), mediaIds, illustrationId);
     }
 
     @Override
@@ -243,7 +250,8 @@ public class DiaryServiceImpl implements DiaryService {
         Long visibleId,
         Diary diary,
         boolean ownRecord,
-        List<Long> mediaIds
+        List<Long> mediaIds,
+        LocalDate illustrationId
     ) {
         return new DiaryVO(
             visibleId,
@@ -252,6 +260,7 @@ public class DiaryServiceImpl implements DiaryService {
             diary.getRecordDate(),
             ownRecord ? diary.getStageId() : null,
             mediaIds,
+            illustrationId,
             diary.getCreatedAt(),
             diary.getUpdatedAt()
         );

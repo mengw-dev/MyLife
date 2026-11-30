@@ -9,6 +9,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -17,7 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -128,6 +132,72 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/timeline/years/2026").session(enterCollegeLife()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.title").value("毕业与第一份工作"));
+    }
+
+    @Test
+    void displaysCoversForAllRecordedMonthsAndUsesTheSameIllustrationInTheDiary() throws Exception {
+        runSeed();
+        MockHttpSession guest = enterCollegeLife();
+        mockMvc.perform(get("/api/v1/timeline/years").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].illustrationId").value("2022-09-04"))
+            .andExpect(jsonPath("$.data[1].illustrationId").value("2023-05-20"))
+            .andExpect(jsonPath("$.data[2].illustrationId").value("2024-01-09"))
+            .andExpect(jsonPath("$.data[3].illustrationId").value("2025-07-07"))
+            .andExpect(jsonPath("$.data[4].illustrationId").value("2026-06-18"));
+
+        int illustratedMonths = 0;
+        for (int year = 2022; year <= 2026; year++) {
+            var response = mockMvc.perform(get("/api/v1/timeline/years/{year}", year).session(guest))
+                .andExpect(status().isOk()).andReturn().getResponse();
+            var months = objectMapper.readTree(response.getContentAsByteArray()).path("data").path("months");
+            for (var month : months) {
+                if (!month.path("hasRecords").asBoolean()) {
+                    assertTrue(month.path("preview").isNull());
+                    continue;
+                }
+                var preview = month.path("preview");
+                LocalDate date = LocalDate.parse(preview.path("illustrationId").asText());
+                assertEquals(year, date.getYear());
+                assertEquals(month.path("month").asInt(), date.getMonthValue());
+                assertEquals(date.toString(), preview.path("date").asText());
+                assertEquals("diary", preview.path("type").asText());
+                illustratedMonths++;
+            }
+        }
+        assertEquals(46, illustratedMonths);
+
+        var month = mockMvc.perform(get("/api/v1/timeline/months/2022/9").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.days[0].preview.illustrationId").value("2022-09-04"))
+            .andReturn().getResponse();
+        String diaryId = objectMapper.readTree(month.getContentAsByteArray()).path("data").path("days")
+            .get(0).path("preview").path("id").asText();
+        mockMvc.perform(get("/api/v1/diaries/{id}", diaryId).session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.illustrationId").value("2022-09-04"))
+            .andExpect(jsonPath("$.data.mediaIds.length()").value(0));
+        mockMvc.perform(get("/api/v1/timeline/years/2022").param("types", "event").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.months[8].preview.type").value("event"))
+            .andExpect(jsonPath("$.data.months[8].preview.illustrationId").doesNotExist());
+
+        String illustrationPath = "/api/v1/trial/illustrations/2022-09-04";
+        var image = mockMvc.perform(get(illustrationPath).session(guest))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("image/webp"))
+            .andReturn().getResponse().getContentAsByteArray();
+        assertEquals("WEBP", new String(image, 8, 4, StandardCharsets.US_ASCII));
+        mockMvc.perform(get(illustrationPath)).andExpect(status().isUnauthorized());
+        var regular = registerAndLogin(randomUsername(), "pass12345");
+        mockMvc.perform(get(illustrationPath).session(regular)).andExpect(status().isNotFound());
+
+        mockMvc.perform(withCsrf(delete("/api/v1/diaries/{id}", diaryId), fetchCsrfToken()).session(guest))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/timeline/years/2022").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.illustrationId").doesNotExist())
+            .andExpect(jsonPath("$.data.months[8].preview.illustrationId").doesNotExist());
     }
 
     @Test

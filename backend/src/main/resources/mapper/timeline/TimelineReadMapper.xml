@@ -294,6 +294,19 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
+    <!-- 只取当前访客还能阅读的模板原稿，私人副本和已隐藏的记录不参与插图预览。 -->
+    <select id="selectVisibleTemplateDiaryPreviews" resultMap="entryResult">
+        <bind name="type" value="'diary'"/>
+        SELECT <include refid="entrySummaryColumns"/>
+        <include refid="visibleRecordSource"/>
+          AND source_record.user_id = #{templateUserId}
+          AND source_record.record_date IN
+        <foreach collection="dates" item="date" open="(" separator="," close=")">
+            #{date}
+        </foreach>
+        ORDER BY source_record.record_date, source_record.id
+    </select>
+
     <select id="selectPeriodPreviewCandidates" resultMap="entryResult">
         <choose>
             <when test="templateUserId != null">

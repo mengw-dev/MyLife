@@ -30,7 +30,7 @@ MySQL 只监听宿主机回环地址。空数据卷会初始化 mylife 库和 my
 
 ## 启用体验账号
 
-本机开发环境默认开启体验并初始化「大学四年」。启动后端后，打开前端的 `/login`，选择该模板并点击「进入体验」。故事正文集中在 [college-life.json](src/main/resources/trial/college-life.json)。账号、记录、年度资料和时间线日汇总一次写入。后续重启只补录缺失的内置年度资料，保留已安装的记录和既有年度内容。
+本机开发环境默认开启体验并初始化「大学四年」。启动后端后，打开前端的 `/login`，选择该模板并点击「进入体验」。故事正文集中在 [college-life.json](src/main/resources/trial/college-life.json)。年度、月份与日记插图的日期可查阅 [插图清单](src/main/resources/trial/college-life-illustrations/manifest.json)。账号、记录、年度资料和时间线日汇总一次写入。后续重启只补录缺失的内置年度资料，保留已安装的记录和既有年度内容。
 
 `MYLIFE_TRIAL_ENABLED=false` 关闭体验。`MYLIFE_TRIAL_COLLEGE_LIFE_ENABLED=false` 跳过初始化，已安装模板仍可体验。生产环境默认关闭体验和初始化，部署者可分别将两个变量设置为 `true` 来启用。
 

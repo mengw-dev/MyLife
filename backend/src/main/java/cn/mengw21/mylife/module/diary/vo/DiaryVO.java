@@ -33,6 +33,9 @@ public record DiaryVO(
     @JsonSerialize(contentUsing = ToStringSerializer.class)
     List<Long> mediaIds,
 
+    @Schema(description = "随内置体验模板发布的插图 ID")
+    LocalDate illustrationId,
+
     @Schema(description = "创建时间", example = "2026-11-06T10:00:00Z")
     LocalDateTime createdAt,
 

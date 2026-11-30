@@ -43,6 +43,7 @@ export interface Diary {
   mediaIds: string[]
   createdAt: string
   updatedAt: string
+  illustrationId?: string | null
 }
 
 export interface KnowledgeCategory {

@@ -65,6 +65,12 @@ public interface TimelineReadMapper {
         @Param("byDate") boolean byDate
     );
 
+    List<TimelineEntrySummaryVO> selectVisibleTemplateDiaryPreviews(
+        @Param("userId") long userId,
+        @Param("templateUserId") long templateUserId,
+        @Param("dates") List<LocalDate> dates
+    );
+
     List<TimelineEntrySummaryVO> selectPeriodPreviewCandidates(
         @Param("type") String type,
         @Param("bucket") Bucket bucket,

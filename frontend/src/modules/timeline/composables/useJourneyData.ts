@@ -1,3 +1,4 @@
+import { trialIllustrationUrl } from '@/shared/utils/media'
 import { computed, onBeforeUnmount, ref, shallowReactive, watch, type Ref } from 'vue'
 import { useTimeline } from './useTimeline'
 import { calendar, clamp, MAX_DAY, MIN_DAY, period, timeAt, type CameraPosition, type JourneyLevel } from '../utils/journeyTime'
@@ -105,14 +106,16 @@ export function useJourneyData(scope: Ref<string>) {
     }
     const preview = row?.preview, own = !!(profile?.title || profile?.summary || profile?.coverMediaId)
     const entryTitle = preview?.title || (level === 'day' ? preview?.snippet : undefined)
-    const id = profile?.coverMediaId || preview?.coverMediaId
+    const yearCover = profile?.coverMediaId ? timeline.cover(profile.coverMediaId) : trialIllustrationUrl(profile?.illustrationId)
+    const entryCover = preview?.coverMediaId ? timeline.cover(preview.coverMediaId) : trialIllustrationUrl(preview?.illustrationId)
+    const cover = yearCover ?? entryCover
     return {
       entry:own ? undefined : preview ?? undefined,
       key: p.key, day: p.start, level, status,
       label: level === 'year' ? `${year} 年` : level === 'month' ? `${year} 年 ${month} 月` : `${year} 年 ${month} 月 ${calendar(p.start).day} 日`,
       title: status === 'loading' ? '正在找回这段回忆…' : status === 'error' ? '这段回忆暂时未能打开' : profile?.title || entryTitle || (own ? '年度回顾' : preview ? '这一段的记录' : (level === 'day' ? '这一天' : level === 'month' ? '这个月' : '这一年') + '还没有记录'),
       summary: status === 'error' ? bucket?.error || '请稍后重试' : profile?.summary || preview?.snippet || (status === 'ready' ? '这里还没有留下记录。' : '时间刻度已展开，记录正在加载。'),
-      cover: id ? timeline.cover(id) : null,
+      cover,
       kinds: row ? [
         { type: 'diary' as const, count: row.diaryCount },
         { type: 'study' as const, count: row.studyCount },

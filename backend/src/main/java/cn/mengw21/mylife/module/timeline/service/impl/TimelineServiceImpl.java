@@ -19,6 +19,7 @@ import cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO;
 import cn.mengw21.mylife.module.timeline.vo.shared.TimelinePaginationVO;
 import cn.mengw21.mylife.module.timeline.vo.year.TimelineYearDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.year.TimelineYearOverviewVO;
+import cn.mengw21.mylife.module.trial.illustration.CollegeLifeIllustrations;
 import cn.mengw21.mylife.module.yearprofile.service.YearProfileService;
 import cn.mengw21.mylife.module.yearprofile.vo.YearProfileVO;
 import cn.mengw21.mylife.security.CurrentUser;
@@ -48,6 +49,7 @@ import java.util.stream.IntStream;
 public class TimelineServiceImpl implements TimelineService {
     private final TimelineReadMapper mapper;
     private final YearProfileService profiles;
+    private final CollegeLifeIllustrations illustrations;
 
     @Override
     public PageResponse<TimelineLibraryItemVO> listLibraryRecords(String types, String q, int page, int size) {
@@ -126,6 +128,7 @@ public class TimelineServiceImpl implements TimelineService {
         var profileMap = profiles.listVisibleTimelineProfiles(start, end).stream()
             .collect(Collectors.toMap(YearProfileVO::year, Function.identity()));
         var years = new TreeSet<>(profileMap.keySet());
+        var illustratedPreviews = loadIllustratedPreviews(userId, startDate, endDate);
         var previews = resolvePreviewsByBucket(
             selectedTypes,
             TimelineReadMapper.Bucket.YEAR,
@@ -143,6 +146,7 @@ public class TimelineServiceImpl implements TimelineService {
                     profileTitle(profile),
                     profileSummary(profile),
                     profileCoverMediaId(profile),
+                    illustratedPreviews.yearCovers().get(year),
                     counts.diaryCount(),
                     counts.studyCount(),
                     counts.eventCount(),
@@ -161,6 +165,10 @@ public class TimelineServiceImpl implements TimelineService {
         Set<EntryType> selectedTypes = EntryType.parse(types);
         var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, start, end);
         var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, start, end);
+        var illustratedPreviews = loadIllustratedPreviews(userId, start, end);
+        if (selectedTypes.contains(EntryType.DIARY)) {
+            previews.putAll(illustratedPreviews.monthPreviews());
+        }
         var months = IntStream.rangeClosed(1, 12)
             .mapToObj(month -> {
                 var count = readBucketCounts(grouped, month);
@@ -183,6 +191,7 @@ public class TimelineServiceImpl implements TimelineService {
             profileTitle(profile),
             profileSummary(profile),
             profileCoverMediaId(profile),
+            illustratedPreviews.yearCovers().get(year),
             months,
             events,
             pagination
@@ -202,6 +211,9 @@ public class TimelineServiceImpl implements TimelineService {
         long userId = CurrentUser.requireUserId();
         var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
         var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
+        if (selectedTypes.contains(EntryType.DIARY)) {
+            previews.putAll(loadIllustratedPreviews(userId, start, end).dayPreviews());
+        }
         var days = IntStream.rangeClosed(1, yearMonth.lengthOfMonth())
             .mapToObj(day -> {
                 var count = readBucketCounts(grouped, day);
@@ -334,6 +346,42 @@ public class TimelineServiceImpl implements TimelineService {
             }
         }
         return result;
+    }
+
+    private IllustratedPreviews loadIllustratedPreviews(long userId, LocalDate start, LocalDate end) {
+        var catalog = illustrations.findForCurrentTrial().orElse(null);
+        if (catalog == null) {
+            return IllustratedPreviews.EMPTY;
+        }
+        var dates = catalog.datesBetween(start, end);
+        if (dates.isEmpty()) {
+            return IllustratedPreviews.EMPTY;
+        }
+
+        Map<Integer, TimelineEntrySummaryVO> monthPreviews = new HashMap<>();
+        Map<Integer, TimelineEntrySummaryVO> dayPreviews = new HashMap<>();
+        Map<Integer, LocalDate> yearCovers = new HashMap<>();
+        for (var diary : mapper.selectVisibleTemplateDiaryPreviews(userId, CurrentUser.getTrialTemplateUserId(), dates)) {
+            LocalDate id = catalog.idForDiary(diary.date(), diary.title());
+            if (id == null) {
+                continue;
+            }
+            var preview = diary.withIllustration(id);
+            monthPreviews.putIfAbsent(id.getMonthValue(), preview);
+            dayPreviews.putIfAbsent(id.getDayOfMonth(), preview);
+            if (catalog.isYearCover(id)) {
+                yearCovers.put(id.getYear(), id);
+            }
+        }
+        return new IllustratedPreviews(monthPreviews, dayPreviews, yearCovers);
+    }
+
+    private record IllustratedPreviews(
+        Map<Integer, TimelineEntrySummaryVO> monthPreviews,
+        Map<Integer, TimelineEntrySummaryVO> dayPreviews,
+        Map<Integer, LocalDate> yearCovers
+    ) {
+        private static final IllustratedPreviews EMPTY = new IllustratedPreviews(Map.of(), Map.of(), Map.of());
     }
 
     private static TimelinePaginationVO buildPagination(long page, int size, long total) {

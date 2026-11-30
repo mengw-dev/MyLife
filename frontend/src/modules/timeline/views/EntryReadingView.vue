@@ -5,6 +5,7 @@ import AppDialog from '@/shared/components/AppDialog.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
+import { trialIllustrationUrl } from '@/shared/utils/media'
 import ReadingNavigation from '../components/ReadingNavigation.vue'
 import { useTimeline } from '../composables/useTimeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
@@ -29,6 +30,7 @@ const { data, error, loading, retry } = timeline.load(async () => {
   return timeline.entry(type, id)
 })
 const html = computed(() => renderMarkdown(data.value?.content ?? ''))
+const illustration = computed(() => trialIllustrationUrl(data.value?.illustrationId))
 const displayedDate = computed(() => data.value?.date ?? date)
 const dayLabel = computed(() => `${Number(displayedDate.value.slice(5,7))}月${Number(displayedDate.value.slice(8))}日`)
 const openPhoto = ref(false)
@@ -76,6 +78,9 @@ watch(loading, async busy => {
           </button>
         </div>
         <h1 class="folio-title">{{ data.title }}</h1>
+        <button v-if="illustration" type="button" class="reading-illustration" aria-label="查看日记插图" @click="showPhoto(illustration)">
+          <AppImage :src="illustration" :alt="data.title + '插图'" ratio="3 / 2" />
+        </button>
         <div v-if="data.content" class="reading-text" v-html="html" />
         <section v-if="data.understanding" class="reading-note"><h2>当时的理解</h2><p>{{ data.understanding }}</p></section>
         <section v-if="data.questions" class="reading-note"><h2>还想弄明白</h2><p>{{ data.questions }}</p></section>
@@ -91,8 +96,8 @@ watch(loading, async busy => {
     </ResourceState>
     <DayRecordDialog v-if="editing && !timeline.demo.value" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"
       @close="editing = false" @saved="onSaved" @recheck="store.invalidateTimelineData()" />
-    <AppDialog :visible="openPhoto" title="记录照片" width="880px" @close="openPhoto = false">
-      <img :src="photo" alt="记录照片原图" class="full-photo">
+    <AppDialog :visible="openPhoto" title="记录配图" width="880px" @close="openPhoto = false">
+      <img :src="photo" alt="记录配图原图" class="full-photo">
     </AppDialog>
   </div>
 </template>
@@ -119,6 +124,17 @@ watch(loading, async busy => {
 .reading-note { margin-top: 20px; }
 .reading-note h2 { font:var(--type-subtitle); }
 .reading-note p { white-space: pre-wrap; margin-top: 5px; color: var(--ink-2); }
+.reading-illustration {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  margin: 8px 0 22px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
 .reading-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 20px 0; }
 .reading-photo { border: 0; background: none; padding: 0; }
 .full-photo { max-height: 70dvh; width: 100%; object-fit: contain; }
