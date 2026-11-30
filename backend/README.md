@@ -30,9 +30,11 @@ MySQL 只监听宿主机回环地址。空数据卷会初始化 mylife 库和 my
 
 ## 启用体验账号
 
-体验功能默认关闭。使用真实后端时，可在启动前设置 `MYLIFE_TRIAL_ENABLED=true`。登录页会显示服务器查到的可用模板。
+本机开发环境默认开启体验并初始化「大学四年」。启动后端后，打开前端的 `/login`，选择该模板并点击「进入体验」。故事正文集中在 [college-life.json](src/main/resources/trial/college-life.json)。账号、记录和时间线日汇总一次写入，后续重启会直接使用已安装的模板。
 
-`application.yaml` 中的模板项配置在 `mylife.trial.templates` 下。内置的「大学四年」按 `t_user.trial_template_key = 'college-life'` 查找账号。账号建立并标记后才会出现。这里的目录配置提供名称和查找方式，故事数据另行初始化。
+`MYLIFE_TRIAL_ENABLED=false` 关闭体验。`MYLIFE_TRIAL_COLLEGE_LIFE_ENABLED=false` 跳过初始化，已安装模板仍可体验。生产环境默认关闭体验和初始化，部署者可分别将两个变量设置为 `true` 来启用。
+
+`application.yaml` 中的模板项配置在 `mylife.trial.templates` 下。内置的「大学四年」按 `t_user.trial_template_key = 'college-life'` 查找账号。初始化和验证见 [大学四年模板初始数据](../docs/implementation/2026-11-30-大学四年模板初始数据.md)。
 
 本地调试也可以为程序员或教师模板指定已准备好的专用账号。将示例 ID 替换为实际 ID，再在启动后端的 PowerShell 设置：
 

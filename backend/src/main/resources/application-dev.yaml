@@ -18,3 +18,8 @@ logging:
     root: INFO
     cn.mengw21.mylife: INFO
     org.springframework.security: INFO
+
+mylife:
+  trial:
+    enabled: ${MYLIFE_TRIAL_ENABLED:true}
+    college-life-seed-enabled: ${MYLIFE_TRIAL_COLLEGE_LIFE_ENABLED:true}

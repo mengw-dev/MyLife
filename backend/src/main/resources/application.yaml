@@ -39,6 +39,7 @@ mylife:
   registration-enabled: ${MYLIFE_REGISTRATION_ENABLED:false}
   trial:
     enabled: ${MYLIFE_TRIAL_ENABLED:false}
+    college-life-seed-enabled: ${MYLIFE_TRIAL_COLLEGE_LIFE_ENABLED:false}
     idle-timeout: ${MYLIFE_TRIAL_IDLE_TIMEOUT:30m}
     templates:
       - key: college-life

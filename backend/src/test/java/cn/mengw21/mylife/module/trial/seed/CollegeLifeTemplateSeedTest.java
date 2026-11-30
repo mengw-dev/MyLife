@@ -1,0 +1,135 @@
+package cn.mengw21.mylife.module.trial.seed;
+
+import cn.mengw21.mylife.support.BaseIntegrationTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.TestPropertySource;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@TestPropertySource(properties = {
+    "mylife.trial.enabled=true",
+    "mylife.trial.college-life-seed-enabled=true"
+})
+class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
+
+    @Autowired
+    private CollegeLifeTemplateSeed seed;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void installsAllThreeRecordTypesAndKeepsThemAfterRunningAgain() throws Exception {
+        long ordinaryId = currentUserId(registerAndLogin(randomUsername(), "pass12345"));
+
+        runSeed();
+        long installedId = templateUserId();
+        assertNotEquals(ordinaryId, installedId);
+        runSeed();
+        assertEquals(installedId, templateUserId());
+        assertTemplateRecordCounts(installedId);
+
+        mockMvc.perform(get("/api/v1/trial/templates"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.enabled").value(true))
+            .andExpect(jsonPath("$.data.templates[0].key").value("college-life"));
+
+        var result = mockMvc.perform(withCsrf(post("/api/v1/trial/session"), fetchCsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"templateKey\":\"college-life\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.trial").value(true))
+            .andReturn();
+        MockHttpSession guest = (MockHttpSession) result.getRequest().getSession(false);
+        assertNotNull(guest);
+
+        mockMvc.perform(get("/api/v1/timeline/bounds").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.firstDate").value("2022-09-04"))
+            .andExpect(jsonPath("$.data.lastDate").value("2026-06-24"));
+        mockMvc.perform(get("/api/v1/timeline/years").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(5));
+        mockMvc.perform(get("/api/v1/timeline/days/2022-09-04").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.events[0].title").value("报到"))
+            .andExpect(jsonPath("$.data.diaries.length()").value(1));
+        mockMvc.perform(get("/api/v1/timeline/days/2024-02-29").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.diaries[0].title").value("课表上多出来一天"));
+        mockMvc.perform(get("/api/v1/timeline/days/2026-01-11").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.studyRecords[0].title").value("让代码助手起草第一版"));
+        mockMvc.perform(get("/api/v1/timeline/days/2026-06-24").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.diaries[0].title").value("退宿"));
+    }
+
+    @Test
+    void concurrentInitializationKeepsOnlyOneCompleteTemplate() throws Exception {
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> runSeedWhenReady(ready, start));
+            var second = executor.submit(() -> runSeedWhenReady(ready, start));
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            first.get(35, TimeUnit.SECONDS);
+            second.get(35, TimeUnit.SECONDS);
+        }
+
+        assertTemplateRecordCounts(templateUserId());
+    }
+
+    private void runSeedWhenReady(CountDownLatch ready, CountDownLatch start) {
+        ready.countDown();
+        try {
+            assertTrue(start.await(5, TimeUnit.SECONDS));
+            runSeed();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private void runSeed() {
+        // 基类先清空测试库，重新调用真实启动入口进行验证。
+        seed.run(new DefaultApplicationArguments());
+    }
+
+    private long templateUserId() {
+        return jdbc.queryForObject("SELECT id FROM t_user WHERE trial_template_key = 'college-life'", Long.class);
+    }
+
+    private void assertTemplateRecordCounts(long userId) {
+        assertEquals(1390L, jdbc.queryForObject("SELECT COUNT(*) FROM diary WHERE user_id = ?", Long.class, userId));
+        assertEquals(1390L, jdbc.queryForObject("""
+            SELECT COUNT(DISTINCT record_date)
+            FROM diary
+            WHERE user_id = ? AND record_date BETWEEN '2022-09-04' AND '2026-06-24'
+            """, Long.class, userId));
+        assertEquals(66L, jdbc.queryForObject("SELECT COUNT(*) FROM study_record WHERE user_id = ?", Long.class, userId));
+        assertEquals(24L, jdbc.queryForObject("SELECT COUNT(*) FROM important_event WHERE user_id = ?", Long.class, userId));
+        assertEquals(1480L, jdbc.queryForObject(
+            "SELECT SUM(record_count) FROM timeline_daily_summary WHERE user_id = ?",
+            Long.class,
+            userId
+        ));
+    }
+}

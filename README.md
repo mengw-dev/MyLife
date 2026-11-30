@@ -14,7 +14,7 @@ npm ci
 npm run dev
 ```
 
-### 登录并保存自己的记录
+### 体验大学四年或登录自己的账号
 
 需要 Java 21 和 MySQL 8。准备一个专用数据库和有权使用该库的数据库账号。使用已经存在的开发库时，先确认数据库配置及迁移版本，保留备份。
 
@@ -27,6 +27,8 @@ $env:DB_USERNAME = Read-Host 'MySQL 用户名'
 $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 .\mvnw.cmd spring-boot:run
 ```
+
+开发环境首次启动会准备「大学四年」体验年鉴。打开前端的 `/login`，选择「大学四年」并点击「进入体验」，即可浏览 2022 年 9 月至 2026 年 6 月的日记、学习记录和重要事件。[体验配置](backend/README.md#启用体验账号)
 
 后端监听本机的 8080 端口。前端默认通过本机开发代理请求后端。已有 MyLife 账号可以直接登录。首次在**本机开发环境**创建账号时，在启动后端前加上 `$env:MYLIFE_REGISTRATION_ENABLED = 'true'`。创建后移除该设置并重启后端，账号仍可使用。
 
