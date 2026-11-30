@@ -1,5 +1,8 @@
 package cn.mengw21.mylife.module.trial;
 
+import cn.mengw21.mylife.module.auth.dto.LoginRequest;
+import cn.mengw21.mylife.module.auth.entity.User;
+import cn.mengw21.mylife.module.auth.mapper.UserMapper;
 import cn.mengw21.mylife.module.trial.service.ExpiredTrialCleanupJob;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +40,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "mylife.trial.templates[0].user-id=780001",
     "mylife.trial.templates[1].key=teacher",
     "mylife.trial.templates[1].name=教师的一生",
-    "mylife.trial.templates[1].user-id=780002"
+    "mylife.trial.templates[1].user-id=780002",
+    "mylife.trial.templates[2].key=college-life",
+    "mylife.trial.templates[2].name=大学四年"
 })
 class TrialFlowTest extends BaseIntegrationTest {
 
@@ -54,6 +59,9 @@ class TrialFlowTest extends BaseIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private UserMapper userMapper;
 
     @Autowired
     private ExpiredTrialCleanupJob cleanupJob;
@@ -92,6 +100,44 @@ class TrialFlowTest extends BaseIntegrationTest {
                 .session(guest).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"oldPassword\":\"pass12345\",\"newPassword\":\"pass56789\"}"))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyListsCollegeTemplateWhenAnAccountHasItsTemplateKey() throws Exception {
+        insertTemplate(780003L, "college_life", passwordEncoder.encode(PASSWORD));
+
+        mockMvc.perform(get("/api/v1/trial/templates"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.templates.length()").value(2));
+        mockMvc.perform(withCsrf(post(TRIAL_SESSION), fetchCsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"templateKey\":\"college-life\"}"))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void resolvesCollegeTemplateToItsGeneratedIdAndValidatesTheGuestSession() throws Exception {
+        User template = new User();
+        template.setUsername("trial_college");
+        template.setPasswordHash(passwordEncoder.encode(PASSWORD));
+        template.setStatus(User.STATUS_ACTIVE);
+        template.setTrialTemplateKey("college-life");
+        userMapper.insert(template);
+
+        MockHttpSession author = loginTemplate("trial_college");
+        long diaryId = createRecord(author, DIARIES, diary("第一次进宿舍", "2022-09-04"));
+        mockMvc.perform(get("/api/v1/trial/templates"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.templates.length()").value(3))
+            .andExpect(jsonPath("$.data.templates[2].key").value("college-life"))
+            .andExpect(jsonPath("$.data.templates[2].userId").doesNotExist());
+
+        MockHttpSession guest = enterTrial("college-life");
+        assertEquals(template.getId(), templateIdOf(currentUserId(guest)));
+        assertTitle(guest, DIARIES, diaryId, "第一次进宿舍");
+
+        jdbc.update("UPDATE t_user SET trial_template_key = NULL WHERE id = ?", template.getId());
+        mockMvc.perform(get(DIARIES).session(guest)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -246,9 +292,13 @@ class TrialFlowTest extends BaseIntegrationTest {
     }
 
     private MockHttpSession loginTemplate() throws Exception {
+        return loginTemplate("trial_programmer");
+    }
+
+    private MockHttpSession loginTemplate(String username) throws Exception {
         MvcResult result = mockMvc.perform(withCsrf(post("/api/v1/auth/login"), fetchCsrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"trial_programmer\",\"password\":\"pass12345\"}"))
+                .content(objectMapper.writeValueAsBytes(new LoginRequest(username, PASSWORD))))
             .andExpect(status().isOk())
             .andReturn();
         return sessionFrom(result);

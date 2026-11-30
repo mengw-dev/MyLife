@@ -30,7 +30,11 @@ MySQL 只监听宿主机回环地址。空数据卷会初始化 mylife 库和 my
 
 ## 启用体验账号
 
-先在当前数据库准备专门给访客看的普通账号。查看它在 `t_user` 中的 ID，将下面的示例 ID 替换成实际 ID。在启动后端的 PowerShell 设置：
+体验功能默认关闭。使用真实后端时，可在启动前设置 `MYLIFE_TRIAL_ENABLED=true`。登录页会显示服务器查到的可用模板。
+
+`application.yaml` 中的模板项配置在 `mylife.trial.templates` 下。内置的「大学四年」按 `t_user.trial_template_key = 'college-life'` 查找账号。账号建立并标记后才会出现。这里的目录配置提供名称和查找方式，故事数据另行初始化。
+
+本地调试也可以为程序员或教师模板指定已准备好的专用账号。将示例 ID 替换为实际 ID，再在启动后端的 PowerShell 设置：
 
 ```powershell
 $env:MYLIFE_TRIAL_ENABLED = 'true'
@@ -38,9 +42,9 @@ $env:MYLIFE_TRIAL_PROGRAMMER_USER_ID = '10'
 $env:MYLIFE_TRIAL_TEACHER_USER_ID = '11'
 ```
 
-模板项在 `src/main/resources/application.yaml` 的 `mylife.trial.templates` 下配置。未配置的账号 ID 默认为 0，此类模板不会显示。可用 `MYLIFE_TRIAL_IDLE_TIMEOUT` 调整空闲时限，默认 `30m`。配置在启动时读取，默认关闭。前端使用真实后端模式时，登录页会显示可用模板和随机选项。
+模板项省略 `user-id` 时按 `key` 查找模板标识。显式设置为正数时按账号 ID 查找，设置为 0 时隐藏该项。可用 `MYLIFE_TRIAL_IDLE_TIMEOUT` 调整空闲时限，默认 `30m`。
 
-体验使用 Flyway V7 至 V9。升级时需要按目标环境的迁移历史核对版本顺序。完整流程和阅读顺序见 [体验账号交付记录](../docs/implementation/2026-11-29-体验账号模块.md)。
+体验相关迁移为 V7 至 V10。升级时需要按目标环境的迁移历史核对版本顺序。实现入口见 [体验账号模块](../docs/implementation/2026-11-29-体验账号模块.md) 和 [内置体验模板查找](../docs/implementation/2026-11-30-内置体验模板查找.md)。
 
 ## 测试
 

@@ -33,8 +33,8 @@ public class TrialLoginService {
         if (CurrentUser.getUserId() != null) {
             throw new BusinessException(ApiResponse.CONFLICT, "请先退出当前账号");
         }
-        var template = templates.selectTemplate(templateKey);
-        long userId = trialAccounts.createTrialAccount(template.userId(), properties.idleTimeout());
+        long templateUserId = templates.selectTemplateUserId(templateKey);
+        long userId = trialAccounts.createTrialAccount(templateUserId, properties.idleTimeout());
         try {
             var user = userMapper.selectById(userId);
             if (user == null) {
@@ -42,7 +42,7 @@ public class TrialLoginService {
             }
 
             // 账号落库后才登记会话，后续请求以这次创建的临时账号为当前用户。
-            var principal = new TrialLoginUser(userId, user.getUsername(), template.userId());
+            var principal = new TrialLoginUser(userId, user.getUsername(), templateUserId);
             var authentication = UsernamePasswordAuthenticationToken.authenticated(
                 principal,
                 null,

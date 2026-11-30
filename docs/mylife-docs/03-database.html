@@ -234,9 +234,14 @@ COLLATE utf8mb4_0900_ai_ci
 <td>最后登录时间</td>
 </tr>
 <tr>
+<td>trial_template_key</td>
+<td>VARCHAR(64)</td>
+<td>内置体验模板的唯一标识，可空</td>
+</tr>
+<tr>
 <td>trial_template_user_id</td>
 <td>BIGINT</td>
-<td>临时账号绑定的普通模板账号，可空</td>
+<td>临时账号绑定的模板账号 ID，可空</td>
 </tr>
 <tr>
 <td>trial_expires_at</td>
@@ -258,6 +263,7 @@ COLLATE utf8mb4_0900_ai_ci
 <pre><code class="language-sql">uk_user_username(username)
 </code></pre>
 <p><code>trial_template_user_id</code> 和 <code>trial_expires_at</code> 同时为空或同时有值。普通账号和可供体验的模板账号使用空值。V8 加入两列及配对约束，V9 建立到期扫描索引。<code>t_user</code> 的其余字段沿用账号规则。</p>
+<p>V10 加入 <code>trial_template_key</code> 和唯一索引。内置模板账号设置此字段且无体验到期时间。例如 <code>college-life</code> 在不同数据库可对应不同的自增 ID。临时账号通过 <code>trial_template_user_id</code> 绑定实际账号，数据库约束禁止临时账号同时持有模板标识。</p>
 <h3 id="311-trialrecordoverride-体验记录覆盖">3.1.1 trial_record_override 体验记录覆盖</h3>
 <p>V7 建立覆盖表。联合主键是 <code>trial_user_id, record_type, template_record_id</code>，其中类型取 <code>diary</code>、<code>study</code>、<code>event</code>。记录只有三种读法：</p>
 <div class="table-wrap"><table>

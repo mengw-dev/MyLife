@@ -41,6 +41,8 @@ mylife:
     enabled: ${MYLIFE_TRIAL_ENABLED:false}
     idle-timeout: ${MYLIFE_TRIAL_IDLE_TIMEOUT:30m}
     templates:
+      - key: college-life
+        name: 大学四年
       - key: programmer
         name: 程序员的一生
         user-id: ${MYLIFE_TRIAL_PROGRAMMER_USER_ID:0}

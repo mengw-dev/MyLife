@@ -20,6 +20,7 @@ public class TrialLifecycleService {
 
     private final TrialProperties properties;
     private final UserMapper userMapper;
+    private final TrialTemplateService templates;
     private final UserCleanupService userCleanupService;
 
     @Transactional
@@ -34,7 +35,7 @@ public class TrialLifecycleService {
             || !Long.valueOf(templateUserId).equals(user.getTrialTemplateUserId())
             || !Integer.valueOf(User.STATUS_ACTIVE).equals(user.getStatus())
             || !user.getTrialExpiresAt().isAfter(now)
-            || !properties.templates().stream().anyMatch(template -> Long.valueOf(templateUserId).equals(template.userId()))) {
+            || !templates.isAvailableTemplateUser(templateUserId)) {
             return false;
         }
 
