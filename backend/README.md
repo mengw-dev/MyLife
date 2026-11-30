@@ -46,7 +46,7 @@ $env:MYLIFE_TRIAL_TEACHER_USER_ID = '11'
 
 模板项省略 `user-id` 时按 `key` 查找模板标识。显式设置为正数时按账号 ID 查找，设置为 0 时隐藏该项。可用 `MYLIFE_TRIAL_IDLE_TIMEOUT` 调整空闲时限，默认 `30m`。
 
-体验相关迁移为 V7 至 V10。升级时需要按目标环境的迁移历史核对版本顺序。实现入口见 [体验账号模块](../docs/implementation/2026-11-29-体验账号模块.md) 和 [内置体验模板查找](../docs/implementation/2026-11-30-内置体验模板查找.md)。
+体验相关迁移为 V7 至 V11。升级时按目标环境的迁移历史核对版本顺序。V11 更新「大学四年」模板中仍保留初始文本的记录。实现入口见 [体验账号模块](../docs/implementation/2026-11-29-体验账号模块.md)、[内置体验模板查找](../docs/implementation/2026-11-30-内置体验模板查找.md) 和 [大学四年文字修订和插图](../docs/implementation/2026-12-01-大学四年文字修订和插图.md)。
 
 ## 测试
 

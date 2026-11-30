@@ -82,6 +82,16 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/timeline/days/2024-02-29").session(guest))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.diaries[0].title").value("课表上多出来一天"));
+        long studyId = jdbc.queryForObject(
+            "SELECT id FROM study_record WHERE user_id = ? AND study_date = '2022-09-26'",
+            Long.class,
+            installedId
+        );
+        mockMvc.perform(get("/api/v1/study-records/{id}", studyId).session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("装好 C 语言上机环境"))
+            .andExpect(jsonPath("$.data.understanding").isNotEmpty())
+            .andExpect(jsonPath("$.data.questions").isNotEmpty());
         mockMvc.perform(get("/api/v1/timeline/days/2026-01-11").session(guest))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.studyRecords[0].title").value("让代码助手起草第一版"));
@@ -197,7 +207,7 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/timeline/years/2022").session(guest))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.illustrationId").doesNotExist())
-            .andExpect(jsonPath("$.data.months[8].preview.illustrationId").doesNotExist());
+            .andExpect(jsonPath("$.data.months[8].preview.illustrationId").value("2022-09-18"));
     }
 
     @Test

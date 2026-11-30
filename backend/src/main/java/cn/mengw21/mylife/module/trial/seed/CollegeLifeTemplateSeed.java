@@ -146,6 +146,8 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
         study.setUserId(userId);
         study.setTitle(record.title());
         study.setContent(record.content());
+        study.setUnderstanding(record.understanding());
+        study.setQuestions(record.questions());
         study.setStudyDate(record.date());
         studyRecordMapper.insert(study);
     }
@@ -175,7 +177,9 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
         EntryType type,
         LocalDate date,
         String title,
-        String content
+        String content,
+        String understanding,
+        String questions
     ) {
         private TemplateRecord {
             if (type == null || date == null || title == null || title.isBlank() || content == null || content.isBlank()) {
