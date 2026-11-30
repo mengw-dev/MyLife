@@ -5,6 +5,11 @@
     "yearCover": true
   },
   {
+    "date": "2022-09-18",
+    "diaryTitle": "第一次在学校洗衣服",
+    "yearCover": false
+  },
+  {
     "date": "2022-10-16",
     "diaryTitle": "第一张实验草稿纸",
     "yearCover": false
@@ -32,6 +37,11 @@
   {
     "date": "2023-03-15",
     "diaryTitle": "从车棚底下绕回寝室",
+    "yearCover": false
+  },
+  {
+    "date": "2023-03-22",
+    "diaryTitle": "补办校园卡",
     "yearCover": false
   },
   {
@@ -105,8 +115,18 @@
     "yearCover": false
   },
   {
+    "date": "2024-05-19",
+    "diaryTitle": "图书馆出来没赶上晚饭",
+    "yearCover": false
+  },
+  {
     "date": "2024-06-26",
     "diaryTitle": "在操场坐了一小会儿",
+    "yearCover": false
+  },
+  {
+    "date": "2024-06-30",
+    "diaryTitle": "空下两张床以后",
     "yearCover": false
   },
   {
@@ -175,6 +195,11 @@
     "yearCover": true
   },
   {
+    "date": "2025-07-24",
+    "diaryTitle": "上班路上走快了一点",
+    "yearCover": false
+  },
+  {
     "date": "2025-08-15",
     "diaryTitle": "实习结束",
     "yearCover": false
@@ -228,6 +253,11 @@
     "date": "2026-06-18",
     "diaryTitle": "把合照留进手机相册",
     "yearCover": true
+  },
+  {
+    "date": "2026-06-21",
+    "diaryTitle": "最后一次全寝室一起吃晚饭",
+    "yearCover": false
   },
   {
     "date": "2026-06-24",
