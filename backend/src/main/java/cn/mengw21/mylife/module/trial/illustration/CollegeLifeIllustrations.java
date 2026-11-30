@@ -82,12 +82,18 @@ public class CollegeLifeIllustrations {
             Illustration illustration = illustrations.get(date);
             return illustration != null && illustration.yearCover();
         }
+
+        public boolean isMonthCover(LocalDate date) {
+            Illustration illustration = illustrations.get(date);
+            return illustration != null && illustration.monthCover();
+        }
     }
 
     public record Illustration(
         LocalDate date,
         String diaryTitle,
-        boolean yearCover
+        boolean yearCover,
+        boolean monthCover
     ) {
         public Illustration {
             if (date == null || diaryTitle == null || diaryTitle.isBlank()) {

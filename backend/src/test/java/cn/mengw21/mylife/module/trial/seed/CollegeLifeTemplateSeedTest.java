@@ -150,11 +150,11 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         MockHttpSession guest = enterCollegeLife();
         mockMvc.perform(get("/api/v1/timeline/years").session(guest))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data[0].illustrationId").value("2022-09-04"))
-            .andExpect(jsonPath("$.data[1].illustrationId").value("2023-05-20"))
-            .andExpect(jsonPath("$.data[2].illustrationId").value("2024-01-09"))
-            .andExpect(jsonPath("$.data[3].illustrationId").value("2025-07-07"))
-            .andExpect(jsonPath("$.data[4].illustrationId").value("2026-06-18"));
+            .andExpect(jsonPath("$.data[0].illustrationId").value("2022-10-22"))
+            .andExpect(jsonPath("$.data[1].illustrationId").value("2023-06-08"))
+            .andExpect(jsonPath("$.data[2].illustrationId").value("2024-03-20"))
+            .andExpect(jsonPath("$.data[3].illustrationId").value("2025-10-23"))
+            .andExpect(jsonPath("$.data[4].illustrationId").value("2026-06-10"));
 
         int illustratedMonths = 0;
         for (int year = 2022; year <= 2026; year++) {
@@ -202,12 +202,31 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         var regular = registerAndLogin(randomUsername(), "pass12345");
         mockMvc.perform(get(illustrationPath).session(regular)).andExpect(status().isNotFound());
 
-        mockMvc.perform(withCsrf(delete("/api/v1/diaries/{id}", diaryId), fetchCsrfToken()).session(guest))
+        mockMvc.perform(get("/api/v1/timeline/years/2022").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.months[8].preview.illustrationId").value("2022-09-07"));
+        var septemberCover = mockMvc.perform(get("/api/v1/timeline/days/2022-09-07").session(guest))
+            .andExpect(status().isOk())
+            .andReturn().getResponse();
+        String septemberDiaryId = objectMapper.readTree(septemberCover.getContentAsByteArray())
+            .path("data").path("diaries").get(0).path("id").asText();
+        mockMvc.perform(withCsrf(delete("/api/v1/diaries/{id}", septemberDiaryId), fetchCsrfToken()).session(guest))
             .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/timeline/years/2022").session(guest))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.illustrationId").doesNotExist())
-            .andExpect(jsonPath("$.data.months[8].preview.illustrationId").value("2022-09-18"));
+            .andExpect(jsonPath("$.data.illustrationId").value("2022-10-22"))
+            .andExpect(jsonPath("$.data.months[8].preview.illustrationId").value("2022-09-04"));
+
+        var annualCover = mockMvc.perform(get("/api/v1/timeline/days/2022-10-22").session(guest))
+            .andExpect(status().isOk())
+            .andReturn().getResponse();
+        String annualDiaryId = objectMapper.readTree(annualCover.getContentAsByteArray())
+            .path("data").path("diaries").get(0).path("id").asText();
+        mockMvc.perform(withCsrf(delete("/api/v1/diaries/{id}", annualDiaryId), fetchCsrfToken()).session(guest))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/timeline/years/2022").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.illustrationId").doesNotExist());
     }
 
     @Test

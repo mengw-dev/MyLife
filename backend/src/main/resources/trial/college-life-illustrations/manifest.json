@@ -2,7 +2,18 @@
   {
     "date": "2022-09-04",
     "diaryTitle": "开箱时我妈已经在回程的车上",
-    "yearCover": true
+    "yearCover": false
+  },
+  {
+    "date": "2022-09-07",
+    "diaryTitle": "把鞋垫拿出来晾一晚",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2022-09-08",
+    "diaryTitle": "第一次走夜里的回寝室路",
+    "yearCover": false
   },
   {
     "date": "2022-09-18",
@@ -15,14 +26,47 @@
     "yearCover": false
   },
   {
+    "date": "2022-09-30",
+    "diaryTitle": "把课表贴在桌面上",
+    "yearCover": false
+  },
+  {
+    "date": "2022-10-01",
+    "diaryTitle": "沿校门外那条路走到天暗",
+    "yearCover": false
+  },
+  {
     "date": "2022-10-16",
     "diaryTitle": "第一张实验草稿纸",
+    "yearCover": false
+  },
+  {
+    "date": "2022-10-22",
+    "diaryTitle": "吃饭以后去外面走走",
+    "yearCover": true,
+    "monthCover": true
+  },
+  {
+    "date": "2022-11-19",
+    "diaryTitle": "晾不干的衣服",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2022-11-27",
+    "diaryTitle": "公交多坐了两站",
     "yearCover": false
   },
   {
     "date": "2022-11-29",
     "diaryTitle": "在寝室上课",
     "yearCover": false
+  },
+  {
+    "date": "2022-12-13",
+    "diaryTitle": "早饭比平时迟",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2022-12-22",
@@ -35,9 +79,26 @@
     "yearCover": false
   },
   {
+    "date": "2023-01-05",
+    "diaryTitle": "操场走了几圈",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2023-01-15",
     "diaryTitle": "放假回家",
     "yearCover": false
+  },
+  {
+    "date": "2023-01-26",
+    "diaryTitle": "去县城另一头一趟",
+    "yearCover": false
+  },
+  {
+    "date": "2023-02-12",
+    "diaryTitle": "遇到以前的同学",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2023-02-19",
@@ -47,6 +108,17 @@
   {
     "date": "2023-02-27",
     "diaryTitle": "周一的讲座",
+    "yearCover": false
+  },
+  {
+    "date": "2023-03-04",
+    "diaryTitle": "在操场走了三圈",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2023-03-11",
+    "diaryTitle": "同一个窗口的晚饭",
     "yearCover": false
   },
   {
@@ -60,18 +132,46 @@
     "yearCover": false
   },
   {
+    "date": "2023-04-05",
+    "diaryTitle": "清明这天等雨停",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2023-04-29",
     "diaryTitle": "从社区坐公交回去",
     "yearCover": false
   },
   {
+    "date": "2023-05-05",
+    "diaryTitle": "把冬天的被子收起来",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2023-05-06",
+    "diaryTitle": "从不常走的站下车",
+    "yearCover": false
+  },
+  {
     "date": "2023-05-20",
     "diaryTitle": "在机房等雨停",
-    "yearCover": true
+    "yearCover": false
+  },
+  {
+    "date": "2023-06-08",
+    "diaryTitle": "从球场另一头回来",
+    "yearCover": true,
+    "monthCover": true
   },
   {
     "date": "2023-06-17",
     "diaryTitle": "考完在食堂坐了很久",
+    "yearCover": false
+  },
+  {
+    "date": "2023-06-25",
+    "diaryTitle": "沿着车棚下面回寝室",
     "yearCover": false
   },
   {
@@ -85,6 +185,18 @@
     "yearCover": false
   },
   {
+    "date": "2023-07-14",
+    "diaryTitle": "午后出门走一段",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2023-08-25",
+    "diaryTitle": "遇到以前的同学",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2023-08-31",
     "diaryTitle": "回学校前一晚",
     "yearCover": false
@@ -93,6 +205,23 @@
     "date": "2023-09-03",
     "diaryTitle": "换了位置还是左手够到插线板",
     "yearCover": false
+  },
+  {
+    "date": "2023-09-25",
+    "diaryTitle": "出教学楼已经天黑",
+    "yearCover": false
+  },
+  {
+    "date": "2023-09-28",
+    "diaryTitle": "国庆谁留在学校",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2023-10-25",
+    "diaryTitle": "吃饭以后去外面走走",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2023-10-29",
@@ -105,14 +234,48 @@
     "yearCover": false
   },
   {
+    "date": "2023-11-26",
+    "diaryTitle": "操场走了几圈",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2023-12-04",
+    "diaryTitle": "闹钟响了几遍",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2023-12-15",
     "diaryTitle": "四级前一天领了感冒药",
     "yearCover": false
   },
   {
+    "date": "2023-12-23",
+    "diaryTitle": "吃饭以后去外面走走",
+    "yearCover": false
+  },
+  {
     "date": "2024-01-09",
     "diaryTitle": "回寝室才把演示的窗口关掉",
-    "yearCover": true
+    "yearCover": false
+  },
+  {
+    "date": "2024-01-12",
+    "diaryTitle": "走过路口时停了一会儿",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2024-01-18",
+    "diaryTitle": "从车棚底下绕回寝室",
+    "yearCover": false
+  },
+  {
+    "date": "2024-02-09",
+    "diaryTitle": "闹钟响了几遍",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2024-02-10",
@@ -125,6 +288,12 @@
     "yearCover": false
   },
   {
+    "date": "2024-03-20",
+    "diaryTitle": "下午那阵雨下得急",
+    "yearCover": true,
+    "monthCover": true
+  },
+  {
     "date": "2024-03-23",
     "diaryTitle": "和同学去市里配眼镜",
     "yearCover": false
@@ -133,6 +302,12 @@
     "date": "2024-04-06",
     "diaryTitle": "清明回去了一趟",
     "yearCover": false
+  },
+  {
+    "date": "2024-04-20",
+    "diaryTitle": "操场走了几圈",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2024-05-04",
@@ -145,6 +320,18 @@
     "yearCover": false
   },
   {
+    "date": "2024-05-22",
+    "diaryTitle": "走过路口时停了一会儿",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2024-06-15",
+    "diaryTitle": "第二次考四级",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2024-06-26",
     "diaryTitle": "在操场坐了一小会儿",
     "yearCover": false
@@ -153,6 +340,17 @@
     "date": "2024-06-30",
     "diaryTitle": "空下两张床以后",
     "yearCover": false
+  },
+  {
+    "date": "2024-07-07",
+    "diaryTitle": "等雨收小再穿过车棚",
+    "yearCover": false
+  },
+  {
+    "date": "2024-07-17",
+    "diaryTitle": "坐在常坐的那辆车上",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2024-07-18",
@@ -165,8 +363,30 @@
     "yearCover": false
   },
   {
+    "date": "2024-07-29",
+    "diaryTitle": "午后出门走一段",
+    "yearCover": false
+  },
+  {
+    "date": "2024-08-08",
+    "diaryTitle": "闹钟响了几遍",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2024-08-23",
     "diaryTitle": "暑假查到四级分数",
+    "yearCover": false
+  },
+  {
+    "date": "2024-09-07",
+    "diaryTitle": "试着从下一站回学校",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2024-09-12",
+    "diaryTitle": "打完电话才继续走",
     "yearCover": false
   },
   {
@@ -180,8 +400,25 @@
     "yearCover": false
   },
   {
+    "date": "2024-10-13",
+    "diaryTitle": "从球场另一头回来",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2024-11-17",
     "diaryTitle": "给家里换了台灯的灯泡",
+    "yearCover": false
+  },
+  {
+    "date": "2024-11-20",
+    "diaryTitle": "回来换了双干鞋",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2024-12-07",
+    "diaryTitle": "周六到马路另一边走了一圈",
     "yearCover": false
   },
   {
@@ -190,8 +427,31 @@
     "yearCover": false
   },
   {
+    "date": "2024-12-31",
+    "diaryTitle": "从球场另一头回来",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2025-01-17",
     "diaryTitle": "年前把简历写完了",
+    "yearCover": false
+  },
+  {
+    "date": "2025-01-20",
+    "diaryTitle": "闹钟响了几遍",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2025-02-05",
+    "diaryTitle": "到县里的店里看看",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2025-02-14",
+    "diaryTitle": "有一双鞋该刷了",
     "yearCover": false
   },
   {
@@ -210,6 +470,23 @@
     "yearCover": false
   },
   {
+    "date": "2025-03-30",
+    "diaryTitle": "去了趟学校外面",
+    "yearCover": false
+  },
+  {
+    "date": "2025-03-31",
+    "diaryTitle": "闹钟响了几遍",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2025-04-13",
+    "diaryTitle": "从球场另一头回来",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2025-04-16",
     "diaryTitle": "导出的列顺序调过一次",
     "yearCover": false
@@ -220,8 +497,24 @@
     "yearCover": false
   },
   {
+    "date": "2025-05-14",
+    "diaryTitle": "绕去二食堂",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2025-05-16",
     "diaryTitle": "第一次实习面试",
+    "yearCover": false
+  },
+  {
+    "date": "2025-05-24",
+    "diaryTitle": "去了趟学校外面",
+    "yearCover": false
+  },
+  {
+    "date": "2025-06-02",
+    "diaryTitle": "早饭比平时迟",
     "yearCover": false
   },
   {
@@ -230,9 +523,21 @@
     "yearCover": false
   },
   {
+    "date": "2025-06-29",
+    "diaryTitle": "午后出门走一段",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2025-07-07",
     "diaryTitle": "实习第一天回家有点晚",
-    "yearCover": true
+    "yearCover": false
+  },
+  {
+    "date": "2025-07-08",
+    "diaryTitle": "把能复现的例子发给同事",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2025-07-24",
@@ -245,9 +550,20 @@
     "yearCover": false
   },
   {
+    "date": "2025-08-08",
+    "diaryTitle": "公交站前多等了几分钟",
+    "yearCover": false
+  },
+  {
     "date": "2025-08-15",
     "diaryTitle": "实习结束",
     "yearCover": false
+  },
+  {
+    "date": "2025-08-21",
+    "diaryTitle": "午后出门走一段",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2025-09-06",
@@ -255,9 +571,21 @@
     "yearCover": false
   },
   {
+    "date": "2025-09-25",
+    "diaryTitle": "从球场另一头回来",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2025-10-17",
     "diaryTitle": "看了一眼笔试结束后的页面",
     "yearCover": false
+  },
+  {
+    "date": "2025-10-23",
+    "diaryTitle": "出教学楼已经天黑",
+    "yearCover": true,
+    "monthCover": true
   },
   {
     "date": "2025-11-19",
@@ -265,9 +593,21 @@
     "yearCover": false
   },
   {
+    "date": "2025-11-28",
+    "diaryTitle": "晚饭前多坐两站",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2025-12-08",
     "diaryTitle": "想起来设备归还也得有人确认",
     "yearCover": false
+  },
+  {
+    "date": "2025-12-14",
+    "diaryTitle": "雨伞在座位边滴了一路",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2025-12-21",
@@ -275,8 +615,19 @@
     "yearCover": false
   },
   {
+    "date": "2026-01-09",
+    "diaryTitle": "早饭比平时迟",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2026-01-11",
     "diaryTitle": "在自习区换了个位置",
+    "yearCover": false
+  },
+  {
+    "date": "2026-01-24",
+    "diaryTitle": "从车上能看见县里的旧桥",
     "yearCover": false
   },
   {
@@ -285,9 +636,26 @@
     "yearCover": false
   },
   {
+    "date": "2026-02-12",
+    "diaryTitle": "遇到以前的同学",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
     "date": "2026-02-16",
     "diaryTitle": "大年三十把房间暖起来",
     "yearCover": false
+  },
+  {
+    "date": "2026-02-28",
+    "diaryTitle": "坐在常坐的那辆车上",
+    "yearCover": false
+  },
+  {
+    "date": "2026-03-08",
+    "diaryTitle": "去了趟学校外面",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2026-03-26",
@@ -300,9 +668,31 @@
     "yearCover": false
   },
   {
+    "date": "2026-04-25",
+    "diaryTitle": "买了杯热的慢慢走回去",
+    "yearCover": false
+  },
+  {
+    "date": "2026-04-29",
+    "diaryTitle": "从校门外绕去新开的店",
+    "yearCover": false,
+    "monthCover": true
+  },
+  {
+    "date": "2026-05-04",
+    "diaryTitle": "劳动节只回了趟家",
+    "yearCover": false
+  },
+  {
     "date": "2026-05-13",
     "diaryTitle": "把答辩用的网页留在原来的位置",
     "yearCover": false
+  },
+  {
+    "date": "2026-05-17",
+    "diaryTitle": "操场走了几圈",
+    "yearCover": false,
+    "monthCover": true
   },
   {
     "date": "2026-05-28",
@@ -310,9 +700,20 @@
     "yearCover": false
   },
   {
+    "date": "2026-06-10",
+    "diaryTitle": "去看了两间房",
+    "yearCover": true,
+    "monthCover": true
+  },
+  {
+    "date": "2026-06-13",
+    "diaryTitle": "把湿鞋挪到阳台里侧",
+    "yearCover": false
+  },
+  {
     "date": "2026-06-18",
     "diaryTitle": "把合照留进手机相册",
-    "yearCover": true
+    "yearCover": false
   },
   {
     "date": "2026-06-21",

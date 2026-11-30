@@ -367,7 +367,11 @@ public class TimelineServiceImpl implements TimelineService {
                 continue;
             }
             var preview = diary.withIllustration(id);
-            monthPreviews.putIfAbsent(id.getMonthValue(), preview);
+            if (catalog.isMonthCover(id)) {
+                monthPreviews.put(id.getMonthValue(), preview);
+            } else {
+                monthPreviews.putIfAbsent(id.getMonthValue(), preview);
+            }
             dayPreviews.putIfAbsent(id.getDayOfMonth(), preview);
             if (catalog.isYearCover(id)) {
                 yearCovers.put(id.getYear(), id);
