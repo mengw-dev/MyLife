@@ -15,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.TreeMap;
 
 /** 按账号和年份的唯一键保存年度资料。 */
 @Service
@@ -29,24 +31,30 @@ public class YearProfileServiceImpl implements YearProfileService {
     @Override
     @Transactional(readOnly = true)
     public List<YearProfileVO> list() {
-        return list(1000, 9999);
+        return findOwnedYearProfiles(CurrentUser.requireUserId(), 1000, 9999).stream()
+            .map(this::toYearProfileVO)
+            .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<YearProfileVO> list(int fromYear, int toYear) {
-        Long userId = CurrentUser.requireUserId();
+    public List<YearProfileVO> listVisibleTimelineProfiles(int fromYear, int toYear) {
+        long userId = CurrentUser.requireUserId();
         if (fromYear < 1000 || toYear > 9999 || fromYear > toYear) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "年度资料查询范围无效");
         }
-        return yearProfileMapper.selectList(
-                Wrappers.<YearProfile>lambdaQuery()
-                    .eq(YearProfile::getUserId, userId)
-                    .between(YearProfile::getYear, fromYear, toYear)
-                    .orderByDesc(YearProfile::getYear)
-            ).stream()
-            .map(this::toYearProfileVO)
-            .toList();
+
+        var ownProfiles = findOwnedYearProfiles(userId, fromYear, toYear);
+        Long templateUserId = CurrentUser.getTrialTemplateUserId();
+        if (templateUserId == null) {
+            return ownProfiles.stream().map(this::toYearProfileVO).toList();
+        }
+
+        var visibleProfiles = new TreeMap<Integer, YearProfile>(Comparator.reverseOrder());
+        ownProfiles.forEach(profile -> visibleProfiles.put(profile.getYear(), profile));
+        yearProfileMapper.selectTemplateYearProfiles(templateUserId, fromYear, toYear)
+            .forEach(profile -> visibleProfiles.putIfAbsent(profile.getYear(), profile));
+        return visibleProfiles.values().stream().map(this::toYearProfileVO).toList();
     }
 
     @Override
@@ -79,6 +87,13 @@ public class YearProfileServiceImpl implements YearProfileService {
         yearProfileMapper.delete(Wrappers.<YearProfile>lambdaQuery()
             .eq(YearProfile::getUserId, userId)
             .eq(YearProfile::getYear, year));
+    }
+
+    private List<YearProfile> findOwnedYearProfiles(long userId, int fromYear, int toYear) {
+        return yearProfileMapper.selectList(Wrappers.<YearProfile>lambdaQuery()
+            .eq(YearProfile::getUserId, userId)
+            .between(YearProfile::getYear, fromYear, toYear)
+            .orderByDesc(YearProfile::getYear));
     }
 
     private YearProfileVO toYearProfileVO(YearProfile profile) {

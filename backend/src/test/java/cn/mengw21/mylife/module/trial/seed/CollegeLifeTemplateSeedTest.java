@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,14 +51,7 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.enabled").value(true))
             .andExpect(jsonPath("$.data.templates[0].key").value("college-life"));
 
-        var result = mockMvc.perform(withCsrf(post("/api/v1/trial/session"), fetchCsrfToken())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"templateKey\":\"college-life\"}"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.trial").value(true))
-            .andReturn();
-        MockHttpSession guest = (MockHttpSession) result.getRequest().getSession(false);
-        assertNotNull(guest);
+        MockHttpSession guest = enterCollegeLife();
 
         mockMvc.perform(get("/api/v1/timeline/bounds").session(guest))
             .andExpect(status().isOk())
@@ -65,7 +59,18 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.lastDate").value("2026-06-24"));
         mockMvc.perform(get("/api/v1/timeline/years").session(guest))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.length()").value(5));
+            .andExpect(jsonPath("$.data.length()").value(5))
+            .andExpect(jsonPath("$.data[0].title").value("第一次离家上大学"))
+            .andExpect(jsonPath("$.data[1].title").value("上机课和第一次小组项目"))
+            .andExpect(jsonPath("$.data[2].title").value("把课程作业做成小项目"))
+            .andExpect(jsonPath("$.data[3].title").value("暑期实习和秋招"))
+            .andExpect(jsonPath("$.data[4].title").value("毕业与第一份工作"))
+            .andExpect(jsonPath("$.data[4].preview.title").value("春季返校"));
+        mockMvc.perform(get("/api/v1/timeline/years/2026").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("毕业与第一份工作"))
+            .andExpect(jsonPath("$.data.summary").isNotEmpty())
+            .andExpect(jsonPath("$.data.coverMediaId").doesNotExist());
         mockMvc.perform(get("/api/v1/timeline/days/2022-09-04").session(guest))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.events[0].title").value("报到"))
@@ -82,6 +87,50 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
     }
 
     @Test
+    void backfillsMissingYearProfilesAndRespectsPersonalTimelineTitles() throws Exception {
+        runSeed();
+        long userId = templateUserId();
+        jdbc.update("DELETE FROM year_profile WHERE user_id = ? AND year = 2026", userId);
+        jdbc.update("UPDATE year_profile SET title = ? WHERE user_id = ? AND year = 2025", "本地年度标题", userId);
+        Long finalDiaryId = jdbc.queryForObject(
+            "SELECT id FROM diary WHERE user_id = ? AND record_date = '2026-06-24'",
+            Long.class,
+            userId
+        );
+        MockHttpSession guest = enterCollegeLife();
+
+        runSeed();
+
+        assertEquals(userId, templateUserId());
+        assertEquals(finalDiaryId, jdbc.queryForObject(
+            "SELECT id FROM diary WHERE user_id = ? AND record_date = '2026-06-24'",
+            Long.class,
+            userId
+        ));
+        assertTemplateRecordCounts(userId);
+        mockMvc.perform(get("/api/v1/timeline/years/2025").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("本地年度标题"));
+        mockMvc.perform(get("/api/v1/timeline/years/2026").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("毕业与第一份工作"));
+        mockMvc.perform(get("/api/v1/year-profiles").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(0));
+
+        mockMvc.perform(withCsrf(put("/api/v1/year-profiles/2026"), fetchCsrfToken()).session(guest)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"这次体验的标题\"}"))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/timeline/years/2026").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("这次体验的标题"));
+        mockMvc.perform(get("/api/v1/timeline/years/2026").session(enterCollegeLife()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("毕业与第一份工作"));
+    }
+
+    @Test
     void concurrentInitializationKeepsOnlyOneCompleteTemplate() throws Exception {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -95,6 +144,18 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         }
 
         assertTemplateRecordCounts(templateUserId());
+    }
+
+    private MockHttpSession enterCollegeLife() throws Exception {
+        var result = mockMvc.perform(withCsrf(post("/api/v1/trial/session"), fetchCsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"templateKey\":\"college-life\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.trial").value(true))
+            .andReturn();
+        MockHttpSession guest = (MockHttpSession) result.getRequest().getSession(false);
+        assertNotNull(guest);
+        return guest;
     }
 
     private void runSeedWhenReady(CountDownLatch ready, CountDownLatch start) {
@@ -118,6 +179,7 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
     }
 
     private void assertTemplateRecordCounts(long userId) {
+        assertEquals(5L, jdbc.queryForObject("SELECT COUNT(*) FROM year_profile WHERE user_id = ?", Long.class, userId));
         assertEquals(1390L, jdbc.queryForObject("SELECT COUNT(*) FROM diary WHERE user_id = ?", Long.class, userId));
         assertEquals(1390L, jdbc.queryForObject("""
             SELECT COUNT(DISTINCT record_date)

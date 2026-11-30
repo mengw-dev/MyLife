@@ -123,7 +123,7 @@ public class TimelineServiceImpl implements TimelineService {
         LocalDate startDate = LocalDate.of(start, 1, 1);
         LocalDate endDate = LocalDate.of(end, 12, 31);
         var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.YEAR, userId, startDate, endDate);
-        var profileMap = profiles.list(start, end).stream()
+        var profileMap = profiles.listVisibleTimelineProfiles(start, end).stream()
             .collect(Collectors.toMap(YearProfileVO::year, Function.identity()));
         var years = new TreeSet<>(profileMap.keySet());
         var previews = resolvePreviewsByBucket(
@@ -177,7 +177,7 @@ public class TimelineServiceImpl implements TimelineService {
         long total = months.stream().mapToLong(TimelineMonthOverviewVO::eventCount).sum();
         var pagination = buildPagination(page, size, total);
         var events = loadEntryPage(EntryType.EVENT, userId, start, end, pagination, true);
-        var profile = profiles.list(year, year).stream().findFirst().orElse(null);
+        var profile = profiles.listVisibleTimelineProfiles(year, year).stream().findFirst().orElse(null);
         return new TimelineYearDetailVO(
             year,
             profileTitle(profile),

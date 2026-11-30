@@ -89,6 +89,13 @@ class TrialFlowTest extends BaseIntegrationTest {
             .andExpect(status().isNotFound());
         MockHttpSession guest = enterTrial("teacher");
         assertEquals(TEACHER_ID, templateIdOf(currentUserId(guest)).longValue());
+        jdbc.update("""
+            INSERT INTO year_profile (user_id, year, title, created_at, updated_at)
+            VALUES (?, 2026, '普通模板账号的年度资料', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+            """, TEACHER_ID);
+        mockMvc.perform(get("/api/v1/timeline/years/2026").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").doesNotExist());
 
         MockHttpSession random = enterTrial(null);
         assertTrue(Set.of(PROGRAMMER_ID, TEACHER_ID).contains(templateIdOf(currentUserId(random))));

@@ -10,6 +10,8 @@ import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import cn.mengw21.mylife.module.study.mapper.StudyRecordMapper;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.service.TimelineDailySummaryService;
+import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
+import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,7 +40,8 @@ import java.util.UUID;
 public class CollegeLifeTemplateSeed implements ApplicationRunner {
 
     private static final String TEMPLATE_KEY = "college-life";
-    private static final String RESOURCE_PATH = "trial/college-life.json";
+    private static final String RECORDS_PATH = "trial/college-life.json";
+    private static final String YEAR_PROFILES_PATH = "trial/college-life-year-profiles.json";
 
     private final PlatformTransactionManager transactionManager;
     private final ObjectMapper objectMapper;
@@ -48,28 +51,31 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
     private final StudyRecordMapper studyRecordMapper;
     private final ImportantEventMapper eventMapper;
     private final TimelineDailySummaryService timelineSummaries;
+    private final YearProfileMapper yearProfileMapper;
 
     @Override
     public void run(ApplicationArguments args) {
         try {
-            int inserted = new TransactionTemplate(transactionManager).execute(status -> insertTemplateIfMissing());
+            int inserted = new TransactionTemplate(transactionManager).execute(status -> installTemplateData());
             if (inserted > 0) {
                 log.info("初始化内置体验模板：key={}, records={}", TEMPLATE_KEY, inserted);
             }
         } catch (DuplicateKeyException exception) {
             // 另一个实例可能先提交了整套数据。回滚后重新确认模板标识。
-            if (!templateExists()) {
+            if (findTemplateUserId() == null) {
                 throw exception;
             }
         }
     }
 
-    private int insertTemplateIfMissing() {
-        if (templateExists()) {
+    private int installTemplateData() {
+        Long installedUserId = findTemplateUserId();
+        if (installedUserId != null && userMapper.selectUserIdForUpdate(installedUserId) != null) {
+            insertMissingYearProfiles(installedUserId);
             return 0;
         }
 
-        List<TemplateRecord> records = readTemplateRecords();
+        List<TemplateRecord> records = readTemplateData(RECORDS_PATH, new TypeReference<>() { });
         // 插入新账号时取得账号行锁。账号、记录和汇总一起提交。
         long userId = insertTemplateUser();
         for (TemplateRecord record : records) {
@@ -80,11 +86,27 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
             }
             timelineSummaries.refreshDate(userId, record.type(), record.date());
         }
+        insertMissingYearProfiles(userId);
         return records.size();
     }
 
-    private boolean templateExists() {
-        return userMapper.exists(Wrappers.<User>lambdaQuery().eq(User::getTrialTemplateKey, TEMPLATE_KEY));
+    private Long findTemplateUserId() {
+        User template = userMapper.selectOne(Wrappers.<User>lambdaQuery()
+            .select(User::getId)
+            .eq(User::getTrialTemplateKey, TEMPLATE_KEY));
+        return template == null ? null : template.getId();
+    }
+
+    private void insertMissingYearProfiles(long userId) {
+        List<TemplateYearProfile> profiles = readTemplateData(YEAR_PROFILES_PATH, new TypeReference<>() { });
+        for (TemplateYearProfile source : profiles) {
+            YearProfile profile = new YearProfile();
+            profile.setUserId(userId);
+            profile.setYear(source.year());
+            profile.setTitle(source.title());
+            profile.setSummary(source.summary());
+            yearProfileMapper.insertYearProfileIfMissing(profile);
+        }
     }
 
     private long insertTemplateUser() {
@@ -98,15 +120,15 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
         return template.getId();
     }
 
-    private List<TemplateRecord> readTemplateRecords() {
-        try (var input = new ClassPathResource(RESOURCE_PATH).getInputStream()) {
-            List<TemplateRecord> records = objectMapper.readValue(input, new TypeReference<>() { });
-            if (records == null || records.isEmpty()) {
-                throw new IllegalStateException("大学四年模板至少需要一条记录");
+    private <T> List<T> readTemplateData(String path, TypeReference<List<T>> type) {
+        try (var input = new ClassPathResource(path).getInputStream()) {
+            List<T> rows = objectMapper.readValue(input, type);
+            if (rows == null || rows.isEmpty()) {
+                throw new IllegalStateException("大学四年模板资源为空 " + path);
             }
-            return List.copyOf(records);
+            return List.copyOf(rows);
         } catch (IOException exception) {
-            throw new UncheckedIOException("无法读取大学四年模板记录", exception);
+            throw new UncheckedIOException("无法读取大学四年模板资源 " + path, exception);
         }
     }
 
@@ -135,6 +157,18 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
         event.setDescription(record.content());
         event.setEventDate(record.date());
         eventMapper.insert(event);
+    }
+
+    private record TemplateYearProfile(
+        int year,
+        String title,
+        String summary
+    ) {
+        private TemplateYearProfile {
+            if (year < 1000 || year > 9999 || title == null || title.isBlank() || summary == null || summary.isBlank()) {
+                throw new IllegalArgumentException("模板年度资料需要有效年份、标题和简介");
+            }
+        }
     }
 
     private record TemplateRecord(
