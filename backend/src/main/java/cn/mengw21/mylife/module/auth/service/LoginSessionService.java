@@ -1,11 +1,14 @@
 package cn.mengw21.mylife.module.auth.service;
 
+import cn.mengw21.mylife.security.LoginUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -22,6 +25,7 @@ public class LoginSessionService {
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final SecurityContextRepository securityContextRepository;
     private final CookieCsrfTokenRepository csrfTokens;
+    private final SessionRegistry sessionRegistry;
 
     public void establishLoginSession(
         Authentication authentication,
@@ -34,6 +38,19 @@ public class LoginSessionService {
         context.setAuthentication(authentication);
         securityContextRepository.saveContext(context, request, response);
         SecurityContextHolder.getContextHolderStrategy().setContext(context);
+
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            String sessionId = request.getSession(false).getId();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) {
+                        sessionRegistry.removeSessionInformation(sessionId);
+                        endLoginSession(request, response, authentication);
+                    }
+                }
+            });
+        }
     }
 
     public void endLoginSession(HttpServletRequest request, HttpServletResponse response) {
@@ -46,10 +63,22 @@ public class LoginSessionService {
         HttpServletResponse response
     ) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        var existingSessions = sessionRegistry.getAllSessions(authentication.getPrincipal(), false);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
+                existingSessions.forEach(SessionInformation::expireNow);
                 endLoginSession(request, response, authentication);
+            }
+        });
+    }
+
+    public void expireAccountSessionsAfterCommit(long userId) {
+        var sessions = sessionRegistry.getAllSessions(new LoginUser(userId, "", null, null), false);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                sessions.forEach(SessionInformation::expireNow);
             }
         });
     }

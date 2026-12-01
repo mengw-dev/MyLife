@@ -69,8 +69,8 @@ class TrialFlowTest extends BaseIntegrationTest {
     @BeforeEach
     void prepareTemplates() {
         String passwordHash = passwordEncoder.encode(PASSWORD);
-        insertTemplate(PROGRAMMER_ID, "trial_programmer", passwordHash);
-        insertTemplate(TEACHER_ID, "trial_teacher", passwordHash);
+        insertAccount(PROGRAMMER_ID, "trial_programmer", passwordHash, "programmer");
+        insertAccount(TEACHER_ID, "trial_teacher", passwordHash, "teacher");
     }
 
     @Test
@@ -110,8 +110,30 @@ class TrialFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void configuredIdRequiresTheMatchingTemplateKeyAndRevokesExistingSessions() throws Exception {
+        MockHttpSession guest = enterTrial("programmer");
+        jdbc.update("UPDATE t_user SET trial_template_key = NULL WHERE id = ?", PROGRAMMER_ID);
+
+        mockMvc.perform(get("/api/v1/trial/templates"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.templates.length()").value(1))
+            .andExpect(jsonPath("$.data.templates[0].key").value("teacher"));
+        mockMvc.perform(withCsrf(post(TRIAL_SESSION), fetchCsrfToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"templateKey\":\"programmer\"}"))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get(DIARIES).session(guest)).andExpect(status().isUnauthorized());
+
+        jdbc.update("UPDATE t_user SET trial_template_key = 'wrong-key' WHERE id = ?", PROGRAMMER_ID);
+        insertAccount(780003L, "other_programmer", passwordEncoder.encode(PASSWORD), "programmer");
+        mockMvc.perform(get("/api/v1/trial/templates"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.templates.length()").value(1));
+    }
+
+    @Test
     void onlyListsCollegeTemplateWhenAnAccountHasItsTemplateKey() throws Exception {
-        insertTemplate(780003L, "college_life", passwordEncoder.encode(PASSWORD));
+        insertAccount(780003L, "college_life", passwordEncoder.encode(PASSWORD), null);
 
         mockMvc.perform(get("/api/v1/trial/templates"))
             .andExpect(status().isOk())
@@ -291,11 +313,11 @@ class TrialFlowTest extends BaseIntegrationTest {
         assertEquals(1, count("SELECT COUNT(*) FROM trial_record_override WHERE trial_user_id = ?", userId));
     }
 
-    private void insertTemplate(long id, String username, String hash) {
+    private void insertAccount(long id, String username, String hash, String templateKey) {
         jdbc.update("""
-            INSERT INTO t_user (id, username, password_hash, status, created_at, updated_at)
-            VALUES (?, ?, ?, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
-            """, id, username, hash);
+            INSERT INTO t_user (id, username, password_hash, trial_template_key, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 1, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+            """, id, username, hash, templateKey);
     }
 
     private MockHttpSession loginTemplate() throws Exception {

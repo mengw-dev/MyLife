@@ -2,6 +2,8 @@
 export const PATHS = {
   login: '/login',
   register: '/register',
+  recoverPassword: '/recover-password',
+  dataPrivacy: '/privacy',
   timeline: '/timeline',
   timelineYear: (year: number) => `/timeline/year/${year}`,
   timelineMonth: (year: number, month: number) => `/timeline/year/${year}/month/${month}`,

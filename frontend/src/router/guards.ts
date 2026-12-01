@@ -5,10 +5,10 @@ import { authApi } from '@/modules/auth/api/auth.api'
 
 export function setupGuards(router: Router) {
   router.beforeEach(async (to) => {
-    if (to.meta.demo) return true
+    if (to.meta.demo || to.meta.public) return true
     const auth = useAuthStore()
     await auth.init()
-    const isAuthPage = to.name === 'login' || to.name === 'register'
+    const isAuthPage = to.name === 'login' || to.name === 'register' || to.name === 'recover-password'
     if (auth.isLoggedIn && ['manage-diary-new','library-new'].includes(String(to.name)) && !to.query.draft) {
       return {path:to.path,query:{...to.query,draft:crypto.randomUUID()},replace:true}
     }

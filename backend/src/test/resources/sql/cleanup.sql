@@ -11,4 +11,5 @@ DELETE FROM knowledge_category;
 DELETE FROM life_stage;
 DELETE FROM year_profile;
 DELETE FROM media_file;
+DELETE FROM pending_media_deletion;
 DELETE FROM t_user;

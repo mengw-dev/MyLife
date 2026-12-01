@@ -33,6 +33,8 @@
 <a class="toc-link toc-h3" href="#38-importantevent-重要事件表">3.8 important_event 重要事件表</a>
 <a class="toc-link toc-h3" href="#39-mediafile-媒体文件表">3.9 media_file 媒体文件表</a>
 <a class="toc-link toc-h3" href="#391-trialmediaoverride-体验相册覆盖">3.9.1 trial_media_override 体验相册覆盖</a>
+<a class="toc-link toc-h3" href="#310-pendingmediadeletion-媒体清理任务">3.10 pending_media_deletion 媒体清理任务</a>
+<a class="toc-link toc-h3" href="#311-accountrecoverycode-密码恢复码">3.11 account_recovery_code 密码恢复码</a>
 <a class="toc-link toc-h2" href="#4-多对多关联表">4. 多对多关联表</a>
 <a class="toc-link toc-h2" href="#5-数据表关系">5. 数据表关系</a>
 <a class="toc-link toc-h2" href="#6-重要数据库约束">6. 重要数据库约束</a>
@@ -62,6 +64,8 @@
 <a class="toc-link toc-h3" href="#38-importantevent-重要事件表">3.8 important_event 重要事件表</a>
 <a class="toc-link toc-h3" href="#39-mediafile-媒体文件表">3.9 media_file 媒体文件表</a>
 <a class="toc-link toc-h3" href="#391-trialmediaoverride-体验相册覆盖">3.9.1 trial_media_override 体验相册覆盖</a>
+<a class="toc-link toc-h3" href="#310-pendingmediadeletion-媒体清理任务">3.10 pending_media_deletion 媒体清理任务</a>
+<a class="toc-link toc-h3" href="#311-accountrecoverycode-密码恢复码">3.11 account_recovery_code 密码恢复码</a>
 <a class="toc-link toc-h2" href="#4-多对多关联表">4. 多对多关联表</a>
 <a class="toc-link toc-h2" href="#5-数据表关系">5. 数据表关系</a>
 <a class="toc-link toc-h2" href="#6-重要数据库约束">6. 重要数据库约束</a>
@@ -108,7 +112,7 @@
 </tr>
 </tbody></table></div>
 <blockquote>
-<p>通过 Flyway V1 至 V5 建立当前结构。V4 移除内容标签及关联表。V5 建立并回填时间线日汇总表。</p>
+<p>V4 移除标签，V5 建立并回填时间线日汇总，V6 建立媒体清理任务，V7 起加入体验能力，V14 加入账号恢复码。已有库发布前核对 Flyway 历史。</p>
 </blockquote>
 <h2 id="1-数据库设计原则">1. 数据库设计原则</h2>
 <ol>
@@ -136,6 +140,10 @@ COLLATE utf8mb4_0900_ai_ci
 <tbody><tr>
 <td>t_user</td>
 <td>用户</td>
+</tr>
+<tr>
+<td>account_recovery_code</td>
+<td>账号的一次性密码恢复码摘要</td>
 </tr>
 <tr>
 <td>trial_record_override</td>
@@ -816,6 +824,29 @@ UNIQUE(user_id, template_illustration_date)
 </tr>
 </tbody></table></div>
 <p>体验账号和模板照片 ID 组成联合主键，两列分别建立外键。账号或照片删除时级联清理。照片只读浏览时沿用模板描述，修改或隐藏时才创建覆盖行。照片留在模板账号下。</p>
+<h3 id="310-pendingmediadeletion-媒体清理任务">3.10 pending_media_deletion 媒体清理任务</h3>
+<p>删除照片或注销账号时，与业务行的删除在同一事务中记录清理任务。任务以 <code>storage_key</code> 为主键，<code>next_attempt_at</code> 存储 UTC 重试时间并建立索引。任务保留到文件已删除或确认不存在。失败任务延后五分钟再试，后台每次最多处理 100 条到期任务。账号元数据删除后任务仍可继续执行。</p>
+<h3 id="311-accountrecoverycode-密码恢复码">3.11 account_recovery_code 密码恢复码</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>user_id</td>
+<td>BIGINT</td>
+<td>主键，引用 t_user，账号删除时级联清理</td>
+</tr>
+<tr>
+<td>code_hash</td>
+<td>BINARY(32)</td>
+<td>32 个随机字节生成的恢复码的 SHA-256 摘要</td>
+</tr>
+</tbody></table></div>
+<p>同一账号保留一枚恢复码。生成、改密、重设和消费恢复码复用同一账号行锁。数据库不保存明文。</p>
 <h2 id="4-多对多关联表">4. 多对多关联表</h2>
 <p>照片关联：</p>
 <div class="table-wrap"><table>

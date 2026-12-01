@@ -15,6 +15,7 @@ import AppearanceFields from '@/shared/components/AppearanceFields.vue'
 import TimelineScenePicker from '@/modules/timeline/components/TimelineScenePicker.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { toDateKey } from '@/shared/utils/date'
+import RecoveryCodeSetting from '../components/RecoveryCodeSetting.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -141,6 +142,10 @@ async function deleteAccount() {
         <h2>账号与安全</h2>
         <div v-if="!auth.user?.trial" class="security-row"><div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
           <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
+        </div>
+        <RecoveryCodeSetting v-if="!auth.user?.trial" class="security-row" />
+        <div class="security-row"><div><h3>隐私与数据</h3><p>了解资料导出、体验清理和账号注销。</p></div>
+          <RouterLink class="workspace-action" :to="PATHS.dataPrivacy">查看说明</RouterLink>
         </div>
         <div class="security-row"><div><h3>注销账号</h3><p>永久删除账号和全部记录。</p></div>
           <button type="button" class="delete-action" aria-label="注销账号" @click="deleteAccount">注销</button>

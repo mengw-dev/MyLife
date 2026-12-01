@@ -160,6 +160,8 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 | POST | /trial/session | 开始体验并建立临时会话 |
 | GET | /trial/illustrations/{id} | 读取当前内置体验模板的插图 |
 | PUT | /auth/password | 修改密码 |
+| POST | /account/recovery-code | 验证当前密码并生成一次性恢复码 |
+| POST | /auth/password/reset | 使用恢复码重设密码 |
 | PUT | /account/nickname | 修改本人昵称 |
 | DELETE | /account | 注销账号 |
 
@@ -169,7 +171,8 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 {
   "username": "testuser",
   "password": "12345678",
-  "nickname": "测试用户"
+  "nickname": "测试用户",
+  "inviteCode": "由站点维护者提供的邀请码"
 }
 ```
 
@@ -197,17 +200,24 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 
 GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录携带 X-XSRF-TOKEN。Session Cookie 为 HttpOnly，XSRF-TOKEN 是另一个前端可读 Cookie。生产 Session 使用 Secure 与适当 SameSite。
 
-注册状态可匿名查询，统一响应 data:{enabled}。注册默认关闭，由 MYLIFE_REGISTRATION_ENABLED 控制。关闭时注册返回 40303。注册与修改密码接受 8–64 个字符，UTF-8 编码最多 72 字节，超限返回 400。
+注册状态可匿名查询，统一响应 `data:{enabled,inviteRequired}`。注册默认关闭，由 `MYLIFE_REGISTRATION_ENABLED` 控制。生产开启注册还需要配置 24–128 字符的邀请码，客户端提交 `inviteCode`。关闭时注册返回 40303，邀请码无效返回 40301。本机开发可只开启注册开关。注册、修改密码和重设密码接受 8–64 个字符，UTF-8 编码最多 72 字节。
 
 注册 201 + UserVO，不自动登录；登录 200 + UserVO 并建立 Session；登出 200 + data:null。登录/登出后重新获取 CSRF；401 清理认证、私人缓存及旧请求再跳登录。403 的 CSRF 失败采用 code=40302；其他拒绝为 40301。
 
 登录与注册使用相同的用户名格式，允许 4 至 20 位字母、数字或下划线。登录成功后尝试刷新最后登录时间，写入失败时仍返回已建立的会话。会话查询暂时失败时，页面保留原地址并允许重试。
 
-修改密码 PUT /auth/password 请求 {oldPassword,newPassword}，成功 200 + data:null 并使当前会话失效。注销账号 DELETE /account 在前端明确确认后执行，成功 200 + data:null，清理该用户数据与媒体并失效会话。是否增加近期密码复核和多设备会话政策，在面向公开注册前单独收敛，不能只依赖确认弹窗提高认证强度。
+修改密码 `PUT /auth/password` 请求 `{oldPassword,newPassword}`。成功后清除原恢复码，数据库提交后使既有会话失效。注销账号 `DELETE /account` 清理用户数据、恢复码和会话。媒体文件在事务提交后处理，失败由后台任务重试。
 
 首版采用受控注册/测试账号；关闭注册时 POST /auth/register 返回 403、code=40303，界面不提供无效注册入口。
 
 本机开发使用环境变量开启注册。登录轮换既有 Session ID，并使上一次 CSRF Cookie 失效。再次登录会使旧会话失效，旧会话请求返回 401。
+
+登录、注册、恢复密码和开始体验分别按客户端地址限速。单实例的每分钟上限依次为 30、8、10、12 次。限速响应为 HTTP 429 / code 42901，并返回 `Retry-After`（秒）。
+
+### 密码恢复码
+
+- `POST /account/recovery-code` 需要登录、CSRF 和当前密码，请求 `{password}`，成功返回 `data:{recoveryCode}` 及 `Cache-Control: no-store`。只展示一次，生成时替换旧码。体验账号不能生成。
+- `POST /auth/password/reset` 可匿名调用，同样需要 CSRF。请求 `{username,recoveryCode,newPassword}`。成功返回 200，恢复码被消费，旧会话失效。账号不存在、已停用或恢复码无效时统一返回 400。
 
 ### 修改本人昵称
 
@@ -215,7 +225,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 ### 2.2 体验账号
 
-- `GET /trial/templates` 允许匿名访问，返回 `data:{enabled,templates}`。每个模板包含 `key` 和 `name`。关闭或无可用模板时返回 `{enabled:false,templates:[]}`。目录仅包含服务器配置且仍为启用普通账户的项。
+- `GET /trial/templates` 允许匿名访问，返回 `data:{enabled,templates}`。每个模板包含 `key` 和 `name`。关闭或无可用模板时返回 `{enabled:false,templates:[]}`。目录账号须启用、属于非临时账号且模板标识与目录 `key` 相同。可选配置的账号 ID 同时匹配才开放。
 - `POST /trial/session` 允许匿名发起，需要 CSRF Token。请求字段 `templateKey` 指定模板，省略该字段（或请求体）时从可用模板随机选择。例子：
 
 ```json
@@ -454,6 +464,8 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 删除仍被引用的照片时返回 409，包括阶段/年度封面。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。
 
+删除成功后媒体记录不可再读取。文件清理任务与记录删除同时提交，提交后立即尝试删除文件。清理失败时后台保留任务并重试。
+
 上传格式为 JPEG、PNG、GIF 或 WebP。原始文件名含扩展名最多 255 个 Unicode 字符，文件名过长返回 400。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。容量超限返回 413，不能解码的文件返回 415。原图响应禁止缓存。
 
 列表和详情沿用 MediaVO。所有 MediaVO 都返回布尔值 `templatePhoto`，标记该照片是否是内置模板插图。`GET /media` 对「大学四年」体验访客先展示自己的上传照片，再按插图日期倒序展示模板配图。以合并并应用隐藏后的列表计算分页和总数。同一配图在各次体验使用同一个照片 ID，原图与年鉴插图接口读取同一份 WebP。模板账号在相册中另外上传的私人照片仅对该账号可见。
@@ -661,6 +673,12 @@ POST /exports，请求：
 文件包含 schemaVersion、exportedAt、scope、各选中类型数组，以及 limitations:["不含媒体原文件，不可作为完整备份"]。保留现有可选关联 ID，媒体仅 ID 引用；不含密码、会话、服务器路径。导出数据必须来自当前用户。
 
 同步导出最多 5000 条且最多 16 MiB，超限返回 413。单实例同时生成一个导出文件，忙时返回 409，等待后可重试或按类型分批导出。
+
+### 13.1.1 完整资料 ZIP
+
+`POST /exports/archive` 需要有效普通账号会话与 CSRF，成功返回 `application/zip`、附件下载和 `Cache-Control: no-store`。ZIP 的 `records.json` 包含 `schemaVersion`、`exportedAt`、日记、学习记录、重要事件、年度资料、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 `photos/<id>.<格式>`，通过照片清单中的路径和记录 ID 关联。
+
+账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。
 
 ### 13.2 后续普通导出扩展
 

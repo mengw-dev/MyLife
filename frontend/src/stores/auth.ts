@@ -42,8 +42,8 @@ export const useAuthStore = defineStore('auth', {
       const user = await authApi.startTrial(templateKey)
       this.setSession(user)
     },
-    async register(username: string, password: string, nickname?: string) {
-      await authApi.register({ username, password, nickname })
+    async register(username: string, password: string, nickname?: string, inviteCode?: string) {
+      await authApi.register({ username, password, nickname, inviteCode })
     },
     async logout() {
       await authApi.logout()

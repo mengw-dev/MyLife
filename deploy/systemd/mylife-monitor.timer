@@ -1,0 +1,9 @@
+[Unit]
+Description=Recurring MyLife health and backup monitoring
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,58 @@
+# 邀请内测部署手册
+
+适用于一台 Linux 服务器上的 Docker Compose。Caddy 提供 HTTPS 和前端静态页面，转发同源 API。Java 服务和 MySQL 仅在 Compose 网络中访问。数据库、私有照片和证书各自使用持久卷。
+
+## 第一次发布
+
+1. 准备已提交的 Git 版本、Docker Compose v2、Python 3.11 及以上和一个域名。将域名指向服务器，防火墙只对访客开放 TCP 80 和 443。本地可保留示例中的回环监听与 localhost，自签证书仅用于本地验收。
+2. 在此目录从 `.env.example` 复制出 `.env`，限制为只有部署用户可读。用提交号作为 `MYLIFE_RELEASE_TAG`，生成独立的 MySQL 管理员密码和应用密码。设置域名、监听地址和对外反馈邮箱。有域名和服务器接入后，将监听地址设为 `0.0.0.0`。
+3. 注册和体验初始关闭。受控注册需要显式开启并配置 24–128 字符的随机邀请码，维护者通过私下渠道发给内测者。收口注册时关闭开关或轮换码并重启后端。开放「大学四年」体验时同时设置 `MYLIFE_TRIAL_ENABLED=true` 和 `MYLIFE_TRIAL_COLLEGE_LIFE_ENABLED=true`。该开关会在库内安装独立虚构资料。
+4. 执行以下命令，再用正式域名检查 HTTPS 和前端。保留每次发布的镜像和对应 Git 提交，便于复现。
+
+```bash
+docker compose config --quiet
+docker compose build
+docker compose up -d --wait
+docker compose ps
+curl --fail --silent https://你的域名/actuator/health
+```
+
+MySQL 默认使用 8.4。已有 MySQL 8.0 数据先在与源相同的大版本恢复和演练，再安排服务端版本升级。镜像源不可达时，可以通过 Compose 中的 `MYLIFE_*_IMAGE` 环境变量切换到可信镜像源。连接 Compose 之外的数据库时保留生产配置的证书和主机名验证，并使用相应 CA。
+
+验收时使用合成账号和照片，在手机宽度下走一遍邀请注册、登录、写日记、上传、查找、完整 ZIP 下载、恢复码重设密码和注销。检查匿名及第二个账号不能读第一账号的记录或照片。确认关闭注册时首页仍可读公开年鉴。
+
+## 从已有数据库升级
+
+备份数据库和私有媒体，按下节恢复到独立 Compose 项目，先在副本核对 `flyway_schema_history` 的版本、校验和，以及 `pending_media_deletion` 表。
+
+- V5 及更早的数据库按正常顺序升级。
+- 曾应用 V7 或更高版本且缺 V6 的数据库需要补这一条已发布的媒体迁移。先检查没有手工创建同名表，也没有其他未处理的旧版本迁移。仅在此次迁移时设置 `MYLIFE_FLYWAY_OUT_OF_ORDER=true`，等待健康检查通过并确认 V6 已登记，然后移除该设置并重启后端。遇到手工建表或历史不一致，先在恢复副本核对实际表结构及迁移来源。
+- 部署前确认账号能登录、已有日记能打开、照片可鉴权读取、体验模板只包含已核准的专用账号。
+
+升级出错时关闭外部写入。能兼容当前数据库的上一版镜像可按原发布标签启动。涉及不兼容数据库变化时，将升级前的备份恢复到新项目，验收后再切换入口。保留故障环境供定位。
+
+## 备份、恢复与告警
+
+使用维护脚本备份同一时点的数据库和私有照片。脚本暂时停止后端并在结束后恢复它，期间前端静态页面可打开。避免把此任务与部署安排在同一时间。备份包含私人资料，将本地备份与异地副本放在受控的加密存储，并由存储的保留策略清理旧副本。建议内测先采用每日备份、保留 30 天，站点调整后同步实际保留说明。
+
+```bash
+python3 maintenance.py backup /srv/mylife-backups --offsite /mnt/mylife-offsite
+python3 maintenance.py restore /srv/mylife-backups/备份目录名
+python3 maintenance.py monitor https://你的域名/actuator/health /mnt/mylife-offsite --maximum-age-hours 30
+```
+
+恢复只接收维护者生成的可信备份。脚本核对 SHA-256 和媒体包路径，再创建新的 Compose 项目和数据卷。输出恢复项目名后，通过 `docker compose -p 恢复项目名 up -d --wait backend` 验证恢复副本，保持它的端口与公网隔离。要用浏览器检查恢复副本时，可另建只绑定回环地址的入口。比对各类记录和关联、使用原账号读照片，并核对原图 SHA-256。恢复演练通过之前保留来源备份。
+
+仓库附带 [systemd 定时任务](systemd)。默认在服务器时区的 03:30 做备份，每十分钟检查 HTTPS 和异地副本是否过期。此方案按项目位于 `/opt/mylife` 编写，其他路径可调整服务文件。将 `maintenance.env.example` 配置为服务器的 `/etc/mylife/maintenance.env`，限制为部署管理员可读。设置加密存储挂载点、健康检查 URL 和可选的 HTTPS 告警入口。定时任务在挂载缺失时失败并触发告警，避免误写到本机。告警入口接收 JSON 文本消息，未配置时失败记入系统日志。先启动一次备份并检查日志，再开启两个定时器：
+
+```bash
+sudo install -m 0644 systemd/*.service systemd/*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start mylife-backup.service
+sudo systemctl enable --now mylife-backup.timer mylife-monitor.timer
+journalctl -u mylife-backup.service -u mylife-monitor.service
+```
+
+有现成监控时也可直接调度监测命令，按非零退出码通知值守人员。建议从服务器之外检查域名可达性。健康检查覆盖数据库和照片卷剩余空间，照片卷低于 512 MiB 时报告不可用。照图库清理失败可在 `docker compose logs backend` 中按「媒体文件待清理」追踪，数据库继续持有待处理任务。后台备份恢复适合实例故障，用户可通过完整 ZIP 带走数据，也可保留已有文字 JSON。
+
+参考 [Compose 服务启动顺序](https://docs.docker.com/compose/how-tos/startup-order)、[Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https) 和 [MySQL 备份选项](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html)。

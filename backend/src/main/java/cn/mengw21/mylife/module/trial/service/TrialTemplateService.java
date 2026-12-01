@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
@@ -66,13 +65,7 @@ public class TrialTemplateService {
             return List.of();
         }
 
-        List<Long> configuredUserIds = configured.stream()
-            .map(Template::userId)
-            .filter(Objects::nonNull)
-            .distinct()
-            .toList();
         List<String> storedTemplateKeys = configured.stream()
-            .filter(template -> template.userId() == null)
             .map(Template::key)
             .distinct()
             .toList();
@@ -82,11 +75,7 @@ public class TrialTemplateService {
                 .eq(User::getStatus, User.STATUS_ACTIVE)
                 .isNull(User::getTrialTemplateUserId)
                 .eq(templateUserId != null, User::getId, templateUserId)
-                // 按显式配置的账号 ID 或内置标识匹配，两个分支共用上方的账号限制。
-                .and(accounts -> accounts
-                    .in(!configuredUserIds.isEmpty(), User::getId, configuredUserIds)
-                    .or(!configuredUserIds.isEmpty() && !storedTemplateKeys.isEmpty())
-                    .in(!storedTemplateKeys.isEmpty(), User::getTrialTemplateKey, storedTemplateKeys))
+                .in(User::getTrialTemplateKey, storedTemplateKeys)
         );
 
         return configured.stream()
@@ -97,10 +86,8 @@ public class TrialTemplateService {
     }
 
     private boolean matchesTemplateAccount(Template template, User user) {
-        if (template.userId() != null) {
-            return template.userId().equals(user.getId());
-        }
-        return template.key().equals(user.getTrialTemplateKey());
+        return template.key().equals(user.getTrialTemplateKey())
+            && (template.userId() == null || template.userId().equals(user.getId()));
     }
 
     private record AvailableTemplate(

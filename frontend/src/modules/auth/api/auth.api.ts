@@ -5,6 +5,7 @@ export interface RegisterRequest {
   username: string
   password: string
   nickname?: string
+  inviteCode?: string
 }
 
 export interface LoginRequest {
@@ -17,6 +18,12 @@ export interface ChangePasswordRequest {
   newPassword: string
 }
 
+export interface ResetPasswordRequest {
+  username: string
+  recoveryCode: string
+  newPassword: string
+}
+
 export interface TrialTemplates {
   enabled: boolean
   templates: { key: string; name: string }[]
@@ -24,7 +31,7 @@ export interface TrialTemplates {
 
 export const authApi = {
   csrf: () => get<{ token: string }>('/auth/csrf'),
-  registrationStatus: () => get<{ enabled: boolean }>('/auth/registration', undefined, { quiet: true }),
+  registrationStatus: () => get<{ enabled: boolean; inviteRequired: boolean }>('/auth/registration', undefined, { quiet: true }),
   register: (payload: RegisterRequest) => post<User>('/auth/register', payload),
   login: (payload: LoginRequest) => post<User>('/auth/login', payload),
   trialTemplates: () => get<TrialTemplates>('/trial/templates', undefined, { quiet: true }),
@@ -32,6 +39,8 @@ export const authApi = {
   logout: () => post<null>('/auth/logout'),
   me: () => get<User>('/auth/me'),
   changePassword: (payload: ChangePasswordRequest) => put<null>('/auth/password', payload),
+  issueRecoveryCode: (password: string) => post<{ recoveryCode: string }>('/account/recovery-code', { password }),
+  resetPassword: (payload: ResetPasswordRequest) => post<null>('/auth/password/reset', payload),
   updateNickname: (nickname: string) => put<User>('/account/nickname', { nickname }),
   deleteAccount: () => del<null>('/account'),
 }

@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 人生阶段服务实现
@@ -39,14 +40,31 @@ public class LifeStageServiceImpl implements LifeStageService {
 
     @Override
     public List<LifeStageVO> list() {
-        Long userId = CurrentUser.requireUserId();
-        List<LifeStage> stages = lifeStageMapper.selectList(
+        return findOwnedLifeStages().stream().map(stage -> toLifeStageVO(stage, null)).toList();
+    }
+
+    @Override
+    public List<LifeStageVO> listWithMediaLinks() {
+        List<LifeStage> stages = findOwnedLifeStages();
+        if (stages.isEmpty()) {
+            return List.of();
+        }
+        var linksByStage = lifeStageMediaLinkMapper.selectList(Wrappers.<LifeStageMediaLink>lambdaQuery()
+                .in(LifeStageMediaLink::getStageId, stages.stream().map(LifeStage::getId).toList())
+                .orderByAsc(LifeStageMediaLink::getMediaId))
+            .stream()
+            .collect(Collectors.groupingBy(LifeStageMediaLink::getStageId,
+                Collectors.mapping(LifeStageMediaLink::getMediaId, Collectors.toList())));
+        return stages.stream().map(stage -> toLifeStageVO(stage, linksByStage.getOrDefault(stage.getId(), List.of()))).toList();
+    }
+
+    private List<LifeStage> findOwnedLifeStages() {
+        return lifeStageMapper.selectList(
             Wrappers.<LifeStage>lambdaQuery()
-                .eq(LifeStage::getUserId, userId)
+                .eq(LifeStage::getUserId, CurrentUser.requireUserId())
                 .orderByAsc(LifeStage::getSortOrder)
                 .orderByAsc(LifeStage::getId)
         );
-        return stages.stream().map(stage -> toLifeStageVO(stage, null)).toList();
     }
 
     @Override

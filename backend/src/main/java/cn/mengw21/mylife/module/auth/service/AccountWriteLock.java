@@ -11,17 +11,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
 public class AccountWriteLock {
 
     private final UserMapper userMapper;
 
     /** 在读取或锁定关联记录前取得账号行锁，与注销保持同一顺序。 */
-    @Transactional(propagation = Propagation.MANDATORY)
     public long lockCurrentUser() {
         long userId = CurrentUser.requireUserId();
+        lockUser(userId);
+        return userId;
+    }
+
+    public void lockUser(long userId) {
         if (userMapper.selectUserIdForUpdate(userId) == null) {
             throw new BusinessException(ApiResponse.UNAUTHORIZED, "账号已失效，请重新登录");
         }
-        return userId;
     }
 }

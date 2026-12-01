@@ -14,6 +14,10 @@ export function mockLogout(): void {
   currentUserId = null
 }
 
+export function mockExpireUserSession(userId: string): void {
+  if (currentUserId === userId) mockLogout()
+}
+
 export function mockCurrentUserId(): string | null {
   return currentUserId
 }

@@ -33,7 +33,7 @@ public interface YearProfileMapper extends BaseMapper<YearProfile> {
         FROM year_profile AS profile
         JOIN t_user AS template ON template.id = profile.user_id
         WHERE profile.user_id = #{templateUserId}
-            AND template.trial_template_key IS NOT NULL
+            AND template.trial_template_key = 'college-life'
             AND template.status = 1
             AND profile.year BETWEEN #{fromYear} AND #{toYear}
         ORDER BY profile.year DESC

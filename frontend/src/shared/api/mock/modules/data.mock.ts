@@ -1,4 +1,4 @@
-import { registerMock, ok } from '@/shared/api/mock/registry'
+import { registerMock, ok, mockFail } from '@/shared/api/mock/registry'
 import { mockDb } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import type { ExportRequest } from '@/modules/data-management/api/data.api'
@@ -16,6 +16,10 @@ function serialize(include: string[]): Record<string, unknown> {
 }
 
 export function registerDataMock(): void {
+  registerMock('POST', '/exports/archive', (_p, _b, _q, cfg) => {
+    requireMockUser(cfg)
+    throw mockFail(cfg, 501, 50101, '完整 ZIP 需要真实后端')
+  })
   registerMock('POST', '/exports', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
     const { include = [] } = (body ?? {}) as ExportRequest

@@ -1,0 +1,185 @@
+"""Create or restore a paired MySQL and private-media snapshot."""
+
+import argparse
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import shutil
+import subprocess
+import tarfile
+import tempfile
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+
+DEPLOY = Path(__file__).resolve().parent
+BACKUP_FILES = ("database.sql.gz", "media.tar.gz")
+MYSQL_CLIENT = 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$MYSQL_USER" "$MYSQL_DATABASE"'
+MYSQL_DUMP = (
+    'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -h 127.0.0.1 -u "$MYSQL_USER" '
+    '--single-transaction --quick --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"'
+)
+
+
+def compose(env_file, project=None):
+    command = [
+        "docker", "compose", "--env-file", str(env_file), "-f", str(DEPLOY / "compose.yaml"),
+    ]
+    return [*command, "--project-name", project] if project else command
+
+
+def run(command, *arguments, **options):
+    return subprocess.run([*command, *arguments], check=True, **options)
+
+
+def digest(file):
+    with file.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def checksums(folder):
+    return "".join(f"{digest(folder / name)}  {name}\n" for name in BACKUP_FILES)
+
+
+@contextmanager
+def pause_backend(command):
+    running = run(command, "ps", "--status", "running", "-q", "backend", capture_output=True).stdout
+    try:
+        if running.strip():
+            run(command, "stop", "backend")
+        yield
+    finally:
+        if running.strip():
+            run(command, "start", "backend")
+
+
+def save_database(command, output):
+    with subprocess.Popen(
+        [*command, "exec", "-T", "mysql", "sh", "-ec", MYSQL_DUMP], stdout=subprocess.PIPE,
+    ) as dump, gzip.open(output, "wb") as archive:
+        shutil.copyfileobj(dump.stdout, archive)
+        if dump.wait():
+            raise RuntimeError("mysqldump 失败")
+
+
+def backup(command, destination, offsite):
+    destination.mkdir(parents=True, exist_ok=True, mode=0o700)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    with tempfile.TemporaryDirectory(prefix=".mylife-", dir=destination) as temporary:
+        folder = Path(temporary) / stamp
+        folder.mkdir(mode=0o700)
+        with pause_backend(command):
+            save_database(command, folder / BACKUP_FILES[0])
+            with (folder / BACKUP_FILES[1]).open("wb") as media:
+                run(command, "run", "--pull", "never", "-T", "--rm", "--no-deps", "--entrypoint", "tar",
+                    "backend", "-C", "/var/lib/mylife/media", "-czf", "-", ".", stdout=media)
+        (folder / "SHA256SUMS").write_text(checksums(folder), encoding="ascii", newline="\n")
+        published = folder.rename(destination / stamp)
+    print(published, flush=True)
+    if offsite:
+        if not offsite.is_dir():
+            raise ValueError("异地加密存储路径不可用")
+        with tempfile.TemporaryDirectory(prefix=".mylife-", dir=offsite) as temporary:
+            staged = Path(temporary) / stamp
+            shutil.copytree(published, staged)
+            validate_backup(staged)
+            staged.rename(offsite / stamp)
+
+
+def validate_backup(folder):
+    if (folder / "SHA256SUMS").read_text(encoding="ascii") != checksums(folder):
+        raise ValueError("备份 SHA-256 校验失败")
+    with tarfile.open(folder / BACKUP_FILES[1], "r:gz") as archive:
+        for member in archive:
+            path = PurePosixPath(member.name)
+            if path.is_absolute() or ".." in path.parts or not (member.isfile() or member.isdir()):
+                raise ValueError("媒体备份包含不安全路径或文件类型")
+
+
+def restore(env_file, folder):
+    validate_backup(folder)
+    # 由程序分配独立项目名和新卷。恢复阶段只启动数据库，不对外暴露端口。
+    project = datetime.now(timezone.utc).strftime("mylife-restore-%Y%m%d%H%M%S%f")
+    command = compose(env_file, project)
+    print(f"恢复项目 {project}", flush=True)
+    run(command, "up", "-d", "--wait", "mysql")
+    with gzip.open(folder / BACKUP_FILES[0], "rb") as source, subprocess.Popen(
+        [*command, "exec", "-T", "mysql", "sh", "-ec", MYSQL_CLIENT], stdin=subprocess.PIPE,
+    ) as client:
+        with client.stdin:
+            shutil.copyfileobj(source, client.stdin)
+        if client.wait():
+            raise RuntimeError("数据库恢复失败")
+    with (folder / BACKUP_FILES[1]).open("rb") as source:
+        run(command, "run", "--pull", "never", "-T", "--rm", "--no-deps", "--entrypoint", "tar",
+            "backend", "-C", "/var/lib/mylife/media", "-xzf", "-", stdin=source)
+    print("数据库和照片已恢复到独立项目。可以在该项目启动后端验证。")
+
+
+def monitor(health_url, backup_directory, maximum_age_hours):
+    with urlopen(health_url, timeout=8) as response:
+        if json.load(response).get("status") != "UP":
+            raise RuntimeError("生产健康检查未通过")
+    completed = (
+        folder for folder in backup_directory.iterdir()
+        if folder.is_dir() and not folder.name.startswith(".") and all(
+            (folder / name).is_file() for name in (*BACKUP_FILES, "SHA256SUMS")
+        )
+    )
+    newest = max((folder.stat().st_mtime for folder in completed), default=0)
+    if datetime.now(timezone.utc) - datetime.fromtimestamp(newest, timezone.utc) > timedelta(hours=maximum_age_hours):
+        raise RuntimeError("近期没有完整备份，请检查备份任务")
+    print("服务健康，备份在预期时限内")
+
+
+def notify_failure(unit):
+    webhook = os.environ.get("MYLIFE_ALERT_WEBHOOK", "")
+    if not webhook:
+        print(f"{unit} 失败，请查阅 journalctl")
+        return
+    if urlsplit(webhook).scheme != "https":
+        raise ValueError("告警地址必须使用 HTTPS")
+    payload = json.dumps({"text": f"MyLife 运维任务失败：{unit}。请查看服务器日志。"}).encode("utf-8")
+    request = Request(webhook, data=payload, headers={"Content-Type": "application/json"})
+    try:
+        with urlopen(request, timeout=8):
+            pass
+    except OSError:
+        raise RuntimeError("告警投递失败，请检查监控配置") from None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--env-file", type=Path, default=DEPLOY / ".env")
+    subcommands = parser.add_subparsers(dest="command", required=True)
+    backup_args = subcommands.add_parser("backup")
+    backup_args.add_argument("destination", type=Path)
+    backup_args.add_argument("--offsite", type=Path)
+    restore_args = subcommands.add_parser("restore")
+    restore_args.add_argument("backup_folder", type=Path)
+    monitor_args = subcommands.add_parser("monitor")
+    monitor_args.add_argument("health_url")
+    monitor_args.add_argument("backup_directory", type=Path)
+    monitor_args.add_argument("--maximum-age-hours", type=int, default=30)
+    alert_args = subcommands.add_parser("notify-failure")
+    alert_args.add_argument("unit")
+    args = parser.parse_args()
+    try:
+        if args.command == "restore":
+            restore(args.env_file, args.backup_folder)
+        elif args.command == "monitor":
+            monitor(args.health_url, args.backup_directory, args.maximum_age_hours)
+        elif args.command == "notify-failure":
+            notify_failure(args.unit)
+        else:
+            backup(compose(args.env_file), args.destination, args.offsite)
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"维护失败：{error}\n")
+
+
+if __name__ == "__main__":
+    main()

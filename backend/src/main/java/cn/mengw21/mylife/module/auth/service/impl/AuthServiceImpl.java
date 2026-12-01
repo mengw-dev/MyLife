@@ -6,6 +6,7 @@ import cn.mengw21.mylife.module.auth.dto.LoginRequest;
 import cn.mengw21.mylife.module.auth.dto.RegisterRequest;
 import cn.mengw21.mylife.module.auth.entity.User;
 import cn.mengw21.mylife.module.auth.mapper.UserMapper;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.auth.service.AuthService;
 import cn.mengw21.mylife.module.auth.service.BcryptPasswordPolicy;
 import cn.mengw21.mylife.module.auth.service.LoginSessionService;
@@ -29,8 +30,12 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.session.SessionAuthenticationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
@@ -40,19 +45,33 @@ import java.time.ZoneOffset;
 public class AuthServiceImpl implements AuthService {
 
     private final UserMapper userMapper;
+    private final AccountWriteLock accountWriteLock;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final LoginSessionService loginSessionService;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final AccountService accountService;
     private final TrialLifecycleService trialLifecycleService;
+    private final PlatformTransactionManager transactionManager;
 
     @Value("${mylife.registration-enabled:false}")
     private boolean registrationEnabled;
 
+    @Value("${mylife.registration-invite-required:false}")
+    private boolean registrationInviteRequired;
+
+    @Value("${mylife.registration-invite-code:}")
+    private String registrationInviteCode;
+
     @Override
     public boolean isRegistrationEnabled() {
-        return registrationEnabled;
+        return registrationEnabled && (!registrationInviteRequired
+            || (registrationInviteCode.length() >= 24 && registrationInviteCode.length() <= 128));
+    }
+
+    @Override
+    public boolean isRegistrationInviteRequired() {
+        return registrationInviteRequired;
     }
 
     @Override
@@ -60,6 +79,12 @@ public class AuthServiceImpl implements AuthService {
     public UserVO register(RegisterRequest request) {
         if (!isRegistrationEnabled()) {
             throw new BusinessException(ApiResponse.REGISTRATION_CLOSED, "注册暂未开放，请使用已分配的账号");
+        }
+        if (registrationInviteRequired && (request.inviteCode() == null || !MessageDigest.isEqual(
+            registrationInviteCode.getBytes(StandardCharsets.UTF_8),
+            request.inviteCode().getBytes(StandardCharsets.UTF_8)
+        ))) {
+            throw new BusinessException(ApiResponse.FORBIDDEN, "邀请码无效");
         }
         BcryptPasswordPolicy.requireSupportedByteLength(request.password());
         Long exists = userMapper.selectCount(
@@ -100,8 +125,8 @@ public class AuthServiceImpl implements AuthService {
                 new UsernamePasswordAuthenticationToken(request.username(), request.password())
             );
             LoginUser principal = (LoginUser) authentication.getPrincipal();
-            account = UserVO.from(accountService.requireUserById(principal.getId()));
-            loginSessionService.establishLoginSession(authentication, httpRequest, httpResponse);
+            account = new TransactionTemplate(transactionManager)
+                .execute(status -> establishSession(authentication, principal, httpRequest, httpResponse));
         } catch (SessionAuthenticationException e) {
             throw new BusinessException(ApiResponse.CONFLICT, "该账号已在其他设备登录");
         } catch (BadCredentialsException e) {
@@ -114,6 +139,23 @@ public class AuthServiceImpl implements AuthService {
         loginAttemptLimiter.reset(request.username());
         tryUpdateLastLoginAt(account.id());
         return account;
+    }
+
+    private UserVO establishSession(
+        Authentication authentication,
+        LoginUser principal,
+        HttpServletRequest request,
+        HttpServletResponse response
+    ) {
+        // BCrypt 比对发生在锁外。登记会话时检查密码快照，防止改密期间使用已过期的认证结果。
+        accountWriteLock.lockUser(principal.getId());
+        User user = accountService.requireUserById(principal.getId());
+        if (!user.getPasswordHash().equals(principal.getPassword())
+            || !Integer.valueOf(User.STATUS_ACTIVE).equals(user.getStatus())) {
+            throw new BadCredentialsException("账号凭据已变化");
+        }
+        loginSessionService.establishLoginSession(authentication, request, response);
+        return UserVO.from(user);
     }
 
     @Override

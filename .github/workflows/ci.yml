@@ -90,3 +90,11 @@ jobs:
         run: |
           npm ci
           npm run check
+      - name: Validate production configuration
+        env:
+          MYLIFE_RELEASE_TAG: ci-check
+          MYSQL_ROOT_PASSWORD: ci-only-root
+          DB_PASSWORD: ci-only-app
+        run: |
+          docker compose -f deploy/compose.yaml config --quiet
+          python3 -m py_compile deploy/maintenance.py

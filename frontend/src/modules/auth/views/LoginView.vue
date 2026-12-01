@@ -83,8 +83,10 @@ async function submitTrial() {
         <ElButton class="submit-btn" native-type="submit" type="primary" :loading="submitting" :disabled="startingTrial">登录</ElButton>
       </ElForm>
 
-      <nav v-if="registrationOpen" class="auth-links">
-        <RouterLink :to="{ path: PATHS.register, query: { redirect: route.query.redirect } }">创建账号</RouterLink>
+      <nav class="auth-links">
+        <RouterLink :to="{ path: PATHS.recoverPassword, query: { redirect: route.query.redirect } }">忘记密码？</RouterLink>
+        <RouterLink v-if="registrationOpen" :to="{ path: PATHS.register, query: { redirect: route.query.redirect } }">创建账号</RouterLink>
+        <RouterLink :to="PATHS.dataPrivacy">隐私与数据</RouterLink>
       </nav>
       <form v-if="trials?.enabled" class="trial-entry" @submit.prevent="submitTrial">
         <label for="trial-template">体验模板</label>
@@ -109,6 +111,8 @@ async function submitTrial() {
 </template>
 
 <style scoped>
+.auth-links { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+
 .trial-entry {
   display: grid;
   gap: 8px;

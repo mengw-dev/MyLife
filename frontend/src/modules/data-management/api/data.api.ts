@@ -1,6 +1,7 @@
 import { post } from '@/shared/api/http'
 
 const MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+export const accountArchiveAvailable = !MOCK
 
 export type ExportFormat = 'markdown' | 'json' | 'zip'
 
@@ -42,6 +43,10 @@ function downloadBlob(blob: Blob, fileName: string): void {
 }
 
 export const dataApi = {
+  async downloadAccountArchive(): Promise<void> {
+    const archive = await post<Blob>('/exports/archive', {}, { responseType: 'blob' })
+    downloadBlob(archive, 'mylife-archive.zip')
+  },
   /** 普通导出 */
   async exportFile(payload: ExportRequest): Promise<ExportDownloadMetadata> {
     if (MOCK) {

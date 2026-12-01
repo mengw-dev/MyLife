@@ -18,6 +18,8 @@ public interface LifeStageService {
     /** 阶段列表（按 sortOrder、id 排序） */
     List<LifeStageVO> list();
 
+    List<LifeStageVO> listWithMediaLinks();
+
     /** 阶段详情（含关联照片） */
     LifeStageVO getDetail(Long id);
 

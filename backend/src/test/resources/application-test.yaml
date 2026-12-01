@@ -9,5 +9,7 @@ spring:
 
 mylife:
   registration-enabled: true
+  public-write-limit-enabled: false
+  media-cleanup-cron: "-"
   trial:
     cleanup-cron: "-"

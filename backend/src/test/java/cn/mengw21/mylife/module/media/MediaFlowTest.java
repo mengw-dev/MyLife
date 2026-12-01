@@ -40,12 +40,35 @@ class MediaFlowTest extends BaseIntegrationTest {
     @Autowired
     private PlatformTransactionManager transactions;
 
-    @Autowired
-    private MediaStorageService storage;
+    @Autowired MediaStorageService storage;
+    @Autowired JdbcTemplate jdbc;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    @Test
+    void accountDeletionRetainsFailedFileCleanupForRetry() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        long mediaId = uploadPng(session);
+        String key = jdbc.queryForObject("SELECT storage_key FROM media_file WHERE id = ?", String.class, mediaId);
+        var path = storage.resolve(key);
+        Files.delete(path);
+        Files.createDirectory(path);
+        var obstruction = Files.writeString(path.resolve("obstruction.txt"), "temporary test file");
 
+        mockMvc.perform(withCsrf(delete("/api/v1/account"), fetchCsrfToken()).session(session))
+            .andExpect(status().isOk());
+        assertTrue(Files.exists(obstruction));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM pending_media_deletion WHERE storage_key = ?", Integer.class, key));
+        storage.retryPendingDeletions();
+        assertEquals(1, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM pending_media_deletion
+            WHERE storage_key = ? AND next_attempt_at > UTC_TIMESTAMP(3)
+            """, Integer.class, key));
+
+        Files.delete(obstruction);
+        jdbc.update("UPDATE pending_media_deletion SET next_attempt_at = UTC_TIMESTAMP(3) WHERE storage_key = ?", key);
+        storage.retryPendingDeletions();
+        assertFalse(Files.exists(path));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM pending_media_deletion WHERE storage_key = ?", Integer.class, key));
+    }
     @Test
     void photoNameMustFitTheOriginalNameColumn() throws Exception {
         var session = registerAndLogin(randomUsername(), "pass12345");

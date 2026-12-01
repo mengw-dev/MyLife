@@ -1,0 +1,13 @@
+.git
+.github
+.codex
+.screenshots
+.trae-html-share-packages
+**/node_modules
+**/target
+**/dist
+**/uploads
+**/logs
+**/.env
+**/*.log
+docs

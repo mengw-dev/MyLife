@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Size;
  * @param password 密码，8-64 位
  * @param nickname 昵称，可选
  * @param email    邮箱，可选（系统扩展字段，V1 仅存储不使用）
+ * @param inviteCode 邀请码，受控注册时必填
  */
 @Schema(description = "用户注册请求")
 public record RegisterRequest(
@@ -34,7 +35,14 @@ public record RegisterRequest(
     @Schema(description = "邮箱（扩展字段，可选）", example = "test@example.com")
     @Email(message = "邮箱格式不正确")
     @Size(max = 100, message = "邮箱最长 100 字")
-    String email
+    String email,
+
+    @Size(max = 128, message = "邀请码过长")
+    String inviteCode
 ) {
     public static final String USERNAME_PATTERN = "^[a-zA-Z0-9_]{4,20}$";
+
+    public RegisterRequest(String username, String password, String nickname, String email) {
+        this(username, password, nickname, email, null);
+    }
 }

@@ -21,6 +21,8 @@ logs/
 
 # Runtime
 /backend/.env
+/deploy/.env
+/deploy/__pycache__/
 uploads/
 *.pid
 

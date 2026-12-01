@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.auth.dto.ChangePasswordRequest;
 import cn.mengw21.mylife.module.auth.entity.User;
+import cn.mengw21.mylife.module.auth.mapper.AccountRecoveryCodeMapper;
 import cn.mengw21.mylife.module.auth.mapper.UserMapper;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.auth.service.BcryptPasswordPolicy;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountService {
 
     private final UserMapper userMapper;
+    private final AccountRecoveryCodeMapper recoveryCodes;
     private final AccountWriteLock accountWriteLock;
     private final PasswordEncoder passwordEncoder;
     private final UserCleanupService userCleanupService;
@@ -60,6 +62,7 @@ public class AccountService {
                 .eq(User::getId, userId)
                 .set(User::getPasswordHash, passwordEncoder.encode(request.newPassword()))
         );
+        recoveryCodes.deleteCode(userId);
 
         loginSessionService.endLoginSessionAfterCommit(httpRequest, httpResponse);
     }

@@ -48,6 +48,7 @@ public class ApiResponse<T> {
 
     /** 文件类型不支持（HTTP 415） */
     public static final int UNSUPPORTED_MEDIA_TYPE = 41501;
+    public static final int TOO_MANY_REQUESTS = 42901;
 
     /** 服务端未知异常（HTTP 500） */
     public static final int SYSTEM_ERROR = 50000;

@@ -32,7 +32,7 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 
 后端监听本机的 8080 端口。前端默认通过本机开发代理请求后端。已有 MyLife 账号可以直接登录。首次在**本机开发环境**创建账号时，在启动后端前加上 `$env:MYLIFE_REGISTRATION_ENABLED = 'true'`。创建后移除该设置并重启后端，账号仍可使用。
 
-从「记录库」进入记录目录或年度回顾。目录的「整理选项」可进入全局搜索、日记高级筛选、学习记录和重要事件。右上角头像菜单可以导出这四类文字资料（日记、学习记录、重要事件、年度资料）。照片原文件随数据库和媒体目录一起备份。
+从「记录库」进入记录目录或年度回顾。目录的「整理选项」可进入全局搜索、日记高级筛选、学习记录和重要事件。右上角头像菜单提供四类文字的 JSON 导出，以及包含知识笔记、人生阶段和照片原件的个人 ZIP。可在账号设置生成一次性密码恢复码。
 
 ## 项目入口
 
@@ -51,5 +51,9 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 - 前端在 `frontend` 运行 `npm ci`、`npm test` 和 `npm run build`。
 - 文档在 `docs/scripts` 运行 `npm ci`。修改 Markdown 后运行 `npm run build` 更新 HTML，再运行 `npm run check` 核对内容和链接。
 - GitHub Actions 在 PR 和 `main` 更新时运行上述检查。[CI 配置](.github/workflows/ci.yml)
+
+## 邀请内测部署
+
+域名与 HTTPS、版本升级、数据库和照片备份、隔离恢复和监测见 [部署手册](deploy/README.md)。
 
 [MIT 许可证](LICENSE)

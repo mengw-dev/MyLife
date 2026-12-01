@@ -32,7 +32,10 @@ public class AuthController {
     @Operation(summary = "查询注册是否开放")
     @GetMapping("/registration")
     public ApiResponse<Map<String, Boolean>> registration() {
-        return ApiResponse.success(Map.of("enabled", authService.isRegistrationEnabled()));
+        return ApiResponse.success(Map.of(
+            "enabled", authService.isRegistrationEnabled(),
+            "inviteRequired", authService.isRegistrationInviteRequired()
+        ));
     }
 
     /** 用户注册（匿名） */

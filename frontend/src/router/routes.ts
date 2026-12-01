@@ -20,6 +20,18 @@ function timelineRoutes(demo: boolean): RouteRecordRaw {
 
 export const routes: RouteRecordRaw[] = [
   {
+    path: '/privacy',
+    name: 'data-privacy',
+    component: () => import('@/modules/data-management/DataPrivacyView.vue'),
+    meta: { title: '隐私与数据', public: true },
+  },
+  {
+    path: '/recover-password',
+    name: 'recover-password',
+    component: () => import('@/modules/auth/views/RecoverPasswordView.vue'),
+    meta: { title: '找回密码' },
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('@/modules/auth/views/LoginView.vue'),

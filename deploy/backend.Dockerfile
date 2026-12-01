@@ -1,0 +1,19 @@
+ARG JDK_IMAGE=eclipse-temurin:21-jdk
+ARG JRE_IMAGE=eclipse-temurin:21-jre
+
+FROM ${JDK_IMAGE} AS build
+WORKDIR /src
+COPY backend/.mvn .mvn
+COPY backend/mvnw backend/pom.xml backend/checkstyle.xml ./
+COPY backend/src src
+RUN --mount=type=cache,target=/root/.m2 sh mvnw -B -ntp -DskipTests package
+
+FROM ${JRE_IMAGE}
+WORKDIR /opt/mylife
+RUN groupadd --system --gid 10001 mylife \
+    && useradd --system --uid 10001 --gid mylife --no-create-home mylife \
+    && install -d -o mylife -g mylife -m 0750 /var/lib/mylife/media /opt/mylife/logs
+COPY --from=build /src/target/MyLife-*.jar /opt/mylife/mylife.jar
+USER mylife
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/opt/mylife/mylife.jar"]

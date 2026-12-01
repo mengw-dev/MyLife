@@ -1,8 +1,8 @@
-import type { ChangePasswordRequest, LoginRequest, RegisterRequest } from '@/modules/auth/api/auth.api'
+import type { ChangePasswordRequest, LoginRequest, RegisterRequest, ResetPasswordRequest } from '@/modules/auth/api/auth.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
-import { mockLogin, mockLogout, mockCurrentUserId, requireMockUser } from '@/shared/api/mock/session'
+import { mockExpireUserSession, mockLogin, mockLogout, mockCurrentUserId, requireMockUser } from '@/shared/api/mock/session'
 import type { User } from '@/shared/types/entities'
 
 function toUserVO(user: User) {
@@ -10,9 +10,10 @@ function toUserVO(user: User) {
 }
 
 export function registerAuthMock(): void {
+  const recoveryCodes = new Map<string, string>()
   registerMock('GET', '/auth/csrf', () => ok({ token: 'mock-csrf-token' }))
 
-  registerMock('GET', '/auth/registration', () => ok({ enabled: true }))
+  registerMock('GET', '/auth/registration', () => ok({ enabled: true, inviteRequired: false }))
   registerMock('GET', '/trial/templates', () => ok({ enabled: false, templates: [] }))
   registerMock('POST', '/trial/session', (_p, _b, _q, cfg) => {
     throw mockFail(cfg, 403, 40301, '体验功能未开放')
@@ -61,7 +62,33 @@ export function registerAuthMock(): void {
       return { status: 400, body: { code: 40001, message: '原密码错误', data: null } }
     }
     mockDb.userPasswords[user.username] = newPassword!
+    recoveryCodes.delete(user.id)
     mockLogout()
+    return ok(null)
+  })
+
+  registerMock('POST', '/account/recovery-code', (_, body, _q, cfg) => {
+    const id = requireMockUser(cfg)
+    const { password } = (body ?? {}) as { password?: string }
+    const user = mockDb.users.find(row => row.id === id)
+    if (!user || !password || mockDb.userPasswords[user.username] !== password) {
+      throw mockFail(cfg, 400, 40001, '无法生成恢复码，请核对当前密码')
+    }
+    const bytes = crypto.getRandomValues(new Uint8Array(32))
+    const recoveryCode = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+    recoveryCodes.set(id, recoveryCode)
+    return ok({ recoveryCode })
+  })
+
+  registerMock('POST', '/auth/password/reset', (_, body, _q, cfg) => {
+    const { username, recoveryCode, newPassword } = (body ?? {}) as Partial<ResetPasswordRequest>
+    const user = mockDb.users.find(row => row.username.toLowerCase() === username?.toLowerCase())
+    if (!user || !recoveryCode || !newPassword || recoveryCodes.get(user.id) !== recoveryCode) {
+      throw mockFail(cfg, 400, 40001, '用户名或恢复码无效')
+    }
+    mockDb.userPasswords[user.username] = newPassword
+    recoveryCodes.delete(user.id)
+    mockExpireUserSession(user.id)
     return ok(null)
   })
 
@@ -78,6 +105,7 @@ export function registerAuthMock(): void {
 
   registerMock('DELETE', '/account', () => {
     const id = mockCurrentUserId()
+    if (id) recoveryCodes.delete(id)
     mockDb.users = mockDb.users.filter((u) => u.id !== id)
     mockDb.diaries = mockDb.diaries.filter((d) => d.stageId !== 'stale')
     mockLogout()

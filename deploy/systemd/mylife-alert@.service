@@ -1,0 +1,9 @@
+[Unit]
+Description=MyLife maintenance alert for %i
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mylife/deploy
+EnvironmentFile=/etc/mylife/maintenance.env
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/mylife/deploy/maintenance.py notify-failure %i

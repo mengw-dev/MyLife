@@ -29,6 +29,7 @@
 <a class="toc-link toc-h3" href="#17-请求与分页通则">1.7 请求与分页通则</a>
 <a class="toc-link toc-h2" href="#2-用户认证接口">2. 用户认证接口</a>
 <a class="toc-link toc-h3" href="#21-认证行为">2.1 认证行为</a>
+<a class="toc-link toc-h3" href="#密码恢复码">密码恢复码</a>
 <a class="toc-link toc-h3" href="#修改本人昵称">修改本人昵称</a>
 <a class="toc-link toc-h3" href="#22-体验账号">2.2 体验账号</a>
 <a class="toc-link toc-h2" href="#3-人生阶段接口">3. 人生阶段接口</a>
@@ -52,6 +53,7 @@
 <a class="toc-link toc-h2" href="#12-搜索接口">12. 搜索接口</a>
 <a class="toc-link toc-h2" href="#13-数据导出与备份">13. 数据导出与备份</a>
 <a class="toc-link toc-h3" href="#131-首版-json-导出">13.1 首版 JSON 导出</a>
+<a class="toc-link toc-h3" href="#1311-完整资料-zip">13.1.1 完整资料 ZIP</a>
 <a class="toc-link toc-h3" href="#132-后续普通导出扩展">13.2 后续普通导出扩展</a>
 <a class="toc-link toc-h3" href="#133-ai-分析资料包后续">13.3 AI 分析资料包（后续）</a>
 <a class="toc-link toc-h3" href="#134-完整备份与恢复后续自助能力">13.4 完整备份与恢复（后续自助能力）</a>
@@ -71,6 +73,7 @@
 <a class="toc-link toc-h3" href="#17-请求与分页通则">1.7 请求与分页通则</a>
 <a class="toc-link toc-h2" href="#2-用户认证接口">2. 用户认证接口</a>
 <a class="toc-link toc-h3" href="#21-认证行为">2.1 认证行为</a>
+<a class="toc-link toc-h3" href="#密码恢复码">密码恢复码</a>
 <a class="toc-link toc-h3" href="#修改本人昵称">修改本人昵称</a>
 <a class="toc-link toc-h3" href="#22-体验账号">2.2 体验账号</a>
 <a class="toc-link toc-h2" href="#3-人生阶段接口">3. 人生阶段接口</a>
@@ -94,6 +97,7 @@
 <a class="toc-link toc-h2" href="#12-搜索接口">12. 搜索接口</a>
 <a class="toc-link toc-h2" href="#13-数据导出与备份">13. 数据导出与备份</a>
 <a class="toc-link toc-h3" href="#131-首版-json-导出">13.1 首版 JSON 导出</a>
+<a class="toc-link toc-h3" href="#1311-完整资料-zip">13.1.1 完整资料 ZIP</a>
 <a class="toc-link toc-h3" href="#132-后续普通导出扩展">13.2 后续普通导出扩展</a>
 <a class="toc-link toc-h3" href="#133-ai-分析资料包后续">13.3 AI 分析资料包（后续）</a>
 <a class="toc-link toc-h3" href="#134-完整备份与恢复后续自助能力">13.4 完整备份与恢复（后续自助能力）</a>
@@ -316,6 +320,16 @@
 <td>修改密码</td>
 </tr>
 <tr>
+<td>POST</td>
+<td>/account/recovery-code</td>
+<td>验证当前密码并生成一次性恢复码</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>/auth/password/reset</td>
+<td>使用恢复码重设密码</td>
+</tr>
+<tr>
 <td>PUT</td>
 <td>/account/nickname</td>
 <td>修改本人昵称</td>
@@ -330,7 +344,8 @@
 <pre><code class="language-json">{
   &quot;username&quot;: &quot;testuser&quot;,
   &quot;password&quot;: &quot;12345678&quot;,
-  &quot;nickname&quot;: &quot;测试用户&quot;
+  &quot;nickname&quot;: &quot;测试用户&quot;,
+  &quot;inviteCode&quot;: &quot;由站点维护者提供的邀请码&quot;
 }
 </code></pre>
 <p>登录请求：</p>
@@ -349,17 +364,23 @@
 </code></pre>
 <h3 id="21-认证行为">2.1 认证行为</h3>
 <p>GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录携带 X-XSRF-TOKEN。Session Cookie 为 HttpOnly，XSRF-TOKEN 是另一个前端可读 Cookie。生产 Session 使用 Secure 与适当 SameSite。</p>
-<p>注册状态可匿名查询，统一响应 data:{enabled}。注册默认关闭，由 MYLIFE_REGISTRATION_ENABLED 控制。关闭时注册返回 40303。注册与修改密码接受 8–64 个字符，UTF-8 编码最多 72 字节，超限返回 400。</p>
+<p>注册状态可匿名查询，统一响应 <code>data:{enabled,inviteRequired}</code>。注册默认关闭，由 <code>MYLIFE_REGISTRATION_ENABLED</code> 控制。生产开启注册还需要配置 24–128 字符的邀请码，客户端提交 <code>inviteCode</code>。关闭时注册返回 40303，邀请码无效返回 40301。本机开发可只开启注册开关。注册、修改密码和重设密码接受 8–64 个字符，UTF-8 编码最多 72 字节。</p>
 <p>注册 201 + UserVO，不自动登录；登录 200 + UserVO 并建立 Session；登出 200 + data:null。登录/登出后重新获取 CSRF；401 清理认证、私人缓存及旧请求再跳登录。403 的 CSRF 失败采用 code=40302；其他拒绝为 40301。</p>
 <p>登录与注册使用相同的用户名格式，允许 4 至 20 位字母、数字或下划线。登录成功后尝试刷新最后登录时间，写入失败时仍返回已建立的会话。会话查询暂时失败时，页面保留原地址并允许重试。</p>
-<p>修改密码 PUT /auth/password 请求 {oldPassword,newPassword}，成功 200 + data:null 并使当前会话失效。注销账号 DELETE /account 在前端明确确认后执行，成功 200 + data:null，清理该用户数据与媒体并失效会话。是否增加近期密码复核和多设备会话政策，在面向公开注册前单独收敛，不能只依赖确认弹窗提高认证强度。</p>
+<p>修改密码 <code>PUT /auth/password</code> 请求 <code>{oldPassword,newPassword}</code>。成功后清除原恢复码，数据库提交后使既有会话失效。注销账号 <code>DELETE /account</code> 清理用户数据、恢复码和会话。媒体文件在事务提交后处理，失败由后台任务重试。</p>
 <p>首版采用受控注册/测试账号；关闭注册时 POST /auth/register 返回 403、code=40303，界面不提供无效注册入口。</p>
 <p>本机开发使用环境变量开启注册。登录轮换既有 Session ID，并使上一次 CSRF Cookie 失效。再次登录会使旧会话失效，旧会话请求返回 401。</p>
+<p>登录、注册、恢复密码和开始体验分别按客户端地址限速。单实例的每分钟上限依次为 30、8、10、12 次。限速响应为 HTTP 429 / code 42901，并返回 <code>Retry-After</code>（秒）。</p>
+<h3 id="密码恢复码">密码恢复码</h3>
+<ul>
+<li><code>POST /account/recovery-code</code> 需要登录、CSRF 和当前密码，请求 <code>{password}</code>，成功返回 <code>data:{recoveryCode}</code> 及 <code>Cache-Control: no-store</code>。只展示一次，生成时替换旧码。体验账号不能生成。</li>
+<li><code>POST /auth/password/reset</code> 可匿名调用，同样需要 CSRF。请求 <code>{username,recoveryCode,newPassword}</code>。成功返回 200，恢复码被消费，旧会话失效。账号不存在、已停用或恢复码无效时统一返回 400。</li>
+</ul>
 <h3 id="修改本人昵称">修改本人昵称</h3>
 <p>登录后向 <code>PUT /api/v1/account/nickname</code> 发送包含 <code>nickname</code> 的 JSON 对象，并携带现有会话和 CSRF 令牌。昵称必填，最多 64 字，保存后返回当前用户资料。登录名仍用于登录。</p>
 <h3 id="22-体验账号">2.2 体验账号</h3>
 <ul>
-<li><code>GET /trial/templates</code> 允许匿名访问，返回 <code>data:{enabled,templates}</code>。每个模板包含 <code>key</code> 和 <code>name</code>。关闭或无可用模板时返回 <code>{enabled:false,templates:[]}</code>。目录仅包含服务器配置且仍为启用普通账户的项。</li>
+<li><code>GET /trial/templates</code> 允许匿名访问，返回 <code>data:{enabled,templates}</code>。每个模板包含 <code>key</code> 和 <code>name</code>。关闭或无可用模板时返回 <code>{enabled:false,templates:[]}</code>。目录账号须启用、属于非临时账号且模板标识与目录 <code>key</code> 相同。可选配置的账号 ID 同时匹配才开放。</li>
 <li><code>POST /trial/session</code> 允许匿名发起，需要 CSRF Token。请求字段 <code>templateKey</code> 指定模板，省略该字段（或请求体）时从可用模板随机选择。例子：</li>
 </ul>
 <pre><code class="language-json">{
@@ -752,6 +773,7 @@
 }
 </code></pre>
 <p>删除仍被引用的照片时返回 409，包括阶段/年度封面。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。</p>
+<p>删除成功后媒体记录不可再读取。文件清理任务与记录删除同时提交，提交后立即尝试删除文件。清理失败时后台保留任务并重试。</p>
 <p>上传格式为 JPEG、PNG、GIF 或 WebP。原始文件名含扩展名最多 255 个 Unicode 字符，文件名过长返回 400。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。容量超限返回 413，不能解码的文件返回 415。原图响应禁止缓存。</p>
 <p>列表和详情沿用 MediaVO。所有 MediaVO 都返回布尔值 <code>templatePhoto</code>，标记该照片是否是内置模板插图。<code>GET /media</code> 对「大学四年」体验访客先展示自己的上传照片，再按插图日期倒序展示模板配图。以合并并应用隐藏后的列表计算分页和总数。同一配图在各次体验使用同一个照片 ID，原图与年鉴插图接口读取同一份 WebP。模板账号在相册中另外上传的私人照片仅对该账号可见。</p>
 <p><code>PUT /media/{id}</code> 请求体示例：</p>
@@ -944,6 +966,9 @@
 <p>首版只接受 format=json 及上述四类的非空子集，未知类型或未开放格式返回 400；不支持日期/分类筛选时明确返回 400，不能忽略参数。成功为 200 application/json 文件下载，Content-Disposition: attachment；这份文件不套 ApiResponse。错误仍返回 JSON ApiResponse 与相应非 2xx 状态。</p>
 <p>文件包含 schemaVersion、exportedAt、scope、各选中类型数组，以及 limitations:[&quot;不含媒体原文件，不可作为完整备份&quot;]。保留现有可选关联 ID，媒体仅 ID 引用；不含密码、会话、服务器路径。导出数据必须来自当前用户。</p>
 <p>同步导出最多 5000 条且最多 16 MiB，超限返回 413。单实例同时生成一个导出文件，忙时返回 409，等待后可重试或按类型分批导出。</p>
+<h3 id="1311-完整资料-zip">13.1.1 完整资料 ZIP</h3>
+<p><code>POST /exports/archive</code> 需要有效普通账号会话与 CSRF，成功返回 <code>application/zip</code>、附件下载和 <code>Cache-Control: no-store</code>。ZIP 的 <code>records.json</code> 包含 <code>schemaVersion</code>、<code>exportedAt</code>、日记、学习记录、重要事件、年度资料、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 <code>photos/&lt;id&gt;.&lt;格式&gt;</code>，通过照片清单中的路径和记录 ID 关联。</p>
+<p>账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。</p>
 <h3 id="132-后续普通导出扩展">13.2 后续普通导出扩展</h3>
 <p>增加 markdown/json/zip，include 增加 knowledge/stages，from/to 可空且含边界，categoryId 只作用于 knowledge（含其子分类）。diaries/studyRecords/events 按业务日期，knowledge 按 UTC 创建日期，stages 按阶段与区间相交，yearProfiles 按年份区间相交。没有选中 knowledge 却传 categoryId 返回 400。</p>
 <p>markdown 为一个文本文件，json 为结构化文件，zip 为各模块 Markdown + 索引 JSON + 明确选入的媒体；includeMedia 只对 zip 有效，默认 false。以上均是后续协议，首版不实现这些选择器。</p>

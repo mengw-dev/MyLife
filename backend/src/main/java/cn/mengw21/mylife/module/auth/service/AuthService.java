@@ -11,6 +11,8 @@ public interface AuthService {
 
     boolean isRegistrationEnabled();
 
+    boolean isRegistrationInviteRequired();
+
     UserVO register(RegisterRequest request);
 
     /**

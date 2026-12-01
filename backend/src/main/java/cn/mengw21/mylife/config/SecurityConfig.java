@@ -51,6 +51,7 @@ public class SecurityConfig {
         "/api/v1/auth/register",
         "/api/v1/auth/registration",
         "/api/v1/auth/login",
+        "/api/v1/auth/password/reset",
         // OpenAPI / Swagger UI（接口契约页面，只读）
         "/v3/api-docs/**",
         "/swagger-ui/**",

@@ -1,6 +1,8 @@
 package cn.mengw21.mylife.module.media.service;
 
+import cn.mengw21.mylife.module.media.mapper.PendingMediaDeletionMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +23,7 @@ import java.util.UUID;
  *     <li>文件名由服务端生成 UUID，不使用客户端文件名作为存储路径；</li>
  *     <li>文件按用户隔离保存在私有目录（非公开目录）；</li>
  *     <li>storageKey 为相对私有目录的路径，数据库只存元数据；</li>
- *     <li>数据库事务与文件系统不是同一个事务，删除失败只记日志不影响业务。</li>
+ *     <li>数据库删除与文件清理任务一同提交，后台重试失败的清理。</li>
  * </ul>
  */
 @Service
@@ -30,9 +32,14 @@ public class MediaStorageService {
 
     /** 私有存储根目录 */
     private final Path rootDir;
+    private final PendingMediaDeletionMapper pendingDeletions;
 
-    public MediaStorageService(@Value("${mylife.upload-dir:./uploads}") String uploadDir) {
+    public MediaStorageService(
+        @Value("${mylife.upload-dir:./uploads}") String uploadDir,
+        PendingMediaDeletionMapper pendingDeletions
+    ) {
         this.rootDir = Paths.get(uploadDir).toAbsolutePath().normalize();
+        this.pendingDeletions = pendingDeletions;
     }
 
     /**
@@ -96,12 +103,25 @@ public class MediaStorageService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteAfterCommit(String key) {
+        pendingDeletions.enqueue(key);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
                 deleteFileOrLogFailure(key);
             }
         });
+    }
+
+    @Scheduled(cron = "${mylife.media-cleanup-cron:0 * * * * *}")
+    public void retryPendingDeletions() {
+        for (String key : pendingDeletions.listDueKeys()) {
+            if (deleteQuietly(key)) {
+                pendingDeletions.complete(key);
+            } else {
+                pendingDeletions.defer(key);
+                log.warn("媒体文件待清理，storageKey={}", key);
+            }
+        }
     }
 
     private void deleteFileOrLogFailure(String key) {
