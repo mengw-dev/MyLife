@@ -36,6 +36,36 @@ class TimelineFlowTest extends BaseIntegrationTest {
     private PlatformTransactionManager transactions;
 
     @Test
+    void savesStandaloneMonthTitleAndLimitsItToTheOwner() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2024/13"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"无效月份\"}"))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2024/2"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"开学前整理笔记\"}"))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(TIMELINE + "/bounds").session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.firstDate").value("2024-02-01"))
+            .andExpect(jsonPath("$.data.recentDate").isEmpty());
+        mockMvc.perform(get(TIMELINE + "/years/2024").session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.months[1].title").value("开学前整理笔记"))
+            .andExpect(jsonPath("$.data.months[1].hasRecords").value(false));
+        mockMvc.perform(get(TIMELINE + "/months/2024/2").session(other))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").isEmpty());
+        mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2024/2"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"   \"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").isEmpty());
+        mockMvc.perform(get(TIMELINE + "/bounds").session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.firstDate").isEmpty());
+    }
+
+    @Test
     void stageAndDateFiltersAgreeAcrossTimelineAndSearch() throws Exception {
         var owner = registerAndLogin(randomUsername(), "a-long-test-password");
         var other = registerAndLogin(randomUsername(), "a-long-test-password");

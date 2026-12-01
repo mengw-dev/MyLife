@@ -1,8 +1,10 @@
-import { get } from '@/shared/api/http'
+import { get, put } from '@/shared/api/http'
 import type { Diary, ImportantEvent, StudyRecord } from '@/shared/types/entities'
 import type {
   DayQuery,
   EntryType,
+  MonthProfile,
+  MonthProfileSaveRequest,
   ReadingEntry,
   TimelineBounds,
   TimelineDayDetail,
@@ -27,6 +29,10 @@ export function fetchYearDetail(year: number, types?: string, eventPage = 1, sta
 
 export function fetchMonthDetail(year: number, month: number, types?: string, stageId?: string) {
   return get<TimelineMonthDetail>(`/timeline/months/${year}/${month}`, { types, stageId }, quiet)
+}
+
+export function saveMonthProfile(year: number, month: number, values: MonthProfileSaveRequest) {
+  return put<MonthProfile>(`/month-profiles/${year}/${month}`, values, quiet)
 }
 
 export function fetchDayDetail(date: string, params: DayQuery = {}) {

@@ -4,7 +4,7 @@ import { mockDb } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import { snapshotTimeline } from './timelineSnapshot'
 
-function buildTimelineSnapshot(stageId?: string, includeProfiles = true) {
+function buildTimelineSnapshot(userId: string, stageId?: string, includeProfiles = true) {
   const matching = <T extends { stageId?: string | null }>(records: T[]) =>
     stageId ? records.filter(record => record.stageId === stageId) : records
   const diaries = matching(mockDb.diaries)
@@ -17,10 +17,26 @@ function buildTimelineSnapshot(stageId?: string, includeProfiles = true) {
   ])
   const profiles = !includeProfiles ? []
     : stageId ? mockDb.yearProfiles.filter(profile => years.has(profile.year)) : mockDb.yearProfiles
-  return snapshotTimeline({ diaries, studyRecords, events, profiles })
+  const monthProfiles = mockDb.monthProfiles.filter(profile => profile.userId === userId)
+  return snapshotTimeline({ diaries, studyRecords, events, profiles, monthProfiles })
 }
 
 export function registerTimelineMock() {
+  registerMock('PUT', '/month-profiles/:year/:month', (params, body, _q, cfg) => {
+    const userId = requireMockUser(cfg)
+    const year = Number(params.year), month = Number(params.month)
+    const title = (body as { title?: unknown } | null)?.title
+    if (!Number.isInteger(year) || year < 1000 || year > 9999
+      || !Number.isInteger(month) || month < 1 || month > 12
+      || (title != null && (typeof title !== 'string' || title.length > 120))) {
+      throw mockFail(cfg, 400, 40001, '月度标题或日期不合法')
+    }
+    const saved = { year, month, title: title?.trim() || null }
+    mockDb.monthProfiles = mockDb.monthProfiles.filter(profile =>
+      profile.userId !== userId || profile.year !== year || profile.month !== month)
+    if (saved.title) mockDb.monthProfiles.push({ ...saved, userId })
+    return ok(saved)
+  })
   registerMock('GET', '/timeline/records', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
     const keyword = q.q ?? ''
@@ -34,24 +50,24 @@ export function registerTimelineMock() {
     return ok(paginate(listMatchingRecords(types, keyword), page, pageSize))
   })
   registerMock('GET', '/timeline/bounds', (_p, _b, q, cfg) => {
-    requireMockUser(cfg)
-    return ok(buildTimelineSnapshot(q.stageId, !q.stageId).bounds(q.types))
+    const userId = requireMockUser(cfg)
+    return ok(buildTimelineSnapshot(userId, q.stageId, !q.stageId).bounds(q.types, !q.stageId))
   })
   registerMock('GET', '/timeline/years', (_p, _b, q, cfg) => {
-    requireMockUser(cfg)
-    return ok(buildTimelineSnapshot(q.stageId).years(q.types, Number(q.fromYear ?? 1000), Number(q.toYear ?? 9999)))
+    const userId = requireMockUser(cfg)
+    return ok(buildTimelineSnapshot(userId, q.stageId).years(q.types, Number(q.fromYear ?? 1000), Number(q.toYear ?? 9999)))
   })
   registerMock('GET', '/timeline/years/:year', (p, _b, q, cfg) => {
-    requireMockUser(cfg)
-    return ok(buildTimelineSnapshot(q.stageId).year(Number(p.year), q.types, Number(q.eventPage ?? 1), Number(q.eventPageSize ?? 20)))
+    const userId = requireMockUser(cfg)
+    return ok(buildTimelineSnapshot(userId, q.stageId).year(Number(p.year), q.types, Number(q.eventPage ?? 1), Number(q.eventPageSize ?? 20)))
   })
   registerMock('GET', '/timeline/months/:year/:month', (p, _b, q, cfg) => {
-    requireMockUser(cfg)
-    return ok(buildTimelineSnapshot(q.stageId).month(Number(p.year), Number(p.month), q.types))
+    const userId = requireMockUser(cfg)
+    return ok(buildTimelineSnapshot(userId, q.stageId).month(Number(p.year), Number(p.month), q.types))
   })
   registerMock('GET', '/timeline/days/:date', (p, _b, q, cfg) => {
-    requireMockUser(cfg)
-    return ok(buildTimelineSnapshot(q.stageId).day(p.date, { types: q.types, diaryPage: Number(q.diaryPage ?? 1),
+    const userId = requireMockUser(cfg)
+    return ok(buildTimelineSnapshot(userId, q.stageId).day(p.date, { types: q.types, diaryPage: Number(q.diaryPage ?? 1),
       studyPage: Number(q.studyPage ?? 1), eventPage: Number(q.eventPage ?? 1), pageSize: Number(q.pageSize ?? 20) }))
   })
 }

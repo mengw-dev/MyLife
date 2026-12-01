@@ -10,6 +10,7 @@ import cn.mengw21.mylife.module.knowledge.category.service.KnowledgeCategoryServ
 import cn.mengw21.mylife.module.knowledge.note.service.KnowledgeNoteService;
 import cn.mengw21.mylife.module.media.service.MediaService;
 import cn.mengw21.mylife.module.media.vo.MediaVO;
+import cn.mengw21.mylife.module.monthprofile.service.MonthProfileService;
 import cn.mengw21.mylife.module.stage.service.LifeStageService;
 import cn.mengw21.mylife.module.study.service.StudyRecordService;
 import cn.mengw21.mylife.module.yearprofile.service.YearProfileService;
@@ -49,6 +50,7 @@ public class AccountArchiveService {
     private final StudyRecordService studies;
     private final ImportantEventService events;
     private final YearProfileService years;
+    private final MonthProfileService months;
     private final LifeStageService stages;
     private final KnowledgeCategoryService categories;
     private final KnowledgeNoteService notes;
@@ -102,6 +104,7 @@ public class AccountArchiveService {
             writeRecordPages(out, "events", page -> events.page(page, PAGE_SIZE, null, null, null));
             writeRecordPages(out, "knowledgeNotes", page -> notes.page(page, PAGE_SIZE, null, null));
             out.writeObjectField("yearProfiles", years.list());
+            out.writeObjectField("monthProfiles", months.listOwnedTitledProfiles());
             out.writeObjectField("lifeStages", stages.listWithMediaLinks());
             out.writeObjectField("knowledgeCategories", categories.tree());
             out.writeArrayFieldStart("photos");

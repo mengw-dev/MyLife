@@ -4,6 +4,8 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
+import cn.mengw21.mylife.module.monthprofile.service.MonthProfileService;
+import cn.mengw21.mylife.module.monthprofile.vo.MonthProfileVO;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.BucketCount;
 import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper;
@@ -50,6 +52,7 @@ import java.util.stream.IntStream;
 public class TimelineServiceImpl implements TimelineService {
     private final TimelineReadMapper mapper;
     private final YearProfileService profiles;
+    private final MonthProfileService monthProfiles;
     private final CollegeLifeIllustrations illustrations;
 
     @Override
@@ -107,7 +110,7 @@ public class TimelineServiceImpl implements TimelineService {
             ));
         }
         if (stageId == null) {
-            values.add(mapper.selectYearProfileDateBounds(userId));
+            values.add(mapper.selectProfileDateBounds(userId));
         }
         values.removeIf(Objects::isNull);
         return new TimelineBoundsVO(
@@ -197,11 +200,13 @@ public class TimelineServiceImpl implements TimelineService {
         if (selectedTypes.contains(EntryType.DIARY)) {
             previews.putAll(illustratedPreviews.monthPreviews());
         }
+        var monthProfileMap = monthProfiles.listVisibleTimelineProfiles(year);
         var months = IntStream.rangeClosed(1, 12)
             .mapToObj(month -> {
                 var count = readBucketCounts(grouped, month);
                 return new TimelineMonthOverviewVO(
                     month,
+                    monthTitle(monthProfileMap.get(month)),
                     count.diaryCount(),
                     count.studyCount(),
                     count.eventCount(),
@@ -259,7 +264,8 @@ public class TimelineServiceImpl implements TimelineService {
             })
             .filter(TimelineDayOverviewVO::hasRecords)
             .toList();
-        return new TimelineMonthDetailVO(year, month, days);
+        var profile = monthProfiles.listVisibleTimelineProfiles(year).get(month);
+        return new TimelineMonthDetailVO(year, month, monthTitle(profile), days);
     }
 
     @Override
@@ -426,6 +432,10 @@ public class TimelineServiceImpl implements TimelineService {
 
     private static TimelinePaginationVO buildPagination(long page, int size, long total) {
         return new TimelinePaginationVO(page, size, total, Math.ceilDiv(total, size));
+    }
+
+    private static String monthTitle(MonthProfileVO profile) {
+        return profile == null ? null : profile.title();
     }
 
     private static String profileTitle(YearProfileVO profile) {

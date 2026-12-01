@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test'
 import { AxiosHeaders } from 'axios'
 import { createServer } from 'vite'
 
-let server, snapshotTimeline, matchMock
+let server, snapshotTimeline, matchMock, mockLogin
 const stamp = { createdAt: '2024-02-01T08:00:00', updatedAt: '2024-02-01T08:00:00', stageId: null }
 const snapshot = {
   diaries: ['2024-02-29', '2024-02-01', '2024-03-01'].map((recordDate, index) => ({
@@ -23,7 +23,7 @@ before(async () => {
   ;({ snapshotTimeline } = await server.ssrLoadModule('/src/shared/api/mock/modules/timelineSnapshot.ts'))
   ;({ matchMock } = await server.ssrLoadModule('/src/shared/api/mock/registry.ts'))
   const { registerTimelineMock } = await server.ssrLoadModule('/src/shared/api/mock/modules/timeline.mock.ts')
-  const { mockLogin } = await server.ssrLoadModule('/src/shared/api/mock/session.ts')
+  ;({ mockLogin } = await server.ssrLoadModule('/src/shared/api/mock/session.ts'))
   mockLogin('timeline-contract-test')
   const { mockDb } = await server.ssrLoadModule('/src/shared/api/mock/db.ts')
   mockDb.diaries = snapshot.diaries
@@ -54,8 +54,8 @@ test('月份筛选与空月保持详情对象结构', () => {
   assert.equal(filtered.days[0].diaryCount, 0)
   assert.equal(filtered.days[0].eventCount, 0)
   assert.equal(filtered.days[0].preview.type, 'study')
-  assert.deepEqual(timeline.month(2023, 2), { year: 2023, month: 2, days: [] })
-  assert.deepEqual(timeline.month(2024, 3, 'event'), { year: 2024, month: 3, days: [] })
+  assert.deepEqual(timeline.month(2023, 2), { year: 2023, month: 2, title: null, days: [] })
+  assert.deepEqual(timeline.month(2024, 3, 'event'), { year: 2024, month: 3, title: null, days: [] })
 })
 
 test('Mock 月份接口与时间线快照采用相同契约', async () => {
@@ -65,4 +65,25 @@ test('Mock 月份接口与时间线快照采用相同契约', async () => {
   const result = await matched.handler(matched.params, undefined, { types: 'study' }, config)
   assert.equal(result.status, 200)
   assert.deepEqual(result.body.data, snapshotTimeline(snapshot).month(2024, 2, 'study'))
+})
+
+test('Mock 月度标题独立于代表记录并按账号读取', async () => {
+  async function request(method, url, body, query = {}) {
+    const config = { method, url, headers: new AxiosHeaders() }
+    const matched = matchMock(config)
+    assert.ok(matched)
+    return (await matched.handler(matched.params, body, query, config)).body.data
+  }
+  const profileUrl = '/month-profiles/2024/2'
+  const monthUrl = '/timeline/months/2024/2'
+  await request('put', profileUrl, { title: '开学前的二月' })
+  const year = await request('get', '/timeline/years/2024')
+  assert.equal(year.months[1].title, '开学前的二月')
+  assert.equal(year.months[1].preview.title, '重要事件')
+  assert.equal((await request('get', monthUrl, undefined, { types: 'diary' })).title, '开学前的二月')
+  mockLogin('another-timeline-account')
+  assert.equal((await request('get', monthUrl)).title, null)
+  mockLogin('timeline-contract-test')
+  await request('put', profileUrl, { title: null })
+  assert.equal((await request('get', monthUrl)).title, null)
 })

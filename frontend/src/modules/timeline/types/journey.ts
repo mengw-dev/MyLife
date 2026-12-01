@@ -7,6 +7,7 @@ export interface JourneyMemory {
   day: number
   label: string
   title: string
+  monthTitle?: string
   summary: string
   cover: string | null
   kinds: { type: TimelineEntrySummary['type']; count: number }[]

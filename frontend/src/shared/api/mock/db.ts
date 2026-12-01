@@ -6,12 +6,14 @@ import type {
   Diary, ImportantEvent, KnowledgeCategory, KnowledgeNote, LifeStage,
   MediaFile, StudyRecord, User, YearProfile,
 } from '@/shared/types/entities'
+import type { MonthProfile } from '@/modules/timeline/types/timeline'
 
 export interface MockDb {
   users: User[]
   userPasswords: Record<string, string>
   stages: LifeStage[]
   yearProfiles: YearProfile[]
+  monthProfiles: (MonthProfile & { userId: string })[]
   diaries: Diary[]
   categories: KnowledgeCategory[]
   notes: KnowledgeNote[]
@@ -31,6 +33,7 @@ export const mockDb: MockDb = {
   userPasswords: {},
   stages: [],
   yearProfiles: [],
+  monthProfiles: [],
   diaries: [],
   categories: [],
   notes: [],

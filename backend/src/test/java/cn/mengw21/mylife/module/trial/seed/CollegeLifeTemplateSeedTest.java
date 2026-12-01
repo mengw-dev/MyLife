@@ -276,6 +276,41 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
     }
 
     @Test
+    void backfillsMonthTitlesAndKeepsGuestChangesPrivate() throws Exception {
+        runSeed();
+        long templateId = templateUserId();
+        jdbc.update("DELETE FROM month_profile WHERE user_id = ? AND year = 2023 AND month = 6", templateId);
+        jdbc.update("UPDATE month_profile SET title = ? WHERE user_id = ? AND year = 2023 AND month = 7",
+            "模板已有标题", templateId);
+        runSeed();
+
+        var first = enterCollegeLife();
+        mockMvc.perform(get("/api/v1/timeline/years/2023").param("types", "event").session(first))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.months[5].title").value("考完四级，也考完大一"))
+            .andExpect(jsonPath("$.data.months[6].title").value("模板已有标题"));
+
+        mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2023/6"), fetchCsrfToken()).session(first)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"  体验月度标题  \"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("体验月度标题"));
+        mockMvc.perform(get("/api/v1/timeline/months/2023/6").session(first))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("体验月度标题"));
+
+        mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2023/6"), fetchCsrfToken()).session(first)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":null}"))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/timeline/years/2023").session(first))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.months[5].title").isEmpty())
+            .andExpect(jsonPath("$.data.months[5].preview.illustrationId").value("2023-06-08"));
+        mockMvc.perform(get("/api/v1/timeline/months/2023/6").session(enterCollegeLife()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("考完四级，也考完大一"));
+    }
+
+    @Test
     void displaysCoversForAllRecordedMonthsAndUsesTheSameIllustrationInTheDiary() throws Exception {
         runSeed();
         MockHttpSession guest = enterCollegeLife();
@@ -295,8 +330,10 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             for (var month : months) {
                 if (!month.path("hasRecords").asBoolean()) {
                     assertTrue(month.path("preview").isNull());
+                    assertTrue(month.path("title").isNull());
                     continue;
                 }
+                assertTrue(month.path("title").isTextual() && !month.path("title").asText().isBlank());
                 var preview = month.path("preview");
                 LocalDate date = LocalDate.parse(preview.path("illustrationId").asText());
                 assertEquals(year, date.getYear());

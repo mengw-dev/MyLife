@@ -40,6 +40,7 @@
 <a class="toc-link toc-h2" href="#8-重要事件接口">8. 重要事件接口</a>
 <a class="toc-link toc-h2" href="#9-照片接口">9. 照片接口</a>
 <a class="toc-link toc-h2" href="#10-年度资料接口">10. 年度资料接口</a>
+<a class="toc-link toc-h3" href="#101-月度资料">10.1 月度资料</a>
 <a class="toc-link toc-h2" href="#11-时间线接口首版核心">11. 时间线接口（首版核心）</a>
 <a class="toc-link toc-h3" href="#111-公共统计规则">11.1 公共统计规则</a>
 <a class="toc-link toc-h3" href="#112-年份总览">11.2 年份总览</a>
@@ -84,6 +85,7 @@
 <a class="toc-link toc-h2" href="#8-重要事件接口">8. 重要事件接口</a>
 <a class="toc-link toc-h2" href="#9-照片接口">9. 照片接口</a>
 <a class="toc-link toc-h2" href="#10-年度资料接口">10. 年度资料接口</a>
+<a class="toc-link toc-h3" href="#101-月度资料">10.1 月度资料</a>
 <a class="toc-link toc-h2" href="#11-时间线接口首版核心">11. 时间线接口（首版核心）</a>
 <a class="toc-link toc-h3" href="#111-公共统计规则">11.1 公共统计规则</a>
 <a class="toc-link toc-h3" href="#112-年份总览">11.2 年份总览</a>
@@ -135,7 +137,7 @@
 </tr>
 </tbody></table></div>
 <blockquote>
-<p>当前后端提供账号认证、人生阶段、日记、学习记录、重要事件、知识分类与笔记、媒体、年度资料、时间线、搜索和 JSON / Markdown 导出。后续章节另行标明尚未交付的接口。内置「大学四年」通过临时体验会话访问。</p>
+<p>当前后端提供账号认证、人生阶段、日记、学习记录、重要事件、知识分类与笔记、媒体、年度与月度资料、时间线、搜索和 JSON / Markdown 导出。后续章节另行标明尚未交付的接口。内置「大学四年」通过临时体验会话访问。</p>
 </blockquote>
 <h2 id="1-全局约定">1. 全局约定</h2>
 <h3 id="11-基础信息">1.1 基础信息</h3>
@@ -818,6 +820,9 @@
 </code></pre>
 <p>年度资料通过 <code>user_id + year</code> 唯一确定。</p>
 <p>年份范围为 1000 至 9999。重复 PUT 更新同一年度资料，省略封面或显式传 null 清除封面。删除年度资料保留当年的业务记录。</p>
+<h3 id="101-月度资料">10.1 月度资料</h3>
+<p><code>PUT /month-profiles/{year}/{month}</code> 创建或修改当前账号的月度标题。年份 1000 至 9999，月份 1 至 12。请求为 <code>{ &quot;title&quot;: &quot;考完四级，也考完大一&quot; }</code>，标题最长 120 字，保存前去除首尾空白。传 <code>null</code>、省略 <code>title</code> 或只输入空白均清除标题。响应的 <code>data</code> 为 <code>{year, month, title}</code>，清除后 <code>title</code> 为 <code>null</code>。</p>
+<p>每个账号每月可有一个标题。体验账号默认可读到内置「大学四年」的月度标题，可独立覆盖或清除。普通模板账号的私人月度标题不共享。月度标题的读取随年度详情的 <code>months[].title</code> 和月份详情的 <code>title</code> 返回。</p>
 <h2 id="11-时间线接口首版核心">11. 时间线接口（首版核心）</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -835,12 +840,12 @@
 <tr>
 <td>GET</td>
 <td>/timeline/years/{year}</td>
-<td>年度资料、12 月统计、事件摘要分页</td>
+<td>年度资料、12 个月度概况、事件摘要分页</td>
 </tr>
 <tr>
 <td>GET</td>
 <td>/timeline/months/{year}/{month}</td>
-<td>月份详情对象：year、month、days 日期概况列表</td>
+<td>月份详情对象：year、month、title、days 日期概况列表</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -850,8 +855,8 @@
 </tbody></table></div>
 <h3 id="111-公共统计规则">11.1 公共统计规则</h3>
 <p>四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。年鉴边界、年份概况、年/月/日详情支持可选 <code>stageId</code>（正整数 ID），只匹配记录显式关联的当前账号阶段。数量、代表摘要、列表和分页应用相同条件。体验模板的原稿不继承模板阶段。筛选后，有匹配记录的年份可继续展示它的年度资料。</p>
-<p>日记用 recordDate，学习用 studyDate，事件用 eventDate。各业务对象分别计一条，事件关联日记仍为不同类型；UI 不把总数说成发生了几件事。筛选未选中的类型数量为 0、数组为空。hasRecords 等于筛选后数量之和大于 0，年度资料不计数。</p>
-<p>合法但无记录的时间段返回 200；空月份详情保留请求的 year、month，days=[]；空日期详情的记录列表为空、数量为 0。非法年月日 400。月份 days 的稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。客户端年鉴缓存键包含阶段和记录类型。</p>
+<p>日记用 recordDate，学习用 studyDate，事件用 eventDate。各业务对象分别计一条，事件关联日记仍为不同类型；UI 不把总数说成发生了几件事。筛选未选中的类型数量为 0、数组为空。hasRecords 等于筛选后数量之和大于 0，年度及月度资料不计数。</p>
+<p>合法但无记录的时间段返回 200；空月份详情保留请求的 year、month 及可空的 title，days=[]；空日期详情的记录列表为空、数量为 0。非法年月日 400。月份 days 的稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。客户端年鉴缓存键包含阶段和记录类型。</p>
 <h3 id="112-年份总览">11.2 年份总览</h3>
 <p>fromYear/toYear 必须同时提供或同时省略，显式范围含边界且跨度 ≤200 年。省略时返回当前用户所有有业务记录或年度资料的年份，不固定演示年份；响应只含这些年份，空节点由前端补。只有年度资料的年份仍返回，但 hasRecords=false。</p>
 <pre><code class="language-json">{
@@ -865,7 +870,7 @@
 <h3 id="113-年度详情">11.3 年度详情</h3>
 <p>参数 types、eventPage（默认 1）、eventPageSize（默认 20、最大 100）。data 为：</p>
 <pre><code class="language-text">{year,title,summary,coverMediaId,
- months:[{month,diaryCount,studyCount,eventCount,hasRecords,preview:TimelineEntrySummary|null}],
+ months:[{month,title,diaryCount,studyCount,eventCount,hasRecords,preview:TimelineEntrySummary|null}],
  events:[TimelineEntrySummary],
  eventPagination:{page,pageSize,total,pages}}
 </code></pre>
@@ -875,6 +880,7 @@
 <pre><code class="language-json">{
   &quot;year&quot;: 2025,
   &quot;month&quot;: 11,
+  &quot;title&quot;: null,
   &quot;days&quot;: [
     {
       &quot;date&quot;: &quot;2025-11-09&quot;,
@@ -897,7 +903,7 @@
   ]
 }
 </code></pre>
-<p>days 只返回当月有匹配记录的日期，按日期升序。空月仍返回对象，例如 <code>{&quot;year&quot;:2025,&quot;month&quot;:11,&quot;days&quot;:[]}</code>。不是分页，不含正文，不加载图片文件。</p>
+<p>days 只返回当月有匹配记录的日期，按日期升序。空月仍返回对象，例如 <code>{&quot;year&quot;:2025,&quot;month&quot;:11,&quot;title&quot;:null,&quot;days&quot;:[]}</code>。不是分页，不含正文，不加载图片文件。</p>
 <p>2026-11-27 起，月份 data 从日期概况数组调整为详情对象，旧客户端改为读取 <code>data.days</code>；后端、前端和显式开发 Mock 必须一起更新。原有日期统计、筛选和 preview 含义保留。月份图文继续来自年度详情中各月的 preview，不新增可编辑月度资料。</p>
 <h3 id="115-日期详情与摘要">11.5 日期详情与摘要</h3>
 <p>参数：types；diaryPage/studyPage/eventPage 各默认 1；pageSize 默认 20、最大 100，分别作用于三类分组。</p>
@@ -944,15 +950,15 @@
 </tbody></table></div>
 <p>代表记录在该时间桶内应用当前用户、业务日期和 <code>types</code> 等已支持筛选后，优先取重要事件。候选记录按业务日期升序，同日依次取事件、日记、学习，同类再按创建时间和数值 ID 升序。它是一条明确来源的真实记录，不是 AI 总结、情绪评分或人工精选。日期同类分页原有排序不改。</p>
 <p>复用 §11.5 摘要定义，<code>snippet</code> 最多 160 Unicode 字符；封面只取所选记录已有合法关联照片，无图为 null，不跨记录找装饰图，不为学习记录新增媒体模型。显示正文仍请求对应业务详情接口，禁止将代表摘要当作完整内容。</p>
-<p>年度概况和详情优先使用本人年度资料。体验访客没有该年资料时可读到内置模板的 <code>title</code> 和 <code>summary</code>。内置模板文字只用于浏览时间线，个人年度资料接口、封面 ID、导航边界和记录计数沿用各自的归属规则。显式按账号 ID 配置的普通模板不提供年度资料。各字段显示缺失时可回退到 <code>preview</code>，并标为“记录片段”。筛选不改写年度资料。「大学四年」的年度概况和详情可附带年度封面的 <code>illustrationId</code>。月份与日期的 <code>preview</code> 可使用同一日期的插图日记，并返回 <code>preview.illustrationId</code>。 月份优先使用可见的指定月份代表图。指定日记不可见或月份未配置代表图时，使用月内日期最早的可见插图日记。隐藏模板原稿或写入私人副本后，原稿不再参与访客的插图预览。日记详情可返回 <code>illustrationId</code>，独立于可编辑的 <code>mediaIds</code>。月份不新增可编辑 title/summary 字段、月份资料表或保存接口。前端基于 <code>preview</code> 展示月度代表片段；旧响应缺失该字段时可暂按 null 做兼容显示，但不能把正式新能力标为已通过。</p>
+<p>年度概况和详情优先使用本人年度资料。体验访客没有该年资料时可读到内置模板的 <code>title</code> 和 <code>summary</code>。内置模板文字只用于浏览时间线，个人年度资料接口、封面 ID、导航边界和记录计数沿用各自的归属规则。显式按账号 ID 配置的普通模板不提供年度资料。各字段显示缺失时可回退到 <code>preview</code>，并标为“记录片段”。筛选不改写年度资料。「大学四年」的年度概况和详情可附带年度封面的 <code>illustrationId</code>。月份与日期的 <code>preview</code> 可使用同一日期的插图日记，并返回 <code>preview.illustrationId</code>。 月份优先使用可见的指定月份代表图。指定日记不可见或月份未配置代表图时，使用月内日期最早的可见插图日记。隐藏模板原稿或写入私人副本后，原稿不再参与访客的插图预览。日记详情可返回 <code>illustrationId</code>，独立于可编辑的 <code>mediaIds</code>。月份的 <code>title</code> 来自独立月度资料，记录类型、阶段筛选、记录改期及删除只影响计数和 <code>preview</code>。无月度标题时节点省略标题，<code>preview</code> 仍可提供封面，代表记录正文摘要只在「本月片段」中展示。</p>
 <p>统计与代表记录读取使用相同筛选，但不因摘要关联照片而重复计数；禁止循环调用每个月/每天的详情接口或逐桶 SQL。实现用批量查询/分桶选取并检查实际查询次数和计划。年份代表摘要按显式 <code>fromYear/toYear</code> 窗口获取（既有上限 200 年）；客户端只请求当前所需范围，不因首屏展示四个年份就拉取全部历史摘要/原图。省略范围时仍保留既有“所有有资料年份”契约，调用者须控制使用场景。</p>
 <p>代表记录无匹配时为 null；删除、日期迁移、照片引用改变后，失效原/新年、月、日的统计与代表摘要缓存。所有媒体仍走鉴权读取。切层与手势坐标属于前端状态，不增加“缩放”“惯性”或像素位置后端接口。</p>
 <h3 id="118-已实现浏览定位范围">11.8 已实现：浏览定位范围</h3>
 <p><code>GET /timeline/bounds?types=diary,study</code>，沿用登录及类型校验规则。types可省略，不接受客户端指定用户归属。成功200，data为：</p>
 <pre><code class="language-json">{&quot;firstDate&quot;:&quot;2021-01-01&quot;,&quot;lastDate&quot;:&quot;2027-01-01&quot;,&quot;recentDate&quot;:&quot;2026-11-11&quot;}
 </code></pre>
-<p>firstDate/lastDate为当前用户、当前筛选下的业务记录日期及年度资料锚点的最小/最大值。年度资料以该年1月1日作时间锚，不计入业务记录数。recentDate仅取筛选后、不晚于服务端业务今日（Asia/Shanghai）的最近业务日期，不使用preview的最早代表记录，也不把未来记录当成“最近已发生”。没有匹配时对应字段显式null；只有年度资料时范围可有值，recentDate仍为null。</p>
-<p>服务端按类型做日期MIN/MAX聚合，另查年度资料年份界限，不返回正文、标题、用户ID或全部记录。显式开发 Mock 采用同样语义。写入、删除、改期、筛选和身份变化后，定位操作须读取新范围；迟到响应不可改变另一身份/筛选的镜头。</p>
+<p>firstDate/lastDate为当前用户、当前筛选下的业务记录日期及本人年、月资料锚点的最小/最大值。年度资料以 1 月 1 日为锚点，月度标题以月初为锚点。recentDate仅取筛选后、不晚于服务端业务今日（Asia/Shanghai）的最近业务日期，不使用preview的最早代表记录，也不把未来记录当成“最近已发生”。没有匹配时对应字段显式null；只有年、月资料时范围可有值，recentDate仍为null。</p>
+<p>服务端按类型做日期MIN/MAX聚合，另查个人年、月资料的日期界限，不返回正文、标题、用户ID或全部记录。显式开发 Mock 采用同样语义。写入、删除、改期、筛选和身份变化后，定位操作须读取新范围；迟到响应不可改变另一身份/筛选的镜头。</p>
 <p>“查看全部记录”按真实范围拟合；前端单个视口最多200年，更长跨度明确提示分段定位，不假装已经显示全部。宽范围按20年桶加载摘要，普通范围按4年桶；不是在每个滚轮事件请求bounds。“回到最近记录”在recentDate为null时提示当前筛选没有已发生记录，失败不跳到今天代替。</p>
 <h3 id="119-私人记录库目录">11.9 私人记录库目录</h3>
 <p><code>GET /api/v1/timeline/records</code> 使用当前会话，types 沿用三类时间线筛选，q 最多 200 字符，按字面匹配标题、正文和学习理解/问题。page 从 1 开始，pageSize 默认 20、最大 100。返回统一分页结构，records 每条含 type、字符串 id、date、可空 title、snippet。按业务日期降序、类型代码升序、数值 ID 降序稳定混排，统计与分页使用同一账号和条件。全文与照片按选中项另行读取。</p>
@@ -974,7 +980,7 @@
 </ul>
 <p>JSON 保留原 <code>schemaVersion</code>、<code>exportedAt</code>、<code>scope</code>、<code>limitations</code> 和各已选类型数组，只有在指定筛选时才增加 <code>from</code>、<code>to</code>、<code>categoryId</code>。Markdown 按类型组织日期、标题、正文及可读的关联信息。两种格式均由当前会话确定数据所有者，均不打包照片原件。</p>
 <h3 id="1311-完整资料-zip">13.1.1 完整资料 ZIP</h3>
-<p><code>POST /exports/archive</code> 需要有效普通账号会话与 CSRF，成功返回 <code>application/zip</code>、附件下载和 <code>Cache-Control: no-store</code>。ZIP 的 <code>records.json</code> 包含 <code>schemaVersion</code>、<code>exportedAt</code>、日记、学习记录、重要事件、年度资料、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 <code>photos/&lt;id&gt;.&lt;格式&gt;</code>，通过照片清单中的路径和记录 ID 关联。</p>
+<p><code>POST /exports/archive</code> 需要有效普通账号会话与 CSRF，成功返回 <code>application/zip</code>、附件下载和 <code>Cache-Control: no-store</code>。ZIP 的 <code>records.json</code> 包含 <code>schemaVersion</code>、<code>exportedAt</code>、日记、学习记录、重要事件、年度资料、月度资料（<code>monthProfiles</code>）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 <code>photos/&lt;id&gt;.&lt;格式&gt;</code>，通过照片清单中的路径和记录 ID 关联。</p>
 <p>账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。</p>
 <h3 id="132-后续按范围打包">13.2 后续按范围打包</h3>
 <p>后续可增加按选定范围打包 Markdown、索引 JSON 和选定媒体的 ZIP。当前的完整资料 ZIP 见 §13.1.1。</p>

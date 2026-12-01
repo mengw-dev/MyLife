@@ -5,6 +5,7 @@ import type {
   TimelineCounts,
   DayQuery,
   EntryType,
+  MonthProfile,
   ReadingEntry,
   TimelineEntrySummary,
   TimelineMonthDetail,
@@ -15,6 +16,7 @@ interface Snapshot {
   studyRecords: readonly StudyRecord[]
   events: readonly ImportantEvent[]
   profiles: readonly YearProfile[]
+  monthProfiles?: readonly MonthProfile[]
 }
 
 function summarize(type: EntryType, record: ReadingEntry, original: Diary | StudyRecord | ImportantEvent): TimelineEntrySummary {
@@ -59,10 +61,14 @@ export function snapshotTimeline(snapshot: Snapshot) {
     const profile = snapshot.profiles.find(p => p.year === year)
     return { year, title: profile?.title ?? null, summary: profile?.summary ?? null, coverMediaId: profile?.coverMediaId ?? null }
   }
+  const monthTitle = (year: number, month: number) => snapshot.monthProfiles?.find(p => p.year === year && p.month === month)?.title ?? null
   return {
-    bounds(types?: string) {
+    bounds(types?: string, includeMonthProfiles = true) {
       const dates = matching('', types).map(e => e.date).sort()
-      const all = [...dates, ...snapshot.profiles.map(p => `${p.year}-01-01`)].sort()
+      const monthDates = includeMonthProfiles
+        ? (snapshot.monthProfiles ?? []).map(p => `${p.year}-${String(p.month).padStart(2, '0')}-01`)
+        : []
+      const all = [...dates, ...snapshot.profiles.map(p => `${p.year}-01-01`), ...monthDates].sort()
       return { firstDate: all[0] ?? null, lastDate: all.at(-1) ?? null,
         recentDate: dates.filter(d => d <= todayKey()).at(-1) ?? null }
     },
@@ -79,7 +85,7 @@ export function snapshotTimeline(snapshot: Snapshot) {
         ...profile(year), events: result.entries, eventPagination: result.pagination,
         months: Array.from({ length: 12 }, (_, index) => {
           const month = index + 1
-          return { month, ...statsOf(rows.filter(e => Number(e.date.slice(5, 7)) === month)) }
+          return { month, title: monthTitle(year, month), ...statsOf(rows.filter(e => Number(e.date.slice(5, 7)) === month)) }
         }),
       }
     },
@@ -88,7 +94,7 @@ export function snapshotTimeline(snapshot: Snapshot) {
       const days = [...new Set(rows.map(e => e.date))].sort().map(date => ({
         date, ...statsOf(rows.filter(e => e.date === date)),
       }))
-      return { year, month, days }
+      return { year, month, title: monthTitle(year, month), days }
     },
     day(date: string, query: DayQuery = {}) {
       const rows = matching(date, query.types).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, 'en', { numeric: true }))

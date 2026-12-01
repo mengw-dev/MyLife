@@ -279,13 +279,21 @@
         </choose>
     </select>
 
-    <select id="selectYearProfileDateBounds" resultMap="boundsResult">
+    <select id="selectProfileDateBounds" resultMap="boundsResult">
         SELECT
-            MAKEDATE(MIN(year), 1) AS first_date,
-            MAKEDATE(MAX(year), 1) AS last_date,
+            MIN(profile_date) AS first_date,
+            MAX(profile_date) AS last_date,
             NULL AS recent_date
-        FROM year_profile
-        WHERE user_id = #{userId}
+        FROM (
+            SELECT MAKEDATE(year, 1) AS profile_date
+            FROM year_profile
+            WHERE user_id = #{userId}
+            UNION ALL
+            SELECT DATE_ADD(MAKEDATE(year, 1), INTERVAL (month - 1) MONTH) AS profile_date
+            FROM month_profile
+            WHERE user_id = #{userId}
+                AND title IS NOT NULL
+        ) AS owned_profiles
     </select>
 
     <select id="sumDailyRecordCountsByBucket" resultMap="bucketCountResult">

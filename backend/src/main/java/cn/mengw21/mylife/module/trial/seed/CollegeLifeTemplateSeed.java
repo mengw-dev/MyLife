@@ -6,6 +6,8 @@ import cn.mengw21.mylife.module.diary.entity.Diary;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMapper;
 import cn.mengw21.mylife.module.event.entity.ImportantEvent;
 import cn.mengw21.mylife.module.event.mapper.ImportantEventMapper;
+import cn.mengw21.mylife.module.monthprofile.mapper.MonthProfileMapper;
+import cn.mengw21.mylife.module.monthprofile.vo.MonthProfileVO;
 import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import cn.mengw21.mylife.module.study.mapper.StudyRecordMapper;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
@@ -43,6 +45,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
     private static final String TEMPLATE_KEY = "college-life";
     private static final String RECORDS_PATH = "trial/college-life.json";
     private static final String YEAR_PROFILES_PATH = "trial/college-life-year-profiles.json";
+    private static final String MONTH_PROFILES_PATH = "trial/college-life-month-profiles.json";
 
     private final PlatformTransactionManager transactionManager;
     private final ObjectMapper objectMapper;
@@ -53,6 +56,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
     private final ImportantEventMapper eventMapper;
     private final TimelineDailySummaryService timelineSummaries;
     private final YearProfileMapper yearProfileMapper;
+    private final MonthProfileMapper monthProfileMapper;
     private final CollegeLifeAlbumSeed albumSeed;
 
     @Value("${mylife.trial.college-life-seed-enabled:false}")
@@ -81,6 +85,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
             if (initializeTemplate) {
                 insertMissingYearProfiles(installedUserId);
             }
+            insertMissingMonthProfiles(installedUserId);
             albumSeed.insertMissingIllustrations(installedUserId);
             return 0;
         }
@@ -100,6 +105,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
             timelineSummaries.refreshDate(userId, record.type(), record.date());
         }
         insertMissingYearProfiles(userId);
+        insertMissingMonthProfiles(userId);
         albumSeed.insertMissingIllustrations(userId);
         return records.size();
     }
@@ -120,6 +126,13 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
             profile.setTitle(source.title());
             profile.setSummary(source.summary());
             yearProfileMapper.insertYearProfileIfMissing(profile);
+        }
+    }
+
+    private void insertMissingMonthProfiles(long userId) {
+        List<TemplateMonthProfile> profiles = readTemplateData(MONTH_PROFILES_PATH, new TypeReference<>() { });
+        for (TemplateMonthProfile source : profiles) {
+            monthProfileMapper.insertIfMissing(userId, new MonthProfileVO(source.year(), source.month(), source.title()));
         }
     }
 
@@ -183,6 +196,19 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
         private TemplateYearProfile {
             if (year < 1000 || year > 9999 || title == null || title.isBlank() || summary == null || summary.isBlank()) {
                 throw new IllegalArgumentException("模板年度资料需要有效年份、标题和简介");
+            }
+        }
+    }
+
+    private record TemplateMonthProfile(
+        int year,
+        int month,
+        String title
+    ) {
+        private TemplateMonthProfile {
+            if (year < 1000 || year > 9999 || month < 1 || month > 12
+                || title == null || title.isBlank() || title.length() > 120) {
+                throw new IllegalArgumentException("模板月度资料需要有效的年月和标题");
             }
         }
     }

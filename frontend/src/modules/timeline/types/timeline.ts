@@ -39,6 +39,7 @@ export interface TimelineYearOverview extends TimelinePeriodOverview {
 
 export interface TimelineMonthOverview extends TimelinePeriodOverview {
   month: number
+  title: string | null
 }
 
 export interface TimelineYearDetail {
@@ -56,9 +57,17 @@ export interface TimelineDayOverview extends TimelinePeriodOverview {
   date: string
 }
 
-export interface TimelineMonthDetail {
+export interface MonthProfile {
   year: number
   month: number
+  title: string | null
+}
+
+export interface MonthProfileSaveRequest {
+  title: string | null
+}
+
+export interface TimelineMonthDetail extends MonthProfile {
   days: TimelineDayOverview[]
 }
 

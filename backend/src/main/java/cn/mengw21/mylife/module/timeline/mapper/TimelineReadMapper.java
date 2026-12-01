@@ -50,7 +50,7 @@ public interface TimelineReadMapper {
         @Param("today") LocalDate today
     );
 
-    TimelineBoundsVO selectYearProfileDateBounds(@Param("userId") long userId);
+    TimelineBoundsVO selectProfileDateBounds(@Param("userId") long userId);
 
     List<BucketCount> sumDailyRecordCountsByBucket(
         @Param("type") String type,

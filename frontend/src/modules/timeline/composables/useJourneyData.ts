@@ -99,21 +99,30 @@ export function useJourneyData(scope: Ref<string>) {
     const bucket = level === 'year' ? annual : buckets.get(level === 'month' ? `months:${year}` : `days:${p.key.slice(0, 7)}`)
     const status = bucket?.status ?? 'loading'
     let row: TimelinePeriodOverview | undefined, profile: TimelineYearOverview | undefined
+    let monthTitle: string | undefined
     if (status === 'ready') {
       if (level === 'year') { profile = (bucket!.value as TimelineYearOverview[]).find(r => r.year === year); row = profile }
-      else if (level === 'month') row = (bucket!.value as TimelineYearDetail).months.find(r => r.month === month)
-      else row = (bucket!.value as TimelineMonthDetail).days.find(r => r.date === p.key)
+      else if (level === 'month') {
+        const overview = (bucket!.value as TimelineYearDetail).months.find(r => r.month === month)
+        row = overview
+        monthTitle = overview?.title ?? undefined
+      } else row = (bucket!.value as TimelineMonthDetail).days.find(r => r.date === p.key)
     }
-    const preview = row?.preview, own = !!(profile?.title || profile?.summary || profile?.coverMediaId)
+    const preview = row?.preview
+    const hasYearProfile = !!(profile?.title || profile?.summary || profile?.coverMediaId)
     const entryTitle = preview?.title || (level === 'day' ? preview?.snippet : undefined)
+    const periodTitle = level === 'month'
+      ? monthTitle || (preview ? '本月概况' : '这个月还没有记录')
+      : profile?.title || entryTitle || (hasYearProfile ? '年度回顾' : preview ? '这一段的记录'
+        : level === 'day' ? '这一天还没有记录' : '这一年还没有记录')
     const yearCover = profile?.coverMediaId ? timeline.cover(profile.coverMediaId) : trialIllustrationUrl(profile?.illustrationId)
     const entryCover = preview?.coverMediaId ? timeline.cover(preview.coverMediaId) : trialIllustrationUrl(preview?.illustrationId)
     const cover = yearCover ?? entryCover
     return {
-      entry:own ? undefined : preview ?? undefined,
-      key: p.key, day: p.start, level, status,
+      entry: hasYearProfile ? undefined : preview ?? undefined,
+      key: p.key, day: p.start, level, status, monthTitle,
       label: level === 'year' ? `${year} 年` : level === 'month' ? `${year} 年 ${month} 月` : `${year} 年 ${month} 月 ${calendar(p.start).day} 日`,
-      title: status === 'loading' ? '正在找回这段回忆…' : status === 'error' ? '这段回忆暂时未能打开' : profile?.title || entryTitle || (own ? '年度回顾' : preview ? '这一段的记录' : (level === 'day' ? '这一天' : level === 'month' ? '这个月' : '这一年') + '还没有记录'),
+      title: status === 'loading' ? '正在找回这段回忆…' : status === 'error' ? '这段回忆暂时未能打开' : periodTitle,
       summary: status === 'error' ? bucket?.error || '请稍后重试' : profile?.summary || preview?.snippet || (status === 'ready' ? '这里还没有留下记录。' : '时间刻度已展开，记录正在加载。'),
       cover,
       kinds: row ? [
@@ -123,7 +132,7 @@ export function useJourneyData(scope: Ref<string>) {
       ].filter(kind => kind.count > 0) : [],
       eventCount: row?.eventCount || 0,
       count: row ? row.diaryCount + row.studyCount + row.eventCount : 0,
-      source: own ? 'profile' : preview ? 'entry' : 'empty',
+      source: hasYearProfile || monthTitle ? 'profile' : preview ? 'entry' : 'empty',
       future: p.key > todayKey().slice(0, p.key.length),
     }
   }

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record TimelineMonthOverviewVO(
     int month,
+    String title,
     long diaryCount,
     long studyCount,
     long eventCount,

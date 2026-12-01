@@ -2,7 +2,6 @@
 import { timelineScene } from '../composables/useJourneyPreferences'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ENTRY_LABELS } from '../types/timeline'
-import RecordKind from '@/shared/components/RecordKind.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
 import type { JourneyMemory } from '../types/journey'
@@ -76,6 +75,7 @@ const memories = computed(() => {
   return labels.value.flatMap(label => {
     const memory = byKey.get(label.key)
     if (!memory || memory.status !== 'ready' || memory.source === 'empty') return []
+    if (label.level === 'month' && !memory.monthTitle && !memory.cover) return []
     const days = label.level === 'year' ? 365 : label.level === 'month' ? 28 : 1
     const spacing = days * scale
     const alpha = label.labelOpacity * smooth(42, 68, spacing)
@@ -90,6 +90,7 @@ const memories = computed(() => {
       ? (label.key === selectedKey.value ? smooth(44, 72, column) : smooth(100, 148, column))
       : smooth(112, 168, spacing)
     const photoAlpha = photoSpace * smooth(82, 116, room)
+    if (label.level === 'month' && !memory.monthTitle && photoAlpha <= .01) return []
     return [{ label, memory, alpha, column, edge, below, photoAlpha }]
   })
 })
@@ -103,6 +104,13 @@ function handleTickClick(tick: TimeTick, e: MouseEvent) {
   if (props.camera.shouldSuppressClick(e)) return
   viewport.value?.focus({ preventScroll: true })
   emit('focus', tick)
+}
+function handleMemoryClick(tick: TimeTick, event: MouseEvent) {
+  if (tick.level !== 'month') {
+    handleTickClick(tick, event)
+    return
+  }
+  if (!props.camera.shouldSuppressClick(event)) emit('inspect', tick)
 }
 function handleTimelineKeydown(e: KeyboardEvent) {
   if (e.ctrlKey || e.metaKey || (e.target as Element).closest('input,textarea,select')) return
@@ -160,12 +168,12 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
       :style="{ left:label.x+'px', top:label.y+'px', width:label.width+'px', fontSize:label.fontSize+'px', opacity:label.labelOpacity }">{{ label.label }}</button>
     <button v-for="note in memories" :key="note.label.key" type="button" class="node-memory"
       :class="{ below: note.below, 'day-note': note.label.level === 'day', 'focused-year': note.label.level === 'year' && note.label.key === selectedKey }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
-      :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'day' ? '，查看当天记录' : '，展开时间线')"
+      :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'month' ? '，查看月度概况' : note.label.level === 'day' ? '，查看当天记录' : '，展开时间线')"
       :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.column+'px', opacity:note.alpha }"
-      @click="handleTickClick(note.label, $event)">
+      @click="handleMemoryClick(note.label, $event)">
       <AppImage v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{opacity:note.photoAlpha}"
         :src="note.memory.cover" alt="" ratio="4 / 3" />
-      <span class="node-title" :title="note.memory.title"><RecordKind v-if="note.label.level === 'month' && note.memory.entry" :type="note.memory.entry.type" icon-only />{{ note.memory.title }}</span>
+      <span v-if="note.label.level !== 'month' || note.memory.monthTitle" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
     </button>
   </section>
 </template>
@@ -198,9 +206,8 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
 .diary { color:var(--mark-diary); }
 .study { color:var(--mark-study); }
 .event { color:var(--mark-event); }
-.day-note .node-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere; text-wrap:balance; }
+:is(.day-note, .below) .node-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere; text-wrap:balance; }
 .period-heading:hover span { text-decoration:underline; text-underline-offset:3px; }
-.node-title :deep(.kind) { vertical-align:-2px; margin-right:3px; }
 .node-title { max-width: 100%; font: 400 13px/1.5 var(--font-sans); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .node-memory:hover .node-title { color: var(--accent-deep); text-decoration: underline; }
 .journey-label:disabled, .node-memory:disabled, .journey-node:disabled { pointer-events: none; }

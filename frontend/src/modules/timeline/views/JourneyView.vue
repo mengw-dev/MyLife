@@ -16,7 +16,7 @@ import { useJourneyLocation } from '../composables/useJourneyLocation'
 import { journeyReduced } from '../composables/useJourneyPreferences'
 import { useTimeline } from '../composables/useTimeline'
 import { useTimelineStore } from '../stores/timeline'
-import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, viewportCaption, type CameraPosition, type TimeTick } from '../utils/journeyTime'
+import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, period, viewportCaption, type CameraPosition, type TimeTick } from '../utils/journeyTime'
 
 const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = useTimelineStore(), timeline = useTimeline()
 const width = ref(900), options = ref(false), events = ref(false)
@@ -47,6 +47,9 @@ function zoomOutPeriod() {
   camera.animateCameraTo(level.value === 'day' ? insidePeriod(center, 'year', width.value) : { center, scale: .65 })
 }
 const context = computed(() => viewportCaption(camera.position.value, width.value))
+function showCurrentMonth() {
+  showPeriodPreview({ day: period(camera.position.value.center, 'month').start, level: 'month' })
+}
 watch(camera.position, value => {
   clearTimeout(loadTimer)
   loadTimer = setTimeout(() => { settled.value = { ...value }; data.loadVisiblePeriods(value, width.value) }, 180)
@@ -118,6 +121,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
     <footer class="journey-footer">
       <p class="journey-context">{{ context }}
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
+        <button v-if="level !== 'year'" type="button" class="parent-view" @click="showCurrentMonth">本月概况</button>
       </p>
       <div class="journey-actions">
         <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
@@ -134,7 +138,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
       </div>
     </footer>
     <AppDialog v-if="chosen" :visible="true" width="500px" :title="chosen.label" @close="selected = null">
-      <JourneyMemory :memory="chosen" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
+      <JourneyMemory :key="chosen.key" :memory="chosen" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
     </AppDialog>
     <JourneyEvents v-if="events" :year="currentYear" :visible="events" @close="events = false" />
   </div>
