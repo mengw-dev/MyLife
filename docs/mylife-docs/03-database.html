@@ -163,7 +163,7 @@ COLLATE utf8mb4_0900_ai_ci
 </tr>
 <tr>
 <td>month_profile</td>
-<td>用户填写的月度标题</td>
+<td>用户填写的月度标题、正文和封面</td>
 </tr>
 <tr>
 <td>diary</td>
@@ -427,7 +427,8 @@ COLLATE utf8mb4_0900_ai_ci
 </code></pre>
 <p>没有年度资料时，系统仍然可以通过业务数据生成年份总览。</p>
 <h4 id="月度资料-monthprofile">月度资料 month_profile</h4>
-<p><code>(user_id, year, month)</code> 为主键。<code>year</code> 为 1000 至 9999，<code>month</code> 为 1 至 12，<code>title</code> 最长 120 字。标题独立于记录和封面，账号删除时通过外键级联清理。普通账号清空标题时移除该月资料。体验访客清空标题时保留 <code>title = NULL</code> 的本人覆盖行，使该月不再显示内置模板标题。</p>
+<p><code>(user_id, year, month)</code> 为主键。<code>year</code> 为 1000 至 9999，<code>month</code> 为 1 至 12。V16 建立可空的 <code>title VARCHAR(120)</code>。V17 新增可空的 <code>summary TEXT</code> 和 <code>cover_media_id BIGINT</code>。正文在 API 限制为 10000 字，封面通过外键引用 <code>media_file.id</code>，媒体删除服务会拒绝仍被回顾引用的封面。</p>
+<p>标题、正文和封面均独立于当月记录。普通账号清空全部字段后移除该月资料。体验访客可保留空行覆盖内置标题。账号删除时由外键级联清理。V17 保留已保存的标题，新字段初始为空。</p>
 <h3 id="34-diary-日记表">3.4 diary 日记表</h3>
 <div class="table-wrap"><table>
 <thead>

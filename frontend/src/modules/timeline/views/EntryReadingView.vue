@@ -114,7 +114,7 @@ watch(loading, async busy => {
 }
 .reading-page { width: 100%; max-width: 790px; }
 .reading-sheet { border: 1px solid var(--line); border-radius:16px; background:var(--surface); padding:clamp(18px,4vw,46px); overflow-wrap: anywhere; }
-.reading-text { font:var(--type-body); max-width:40em; }
+.reading-text { font:var(--type-reading); max-width:40em; }
 .reading-text :deep(p), .reading-text :deep(ul), .reading-text :deep(ol), .reading-text :deep(blockquote) { margin: 0 0 1em; }
 .reading-text :deep(ul) { list-style: disc; padding-inline-start: 1.4em; }
 .reading-text :deep(ol) { list-style: decimal; padding-inline-start: 1.4em; }
@@ -123,7 +123,7 @@ watch(loading, async busy => {
 .reading-text :deep(pre), .reading-text :deep(table) { max-width: 100%; overflow: auto; display: block; }
 .reading-note { margin-top: 20px; }
 .reading-note h2 { font:var(--type-subtitle); }
-.reading-note p { white-space: pre-wrap; margin-top: 5px; color: var(--ink-2); }
+.reading-note p { font: var(--type-reading); white-space: pre-wrap; margin-top: 5px; color: var(--ink-2); }
 .reading-illustration {
   display: block;
   width: 100%;

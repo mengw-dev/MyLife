@@ -34,7 +34,9 @@ class AccountArchiveFlowTest extends BaseIntegrationTest {
         long diaryId = createDiary(own, "2026-11-30", List.of(photoId));
         createDiary(other, "2026-12-01", List.of(otherPhotoId));
         mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2026/11"), fetchCsrfToken()).session(own)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"十一月的回顾\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(Map.of(
+                    "title", "十一月的回顾", "summary", "回顾正文", "coverMediaId", Long.toString(photoId)
+                ))))
             .andExpect(status().isOk());
         mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2026/12"), fetchCsrfToken()).session(other)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"其他账号的回顾\"}"))
@@ -73,6 +75,8 @@ class AccountArchiveFlowTest extends BaseIntegrationTest {
         assertEquals(1, records.path("diaries").size());
         assertEquals(1, records.path("monthProfiles").size());
         assertEquals("十一月的回顾", records.at("/monthProfiles/0/title").asText());
+        assertEquals("回顾正文", records.at("/monthProfiles/0/summary").asText());
+        assertEquals(Long.toString(photoId), records.at("/monthProfiles/0/coverMediaId").asText());
         assertEquals(Long.toString(diaryId), records.at("/diaries/0/id").asText());
         assertEquals(Long.toString(photoId), records.at("/lifeStages/0/mediaIds/0").asText());
         assertEquals(Long.toString(photoId), records.at("/knowledgeNotes/0/mediaIds/0").asText());

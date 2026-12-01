@@ -132,7 +132,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
     private void insertMissingMonthProfiles(long userId) {
         List<TemplateMonthProfile> profiles = readTemplateData(MONTH_PROFILES_PATH, new TypeReference<>() { });
         for (TemplateMonthProfile source : profiles) {
-            monthProfileMapper.insertIfMissing(userId, new MonthProfileVO(source.year(), source.month(), source.title()));
+            monthProfileMapper.insertIfMissing(userId, new MonthProfileVO(source.year(), source.month(), source.title(), null, null));
         }
     }
 

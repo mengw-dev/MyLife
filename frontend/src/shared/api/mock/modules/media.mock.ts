@@ -74,7 +74,8 @@ export function registerMediaMock(): void {
       mockDb.notes.some((n) => n.mediaIds.includes(id)) ||
       mockDb.events.some((e) => e.mediaIds.includes(id)) ||
       mockDb.stages.some((s) => s.coverMediaId === id) ||
-      mockDb.yearProfiles.some((y) => y.coverMediaId === id)
+      mockDb.yearProfiles.some((y) => y.coverMediaId === id) ||
+      mockDb.monthProfiles.some(profile => profile.coverMediaId === id)
     if (referenced) {
       throw mockFail(cfg, 409, 40901, '照片仍被引用，无法删除')
     }

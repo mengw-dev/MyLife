@@ -61,7 +61,7 @@ export function snapshotTimeline(snapshot: Snapshot) {
     const profile = snapshot.profiles.find(p => p.year === year)
     return { year, title: profile?.title ?? null, summary: profile?.summary ?? null, coverMediaId: profile?.coverMediaId ?? null }
   }
-  const monthTitle = (year: number, month: number) => snapshot.monthProfiles?.find(p => p.year === year && p.month === month)?.title ?? null
+  const monthProfile = (year: number, month: number) => snapshot.monthProfiles?.find(p => p.year === year && p.month === month)
   return {
     bounds(types?: string, includeMonthProfiles = true) {
       const dates = matching('', types).map(e => e.date).sort()
@@ -85,7 +85,11 @@ export function snapshotTimeline(snapshot: Snapshot) {
         ...profile(year), events: result.entries, eventPagination: result.pagination,
         months: Array.from({ length: 12 }, (_, index) => {
           const month = index + 1
-          return { month, title: monthTitle(year, month), ...statsOf(rows.filter(e => Number(e.date.slice(5, 7)) === month)) }
+          const review = monthProfile(year, month)
+          return {
+            month, title: review?.title ?? null, coverMediaId: review?.coverMediaId ?? null,
+            hasSummary: !!review?.summary, ...statsOf(rows.filter(e => Number(e.date.slice(5, 7)) === month)),
+          }
         }),
       }
     },
@@ -94,7 +98,7 @@ export function snapshotTimeline(snapshot: Snapshot) {
       const days = [...new Set(rows.map(e => e.date))].sort().map(date => ({
         date, ...statsOf(rows.filter(e => e.date === date)),
       }))
-      return { year, month, title: monthTitle(year, month), days }
+      return { year, month, title: monthProfile(year, month)?.title ?? null, days }
     },
     day(date: string, query: DayQuery = {}) {
       const rows = matching(date, query.types).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, 'en', { numeric: true }))

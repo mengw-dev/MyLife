@@ -31,6 +31,10 @@ export function fetchMonthDetail(year: number, month: number, types?: string, st
   return get<TimelineMonthDetail>(`/timeline/months/${year}/${month}`, { types, stageId }, quiet)
 }
 
+export function fetchMonthProfile(year: number, month: number) {
+  return get<MonthProfile>(`/month-profiles/${year}/${month}`, undefined, quiet)
+}
+
 export function saveMonthProfile(year: number, month: number, values: MonthProfileSaveRequest) {
   return put<MonthProfile>(`/month-profiles/${year}/${month}`, values, quiet)
 }

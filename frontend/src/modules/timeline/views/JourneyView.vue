@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { todayKey } from '@/shared/utils/date'
+import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import CurvedJourney from '../components/CurvedJourney.vue'
 import JourneyMemory from '../components/JourneyMemory.vue'
@@ -34,6 +35,11 @@ const location = useJourneyLocation(width, value => {
   pushOnSettle = false; camera.restoreCameraPosition(value); settled.value = value; data.loadVisiblePeriods(value, width.value)
 })
 const selected = ref<Pick<TimeTick, 'day' | 'level'> | null>(null)
+const memoryPanel = ref<InstanceType<typeof JourneyMemory>>()
+useUnsavedGuard(() => memoryPanel.value?.isEditing ?? false)
+async function closeMemory(done: () => void) {
+  if (!memoryPanel.value || await memoryPanel.value.confirmDiscard()) done()
+}
 const chosen = computed(() => selected.value && data.getPeriodPreview(selected.value.day, selected.value.level))
 function showPeriodPreview(tick: Pick<TimeTick, 'day' | 'level'>) {
   camera.cancelCameraInteraction()
@@ -137,8 +143,8 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
         </JourneyOptions>
       </div>
     </footer>
-    <AppDialog v-if="chosen" :visible="true" width="500px" :title="chosen.label" @close="selected = null">
-      <JourneyMemory :key="chosen.key" :memory="chosen" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
+    <AppDialog v-if="chosen" :visible="true" width="560px" :title="chosen.label" :before-close="closeMemory" @close="selected = null">
+      <JourneyMemory ref="memoryPanel" :key="chosen.key" :memory="chosen" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
     </AppDialog>
     <JourneyEvents v-if="events" :year="currentYear" :visible="events" @close="events = false" />
   </div>

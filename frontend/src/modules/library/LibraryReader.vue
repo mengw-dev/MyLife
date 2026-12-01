@@ -122,7 +122,7 @@ async function confirmRecordDeletion() {
 .reading-note p {
   max-width: 40em;
   color: var(--ink-2);
-  font: 400 17px/1.9 var(--font-sans);
+  font: 400 var(--reading-font-size)/1.9 var(--font-sans);
   overflow-wrap: anywhere;
 }
 .prose :deep(p) { margin: 0 0 .9em; }

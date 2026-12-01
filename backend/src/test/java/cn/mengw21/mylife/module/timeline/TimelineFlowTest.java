@@ -29,6 +29,52 @@ class TimelineFlowTest extends BaseIntegrationTest {
 
     private static final String TIMELINE = "/api/v1/timeline";
 
+    @Test
+    void monthlyReviewPreservesExistingFieldsForLegacyEditsAndProtectsItsCover() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        long photoId = uploadPng(owner);
+        String profileUrl = "/api/v1/month-profiles/2026/6";
+        String content = objectMapper.writeValueAsString(java.util.Map.of(
+            "title", "毕业的月份", "summary", "六月留下的文字", "coverMediaId", Long.toString(photoId)
+        ));
+
+        mockMvc.perform(withCsrf(put(profileUrl), fetchCsrfToken()).session(other)
+                .contentType(MediaType.APPLICATION_JSON).content(content))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(withCsrf(put(profileUrl), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(content))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.coverMediaId").value(Long.toString(photoId)));
+        mockMvc.perform(withCsrf(put(profileUrl), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"title":null}
+                    """))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.summary").value("六月留下的文字"))
+            .andExpect(jsonPath("$.data.coverMediaId").value(Long.toString(photoId)));
+        mockMvc.perform(get(profileUrl).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.summary").value("六月留下的文字"));
+        mockMvc.perform(get(profileUrl).session(other))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.summary").isEmpty())
+            .andExpect(jsonPath("$.data.coverMediaId").isEmpty());
+        mockMvc.perform(get(TIMELINE + "/years/2026").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.months[5].hasSummary").value(true))
+            .andExpect(jsonPath("$.data.months[5].coverMediaId").value(Long.toString(photoId)))
+            .andExpect(jsonPath("$.data.months[5].hasRecords").value(false));
+        mockMvc.perform(get(TIMELINE + "/bounds").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.firstDate").value("2026-06-01"));
+        mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", photoId), fetchCsrfToken()).session(owner))
+            .andExpect(status().isConflict());
+        mockMvc.perform(withCsrf(put(profileUrl), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"title":null,"summary":null,"coverMediaId":null}
+                    """))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.coverMediaId").isEmpty());
+        mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", photoId), fetchCsrfToken()).session(owner))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(TIMELINE + "/bounds").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.firstDate").isEmpty());
+    }
+
     @Autowired
     private JdbcTemplate jdbc;
 

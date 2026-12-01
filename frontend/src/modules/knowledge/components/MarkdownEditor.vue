@@ -61,7 +61,7 @@ function onInput(event: Event) {
   background: var(--bg-soft);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: var(--reading-font-size);
   line-height: 1.7;
   padding: 12px;
 }
@@ -74,7 +74,7 @@ function onInput(event: Event) {
   padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--bg-soft);
-  font-size: 13.5px;
+  font-size: var(--reading-font-size);
   line-height: 1.7;
   color: var(--ink-2);
 }
@@ -84,9 +84,9 @@ function onInput(event: Event) {
   color: var(--ink);
   margin: 12px 0 6px;
 }
-.md-preview :deep(h1) { font-size: 21px; }
-.md-preview :deep(h2) { font-size: 17px; }
-.md-preview :deep(h3) { font-size: 15px; }
+.md-preview :deep(h1) { font-size: 1.55em; }
+.md-preview :deep(h2) { font-size: 1.26em; }
+.md-preview :deep(h3) { font-size: 1.1em; }
 .md-preview :deep(p) { margin: 6px 0; }
 .md-preview :deep(ul),
 .md-preview :deep(ol) { padding-left: 20px; margin: 6px 0; }

@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router'
+import { readJourneyCamera, readJourneyStartPreference } from '@/modules/timeline/composables/journeyStartPreference'
 import { fetchTimelineBounds } from '@/modules/timeline/api/timeline.api'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/modules/auth/api/auth.api'
@@ -12,10 +13,13 @@ export function setupGuards(router: Router) {
     if (auth.isLoggedIn && ['manage-diary-new','library-new'].includes(String(to.name)) && !to.query.draft) {
       return {path:to.path,query:{...to.query,draft:crypto.randomUUID()},replace:true}
     }
-    if (auth.isLoggedIn && to.name === 'timeline' && !Object.keys(to.query).length) {
-      let restored = false
-      try { restored = !!sessionStorage.getItem('mylife.camera.' + auth.user?.id) } catch { /* Optional preference. */ }
-      if (!restored) {
+    if (auth.user && to.name === 'timeline' && !Object.keys(to.query).length) {
+      const preference = readJourneyStartPreference(auth.user.id, auth.user.trial)
+      if (preference.mode === 'year') {
+        return { path: '/timeline', query: { center: preference.year + '-07-01', scale: '.65' }, replace: true }
+      }
+      const continuing = preference.mode === 'continue' && readJourneyCamera(auth.user.id, auth.user.trial)
+      if (!continuing) {
         try {
           const bounds = await fetchTimelineBounds()
           const center = bounds.recentDate || bounds.lastDate

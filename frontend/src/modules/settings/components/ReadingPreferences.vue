@@ -1,0 +1,86 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { todayKey } from '@/shared/utils/date'
+import { useReadingSize, type ReadingSize } from '@/shared/composables/useReadingSize'
+import {
+  isValidJourneyStartYear,
+  readJourneyStartPreference,
+  saveJourneyStartPreference,
+  type JourneyStartPreference,
+} from '@/modules/timeline/composables/journeyStartPreference'
+
+const auth = useAuthStore()
+const { readingSize, setReadingSize } = useReadingSize()
+const sizes: { value: ReadingSize; label: string }[] = [
+  { value: 'standard', label: '标准' },
+  { value: 'large', label: '大号' },
+  { value: 'extra-large', label: '特大' },
+]
+const mode = ref<JourneyStartPreference['mode']>('continue')
+const year = ref(Number(todayKey().slice(0, 4)))
+const notice = ref('')
+const saveFailed = ref(false)
+const validYear = computed(() => isValidJourneyStartYear(year.value))
+
+watch(() => auth.user?.id, () => {
+  if (!auth.user) return
+  const saved = readJourneyStartPreference(auth.user.id, auth.user.trial)
+  mode.value = saved.mode
+  year.value = saved.mode === 'year' ? saved.year : Number(todayKey().slice(0, 4))
+  notice.value = ''
+  saveFailed.value = false
+}, { immediate: true })
+
+function saveOpeningPosition() {
+  if (!auth.user || (mode.value === 'year' && !validYear.value)) return
+  const preference: JourneyStartPreference = mode.value === 'year'
+    ? { mode: 'year', year: year.value }
+    : { mode: mode.value }
+  const saved = saveJourneyStartPreference(auth.user.id, auth.user.trial, preference)
+  saveFailed.value = !saved
+  notice.value = saved ? '已保存，下次打开年鉴时生效。' : '未能保存，浏览器可能已限制本地存储。'
+}
+</script>
+
+<template>
+  <div class="reading-preferences">
+    <fieldset>
+      <legend>正文字号</legend>
+      <div class="size-options">
+        <button v-for="size in sizes" :key="size.value" type="button" class="quiet-button"
+          :aria-pressed="readingSize === size.value" @click="setReadingSize(size.value)">{{ size.label }}</button>
+      </div>
+      <p class="reading-example">读到一段旧文字，想起当时的自己。</p>
+    </fieldset>
+    <form class="opening-preference" @submit.prevent="saveOpeningPosition">
+      <label>年鉴打开位置
+        <select v-model="mode" @change="notice = ''">
+          <option value="continue">继续上次浏览</option>
+          <option value="recent">最近有记录的日期</option>
+          <option value="year">固定到某个年份</option>
+        </select>
+      </label>
+      <label v-if="mode === 'year'">固定年份
+        <input v-model.number="year" type="number" min="1000" max="9999" required @input="notice = ''">
+      </label>
+      <button type="submit" class="quiet-button" :disabled="mode === 'year' && !validYear">保存打开位置</button>
+      <p v-if="notice" class="save-status" role="status" :class="{ failed: saveFailed }">{{ notice }}</p>
+    </form>
+  </div>
+</template>
+
+<style scoped>
+.reading-preferences { display: grid; gap: 16px; }
+fieldset { border: 0; padding: 0; margin: 0; }
+legend, label { font-size: 14px; font-weight: 600; color: var(--ink); }
+.size-options { display: flex; gap: 6px; margin-block: 8px; }
+.size-options button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-deep); }
+.reading-example { margin: 0; color: var(--ink-2); font: var(--type-reading); }
+.opening-preference { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+.opening-preference label { display: grid; gap: 6px; }
+select, input { min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; }
+input { width: 100px; }
+.save-status { width: 100%; margin: 0; color: var(--muted); font: var(--type-meta); }
+.save-status.failed { color: var(--danger); }
+</style>

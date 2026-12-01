@@ -24,6 +24,7 @@ import cn.mengw21.mylife.module.media.service.thumbnail.ThumbnailSize;
 import cn.mengw21.mylife.module.media.service.upload.MediaUploadValidator;
 import cn.mengw21.mylife.module.media.service.upload.ValidatedMediaUpload;
 import cn.mengw21.mylife.module.media.vo.MediaVO;
+import cn.mengw21.mylife.module.monthprofile.mapper.MonthProfileMapper;
 import cn.mengw21.mylife.module.stage.entity.LifeStage;
 import cn.mengw21.mylife.module.stage.entity.LifeStageMediaLink;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
@@ -63,6 +64,7 @@ public class MediaServiceImpl implements MediaService {
     private final EventMediaLinkMapper eventMediaLinkMapper;
     private final LifeStageMapper lifeStageMapper;
     private final YearProfileMapper yearProfileMapper;
+    private final MonthProfileMapper monthProfileMapper;
 
     @Value("${mylife.media-quota-bytes:268435456}")
     private long mediaQuotaBytes;
@@ -208,7 +210,7 @@ public class MediaServiceImpl implements MediaService {
         ) + yearProfileMapper.selectCount(
             Wrappers.<YearProfile>lambdaQuery().eq(YearProfile::getCoverMediaId, mediaId)
         );
-        if (referenceCount > 0) {
+        if (referenceCount > 0 || monthProfileMapper.hasCoverReference(mediaId)) {
             throw new BusinessException(ApiResponse.CONFLICT, "照片仍被引用，无法删除");
         }
     }

@@ -1,8 +1,21 @@
 import { registerMock, ok, mockFail, paginate } from '@/shared/api/mock/registry'
 import { listMatchingRecords } from '../recordSearch'
 import { mockDb } from '@/shared/api/mock/db'
+import type { MonthProfile, MonthProfileSaveRequest } from '@/modules/timeline/types/timeline'
 import { requireMockUser } from '@/shared/api/mock/session'
 import { snapshotTimeline } from './timelineSnapshot'
+
+function parseReviewPeriod(params: Record<string, string>, cfg: Parameters<typeof mockFail>[0]) {
+  const year = Number(params.year), month = Number(params.month)
+  if (!Number.isInteger(year) || year < 1000 || year > 9999 || !Number.isInteger(month) || month < 1 || month > 12) {
+    throw mockFail(cfg, 400, 40001, '月份无效')
+  }
+  return { year, month }
+}
+
+function findMonthReview(userId: string, year: number, month: number) {
+  return mockDb.monthProfiles.find(profile => profile.userId === userId && profile.year === year && profile.month === month)
+}
 
 function buildTimelineSnapshot(userId: string, stageId?: string, includeProfiles = true) {
   const matching = <T extends { stageId?: string | null }>(records: T[]) =>
@@ -22,19 +35,36 @@ function buildTimelineSnapshot(userId: string, stageId?: string, includeProfiles
 }
 
 export function registerTimelineMock() {
+  registerMock('GET', '/month-profiles/:year/:month', (params, _body, _q, cfg) => {
+    const userId = requireMockUser(cfg)
+    const { year, month } = parseReviewPeriod(params, cfg)
+    const review = findMonthReview(userId, year, month)
+    return ok(review ? { year, month, title: review.title, summary: review.summary ?? null,
+      coverMediaId: review.coverMediaId ?? null } : { year, month, title: null, summary: null, coverMediaId: null })
+  })
   registerMock('PUT', '/month-profiles/:year/:month', (params, body, _q, cfg) => {
     const userId = requireMockUser(cfg)
-    const year = Number(params.year), month = Number(params.month)
-    const title = (body as { title?: unknown } | null)?.title
-    if (!Number.isInteger(year) || year < 1000 || year > 9999
-      || !Number.isInteger(month) || month < 1 || month > 12
-      || (title != null && (typeof title !== 'string' || title.length > 120))) {
-      throw mockFail(cfg, 400, 40001, '月度标题或日期不合法')
+    const { year, month } = parseReviewPeriod(params, cfg)
+    const { title, summary, coverMediaId } = (body ?? {}) as MonthProfileSaveRequest
+    if ((title != null && (typeof title !== 'string' || title.length > 120))
+      || (summary != null && (typeof summary !== 'string' || summary.length > 10000))
+      || (coverMediaId != null && !/^[1-9]\d*$/.test(String(coverMediaId)))) {
+      throw mockFail(cfg, 400, 40001, '月度回顾资料无效')
     }
-    const saved = { year, month, title: title?.trim() || null }
+    const previous = findMonthReview(userId, year, month)
+    const selectedCover = coverMediaId === undefined ? previous?.coverMediaId ?? null
+      : coverMediaId === null ? null : String(coverMediaId)
+    if (selectedCover && !mockDb.medias.some(photo => photo.id === selectedCover && !photo.templatePhoto)) {
+      throw mockFail(cfg, 404, 40401, '照片不存在')
+    }
+    const saved: MonthProfile = {
+      year, month, title: title?.trim() || null,
+      summary: summary === undefined ? previous?.summary ?? null : summary?.trim() || null,
+      coverMediaId: selectedCover,
+    }
     mockDb.monthProfiles = mockDb.monthProfiles.filter(profile =>
       profile.userId !== userId || profile.year !== year || profile.month !== month)
-    if (saved.title) mockDb.monthProfiles.push({ ...saved, userId })
+    if (saved.title || saved.summary || saved.coverMediaId) mockDb.monthProfiles.push({ ...saved, userId })
     return ok(saved)
   })
   registerMock('GET', '/timeline/records', (_p, _b, q, cfg) => {

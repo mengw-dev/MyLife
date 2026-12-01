@@ -292,7 +292,7 @@
             SELECT DATE_ADD(MAKEDATE(year, 1), INTERVAL (month - 1) MONTH) AS profile_date
             FROM month_profile
             WHERE user_id = #{userId}
-                AND title IS NOT NULL
+                AND (title IS NOT NULL OR summary IS NOT NULL OR cover_media_id IS NOT NULL)
         ) AS owned_profiles
     </select>
 

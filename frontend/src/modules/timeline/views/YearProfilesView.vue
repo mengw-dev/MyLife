@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { del, get, put } from '@/shared/api/http'
 import type { YearProfile } from '@/shared/types/entities'
+import ReviewNavigation from '../components/ReviewNavigation.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { useResource } from '@/shared/composables/useResource'
@@ -90,6 +91,7 @@ async function confirmYearProfileDeletion() {
       <h1>年度回顾</h1>
       <RouterLink class="timeline-link" :to="{ path: '/timeline', query: { center: year + '-01-01', scale: '.65' } }">在时间线上查看 →</RouterLink>
     </header>
+    <ReviewNavigation active="year" />
     <ResourceState :loading="loading" :error="error" @retry="retry">
       <form class="annual-form workspace-panel" @submit.prevent="saveYearProfile">
         <div class="year-title">
@@ -132,7 +134,7 @@ async function confirmYearProfileDeletion() {
 .field { display:grid; min-width:0; gap:7px; align-content:start; font:500 14px/1.5 var(--font-sans); }
 .field input,.field textarea { width:100%; box-sizing:border-box; padding:9px 12px; border:1px solid var(--line-strong); border-radius:8px; font:400 16px/1.55 var(--font-sans); color:var(--ink); background:var(--surface); }
 .field :deep(.el-select__wrapper) { min-height:45px; }
-.field textarea { min-height:7em; resize:vertical; line-height:1.75; }
+.field textarea { min-height:7em; resize:vertical; font: var(--type-reading); }
 .year-status { float:right; margin-inline-start:18px; font-size:12px; color:var(--muted); }
 .cover-panel h2 { margin:0 0 8px; font:500 14px/1.5 var(--font-sans); }
 .cover-panel :deep(.attachments) { display:grid; align-content:center; align-items:center; justify-items:start; gap:3px 14px; }

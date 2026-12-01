@@ -75,7 +75,7 @@ const memories = computed(() => {
   return labels.value.flatMap(label => {
     const memory = byKey.get(label.key)
     if (!memory || memory.status !== 'ready' || memory.source === 'empty') return []
-    if (label.level === 'month' && !memory.monthTitle && !memory.cover) return []
+    if (label.level === 'month' && memory.source !== 'profile' && !memory.cover) return []
     const days = label.level === 'year' ? 365 : label.level === 'month' ? 28 : 1
     const spacing = days * scale
     const alpha = label.labelOpacity * smooth(42, 68, spacing)
@@ -90,7 +90,7 @@ const memories = computed(() => {
       ? (label.key === selectedKey.value ? smooth(44, 72, column) : smooth(100, 148, column))
       : smooth(112, 168, spacing)
     const photoAlpha = photoSpace * smooth(82, 116, room)
-    if (label.level === 'month' && !memory.monthTitle && photoAlpha <= .01) return []
+    if (label.level === 'month' && memory.source !== 'profile' && photoAlpha <= .01) return []
     return [{ label, memory, alpha, column, edge, below, photoAlpha }]
   })
 })
@@ -173,7 +173,7 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
       @click="handleMemoryClick(note.label, $event)">
       <AppImage v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{opacity:note.photoAlpha}"
         :src="note.memory.cover" alt="" ratio="4 / 3" />
-      <span v-if="note.label.level !== 'month' || note.memory.monthTitle" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
+      <span v-if="note.label.level !== 'month' || note.memory.source === 'profile'" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
     </button>
   </section>
 </template>

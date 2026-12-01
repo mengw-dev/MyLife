@@ -25,7 +25,9 @@
   --font-sans: 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
   --font-serif: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'STSong', 'SimSun', Georgia, serif;
   --font-numeral: Georgia, var(--font-serif);
+  --reading-font-size: 16px;
   --type-body: 400 16px/1.85 var(--font-sans);
+  --type-reading: 400 var(--reading-font-size)/1.85 var(--font-sans);
   --type-subtitle: 600 clamp(18px, 2vw, 21px)/1.55 var(--font-sans);
   --type-meta: 500 13px/1.55 var(--font-sans);
   --el-font-family: var(--font-sans);
@@ -93,3 +95,6 @@
   --el-button-hover-text-color: var(--on-accent);
   --el-button-active-text-color: var(--on-accent);
 }
+
+:root[data-reading-size="large"] { --reading-font-size: 19px; }
+:root[data-reading-size="extra-large"] { --reading-font-size: 22px; }

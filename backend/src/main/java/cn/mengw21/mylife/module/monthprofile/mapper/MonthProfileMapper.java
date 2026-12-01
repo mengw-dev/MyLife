@@ -13,7 +13,7 @@ import java.util.List;
 public interface MonthProfileMapper {
 
     @Select("""
-        SELECT year, month, title
+        SELECT year, month, title, summary, cover_media_id
         FROM month_profile
         WHERE user_id = #{userId}
             AND year = #{year}
@@ -21,7 +21,7 @@ public interface MonthProfileMapper {
     List<MonthProfileVO> selectOwnedProfiles(@Param("userId") long userId, @Param("year") int year);
 
     @Select("""
-        SELECT profile.year, profile.month, profile.title
+        SELECT profile.year, profile.month, profile.title, NULL AS summary, NULL AS cover_media_id
         FROM month_profile AS profile
         JOIN t_user AS template ON template.id = profile.user_id
         WHERE profile.user_id = #{templateUserId}
@@ -32,18 +32,21 @@ public interface MonthProfileMapper {
     List<MonthProfileVO> selectTemplateProfiles(@Param("templateUserId") long templateUserId, @Param("year") int year);
 
     @Select("""
-        SELECT year, month, title
+        SELECT year, month, title, summary, cover_media_id
         FROM month_profile
         WHERE user_id = #{userId}
-            AND title IS NOT NULL
+            AND (title IS NOT NULL OR summary IS NOT NULL OR cover_media_id IS NOT NULL)
         ORDER BY year DESC, month DESC
         """)
-    List<MonthProfileVO> selectOwnedTitledProfiles(@Param("userId") long userId);
+    List<MonthProfileVO> selectOwnedNonEmptyProfiles(@Param("userId") long userId);
 
     @Insert("""
-        INSERT INTO month_profile (user_id, year, month, title)
-        VALUES (#{userId}, #{profile.year}, #{profile.month}, #{profile.title})
-        ON DUPLICATE KEY UPDATE title = #{profile.title}
+        INSERT INTO month_profile (user_id, year, month, title, summary, cover_media_id)
+        VALUES (#{userId}, #{profile.year}, #{profile.month}, #{profile.title}, #{profile.summary}, #{profile.coverMediaId})
+        ON DUPLICATE KEY UPDATE
+            title = #{profile.title},
+            summary = #{profile.summary},
+            cover_media_id = #{profile.coverMediaId}
         """)
     void upsert(@Param("userId") long userId, @Param("profile") MonthProfileVO profile);
 
@@ -53,6 +56,13 @@ public interface MonthProfileMapper {
         ON DUPLICATE KEY UPDATE title = month_profile.title
         """)
     void insertIfMissing(@Param("userId") long userId, @Param("profile") MonthProfileVO profile);
+
+    @Select("""
+        SELECT EXISTS (
+            SELECT 1 FROM month_profile WHERE cover_media_id = #{mediaId}
+        )
+        """)
+    boolean hasCoverReference(@Param("mediaId") Long mediaId);
 
     @Delete("""
         DELETE FROM month_profile

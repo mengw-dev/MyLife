@@ -104,7 +104,7 @@ public class AccountArchiveService {
             writeRecordPages(out, "events", page -> events.page(page, PAGE_SIZE, null, null, null));
             writeRecordPages(out, "knowledgeNotes", page -> notes.page(page, PAGE_SIZE, null, null));
             out.writeObjectField("yearProfiles", years.list());
-            out.writeObjectField("monthProfiles", months.listOwnedTitledProfiles());
+            out.writeObjectField("monthProfiles", months.listOwnedNonEmptyProfiles());
             out.writeObjectField("lifeStages", stages.listWithMediaLinks());
             out.writeObjectField("knowledgeCategories", categories.tree());
             out.writeArrayFieldStart("photos");

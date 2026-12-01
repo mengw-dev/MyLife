@@ -2,7 +2,8 @@ import { onBeforeUnmount, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useTimeline } from './useTimeline'
-import { calendar, cameraForRoutePeriod, constrain, dateKey, dayNumber, detailLevel, MAX_DAY, MIN_DAY, type CameraPosition } from '../utils/journeyTime'
+import { calendar, cameraForRoutePeriod, constrain, dateKey, dayNumber, detailLevel, type CameraPosition } from '../utils/journeyTime'
+import { readJourneyCamera, readJourneyStartPreference, saveJourneyCamera } from './journeyStartPreference'
 import { todayKey } from '@/shared/utils/date'
 
 /** Router and optional session storage speak dates/scales, never old screen pixels. */
@@ -12,7 +13,6 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
   const auth = useAuthStore()
   const timeline = useTimeline()
   const internal = new Set<string>()
-  const cameraStorageKey = () => `mylife.camera.${auth.user?.id}`
   function restoreCameraFromLocation(): CameraPosition {
     const center = typeof route.query.center === 'string' ? dayNumber(route.query.center) : NaN
     const offset = typeof route.query.offset === 'string' ? Number(route.query.offset) : 0
@@ -25,19 +25,21 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
     if (Number.isFinite(legacy)) return constrain({ center: legacy, scale: .65 }, width.value)
     const from = Number(route.query.from)
     if (Number.isInteger(from) && from >= 1000 && from <= 9999) return constrain({ center: dayNumber(`${from}-01-01`) + 365 * 2, scale: .65 }, width.value)
-    try {
-      const raw = sessionStorage.getItem(cameraStorageKey())
-      if (raw) {
-        const saved = JSON.parse(raw) as CameraPosition
-        if (Number.isFinite(saved.center) && saved.center >= MIN_DAY && saved.center <= MAX_DAY && Number.isFinite(saved.scale) && saved.scale > 0) return constrain(saved, width.value)
-      }
-    } catch { /* Recovery is optional; private records never live here. */ }
+    const user = auth.user
+    if (user && readJourneyStartPreference(user.id, user.trial).mode === 'continue') {
+      const saved = readJourneyCamera(user.id, user.trial)
+      if (saved) return constrain(saved, width.value)
+    }
     const year = Number(todayKey().slice(0, 4))
     return constrain({ center: dayNumber(`${year - 2}-07-01`), scale: .65 }, width.value)
   }
   watch(() => [route.fullPath, auth.generation], () => {
     if (internal.delete(route.fullPath)) return
-    apply(restoreCameraFromLocation())
+    const camera = restoreCameraFromLocation()
+    apply(camera)
+    if (auth.user && (route.query.center || route.params.year)) {
+      saveJourneyCamera(auth.user.id, auth.user.trial, camera)
+    }
   }, { immediate: true })
   async function saveCameraLocation(camera: CameraPosition, push = false) {
     const c = constrain(camera, width.value)
@@ -47,7 +49,7 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
     const whole = Math.floor(c.center), fractional = Math.min(.999999, Math.max(0, c.center - whole))
     const target = { path, query: { ...timeline.filterQuery(), center: dateKey(whole), offset: fractional.toFixed(6), scale: c.scale.toFixed(5) } }
     const full = router.resolve(target).fullPath
-    try { sessionStorage.setItem(cameraStorageKey(), JSON.stringify(c)) } catch { /* Optional browsing preference. */ }
+    if (auth.user) saveJourneyCamera(auth.user.id, auth.user.trial, c)
     if (full === route.fullPath) return
     internal.add(full)
     try { await (push ? router.push(target) : router.replace(target)) } finally { internal.delete(full) }

@@ -17,6 +17,7 @@ import AppearanceFields from '@/shared/components/AppearanceFields.vue'
 import TimelineScenePicker from '@/modules/timeline/components/TimelineScenePicker.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { toDateKey } from '@/shared/utils/date'
+import ReadingPreferences from '../components/ReadingPreferences.vue'
 import RecoveryCodeSetting from '../components/RecoveryCodeSetting.vue'
 
 const auth = useAuthStore()
@@ -141,6 +142,7 @@ async function deleteAccount() {
     <div class="workspace-columns scroll-content" tabindex="0" aria-label="外观与账号安全">
       <section class="workspace-panel"><h2>外观与阅读</h2><AppearanceFields preview />
         <h3 class="scene-heading">时间线场景</h3><TimelineScenePicker />
+        <ReadingPreferences class="reading-controls" />
       </section>
       <section class="workspace-panel">
         <h2>{{ auth.user?.trial ? '体验账号' : '账号与安全' }}</h2>
@@ -177,6 +179,7 @@ async function deleteAccount() {
 </template>
 
 <style scoped>
+.reading-controls { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .account-page { width:100%; }
 .scene-heading { margin:18px 0 10px; padding-top:16px; border-top:1px solid var(--line); font:600 15px/1.5 var(--font-sans); }
 .identity { display:flex; align-items:center; gap:16px; margin-bottom:22px; padding-bottom:22px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }

@@ -203,10 +203,13 @@ public class TimelineServiceImpl implements TimelineService {
         var monthProfileMap = monthProfiles.listVisibleTimelineProfiles(year);
         var months = IntStream.rangeClosed(1, 12)
             .mapToObj(month -> {
+                var monthProfile = monthProfileMap.get(month);
                 var count = readBucketCounts(grouped, month);
                 return new TimelineMonthOverviewVO(
                     month,
-                    monthTitle(monthProfileMap.get(month)),
+                    monthTitle(monthProfile),
+                    monthProfile == null ? null : monthProfile.coverMediaId(),
+                    monthProfile != null && monthProfile.summary() != null,
                     count.diaryCount(),
                     count.studyCount(),
                     count.eventCount(),

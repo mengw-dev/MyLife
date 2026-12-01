@@ -14,9 +14,9 @@ const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit'].incl
 const organizeList = computed(() => ['manage-diaries','manage-events','manage-study'].includes(String(route.name)))
 const destinations = [
   { name: 'library', label: '记录目录' },
-  { name: 'manage-years', label: '年度回顾' },
+  { name: 'manage-years', label: '回顾' },
 ]
-const section = computed(() => destinations.find(item => item.name === route.name)?.name ?? 'library')
+const section = computed(() => ['manage-months', 'manage-years'].includes(String(route.name)) ? 'manage-years' : 'library')
 watch(() => route.path, () => { previewOpen.value = false })
 function openDay(date: string) {
   void router.push('/timeline/day/' + date)

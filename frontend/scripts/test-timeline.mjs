@@ -76,14 +76,19 @@ test('Mock 月度标题独立于代表记录并按账号读取', async () => {
   }
   const profileUrl = '/month-profiles/2024/2'
   const monthUrl = '/timeline/months/2024/2'
-  await request('put', profileUrl, { title: '开学前的二月' })
+  await request('put', profileUrl, { title: '开学前的二月', summary: '回顾正文' })
   const year = await request('get', '/timeline/years/2024')
   assert.equal(year.months[1].title, '开学前的二月')
+  assert.equal(year.months[1].hasSummary, true)
   assert.equal(year.months[1].preview.title, '重要事件')
   assert.equal((await request('get', monthUrl, undefined, { types: 'diary' })).title, '开学前的二月')
   mockLogin('another-timeline-account')
   assert.equal((await request('get', monthUrl)).title, null)
+  assert.equal((await request('get', profileUrl)).summary, null)
   mockLogin('timeline-contract-test')
   await request('put', profileUrl, { title: null })
+  assert.equal((await request('get', profileUrl)).summary, '回顾正文')
+  await request('put', profileUrl, { title: null, summary: null })
+  assert.equal((await request('get', profileUrl)).summary, null)
   assert.equal((await request('get', monthUrl)).title, null)
 })

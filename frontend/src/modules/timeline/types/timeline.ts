@@ -40,6 +40,8 @@ export interface TimelineYearOverview extends TimelinePeriodOverview {
 export interface TimelineMonthOverview extends TimelinePeriodOverview {
   month: number
   title: string | null
+  coverMediaId: string | null
+  hasSummary: boolean
 }
 
 export interface TimelineYearDetail {
@@ -61,13 +63,17 @@ export interface MonthProfile {
   year: number
   month: number
   title: string | null
+  summary: string | null
+  coverMediaId: string | null
 }
 
 export interface MonthProfileSaveRequest {
   title: string | null
+  summary?: string | null
+  coverMediaId?: string | null
 }
 
-export interface TimelineMonthDetail extends MonthProfile {
+export interface TimelineMonthDetail extends Pick<MonthProfile, 'year' | 'month' | 'title'> {
   days: TimelineDayOverview[]
 }
 

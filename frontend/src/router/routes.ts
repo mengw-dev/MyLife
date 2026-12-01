@@ -84,6 +84,7 @@ export const routes: RouteRecordRaw[] = [
       { path: 'stages', name: 'manage-stages', component: () => import('@/modules/life-stage/views/LifeStageListView.vue'), meta: { title: '人生阶段' } },
       { path: 'events', name: 'manage-events', component: () => import('@/modules/event/views/EventListView.vue'), meta: { title: '重要事件' } },
       { path: 'albums', name: 'manage-albums', component: () => import('@/modules/media/views/AlbumView.vue'), meta: { title: '相册' } },
+      { path: 'months', name: 'manage-months', component: () => import('@/modules/timeline/views/MonthProfilesView.vue'), meta: { title: '月度回顾' } },
       { path: 'years', name: 'manage-years', component: () => import('@/modules/timeline/views/YearProfilesView.vue'), meta: { title: '年度回顾' } },
       { path: 'data', name: 'manage-data', redirect: { name: 'account-settings', query: { dialog: 'export' } } },
       { path: 'settings', name: 'manage-settings', redirect: { name: 'account-settings' } },
