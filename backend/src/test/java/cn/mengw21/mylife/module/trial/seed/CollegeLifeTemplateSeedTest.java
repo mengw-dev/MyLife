@@ -17,7 +17,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -195,10 +197,10 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/timeline/years").session(guest))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.length()").value(5))
-            .andExpect(jsonPath("$.data[0].title").value("第一次离家上大学"))
-            .andExpect(jsonPath("$.data[1].title").value("上机课和第一次小组项目"))
-            .andExpect(jsonPath("$.data[2].title").value("把课程作业做成小项目"))
-            .andExpect(jsonPath("$.data[3].title").value("暑期实习和秋招"))
+            .andExpect(jsonPath("$.data[0].title").value("离家后的第一个学期"))
+            .andExpect(jsonPath("$.data[1].title").value("和同学做第一个系统"))
+            .andExpect(jsonPath("$.data[2].title").value("课程之外的小账本"))
+            .andExpect(jsonPath("$.data[3].title").value("暑期实习与第一次秋招"))
             .andExpect(jsonPath("$.data[4].title").value("毕业与第一份工作"))
             .andExpect(jsonPath("$.data[4].preview.title").value("春季返校"));
         mockMvc.perform(get("/api/v1/timeline/years/2026").session(guest))
@@ -228,7 +230,7 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.studyRecords[0].title").value("让代码助手起草第一版"));
         mockMvc.perform(get("/api/v1/timeline/days/2026-06-24").session(guest))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.diaries[0].title").value("退宿"));
+            .andExpect(jsonPath("$.data.diaries[0].title").value("校门外还有一段路"));
     }
 
     @Test
@@ -287,7 +289,8 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         var first = enterCollegeLife();
         mockMvc.perform(get("/api/v1/timeline/years/2023").param("types", "event").session(first))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.months[5].title").value("考完四级，也考完大一"))
+            .andExpect(jsonPath("$.data.months[5].title").value("四级考过一回，大一也收了尾"))
+            .andExpect(jsonPath("$.data.months[5].hasSummary").value(true))
             .andExpect(jsonPath("$.data.months[6].title").value("模板已有标题"));
 
         mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2023/6"), fetchCsrfToken()).session(first)
@@ -307,7 +310,10 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.months[5].preview.illustrationId").value("2023-06-08"));
         mockMvc.perform(get("/api/v1/timeline/months/2023/6").session(enterCollegeLife()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.title").value("考完四级，也考完大一"));
+            .andExpect(jsonPath("$.data.title").value("四级考过一回，大一也收了尾"));
+        mockMvc.perform(get("/api/v1/month-profiles/2023/6").session(enterCollegeLife()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.summary").value(containsString("树和图的错题")));
     }
 
     @Test
@@ -331,9 +337,11 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
                 if (!month.path("hasRecords").asBoolean()) {
                     assertTrue(month.path("preview").isNull());
                     assertTrue(month.path("title").isNull());
+                    assertFalse(month.path("hasSummary").asBoolean());
                     continue;
                 }
                 assertTrue(month.path("title").isTextual() && !month.path("title").asText().isBlank());
+                assertTrue(month.path("hasSummary").asBoolean());
                 var preview = month.path("preview");
                 LocalDate date = LocalDate.parse(preview.path("illustrationId").asText());
                 assertEquals(year, date.getYear());

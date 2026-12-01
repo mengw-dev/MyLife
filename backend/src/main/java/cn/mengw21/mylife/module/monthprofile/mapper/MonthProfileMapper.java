@@ -21,7 +21,7 @@ public interface MonthProfileMapper {
     List<MonthProfileVO> selectOwnedProfiles(@Param("userId") long userId, @Param("year") int year);
 
     @Select("""
-        SELECT profile.year, profile.month, profile.title, NULL AS summary, NULL AS cover_media_id
+        SELECT profile.year, profile.month, profile.title, profile.summary, NULL AS cover_media_id
         FROM month_profile AS profile
         JOIN t_user AS template ON template.id = profile.user_id
         WHERE profile.user_id = #{templateUserId}
@@ -51,8 +51,8 @@ public interface MonthProfileMapper {
     void upsert(@Param("userId") long userId, @Param("profile") MonthProfileVO profile);
 
     @Insert("""
-        INSERT INTO month_profile (user_id, year, month, title)
-        VALUES (#{userId}, #{profile.year}, #{profile.month}, #{profile.title})
+        INSERT INTO month_profile (user_id, year, month, title, summary)
+        VALUES (#{userId}, #{profile.year}, #{profile.month}, #{profile.title}, #{profile.summary})
         ON DUPLICATE KEY UPDATE title = month_profile.title
         """)
     void insertIfMissing(@Param("userId") long userId, @Param("profile") MonthProfileVO profile);

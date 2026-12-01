@@ -132,7 +132,16 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
     private void insertMissingMonthProfiles(long userId) {
         List<TemplateMonthProfile> profiles = readTemplateData(MONTH_PROFILES_PATH, new TypeReference<>() { });
         for (TemplateMonthProfile source : profiles) {
-            monthProfileMapper.insertIfMissing(userId, new MonthProfileVO(source.year(), source.month(), source.title(), null, null));
+            monthProfileMapper.insertIfMissing(
+                userId,
+                new MonthProfileVO(
+                    source.year(),
+                    source.month(),
+                    source.title(),
+                    source.summary(),
+                    null
+                )
+            );
         }
     }
 
@@ -203,12 +212,14 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
     private record TemplateMonthProfile(
         int year,
         int month,
-        String title
+        String title,
+        String summary
     ) {
         private TemplateMonthProfile {
             if (year < 1000 || year > 9999 || month < 1 || month > 12
-                || title == null || title.isBlank() || title.length() > 120) {
-                throw new IllegalArgumentException("模板月度资料需要有效的年月和标题");
+                || title == null || title.isBlank() || title.length() > 120
+                || summary == null || summary.isBlank() || summary.length() > 10000) {
+                throw new IllegalArgumentException("模板月度资料需要有效的年月、标题和回顾");
             }
         }
     }
