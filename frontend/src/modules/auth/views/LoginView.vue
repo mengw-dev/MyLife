@@ -102,19 +102,21 @@ async function submitTrial() {
     </nav>
 
     <form v-if="trials?.enabled && trials.templates.length" class="trial-entry" @submit.prevent="submitTrial">
-      <fieldset class="trial-options" :disabled="startingTrial || submitting">
-        <legend>体验模板</legend>
-        <div class="trial-choices">
-          <label v-for="template in trials.templates" :key="template.key" class="trial-choice">
-            <input v-model="selectedTemplate" type="radio" name="trial-template" :value="template.key" />
-            <span>{{ template.name }}</span>
-          </label>
-          <label class="trial-choice">
-            <input v-model="selectedTemplate" type="radio" name="trial-template" value="" />
-            <span>随机选择</span>
-          </label>
-        </div>
-      </fieldset>
+      <label for="trial-template">体验模板</label>
+      <div class="trial-select">
+        <select
+          id="trial-template"
+          v-model="selectedTemplate"
+          :class="{ 'is-placeholder': selectedTemplate === null }"
+          :disabled="startingTrial || submitting"
+        >
+          <option :value="null" disabled>请选择模板</option>
+          <option v-for="template in trials.templates" :key="template.key" :value="template.key">
+            {{ template.name }}
+          </option>
+          <option value="">随机选择</option>
+        </select>
+      </div>
       <ElButton
         class="trial-submit"
         native-type="submit"
@@ -142,67 +144,60 @@ async function submitTrial() {
   display: grid;
   gap: 10px;
   margin-top: 24px;
-  padding: clamp(12px, 2.2vw, 18px);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--accent-soft) 28%, var(--bg));
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
 }
 
-.trial-options {
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.trial-options legend {
-  padding: 0;
-  margin-bottom: 10px;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.trial-choices {
-  display: grid;
-  gap: 6px;
-}
-
-.trial-choice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface);
+.trial-entry label {
   color: var(--ink-2);
   font-size: 14px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.trial-select {
+  position: relative;
+  min-width: 0;
+}
+
+.trial-select::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  inset-inline-end: 16px;
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.trial-select select {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding-inline: 12px 38px;
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+
+.trial-select .is-placeholder {
+  color: var(--muted);
+}
+
+.trial-select select:not(:disabled) {
   cursor: pointer;
 }
 
-.trial-choice:is(:hover, :has(input:checked)) {
-  border-color: var(--accent);
-}
-
-.trial-choice:has(input:checked) {
-  background: var(--accent-soft);
+.trial-select option {
   color: var(--ink);
-}
-
-.trial-choice input {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.trial-options:disabled .trial-choice {
-  cursor: default;
+  background: var(--surface);
 }
 
 .trial-submit {
@@ -219,7 +214,7 @@ async function submitTrial() {
 
 .trial-submit:not(:disabled):is(:hover, :focus-visible) {
   border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--bg-soft);
 }
 
 .trial-entry p {
