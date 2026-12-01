@@ -83,6 +83,9 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andReturn().getResponse().getContentAsByteArray();
         assertTrue(albumImage.length > 0);
         assertArrayEquals(diaryImage, albumImage);
+        var thumbnail = mockMvc.perform(get("/api/v1/media/{id}/thumbnail", originalId).session(guest))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        assertTrue(thumbnail.length > 0 && thumbnail.length < albumImage.length);
     }
 
     @Test

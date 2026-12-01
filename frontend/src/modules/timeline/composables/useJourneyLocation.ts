@@ -45,7 +45,7 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
     const level = detailLevel(c.scale)
     const path = level === 'year' ? timeline.href().path : level === 'month' ? timeline.yearLink(part.year).path : timeline.monthLink(part.year, part.month).path
     const whole = Math.floor(c.center), fractional = Math.min(.999999, Math.max(0, c.center - whole))
-    const target = { path, query: { ...(timeline.types.value ? { types: timeline.types.value } : {}), center: dateKey(whole), offset: fractional.toFixed(6), scale: c.scale.toFixed(5) } }
+    const target = { path, query: { ...timeline.filterQuery(), center: dateKey(whole), offset: fractional.toFixed(6), scale: c.scale.toFixed(5) } }
     const full = router.resolve(target).fullPath
     try { sessionStorage.setItem(cameraStorageKey(), JSON.stringify(c)) } catch { /* Optional browsing preference. */ }
     if (full === route.fullPath) return

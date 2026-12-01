@@ -14,6 +14,10 @@ import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequ
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -28,6 +32,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,6 +48,47 @@ class MediaFlowTest extends BaseIntegrationTest {
 
     @Autowired MediaStorageService storage;
     @Autowired JdbcTemplate jdbc;
+
+    @Test
+    void photoDateUpdatesPreserveLegacyRequestsAndThumbnailsUseTheSameAccessRules() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        var original = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(800, 400, BufferedImage.TYPE_INT_ARGB), "png", original);
+        var file = new MockMultipartFile("file", "wide.png", "image/png", original.toByteArray());
+        var uploaded = mockMvc.perform(withCsrf(multipart("/api/v1/media").file(file), fetchCsrfToken())
+                .param("takenDate", "2024-02-29").session(owner))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.data.takenDate").value("2024-02-29"))
+            .andReturn();
+        long id = idOf(uploaded.getResponse().getContentAsString(), "$.data.id");
+        mockMvc.perform(withCsrf(put("/api/v1/media/{id}", id), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"description":"保留日期"}
+                    """))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.takenDate").value("2024-02-29"));
+        var thumbnail = mockMvc.perform(get("/api/v1/media/{id}/thumbnail", id).session(owner))
+            .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG))
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andReturn();
+        var small = ImageIO.read(new ByteArrayInputStream(thumbnail.getResponse().getContentAsByteArray()));
+        assertEquals(320, small.getWidth());
+        assertEquals(160, small.getHeight());
+        mockMvc.perform(get("/api/v1/media/{id}/thumbnail", id).session(other))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/media/{id}/thumbnail", id))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/media/{id}/thumbnail", id).param("size", "original").session(owner))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/media/{id}/content", id).session(owner))
+            .andExpect(status().isOk()).andExpect(content().bytes(original.toByteArray()));
+        mockMvc.perform(withCsrf(put("/api/v1/media/{id}", id), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"description":"日期未知","takenDate":null}
+                    """))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.takenDate").isEmpty());
+        mockMvc.perform(get("/api/v1/media/{id}", id).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.takenDate").isEmpty());
+    }
 
     @Test
     void accountDeletionRetainsFailedFileCleanupForRetry() throws Exception {

@@ -24,6 +24,9 @@ public interface TimelineReadMapper {
         @Param("types") Set<String> types,
         @Param("userId") long userId,
         @Param("templateUserId") Long templateUserId,
+        @Param("stageId") Long stageId,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to,
         @Param("keyword") String keyword
     );
 
@@ -31,6 +34,9 @@ public interface TimelineReadMapper {
         @Param("types") Set<String> types,
         @Param("userId") long userId,
         @Param("templateUserId") Long templateUserId,
+        @Param("stageId") Long stageId,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to,
         @Param("keyword") String keyword,
         @Param("offset") long offset,
         @Param("limit") int limit
@@ -40,6 +46,7 @@ public interface TimelineReadMapper {
         @Param("type") String type,
         @Param("userId") long userId,
         @Param("templateUserId") Long templateUserId,
+        @Param("stageId") Long stageId,
         @Param("today") LocalDate today
     );
 
@@ -50,6 +57,7 @@ public interface TimelineReadMapper {
         @Param("bucket") Bucket bucket,
         @Param("userId") long userId,
         @Param("templateUserId") Long templateUserId,
+        @Param("stageId") Long stageId,
         @Param("start") LocalDate start,
         @Param("end") LocalDate end
     );
@@ -58,6 +66,7 @@ public interface TimelineReadMapper {
         @Param("type") String type,
         @Param("userId") long userId,
         @Param("templateUserId") Long templateUserId,
+        @Param("stageId") Long stageId,
         @Param("start") LocalDate start,
         @Param("end") LocalDate end,
         @Param("offset") long offset,
@@ -76,6 +85,7 @@ public interface TimelineReadMapper {
         @Param("bucket") Bucket bucket,
         @Param("userId") long userId,
         @Param("templateUserId") Long templateUserId,
+        @Param("stageId") Long stageId,
         @Param("start") LocalDate start,
         @Param("end") LocalDate end
     );

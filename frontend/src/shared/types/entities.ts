@@ -96,6 +96,7 @@ export interface MediaFile {
   mimeType: string
   sizeBytes: number
   description: string | null
+  takenDate: string | null
   width: number | null
   height: number | null
   createdAt: string

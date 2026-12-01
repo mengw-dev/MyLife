@@ -2,14 +2,18 @@
 import type { StudyRecordFormInitialValues } from '../types/study-record-form'
 import { reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
+import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
+import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
 import type { StudyRecordSaveRequest } from '../api/study.api'
 
 const props = defineProps<{ mode: 'create' | 'edit'; initial: StudyRecordFormInitialValues | null; submitting?: boolean; locked?: boolean }>()
-const emit = defineEmits<{ submit: [payload: StudyRecordSaveRequest]; cancel: [] }>()
+const emit = defineEmits<{ submit: [payload: StudyRecordSaveRequest]; cancel: []; associationChanged: [] }>()
 const form = reactive({
   title: props.initial?.title ?? '', content: props.initial?.content ?? '',
   understanding: props.initial?.understanding ?? '', questions: props.initial?.questions ?? '',
   studyDate: props.initial?.studyDate ?? '',
+  stageId: props.initial?.stageId ?? '',
+  noteId: props.initial?.noteId ?? '',
 })
 const error = ref('')
 
@@ -23,7 +27,7 @@ function submitStudyRecord() {
   emit('submit', {
     title: form.title.trim() || null, content: form.content,
     understanding: form.understanding.trim() || null, questions: form.questions.trim() || null, studyDate: form.studyDate,
-    noteId: props.initial?.noteId || null, stageId: props.initial?.stageId || null,
+    noteId: form.noteId || null, stageId: form.stageId || null,
   })
 }
 </script>
@@ -36,6 +40,9 @@ function submitStudyRecord() {
       <label>学习内容<textarea v-model="form.content" maxlength="100000" rows="4" required placeholder="今天学到了什么？"></textarea></label>
       <label>我的理解<textarea v-model="form.understanding" maxlength="100000" rows="2" placeholder="用自己的话写下来"></textarea></label>
       <label>还想弄明白<textarea v-model="form.questions" maxlength="100000" rows="2"></textarea></label>
+      <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />
+      <RelatedRecordSelect v-model="form.noteId" kind="note" :disabled="submitting || locked"
+        @update:model-value="emit('associationChanged')" />
     </fieldset>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
     <div class="editor-actions">

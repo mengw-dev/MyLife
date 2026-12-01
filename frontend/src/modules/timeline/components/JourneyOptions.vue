@@ -1,22 +1,25 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import { validDateKey } from '@/shared/utils/date'
 import { ENTRY_TYPES, ENTRY_LABELS } from '../types/timeline'
-const props = defineProps<{ visible: boolean; types?: string; currentDate: string; busy: boolean; error: string; eventYear?: number }>()
-const emit = defineEmits<{ 'update:visible': [value: boolean]; filter: [types?: string]; locate: [date: string]; overview: []; recent: []; events: [] }>()
+const props = defineProps<{ visible: boolean; types?: string; stageId?: string; currentDate: string; busy: boolean; error: string; eventYear?: number }>()
+const emit = defineEmits<{ 'update:visible': [value: boolean]; filter: [types?: string]; stage: [stageId: string]; locate: [date: string]; overview: []; recent: []; events: [] }>()
 const date = ref('')
 watch(() => props.visible, value => { if (value) date.value = props.currentDate })
 function submitDateNavigation() { if (validDateKey(date.value)) emit('locate', date.value) }
 </script>
 <template>
   <AppPopover :model-value="visible" title="浏览选项" @update:model-value="emit('update:visible', $event)">
-    <template #trigger>浏览选项<span v-if="types"> · 已筛选</span></template>
+    <template #trigger>浏览选项<span v-if="types || stageId"> · 已筛选</span></template>
     <div class="journey-options">
       <fieldset><legend>内容类型</legend><div class="segments">
         <button type="button" :aria-pressed="!types" @click="emit('filter', undefined)">全部</button>
         <button v-for="type in ENTRY_TYPES" :key="type" type="button" :aria-pressed="types?.split(',').includes(type) ?? false" @click="emit('filter', type)">{{ ENTRY_LABELS[type] }}</button>
       </div></fieldset>
+      <LifeStageSelect v-if="visible" :model-value="stageId ?? ''" empty-label="全部阶段"
+        @update:model-value="emit('stage', $event)" />
       <form @submit.prevent="submitDateNavigation"><label for="journey-date">指定日期</label><input id="journey-date" v-model="date" type="date" min="1000-01-01" max="9999-12-31" required><button type="submit" class="primary-link" :disabled="!validDateKey(date) || busy">定位</button></form>
       <p v-if="error" role="alert" class="option-error">{{ error }}</p>
       <p v-if="busy" role="status" class="option-status">正在定位你的记录…</p>

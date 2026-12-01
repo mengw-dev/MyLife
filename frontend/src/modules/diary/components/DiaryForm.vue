@@ -2,6 +2,7 @@
 import type { DiaryFormInitialValues } from '../types/diary-form'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { forgetDraft, keepDraft, readDraft } from '../draft'
+import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { validDateKey } from '@/shared/utils/date'
@@ -26,10 +27,11 @@ const suggestedTitle = computed(() => Array.from(form.content.trim().split(/[。
 const uploading = ref(false)
 const validation = ref('')
 
-watch(() => [form.title, form.content, form.recordDate, form.mediaIds.join(',')], () => {
+watch(() => [form.title, form.content, form.recordDate, form.stageId, form.mediaIds.join(',')], () => {
   if (props.locked || props.submitting) return
   const changed = form.title !== props.initial.title || form.content !== props.initial.content
-    || form.recordDate !== props.initial.recordDate || form.mediaIds.join(',') !== props.initial.mediaIds.join(',')
+    || form.recordDate !== props.initial.recordDate || form.stageId !== props.initial.stageId
+    || form.mediaIds.join(',') !== props.initial.mediaIds.join(',')
   if (changed) {
     const saved = keepDraft(props.draftKey, form)
     draftNote.value = saved ? (restored && form.content === restored.content ? '已恢复本标签页草稿' : '草稿已在本标签页保留') : '草稿仅在当前页面，请保存后离开'
@@ -70,7 +72,7 @@ function submitDiary() {
       <details class="photo-field"><summary class="disclosure-row">照片<span v-if="form.mediaIds.length">{{ form.mediaIds.length }} 张</span></summary>
         <AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked" @uploading="busy => { uploading = busy; emit('uploading', busy) }" />
       </details>
-      <p v-if="form.stageId" class="kept-note">原有人生阶段会随记录保留。</p>
+      <LifeStageSelect v-model="form.stageId" class="stage-field" :disabled="submitting || locked" />
     </fieldset>
     <p v-if="draftNote && !locked" class="kept-note" role="status">{{draftNote}}</p>
     <p v-if="validation" class="validation" role="alert">{{ validation }}</p>
@@ -88,7 +90,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 label { display: grid; gap: 6px; color: var(--ink-2); font-size: 14px; font-weight: 600; min-width: 0; }
 input, textarea { width: 100%; padding: 10px 11px; border: 1px solid var(--line-strong); background: var(--bg); border-radius: var(--radius); font: 16px/1.6 var(--font-sans); color: var(--ink); }
 textarea { resize: vertical; line-height: 1.85; }
-.writing-field, .photo-field { margin-top: 18px; }
+.writing-field, .photo-field, .stage-field { margin-top: 18px; }
 .kept-note { margin-top: 10px; color: var(--muted); font-size: 12px; }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 21px; }
 .validation { margin-top: 10px; color: var(--danger); }

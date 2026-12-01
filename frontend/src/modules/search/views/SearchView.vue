@@ -7,6 +7,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput, ElRadioButton, ElRadioGroup } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
+import DateRangeFields from '@/shared/components/DateRangeFields.vue'
+import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
+import { validDateKey } from '@/shared/utils/date'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
@@ -21,6 +24,11 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const q = ref('')
+const from = ref('')
+const to = ref('')
+const stageId = ref('')
+const filterError = ref('')
+const filtersOpen = ref(false)
 const type = ref<'' | SearchType>('')
 const page = computed(() => readPageNumber(route.query.page))
 const pageSize = computed(() => readPageNumber(route.query.pageSize, 10, 100))
@@ -32,6 +40,14 @@ const loading = ref(false)
 const error = ref(false)
 const appliedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 100) : '')
 const appliedType = computed(() => typeOptions.find(option => option.value === route.query.types)?.value || '')
+const appliedScope = computed(() => {
+  const { from, to, stageId } = route.query
+  return {
+    from: typeof from === 'string' && validDateKey(from) ? from : undefined,
+    to: typeof to === 'string' && validDateKey(to) ? to : undefined,
+    stageId: typeof stageId === 'string' && /^[1-9]\d{0,18}$/.test(stageId) ? stageId : undefined,
+  }
+})
 let requestVersion = 0
 onScopeDispose(() => { requestVersion++ })
 
@@ -56,7 +72,7 @@ async function runSearch(p: number) {
   loading.value = true
   error.value = false
   try {
-    const res = await search({ q: keyword, types: appliedType.value || undefined, page: p, pageSize: pageSize.value })
+    const res = await search({ q: keyword, types: appliedType.value || undefined, ...appliedScope.value, page: p, pageSize: pageSize.value })
     if (version !== requestVersion) return
     const lastPage = Math.max(1, res.pages)
     if (p > lastPage) {
@@ -82,20 +98,28 @@ async function runSearch(p: number) {
   } catch { /* Scroll restoration is optional when storage is disabled. */ }
 }
 
-function navigateSearch(keyword: string, selected: string, p: number, size: number) {
+function navigateSearch(keyword: string, selected: string, p: number, size: number, scope = appliedScope.value) {
   const query = { fromCatalog: route.query.fromCatalog, q: keyword || undefined, types: selected || undefined, page: p > 1 ? p : undefined,
-    pageSize: size === 10 ? undefined : size }
+    pageSize: size === 10 ? undefined : size, ...scope }
   const target = { name: 'search', query }
   if (router.resolve(target).fullPath === route.fullPath) void runSearch(page.value)
   else void router.push(target)
 }
 
 function submitSearch() {
-  navigateSearch(q.value.trim(), type.value, 1, pageSize.value)
+  filterError.value = ''
+  if ((from.value && !validDateKey(from.value)) || (to.value && !validDateKey(to.value))
+    || (from.value && to.value && from.value > to.value)) {
+    filterError.value = '请输入有效的日期范围，开始日期须等于或早于结束日期。'
+    return
+  }
+  navigateSearch(q.value.trim(), type.value, 1, pageSize.value, {
+    from: from.value || undefined, to: to.value || undefined, stageId: stageId.value || undefined,
+  })
 }
 
 function changeType() {
-  navigateSearch(appliedKeyword.value, type.value, 1, pageSize.value)
+  submitSearch()
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
@@ -106,6 +130,10 @@ watch(() => route.fullPath, () => {
   if (route.name !== 'search') return
   q.value = appliedKeyword.value
   type.value = appliedType.value
+  from.value = appliedScope.value.from ?? ''
+  to.value = appliedScope.value.to ?? ''
+  stageId.value = appliedScope.value.stageId ?? ''
+  if (from.value || to.value || stageId.value) filtersOpen.value = true
   void runSearch(page.value)
 }, { immediate: true })
 
@@ -132,7 +160,8 @@ function openSearchResult(item: SearchItem) {
   <div class="app-page search-page scroll-page">
     <CatalogToolHeader title="搜索全部内容" />
 
-    <form class="search-bar" @submit.prevent="submitSearch">
+    <form @submit.prevent="submitSearch">
+      <div class="search-bar">
       <ElInput
         v-model="q"
         size="large"
@@ -143,6 +172,16 @@ function openSearchResult(item: SearchItem) {
         @clear="submitSearch"
       />
       <ElButton type="primary" size="large" native-type="submit">搜索</ElButton>
+      </div>
+      <details class="search-scope" :open="filtersOpen" @toggle="filtersOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>日期与阶段</summary>
+        <div class="search-scope-fields">
+          <DateRangeFields v-model:from="from" v-model:to="to" />
+          <LifeStageSelect v-if="filtersOpen" v-model="stageId" empty-label="全部阶段" />
+          <small v-if="stageId">知识笔记未按人生阶段归类。</small>
+        </div>
+      </details>
+      <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
     </form>
 
     <ElRadioGroup v-model="type" class="type-filter" aria-label="搜索内容类型" @change="changeType">
@@ -192,6 +231,12 @@ function openSearchResult(item: SearchItem) {
 .search-bar .el-input {
   flex: 1;
 }
+.search-scope { margin-top: 10px; }
+.search-scope summary { width: fit-content; color: var(--accent-deep); cursor: pointer; }
+.search-scope-fields { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 8px; }
+.search-scope-fields small { grid-column: 1 / -1; color: var(--muted); }
+.filter-error { color: var(--danger); }
+@media (max-width: 540px) { .search-scope-fields { grid-template-columns: 1fr; } }
 .type-filter {
   margin: 14px 0 4px;
   gap:4px;

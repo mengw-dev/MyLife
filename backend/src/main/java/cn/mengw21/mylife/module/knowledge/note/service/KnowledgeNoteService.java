@@ -5,6 +5,7 @@ import cn.mengw21.mylife.module.knowledge.note.dto.KnowledgeNoteSaveRequest;
 import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteVO;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -23,6 +24,14 @@ public interface KnowledgeNoteService {
      * @param categoryId 分类筛选，可空
      */
     PageResponse<KnowledgeNoteVO> page(long pageNo, long pageSize, String keyword, Long categoryId);
+
+    PageResponse<KnowledgeNoteVO> pageForExport(
+        long pageNo,
+        long pageSize,
+        LocalDate from,
+        LocalDate to,
+        List<Long> categoryIds
+    );
 
     /** 笔记详情 */
     KnowledgeNoteVO getDetail(Long id);

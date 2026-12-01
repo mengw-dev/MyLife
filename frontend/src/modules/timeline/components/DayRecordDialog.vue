@@ -17,7 +17,7 @@ import EventForm from '@/modules/event/components/EventForm.vue'
 import { eventApi } from '@/modules/event/api/event.api'
 import { ENTRY_LABELS, type EntryType } from '../types/timeline'
 
-const props = defineProps<{ type: EntryType; date: string; dayLabel: string; recordId?: string }>()
+const props = defineProps<{ type: EntryType; date: string; dayLabel: string; recordId?: string; stageId?: string }>()
 const emit = defineEmits<{ close: []; saved: [entry: { id: string; date: string; type: EntryType }]; recheck: [] }>()
 const auth = useAuthStore()
 const preview = usePreviewStore()
@@ -27,7 +27,7 @@ const title = (id ? '编辑' : '添加') + ENTRY_LABELS[props.type]
 const returnLabel = id ? '返回记录' : '返回' + props.dayLabel
 const key = draftKey(String(auth.user?.id), id ? 'edit.' + id : 'new.' + props.date)
 const { data: initial, loading, error: loadError, retry } = useResource(async () => {
-  const common = { title: '', stageId: '' }
+  const common = { title: '', stageId: props.stageId ?? '' }
   if (props.type === 'diary') {
     const row = id ? await diaryApi.get(id) : { ...common, recordDate: props.date, content: '', mediaIds: [] }
     return { type: 'diary' as const, value: { ...row, stageId: row.stageId ?? '' } }
@@ -101,9 +101,10 @@ async function saveRecord(date: string, write: () => Promise<{ id: string } | nu
           :submitting="saving" @uploading="uploading = $event" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.recordDate, () => id ? diaryApi.update(id, payload) : diaryApi.create(payload))" />
         <StudyRecordForm v-else-if="initial.type === 'study'" :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
-          @cancel="closeRecordEditor" @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyApi.create(payload))" />
+          @association-changed="edited = true" @cancel="closeRecordEditor"
+          @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyApi.create(payload))" />
         <EventForm v-else :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
-          @uploading="uploading = $event" @media-changed="edited = true" @cancel="closeRecordEditor"
+          @uploading="uploading = $event" @media-changed="edited = true" @association-changed="edited = true" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.eventDate, () => id ? eventApi.update(id, payload) : eventApi.create(payload))" />
       </div>
     </ResourceState>

@@ -36,6 +36,54 @@ class TimelineFlowTest extends BaseIntegrationTest {
     private PlatformTransactionManager transactions;
 
     @Test
+    void stageAndDateFiltersAgreeAcrossTimelineAndSearch() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        var stageResult = mockMvc.perform(withCsrf(post("/api/v1/life-stages"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"大学","startDate":"2024-01-01"}
+                    """))
+            .andExpect(status().isCreated()).andReturn();
+        long stage = idOf(stageResult.getResponse().getContentAsString(), "$.data.id");
+        String stageId = Long.toString(stage);
+        var diaryResult = mockMvc.perform(withCsrf(post("/api/v1/diaries"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"筛选目标","content":"正文","recordDate":"2024-02-29","stageId":"%s"}
+                    """.formatted(stageId)))
+            .andExpect(status().isCreated()).andReturn();
+        String diaryId = Long.toString(idOf(diaryResult.getResponse().getContentAsString(), "$.data.id"));
+        createDiary(owner, "2024-02-29", List.of());
+        createDiary(owner, "2023-01-01", List.of());
+        mockMvc.perform(get(TIMELINE + "/bounds").param("stageId", stageId).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.firstDate").value("2024-02-29"));
+        mockMvc.perform(get(TIMELINE + "/years").param("stageId", stageId).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(1)))
+            .andExpect(jsonPath("$.data[0].diaryCount").value(1))
+            .andExpect(jsonPath("$.data[0].preview.id").value(diaryId));
+        mockMvc.perform(get(TIMELINE + "/years/2024").param("stageId", stageId).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.months[1].diaryCount").value(1));
+        mockMvc.perform(get(TIMELINE + "/months/2024/2").param("stageId", stageId).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.days[0].preview.id").value(diaryId));
+        mockMvc.perform(get(TIMELINE + "/days/2024-02-29").param("stageId", stageId).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.counts.diaryCount").value(1))
+            .andExpect(jsonPath("$.data.diaries[0].id").value(diaryId));
+        mockMvc.perform(get("/api/v1/search").param("q", "筛选").param("stageId", stageId)
+                .param("from", "2024-02-29").param("to", "2024-02-29").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].id").value(diaryId));
+        mockMvc.perform(get("/api/v1/search").param("q", "").param("stageId", stageId)
+                .param("to", "2024-02-28").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mockMvc.perform(get("/api/v1/search").param("q", "").param("stageId", stageId).session(other))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mockMvc.perform(get("/api/v1/search").param("q", "").param("from", "2025-01-01")
+                .param("to", "2024-01-01").session(owner))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void crossYearEditMovesSearchAndTimelineAndRollsBackFailedPhotoReplacement() throws Exception {
         var session = registerAndLogin(randomUsername(), "a-long-test-password");
         long originalPhoto = uploadPng(session);

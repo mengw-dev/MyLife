@@ -1,7 +1,8 @@
-import type { MediaDescriptionUpdateRequest, MockMediaUploadRequest } from '@/modules/media/api/media.api'
+import type { MediaMetadataUpdateRequest, MockMediaUploadRequest } from '@/modules/media/api/media.api'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
+import { validDateKey } from '@/shared/utils/date'
 import type { MediaFile } from '@/shared/types/entities'
 
 export function registerMediaMock(): void {
@@ -10,34 +11,41 @@ export function registerMediaMock(): void {
     const page = Number(q.page ?? 1)
     const pageSize = Number(q.pageSize ?? 20)
     const sorted = [...mockDb.medias].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    return ok(paginate(sorted, page, pageSize))
+    return ok(paginate(sorted.map(media => ({ ...media, takenDate: media.takenDate ?? null })), page, pageSize))
   })
 
   registerMock('GET', '/media/:id', (p, _b, _q, cfg) => {
     requireMockUser(cfg)
     const media = mockDb.medias.find((m) => m.id === p.id)
     if (!media) throw mockFail(cfg, 404, 40401, '照片不存在')
-    return ok(media)
+    return ok({ ...media, takenDate: media.takenDate ?? null })
   })
 
   registerMock('PUT', '/media/:id', (p, body, _q, cfg) => {
     requireMockUser(cfg)
     const media = mockDb.medias.find((m) => m.id === p.id)
     if (!media) throw mockFail(cfg, 404, 40401, '照片不存在')
-    const { description } = (body ?? {}) as Partial<MediaDescriptionUpdateRequest>
+    const { description, takenDate } = (body ?? {}) as Partial<MediaMetadataUpdateRequest>
     if (description != null && (typeof description !== 'string' || description.length > 500)) {
       throw mockFail(cfg, 400, 40001, '照片描述最长 500 字')
     }
+    if (takenDate != null && (typeof takenDate !== 'string' || !validDateKey(takenDate))) {
+      throw mockFail(cfg, 400, 40001, '日期范围无效')
+    }
+    if (takenDate !== undefined) media.takenDate = takenDate
     media.description = description?.trim() || null
-    return ok(media)
+    return ok({ ...media, takenDate: media.takenDate ?? null })
   })
 
   registerMock('POST', '/media', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
     const request = (body ?? {}) as Partial<MockMediaUploadRequest>
-    const { originalName, mimeType, sizeBytes, description } = request
+    const { originalName, mimeType, sizeBytes, description, takenDate } = request
     if (!originalName) {
       return { status: 400, body: { code: 40001, message: '缺少文件名', data: null } }
+    }
+    if (takenDate != null && (typeof takenDate !== 'string' || !validDateKey(takenDate))) {
+      throw mockFail(cfg, 400, 40001, '日期范围无效')
     }
     const media: MediaFile = {
       id: nextId(),
@@ -45,6 +53,7 @@ export function registerMediaMock(): void {
       mimeType: mimeType ?? 'application/octet-stream',
       sizeBytes: Number(sizeBytes ?? 0),
       description: description ?? null,
+      takenDate: takenDate ?? null,
       width: null,
       height: null,
       createdAt: new Date().toISOString(),

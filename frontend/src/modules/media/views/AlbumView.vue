@@ -11,6 +11,7 @@ import AppPagination from '@/shared/components/AppPagination.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AlbumPhotoDetail from '../components/AlbumPhotoDetail.vue'
 import MediaCard from '../components/MediaCard.vue'
+import { validDateKey } from '@/shared/utils/date'
 
 const { records, total, loading, failed: error, loadPage } = useLatestPage<MediaFile>()
 const page = ref(1)
@@ -22,6 +23,7 @@ const uploadPreviewUrl = ref('')
 const fileInput = ref<HTMLInputElement>()
 const uploadError = ref('')
 const uploadDescription = ref('')
+const uploadTakenDate = ref('')
 const uploading = ref(false)
 
 const detail = ref<MediaFile | null>(null)
@@ -39,6 +41,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 function openUpload() {
   uploadError.value = ''
   uploadDescription.value = ''
+  uploadTakenDate.value = ''
   uploadOpen.value = true
 }
 
@@ -71,9 +74,13 @@ function selectPhoto(event: Event) {
 async function submitUpload() {
   if (!uploadFile.value || uploading.value) return
   uploadError.value = ''
+  if (uploadTakenDate.value && !validDateKey(uploadTakenDate.value)) {
+    uploadError.value = '请填写有效的拍摄日期。'
+    return
+  }
   uploading.value = true
   try {
-    await mediaApi.upload(uploadFile.value, uploadDescription.value || undefined)
+    await mediaApi.upload(uploadFile.value, uploadDescription.value || undefined, uploadTakenDate.value || undefined)
     ElMessage.success('上传成功')
     clearSelectedUpload()
     uploadOpen.value = false
@@ -147,9 +154,12 @@ onBeforeUnmount(clearSelectedUpload)
           v-model="uploadDescription"
           type="textarea"
           :rows="2"
-          maxlength="200"
+          maxlength="500"
           show-word-limit
         />
+        <label for="photo-taken-date">拍摄日期（可选）</label>
+        <input id="photo-taken-date" v-model="uploadTakenDate" type="date" min="1000-01-01" max="9999-12-31"
+          :disabled="uploading">
       </div>
       <template #footer>
         <ElButton :disabled="uploading" @click="closeUpload">取消</ElButton>
@@ -183,5 +193,6 @@ onBeforeUnmount(clearSelectedUpload)
   background: var(--bg-soft);
 }
 .upload-body label { margin-bottom:-8px; color:var(--ink-2); font:var(--type-meta); }
+.upload-body input[type=date] { padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); }
 .upload-error { margin-top:6px; color:var(--danger); font:var(--type-meta); overflow-wrap:anywhere; }
 </style>

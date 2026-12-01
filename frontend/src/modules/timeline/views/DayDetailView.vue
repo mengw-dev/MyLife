@@ -100,8 +100,9 @@ function changeRecordPage(type: EntryType, page: number) {
     <ResourceState :loading="loading" :error="error" label="正在打开这一天…" @retry="retry">
       <template v-if="data">
         <section v-if="isEmpty" class="empty-day">
-          <h2>{{ timeline.types.value ? '当前类型没有记录' : '这一天还没有记录' }}</h2>
+          <h2>{{ timeline.types.value || timeline.stageId.value ? '当前筛选下没有记录' : '这一天还没有记录' }}</h2>
           <button v-if="timeline.types.value" type="button" class="quiet-button" @click="timeline.filter()">查看全部类型</button>
+          <button v-if="timeline.stageId.value" type="button" class="quiet-button" @click="timeline.filterStage('')">查看全部阶段</button>
         </section>
         <div v-else ref="groupsElement" class="record-groups" role="region" aria-label="当日记录列表" tabindex="0">
           <section v-for="type in groups.filter(t => data!.pagination[t].total > 0)" :key="type" class="record-group" :class="type">
@@ -118,7 +119,7 @@ function changeRecordPage(type: EntryType, page: number) {
       </template>
     </ResourceState></div></div>
     <DayRecordDialog v-if="composing" :type="composing" :date="date" :day-label="dayHeading.monthDay"
-      :record-id="editingId" @close="closeEditor" @saved="onSaved" @recheck="refreshRecords" />
+      :record-id="editingId" :stage-id="timeline.stageId.value" @close="closeEditor" @saved="onSaved" @recheck="refreshRecords" />
   </div>
 </template>
 

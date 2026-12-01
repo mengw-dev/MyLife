@@ -22,7 +22,7 @@ const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = u
 const width = ref(900), options = ref(false), events = ref(false)
 const destinationBusy = ref(false), destinationError = ref('')
 let destinationSequence = 0
-const scope = computed(() => `${auth.user?.id}.${auth.generation}.${timeline.types.value || 'all'}.${store.revision}`)
+const scope = computed(() => `${auth.user?.id}.${auth.generation}.${timeline.types.value || 'all'}.${timeline.stageId.value || 'all'}.${store.revision}`)
 const data = useJourneyData(scope)
 const settled = ref<CameraPosition>({ center: dayNumber(todayKey()), scale: .65 })
 let pushOnSettle = false, loadTimer: ReturnType<typeof setTimeout> | undefined
@@ -121,9 +121,9 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
       </p>
       <div class="journey-actions">
         <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
-        <JourneyOptions :visible="options" :types="timeline.types.value" :current-date="dateKey(camera.position.value.center)"
+        <JourneyOptions :visible="options" :types="timeline.types.value" :stage-id="timeline.stageId.value" :current-date="dateKey(camera.position.value.center)"
           :busy="destinationBusy" :error="destinationError" :event-year="data.getPeriodPreview(settled.center,'year').eventCount ? currentYear : undefined"
-          @update:visible="options = $event" @filter="applyRecordTypeFilter" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
+          @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="timeline.filterStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
           @events="options = false; events = true">
           <JourneyHelp :camera="camera" />
           <details>

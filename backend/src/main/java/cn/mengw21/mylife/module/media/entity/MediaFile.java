@@ -51,6 +51,8 @@ public class MediaFile {
     /** 照片描述 */
     private String description;
 
+    private LocalDate takenDate;
+
     /** 上传时间，插入时自动填充（UTC） */
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

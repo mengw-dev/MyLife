@@ -3,13 +3,15 @@ import { post } from '@/shared/api/http'
 const MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 export const accountArchiveAvailable = !MOCK
 
-export type ExportFormat = 'markdown' | 'json' | 'zip'
+export type ExportFormat = 'markdown' | 'json'
+export type ExportSection = 'diaries' | 'studyRecords' | 'events' | 'yearProfiles' | 'knowledge' | 'stages'
 
 export interface ExportRequest {
   format: ExportFormat
-  include: string[]
+  include: ExportSection[]
   from?: string
   to?: string
+  categoryId?: string
 }
 
 /** Mock 环境下返回的可下载文件元信息（content 为文本内容） */
@@ -27,7 +29,6 @@ export interface ExportDownloadMetadata {
 const contentTypeOf: Record<ExportFormat, string> = {
   markdown: 'text/markdown',
   json: 'application/json',
-  zip: 'application/zip',
 }
 
 /** 触发浏览器下载（真实 blob 与 Mock 转出的 blob 共用） */

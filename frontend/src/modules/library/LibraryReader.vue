@@ -12,7 +12,7 @@ import { useResource } from '@/shared/composables/useResource'
 import RecordActions from '@/shared/components/RecordActions.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
-import { mediaUrl } from '@/shared/utils/media'
+import { mediaThumbnailUrl, mediaUrl } from '@/shared/utils/media'
 import { todayKey } from '@/shared/utils/date'
 import { itemKey, type LibraryItem } from './library'
 const props = defineProps<{item?: LibraryItem}>()
@@ -50,7 +50,7 @@ async function confirmRecordDeletion() {
       <h2>{{ data.title }}</h2><div class="prose" v-html="body"></div>
       <section v-if="data.understanding"><h3>当时的理解</h3><p>{{data.understanding}}</p></section>
       <section v-if="data.questions"><h3>还想弄明白</h3><p>{{data.questions}}</p></section>
-      <div v-if="data.mediaIds.length" class="photos"><a v-for="id in data.mediaIds" :key="id" :href="mediaUrl(id)" target="_blank" rel="noopener"><img :src="mediaUrl(id)" alt="查看记录原图" loading="lazy"></a></div>
+      <div v-if="data.mediaIds.length" class="photos"><a v-for="id in data.mediaIds" :key="id" :href="mediaUrl(id)" target="_blank" rel="noopener"><img :src="mediaThumbnailUrl(id, 'medium')" alt="查看记录原图" loading="lazy"></a></div>
       <footer><RouterLink :to="{path:'/timeline',query:{center:data.date,scale:'55'}}">在年鉴中查看 ↗</RouterLink></footer>
     </article>
   </ResourceState>

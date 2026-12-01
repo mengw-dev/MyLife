@@ -7,7 +7,9 @@
                media.original_name, media.mime_type, media.size_bytes, media.sha256,
                media.width, media.height, media.created_at,
                CASE WHEN personal.template_media_id IS NOT NULL THEN personal.description
-                    ELSE media.description END AS description
+                    ELSE media.description END AS description,
+               CASE WHEN personal.taken_date_overridden THEN personal.taken_date
+                    ELSE media.taken_date END AS taken_date
         FROM media_file AS media
         LEFT JOIN trial_media_override AS personal
             ON personal.trial_user_id = #{userId}

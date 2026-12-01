@@ -13,20 +13,20 @@ import type {
 
 const quiet = { quiet: true }
 
-export function fetchTimelineBounds(types?: string) {
-  return get<TimelineBounds>('/timeline/bounds', { types }, quiet)
+export function fetchTimelineBounds(types?: string, stageId?: string) {
+  return get<TimelineBounds>('/timeline/bounds', { types, stageId }, quiet)
 }
 
-export function fetchTimelineYears(types?: string, fromYear?: number, toYear?: number) {
-  return get<TimelineYearOverview[]>('/timeline/years', { types, fromYear, toYear }, quiet)
+export function fetchTimelineYears(types?: string, fromYear?: number, toYear?: number, stageId?: string) {
+  return get<TimelineYearOverview[]>('/timeline/years', { types, fromYear, toYear, stageId }, quiet)
 }
 
-export function fetchYearDetail(year: number, types?: string, eventPage = 1) {
-  return get<TimelineYearDetail>(`/timeline/years/${year}`, { types, eventPage }, quiet)
+export function fetchYearDetail(year: number, types?: string, eventPage = 1, stageId?: string) {
+  return get<TimelineYearDetail>(`/timeline/years/${year}`, { types, eventPage, stageId }, quiet)
 }
 
-export function fetchMonthDetail(year: number, month: number, types?: string) {
-  return get<TimelineMonthDetail>(`/timeline/months/${year}/${month}`, { types }, quiet)
+export function fetchMonthDetail(year: number, month: number, types?: string, stageId?: string) {
+  return get<TimelineMonthDetail>(`/timeline/months/${year}/${month}`, { types, stageId }, quiet)
 }
 
 export function fetchDayDetail(date: string, params: DayQuery = {}) {

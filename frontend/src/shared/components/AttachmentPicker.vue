@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import AppImage from './AppImage.vue'
 import { mediaApi } from '@/modules/media/api/media.api'
-import { mediaUrl, photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
+import { mediaThumbnailUrl, photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
 
 const props = withDefaults(defineProps<{ modelValue: string[]; limit?: number; disabled?: boolean; ratio?: string }>(), { limit: 20, ratio: '1 / 1' })
 const emit = defineEmits<{ 'update:modelValue': [ids: string[]]; uploading: [active: boolean] }>()
@@ -40,7 +40,7 @@ function removeAttachment(id: string) {
   <div class="attachments">
     <div v-if="modelValue.length" class="attached-grid">
       <div v-for="(id, index) in modelValue" :key="id" class="attached-item">
-        <AppImage :src="mediaUrl(id)" :alt="'已关联照片 ' + (index + 1)" :ratio="ratio" />
+        <AppImage :src="mediaThumbnailUrl(id)" :alt="'已关联照片 ' + (index + 1)" :ratio="ratio" />
         <button type="button" class="remove-photo" :aria-label="'移除照片 ' + (index + 1)"
           :disabled="disabled || busy" @click="removeAttachment(id)">×</button>
       </div>

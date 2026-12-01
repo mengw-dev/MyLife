@@ -18,6 +18,7 @@ import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import cn.mengw21.mylife.module.study.mapper.StudyRecordMapper;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
 import cn.mengw21.mylife.security.CurrentUser;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -60,6 +62,38 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
         // 对齐索引 (user_id, category_id, updated_at, id)
         query.orderByDesc(KnowledgeNote::getUpdatedAt).orderByDesc(KnowledgeNote::getId);
 
+        return readNotePage(pageNo, pageSize, query);
+    }
+
+    @Override
+    public PageResponse<KnowledgeNoteVO> pageForExport(
+        long pageNo,
+        long pageSize,
+        LocalDate from,
+        LocalDate to,
+        List<Long> categoryIds
+    ) {
+        var query = Wrappers.<KnowledgeNote>lambdaQuery()
+            .eq(KnowledgeNote::getUserId, CurrentUser.requireUserId());
+        if (!categoryIds.isEmpty()) {
+            query.in(KnowledgeNote::getCategoryId, categoryIds);
+        }
+        if (from != null) {
+            query.ge(KnowledgeNote::getCreatedAt, from.atStartOfDay());
+        }
+        // The maximum supported date ends the MySQL DATETIME range.
+        if (to != null && !to.equals(LocalDate.of(9999, 12, 31))) {
+            query.lt(KnowledgeNote::getCreatedAt, to.plusDays(1).atStartOfDay());
+        }
+        query.orderByDesc(KnowledgeNote::getCreatedAt).orderByDesc(KnowledgeNote::getId);
+        return readNotePage(pageNo, pageSize, query);
+    }
+
+    private PageResponse<KnowledgeNoteVO> readNotePage(
+        long pageNo,
+        long pageSize,
+        LambdaQueryWrapper<KnowledgeNote> query
+    ) {
         IPage<KnowledgeNote> result = noteMapper.selectPage(new Page<>(pageNo, pageSize), query);
         Map<Long, List<Long>> mediaIdsByNoteId = findMediaIdsByNoteId(result.getRecords());
         return PageResponse.of(

@@ -18,6 +18,11 @@ export function mediaUrl(id: string): string {
   return `${import.meta.env.VITE_API_BASE}/media/${id}/content`
 }
 
+export function mediaThumbnailUrl(id: string, size: 'small' | 'medium' = 'small'): string {
+  if (MOCK) return mediaUrl(id)
+  return `${import.meta.env.VITE_API_BASE}/media/${encodeURIComponent(id)}/thumbnail?size=${size}`
+}
+
 export function trialIllustrationUrl(id?: string | null): string | null {
   return id ? `${import.meta.env.VITE_API_BASE}/trial/illustrations/${encodeURIComponent(id)}` : null
 }

@@ -1,10 +1,12 @@
 package cn.mengw21.mylife.module.media.vo;
 
 import cn.mengw21.mylife.module.media.entity.MediaFile;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -15,6 +17,7 @@ import java.time.LocalDateTime;
  * @param mimeType     文件 MIME 类型
  * @param sizeBytes    文件大小（字节）
  * @param description  照片描述
+ * @param takenDate    用户填写的拍摄日期，可空
  * @param width        图片宽度（无法解析时为 null）
  * @param height       图片高度（无法解析时为 null）
  * @param createdAt    上传或收录时间（UTC）
@@ -39,6 +42,10 @@ public record MediaVO(
     @Schema(description = "照片描述")
     String description,
 
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    @Schema(description = "拍摄日期，可空")
+    LocalDate takenDate,
+
     @Schema(description = "图片宽度")
     Integer width,
 
@@ -62,6 +69,7 @@ public record MediaVO(
             media.getMimeType(),
             media.getSizeBytes(),
             media.getDescription(),
+            media.getTakenDate(),
             media.getWidth(),
             media.getHeight(),
             media.getCreatedAt(),

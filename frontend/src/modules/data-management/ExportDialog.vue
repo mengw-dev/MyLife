@@ -1,30 +1,66 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import DateRangeFields from '@/shared/components/DateRangeFields.vue'
+import { useResource } from '@/shared/composables/useResource'
+import { validDateKey } from '@/shared/utils/date'
+import type { KnowledgeCategory } from '@/shared/types/entities'
+import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import { useAuthStore } from '@/stores/auth'
-import { accountArchiveAvailable, dataApi } from './api/data.api'
+import { accountArchiveAvailable, dataApi, type ExportFormat, type ExportSection } from './api/data.api'
 
 const auth = useAuthStore()
 
-const choices = [
+const choices: { key: ExportSection; name: string }[] = [
   { key: 'diaries', name: '日记' },
   { key: 'studyRecords', name: '学习记录' },
   { key: 'events', name: '重要事件' },
   { key: 'yearProfiles', name: '年度回顾' },
+  { key: 'knowledge', name: '知识笔记' },
+  { key: 'stages', name: '人生阶段' },
 ]
-const include = ref(choices.map(item => item.key))
+const include = ref(choices.slice(0, 4).map(item => item.key))
+const format = ref<ExportFormat>('json')
+const from = ref('')
+const to = ref('')
+const categoryId = ref('')
+const includesKnowledge = computed(() => include.value.includes('knowledge'))
+const categories = useResource(async () => {
+  void auth.generation
+  if (!includesKnowledge.value) return []
+  const tree = await knowledgeApi.getCategoryTree()
+  function flatten(nodes: KnowledgeCategory[], level = 0): { id: string; label: string }[] {
+    return nodes.flatMap(node => [
+      { id: node.id, label: '　'.repeat(level) + node.name },
+      ...flatten(node.children, level + 1),
+    ])
+  }
+  return flatten(tree)
+})
 const emit = defineEmits<{ close: [] }>()
-const busy = ref<'json' | 'archive' | null>(null)
+const busy = ref<'text' | 'archive' | null>(null)
 const notice = ref('')
 const failed = ref(false)
-async function downloadRecords(format: 'json' | 'archive') {
-  if (busy.value || (format === 'json' && !include.value.length)) return
-  busy.value = format
+async function downloadRecords(kind: 'text' | 'archive') {
+  if (busy.value || (kind === 'text' && !include.value.length)) return
   notice.value = ''
   failed.value = false
+  if (kind === 'text' && ((from.value && !validDateKey(from.value)) || (to.value && !validDateKey(to.value))
+    || (from.value && to.value && from.value > to.value))) {
+    failed.value = true
+    notice.value = '请输入有效的日期范围，开始日期须等于或早于结束日期。'
+    return
+  }
+  busy.value = kind
   try {
-    if (format === 'archive') await dataApi.downloadAccountArchive()
-    else await dataApi.exportFile({ format: 'json', include: [...include.value] })
+    if (kind === 'archive') await dataApi.downloadAccountArchive()
+    else await dataApi.exportFile({
+      format: format.value,
+      include: [...include.value],
+      from: from.value || undefined,
+      to: to.value || undefined,
+      categoryId: includesKnowledge.value ? categoryId.value || undefined : undefined,
+    })
     notice.value = '导出文件已交给浏览器下载。'
   } catch (cause) {
     failed.value = true
@@ -35,26 +71,48 @@ async function downloadRecords(format: 'json' | 'archive') {
 
 <template>
   <AppDialog visible title="导出记录" width="450px" @close="!busy && emit('close')">
-    <fieldset :disabled="!!busy">
+    <fieldset :disabled="!!busy" class="export-options">
       <legend>选择要下载的文字记录</legend>
-      <label v-for="item in choices" :key="item.key"><input v-model="include" type="checkbox" :value="item.key">{{ item.name }}</label>
+      <div class="choices">
+        <label v-for="item in choices" :key="item.key"><input v-model="include" type="checkbox" :value="item.key">{{ item.name }}</label>
+      </div>
+      <label class="select-field">文件格式
+        <select v-model="format"><option value="json">JSON</option><option value="markdown">Markdown</option></select>
+      </label>
+      <DateRangeFields v-model:from="from" v-model:to="to" />
+      <div v-if="includesKnowledge">
+        <label class="select-field">知识分类
+          <select v-model="categoryId" :disabled="categories.loading.value || !!categories.error.value">
+            <option value="">全部分类</option>
+            <option v-if="categoryId && !categories.data.value?.some(category => category.id === categoryId)" :value="categoryId">原选分类</option>
+            <option v-for="category in categories.data.value" :key="category.id" :value="category.id">{{ category.label }}</option>
+          </select>
+        </label>
+        <button v-if="categories.error.value" type="button" class="quiet-button" @click="categories.retry">重试加载分类</button>
+        <small>所选分类包含它的所有子分类。</small>
+      </div>
     </fieldset>
-    <p v-if="accountArchiveAvailable && !auth.user?.trial">完整 ZIP 含文字、知识笔记、人生阶段、照片原件和关联信息。</p>
-    <p v-else>JSON 文件包含文字与关联信息，照片原件需单独保存。</p>
+    <p>文字文件不含照片原件。</p>
+    <p v-if="accountArchiveAvailable && !auth.user?.trial">完整 ZIP 下载全部资料，包含照片原件与关联信息。</p>
     <p v-if="notice" role="status" :class="{error:failed}">{{ notice }}</p>
     <template #footer>
       <button type="button" class="quiet-button" :disabled="!!busy" @click="emit('close')">关闭</button>
-      <button type="button" class="quiet-button" :disabled="!!busy || !include.length" @click="downloadRecords('json')">{{ busy === 'json' ? '准备中…' : '下载 JSON' }}</button>
+      <button type="button" class="quiet-button" :disabled="!!busy || !include.length" @click="downloadRecords('text')">{{ busy === 'text' ? '准备中…' : '下载所选记录' }}</button>
       <button v-if="accountArchiveAvailable && !auth.user?.trial" type="button" class="primary-link" :disabled="!!busy" @click="downloadRecords('archive')">{{ busy === 'archive' ? '准备中…' : '下载完整 ZIP' }}</button>
     </template>
   </AppDialog>
 </template>
 
 <style scoped>
-fieldset { border:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-legend { margin-bottom:12px; color:var(--ink); }
-label { display:flex; gap:8px; align-items:center; padding:12px; border-radius:8px; border:1px solid var(--line); cursor:pointer; }
-label:has(:checked) { background:var(--accent-soft); }
+fieldset { border: 0; padding: 0; min-width: 0; }
+.export-options { display: grid; gap: 12px; }
+legend { margin-bottom: 12px; color: var(--ink); }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choices label { display: flex; gap: 8px; align-items: center; padding: 10px; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
+.choices label:has(:checked) { background: var(--accent-soft); }
+.select-field { display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
+select { width: 100%; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); font: inherit; }
+small { color: var(--muted); }
 input { accent-color:var(--accent-deep); }
 p { color:var(--muted); margin-top:14px; line-height:1.6; }
 .error { color:var(--danger); }

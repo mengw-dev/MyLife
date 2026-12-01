@@ -4,8 +4,20 @@ import { mockDb } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import { snapshotTimeline } from './timelineSnapshot'
 
-function buildTimelineSnapshot() {
-  return snapshotTimeline({ diaries: mockDb.diaries, studyRecords: mockDb.records, events: mockDb.events, profiles: mockDb.yearProfiles })
+function buildTimelineSnapshot(stageId?: string, includeProfiles = true) {
+  const matching = <T extends { stageId?: string | null }>(records: T[]) =>
+    stageId ? records.filter(record => record.stageId === stageId) : records
+  const diaries = matching(mockDb.diaries)
+  const studyRecords = matching(mockDb.records)
+  const events = matching(mockDb.events)
+  const years = new Set([
+    ...diaries.map(record => Number(record.recordDate.slice(0, 4))),
+    ...studyRecords.map(record => Number(record.studyDate.slice(0, 4))),
+    ...events.map(record => Number(record.eventDate.slice(0, 4))),
+  ])
+  const profiles = !includeProfiles ? []
+    : stageId ? mockDb.yearProfiles.filter(profile => years.has(profile.year)) : mockDb.yearProfiles
+  return snapshotTimeline({ diaries, studyRecords, events, profiles })
 }
 
 export function registerTimelineMock() {
@@ -23,23 +35,23 @@ export function registerTimelineMock() {
   })
   registerMock('GET', '/timeline/bounds', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
-    return ok(buildTimelineSnapshot().bounds(q.types))
+    return ok(buildTimelineSnapshot(q.stageId, !q.stageId).bounds(q.types))
   })
   registerMock('GET', '/timeline/years', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
-    return ok(buildTimelineSnapshot().years(q.types, Number(q.fromYear ?? 1000), Number(q.toYear ?? 9999)))
+    return ok(buildTimelineSnapshot(q.stageId).years(q.types, Number(q.fromYear ?? 1000), Number(q.toYear ?? 9999)))
   })
   registerMock('GET', '/timeline/years/:year', (p, _b, q, cfg) => {
     requireMockUser(cfg)
-    return ok(buildTimelineSnapshot().year(Number(p.year), q.types, Number(q.eventPage ?? 1), Number(q.eventPageSize ?? 20)))
+    return ok(buildTimelineSnapshot(q.stageId).year(Number(p.year), q.types, Number(q.eventPage ?? 1), Number(q.eventPageSize ?? 20)))
   })
   registerMock('GET', '/timeline/months/:year/:month', (p, _b, q, cfg) => {
     requireMockUser(cfg)
-    return ok(buildTimelineSnapshot().month(Number(p.year), Number(p.month), q.types))
+    return ok(buildTimelineSnapshot(q.stageId).month(Number(p.year), Number(p.month), q.types))
   })
   registerMock('GET', '/timeline/days/:date', (p, _b, q, cfg) => {
     requireMockUser(cfg)
-    return ok(buildTimelineSnapshot().day(p.date, { types: q.types, diaryPage: Number(q.diaryPage ?? 1),
+    return ok(buildTimelineSnapshot(q.stageId).day(p.date, { types: q.types, diaryPage: Number(q.diaryPage ?? 1),
       studyPage: Number(q.studyPage ?? 1), eventPage: Number(q.eventPage ?? 1), pageSize: Number(q.pageSize ?? 20) }))
   })
 }

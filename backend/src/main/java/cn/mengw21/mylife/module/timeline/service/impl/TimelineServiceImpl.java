@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.timeline.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.BucketCount;
 import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper;
@@ -54,43 +55,60 @@ public class TimelineServiceImpl implements TimelineService {
     @Override
     public PageResponse<TimelineLibraryItemVO> listLibraryRecords(String types, String q, int page, int size) {
         var codes = EntryType.parse(types).stream().map(EntryType::getCode).collect(Collectors.toSet());
-        return queryRecordPage(codes, CurrentUser.requireUserId(), q, page, size);
+        return queryRecordPage(codes, q, null, null, null, page, size);
     }
 
     @Override
-    public PageResponse<TimelineLibraryItemVO> searchRecords(String types, String q, int page, int size) {
+    public PageResponse<TimelineLibraryItemVO> searchRecords(
+        String types,
+        String q,
+        Long stageId,
+        LocalDate from,
+        LocalDate to,
+        int page,
+        int size
+    ) {
+        RecordDates.validateRange(from, to);
         Set<String> supported = Set.of("diary", "note", "study", "event");
         Set<String> selected = types == null ? supported : new HashSet<>(List.of(types.split(",", -1)));
         if (!supported.containsAll(selected)) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "请选择有效的内容类型");
         }
-        return queryRecordPage(selected, CurrentUser.requireUserId(), q, page, size);
+        return queryRecordPage(selected, q, stageId, from, to, page, size);
     }
 
     private PageResponse<TimelineLibraryItemVO> queryRecordPage(
         Set<String> types,
-        long userId,
         String keyword,
+        Long stageId,
+        LocalDate from,
+        LocalDate to,
         int page,
         int size
     ) {
-        long total = mapper.countRecords(types, userId, CurrentUser.getTrialTemplateUserId(), keyword);
+        long userId = CurrentUser.requireUserId();
+        Long templateUserId = CurrentUser.getTrialTemplateUserId();
+        long total = mapper.countRecords(types, userId, templateUserId, stageId, from, to, keyword);
         long offset = ((long) page - 1) * size;
         List<TimelineLibraryItemVO> records = offset < total
-            ? mapper.selectRecords(types, userId, CurrentUser.getTrialTemplateUserId(), keyword, offset, size)
+            ? mapper.selectRecords(types, userId, templateUserId, stageId, from, to, keyword, offset, size)
             : List.of();
         return new PageResponse<>(records, page, size, total, Math.ceilDiv(total, size));
     }
 
     @Override
-    public TimelineBoundsVO getNavigationBounds(String types) {
+    public TimelineBoundsVO getNavigationBounds(String types, Long stageId) {
         long userId = CurrentUser.requireUserId();
         var values = new ArrayList<TimelineBoundsVO>();
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
         for (EntryType type : EntryType.parse(types)) {
-            values.add(mapper.selectRecordDateBounds(type.getCode(), userId, CurrentUser.getTrialTemplateUserId(), today));
+            values.add(mapper.selectRecordDateBounds(
+                type.getCode(), userId, CurrentUser.getTrialTemplateUserId(), stageId, today
+            ));
         }
-        values.add(mapper.selectYearProfileDateBounds(userId));
+        if (stageId == null) {
+            values.add(mapper.selectYearProfileDateBounds(userId));
+        }
         values.removeIf(Objects::isNull);
         return new TimelineBoundsVO(
             values.stream()
@@ -112,7 +130,7 @@ public class TimelineServiceImpl implements TimelineService {
     }
 
     @Override
-    public List<TimelineYearOverviewVO> listYearOverviews(Integer from, Integer to, String types) {
+    public List<TimelineYearOverviewVO> listYearOverviews(Integer from, Integer to, String types, Long stageId) {
         if ((from == null) != (to == null)
             || (from != null
                 && (from < 1000 || to > 9999 || from > to || (long) to - from >= 200))) {
@@ -124,15 +142,22 @@ public class TimelineServiceImpl implements TimelineService {
         Set<EntryType> selectedTypes = EntryType.parse(types);
         LocalDate startDate = LocalDate.of(start, 1, 1);
         LocalDate endDate = LocalDate.of(end, 12, 31);
-        var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.YEAR, userId, startDate, endDate);
+        var grouped = loadCountsByTypeAndBucket(
+            selectedTypes, TimelineReadMapper.Bucket.YEAR, userId, stageId, startDate, endDate
+        );
         var profileMap = profiles.listVisibleTimelineProfiles(start, end).stream()
             .collect(Collectors.toMap(YearProfileVO::year, Function.identity()));
-        var years = new TreeSet<>(profileMap.keySet());
-        var illustratedPreviews = loadIllustratedPreviews(userId, startDate, endDate);
+        var years = new TreeSet<Integer>();
+        if (stageId == null) {
+            years.addAll(profileMap.keySet());
+        }
+        var illustratedPreviews = stageId == null
+            ? loadIllustratedPreviews(userId, startDate, endDate) : IllustratedPreviews.EMPTY;
         var previews = resolvePreviewsByBucket(
             selectedTypes,
             TimelineReadMapper.Bucket.YEAR,
             userId,
+            stageId,
             startDate,
             endDate
         );
@@ -158,14 +183,17 @@ public class TimelineServiceImpl implements TimelineService {
     }
 
     @Override
-    public TimelineYearDetailVO getYearDetail(int year, String types, long page, int size) {
+    public TimelineYearDetailVO getYearDetail(int year, String types, Long stageId, long page, int size) {
         long userId = CurrentUser.requireUserId();
         LocalDate start = LocalDate.of(year, 1, 1);
         LocalDate end = LocalDate.of(year, 12, 31);
         Set<EntryType> selectedTypes = EntryType.parse(types);
-        var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, start, end);
-        var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, start, end);
-        var illustratedPreviews = loadIllustratedPreviews(userId, start, end);
+        var grouped = loadCountsByTypeAndBucket(
+            selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, stageId, start, end
+        );
+        var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, stageId, start, end);
+        var illustratedPreviews = stageId == null
+            ? loadIllustratedPreviews(userId, start, end) : IllustratedPreviews.EMPTY;
         if (selectedTypes.contains(EntryType.DIARY)) {
             previews.putAll(illustratedPreviews.monthPreviews());
         }
@@ -184,7 +212,7 @@ public class TimelineServiceImpl implements TimelineService {
             .toList();
         long total = months.stream().mapToLong(TimelineMonthOverviewVO::eventCount).sum();
         var pagination = buildPagination(page, size, total);
-        var events = loadEntryPage(EntryType.EVENT, userId, start, end, pagination, true);
+        var events = loadEntryPage(EntryType.EVENT, userId, stageId, start, end, pagination, true);
         var profile = profiles.listVisibleTimelineProfiles(year, year).stream().findFirst().orElse(null);
         return new TimelineYearDetailVO(
             year,
@@ -202,16 +230,19 @@ public class TimelineServiceImpl implements TimelineService {
     public TimelineMonthDetailVO getMonthDetail(
         int year,
         int month,
-        String types
+        String types,
+        Long stageId
     ) {
         YearMonth yearMonth = YearMonth.of(year, month);
         LocalDate start = yearMonth.atDay(1);
         LocalDate end = yearMonth.atEndOfMonth();
         Set<EntryType> selectedTypes = EntryType.parse(types);
         long userId = CurrentUser.requireUserId();
-        var grouped = loadCountsByTypeAndBucket(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
-        var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, start, end);
-        if (selectedTypes.contains(EntryType.DIARY)) {
+        var grouped = loadCountsByTypeAndBucket(
+            selectedTypes, TimelineReadMapper.Bucket.DAY, userId, stageId, start, end
+        );
+        var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, stageId, start, end);
+        if (stageId == null && selectedTypes.contains(EntryType.DIARY)) {
             previews.putAll(loadIllustratedPreviews(userId, start, end).dayPreviews());
         }
         var days = IntStream.rangeClosed(1, yearMonth.lengthOfMonth())
@@ -235,6 +266,7 @@ public class TimelineServiceImpl implements TimelineService {
     public TimelineDayDetailVO getDayDetail(
         LocalDate date,
         String types,
+        Long stageId,
         long diaryPage,
         long studyPage,
         long eventPage,
@@ -242,7 +274,7 @@ public class TimelineServiceImpl implements TimelineService {
     ) {
         long userId = CurrentUser.requireUserId();
         var count = readBucketCounts(
-            loadCountsByTypeAndBucket(EntryType.parse(types), TimelineReadMapper.Bucket.DAY, userId, date, date),
+            loadCountsByTypeAndBucket(EntryType.parse(types), TimelineReadMapper.Bucket.DAY, userId, stageId, date, date),
             date.getDayOfMonth()
         );
         var diary = buildPagination(diaryPage, size, count.diaryCount());
@@ -250,9 +282,9 @@ public class TimelineServiceImpl implements TimelineService {
         var event = buildPagination(eventPage, size, count.eventCount());
         return new TimelineDayDetailVO(
             date,
-            loadEntryPage(EntryType.DIARY, userId, date, date, diary, false),
-            loadEntryPage(EntryType.STUDY, userId, date, date, study, false),
-            loadEntryPage(EntryType.EVENT, userId, date, date, event, false),
+            loadEntryPage(EntryType.DIARY, userId, stageId, date, date, diary, false),
+            loadEntryPage(EntryType.STUDY, userId, stageId, date, date, study, false),
+            loadEntryPage(EntryType.EVENT, userId, stageId, date, date, event, false),
             count,
             new TimelineDayPaginationVO(diary, study, event)
         );
@@ -262,13 +294,14 @@ public class TimelineServiceImpl implements TimelineService {
         Set<EntryType> selected,
         TimelineReadMapper.Bucket bucket,
         long userId,
+        Long stageId,
         LocalDate start,
         LocalDate end
     ) {
         Map<EntryType, Map<Integer, Long>> result = new EnumMap<>(EntryType.class);
         for (EntryType type : selected) {
             var counts = mapper.sumDailyRecordCountsByBucket(
-                type.getCode(), bucket, userId, CurrentUser.getTrialTemplateUserId(), start, end
+                type.getCode(), bucket, userId, CurrentUser.getTrialTemplateUserId(), stageId, start, end
             ).stream()
                 .collect(Collectors.toMap(BucketCount::bucket, BucketCount::count));
             result.put(type, counts);
@@ -291,6 +324,7 @@ public class TimelineServiceImpl implements TimelineService {
     private List<TimelineEntrySummaryVO> loadEntryPage(
         EntryType type,
         long userId,
+        Long stageId,
         LocalDate start,
         LocalDate end,
         TimelinePaginationVO pagination,
@@ -303,6 +337,7 @@ public class TimelineServiceImpl implements TimelineService {
             type.getCode(),
             userId,
             CurrentUser.getTrialTemplateUserId(),
+            stageId,
             start,
             end,
             (pagination.page() - 1) * pagination.pageSize(),
@@ -315,6 +350,7 @@ public class TimelineServiceImpl implements TimelineService {
         Set<EntryType> selectedTypes,
         TimelineReadMapper.Bucket bucket,
         long userId,
+        Long stageId,
         LocalDate start,
         LocalDate end
     ) {
@@ -330,7 +366,7 @@ public class TimelineServiceImpl implements TimelineService {
             .thenComparing(e -> new java.math.BigInteger(e.id()));
         for (EntryType type : selectedTypes) {
             var previews = mapper.selectPeriodPreviewCandidates(
-                type.getCode(), bucket, userId, CurrentUser.getTrialTemplateUserId(), start, end
+                type.getCode(), bucket, userId, CurrentUser.getTrialTemplateUserId(), stageId, start, end
             );
             for (var entry : previews) {
                 int key = switch (bucket) {

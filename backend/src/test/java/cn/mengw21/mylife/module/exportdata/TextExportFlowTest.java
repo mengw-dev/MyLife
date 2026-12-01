@@ -3,12 +3,18 @@ package cn.mengw21.mylife.module.exportdata;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.List;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,7 +39,68 @@ class TextExportFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.code").doesNotExist());
         mockMvc.perform(withCsrf(post("/api/v1/exports"), fetchCsrfToken()).session(first)
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"format\":\"json\",\"include\":[\"diaries\"],\"from\":\"2024-01-01\"}"))
+            .content("{\"format\":\"json\",\"include\":[\"diaries\"],\"from\":\"2024-02-01\",\"to\":\"2024-01-01\"}"))
             .andExpect(status().isBadRequest()).andExpect(header().doesNotExist("Content-Disposition"));
+    }
+
+    @Test
+    void scopedMarkdownUsesInclusiveDatesAndIncludesDescendantCategories() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        long parent = createCategory(owner, "课程", null);
+        long child = createCategory(owner, "Java", parent);
+        long sibling = createCategory(owner, "独立", null);
+        long foreign = createCategory(other, "另一个账号", null);
+        createNote(owner, child, "子分类笔记");
+        createNote(owner, sibling, "外部分类笔记");
+        createNote(other, foreign, "其它账号笔记");
+        createDiary(owner, "2024-01-01", List.of());
+        createDiary(owner, "2023-12-31", List.of());
+
+        var response = mockMvc.perform(withCsrf(post("/api/v1/exports"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"format":"markdown","include":["knowledge"],"categoryId":"%s"}
+                    """.formatted(parent)))
+            .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("text/markdown"))
+            .andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse();
+        String markdown = response.getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(response.getHeader("Content-Disposition").contains(".md"));
+        assertTrue(markdown.contains("## 知识笔记"));
+        assertTrue(markdown.contains("子分类笔记"));
+        assertTrue(markdown.contains("笔记正文"));
+        assertFalse(markdown.contains("外部分类笔记"));
+        assertFalse(markdown.contains("其它账号笔记"));
+
+        mockMvc.perform(withCsrf(post("/api/v1/exports"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"format":"json","include":["diaries","knowledge"],"from":"2024-01-01","to":"2024-01-01"}
+                    """))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.diaries", hasSize(1)))
+            .andExpect(jsonPath("$.diaries[0].recordDate").value("2024-01-01"))
+            .andExpect(jsonPath("$.knowledge", hasSize(0)));
+        mockMvc.perform(withCsrf(post("/api/v1/exports"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"format":"json","include":["knowledge"],"categoryId":"%s"}
+                    """.formatted(foreign)))
+            .andExpect(status().isNotFound());
+    }
+
+    private long createCategory(MockHttpSession session, String name, Long parentId) throws Exception {
+        var body = objectMapper.createObjectNode().put("name", name);
+        if (parentId != null) {
+            body.put("parentId", parentId.toString());
+        }
+        String response = mockMvc.perform(withCsrf(post("/api/v1/knowledge/categories"), fetchCsrfToken()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return idOf(response, "$.data.id");
+    }
+
+    private void createNote(MockHttpSession session, long categoryId, String title) throws Exception {
+        var body = objectMapper.createObjectNode().put("title", title)
+            .put("categoryId", Long.toString(categoryId)).put("contentMarkdown", "# 笔记正文");
+        mockMvc.perform(withCsrf(post("/api/v1/knowledge/notes"), fetchCsrfToken()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+            .andExpect(status().isCreated());
     }
 }

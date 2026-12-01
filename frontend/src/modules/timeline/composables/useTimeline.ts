@@ -19,8 +19,12 @@ export function useTimeline() {
     return selected.length && selected.length < 3 ? selected.join(',') : undefined
   })
 
-  const recordTypeQuery = (): LocationQueryRaw => types.value ? { types: types.value } : {}
-  const href = (suffix = '', extra: LocationQueryRaw = {}) => ({ path: '/timeline' + suffix, query: { ...recordTypeQuery(), ...extra } })
+  const stageId = computed(() => {
+    const raw = route.query.stageId
+    return typeof raw === 'string' && /^[1-9]\d{0,18}$/.test(raw) ? raw : undefined
+  })
+  const filterQuery = () => ({ types: types.value, stageId: stageId.value })
+  const href = (suffix = '', extra: LocationQueryRaw = {}) => ({ path: '/timeline' + suffix, query: { ...filterQuery(), ...extra } })
   const yearLink = (year: number) => href(`/year/${year}`)
   const monthLink = (year: number, month: number) => href(`/year/${year}/month/${month}`)
   // Carry the departure camera through days, reading, pagination and reloads.
@@ -40,7 +44,11 @@ export function useTimeline() {
   }
 
   function filter(value?: string) {
-    void router.replace({ path: route.path, query: { ...readCameraQuery(), types: value } })
+    void router.replace({ path: route.path, query: { ...readCameraQuery(), ...filterQuery(), types: value } })
+  }
+
+  function filterStage(value: string) {
+    void router.replace({ path: route.path, query: { ...readCameraQuery(), ...filterQuery(), stageId: value || undefined } })
   }
 
   function paginate(key: string, page: number) {
@@ -54,14 +62,14 @@ export function useTimeline() {
   })
 
   return {
-    types, href, returnLink, yearLink, monthLink, dayLink, entryLink, filter, paginate, load,
-    bounds: () => fetchTimelineBounds(types.value),
+    types, stageId, filterQuery, href, returnLink, yearLink, monthLink, dayLink, entryLink, filter, filterStage, paginate, load,
+    bounds: () => fetchTimelineBounds(types.value, stageId.value),
     cover: mediaUrl,
-    years: (from?: number, to?: number) => fetchTimelineYears(types.value, from, to),
-    year: (year: number, page = readPageNumber('eventPage')) => fetchYearDetail(year, types.value, page),
-    month: (year: number, month: number) => fetchMonthDetail(year, month, types.value),
+    years: (from?: number, to?: number) => fetchTimelineYears(types.value, from, to, stageId.value),
+    year: (year: number, page = readPageNumber('eventPage')) => fetchYearDetail(year, types.value, page, stageId.value),
+    month: (year: number, month: number) => fetchMonthDetail(year, month, types.value, stageId.value),
     day: (date: string) => {
-      const params = { types: types.value, diaryPage: readPageNumber('diaryPage'), studyPage: readPageNumber('studyPage'), eventPage: readPageNumber('eventPage') }
+      const params = { ...filterQuery(), diaryPage: readPageNumber('diaryPage'), studyPage: readPageNumber('studyPage'), eventPage: readPageNumber('eventPage') }
       return fetchDayDetail(date, params)
     },
     entry: fetchEntry,

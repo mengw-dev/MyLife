@@ -11,10 +11,12 @@ export interface MockMediaUploadRequest {
   mimeType: string
   sizeBytes: number
   description: string | null
+  takenDate?: string | null
 }
 
-export interface MediaDescriptionUpdateRequest {
+export interface MediaMetadataUpdateRequest {
   description: string | null
+  takenDate?: string | null
 }
 
 export const mediaApi = {
@@ -23,25 +25,27 @@ export const mediaApi = {
 
   detail: (id: string) => get<MediaFile>(`${BASE}/${id}`),
 
-  updateDescription: (id: string, request: MediaDescriptionUpdateRequest) =>
+  updateMetadata: (id: string, request: MediaMetadataUpdateRequest) =>
     put<MediaFile>(`${BASE}/${id}`, request, { quiet: true }),
 
   remove: (id: string) => del<null>(`${BASE}/${id}`),
 
   /** 上传：Mock 提交 JSON 元信息，真实模式提交 FormData（file 字段，可选 description） */
-  upload: (file: File, description?: string) => {
+  upload: (file: File, description?: string, takenDate?: string) => {
     if (MOCK) {
       const request: MockMediaUploadRequest = {
         originalName: file.name,
         mimeType: file.type || 'application/octet-stream',
         sizeBytes: file.size,
         description: description || null,
+        takenDate: takenDate || null,
       }
       return post<MediaFile>(BASE, request, { quiet: true })
     }
     const form = new FormData()
     form.append('file', file)
     if (description) form.append('description', description)
+    if (takenDate) form.append('takenDate', takenDate)
     return post<MediaFile>(BASE, form, { quiet: true })
   },
 

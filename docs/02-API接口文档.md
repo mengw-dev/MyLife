@@ -9,7 +9,7 @@
 | 接口风格 | RESTful |
 | 数据格式 | JSON |
 
-> 当前后端提供账号认证、人生阶段、日记、学习记录、重要事件、知识分类与笔记、媒体、年度资料、时间线、搜索和 JSON 导出。后续章节另行标明尚未交付的接口。内置「大学四年」通过临时体验会话访问。
+> 当前后端提供账号认证、人生阶段、日记、学习记录、重要事件、知识分类与笔记、媒体、年度资料、时间线、搜索和 JSON / Markdown 导出。后续章节另行标明尚未交付的接口。内置「大学四年」通过临时体验会话访问。
 
 ## 目录
 
@@ -438,8 +438,8 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 | GET | /media | 照片列表 |
 | GET | /media/{id} | 照片详情 |
 | GET | /media/{id}/content | 获取照片原图（首版） |
-| PUT | /media/{id} | 修改照片描述 |
-| GET | /media/{id}/thumbnail | 鉴权缩略图（后续） |
+| PUT | /media/{id} | 修改照片描述和拍摄日期 |
+| GET | /media/{id}/thumbnail | 鉴权缩略图 |
 | DELETE | /media/{id} | 删除上传照片，或在本次体验相册隐藏模板配图 |
 
 上传使用 `multipart/form-data`。
@@ -448,6 +448,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 - 必填 `file`，照片文件
 - 可选 `description`，照片描述，去除首尾空白后最多 500 字符
+- 可选 `takenDate`，用户填写的拍摄日期，格式 `YYYY-MM-DD`。未知时留空。
 
 上传成功返回：
 
@@ -458,6 +459,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
   "mimeType": "image/jpeg",
   "sizeBytes": 102400,
   "description": null,
+  "takenDate": null,
   "templatePhoto": false
 }
 ```
@@ -473,14 +475,14 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 `PUT /media/{id}` 请求体示例：
 
 ```json
-{"description":"毕业合影"}
+{"description":"毕业合影","takenDate":"2026-06-22"}
 ```
 
-`description` 最多 500 字符，保存时去除首尾空白。省略、`null` 或空白会清空描述。成功返回 200 和更新后的 MediaVO。访客修改模板配图时仅保存本次体验的描述。对模板配图调用 DELETE 后，本次体验的相册列表、照片详情和相册原图均无法读取该配图，年鉴和日记的插图入口仍按原有规则读取。其他访客和新会话仍读取模板的原始内容。
+`description` 最多 500 字符，保存时去除首尾空白。省略、`null` 或空白会清空描述。成功返回 200 和更新后的 MediaVO。访客修改模板配图时仅保存本次体验的照片资料。对模板配图调用 DELETE 后，本次体验的相册列表、照片详情和相册原图均无法读取该配图，年鉴和日记的插图入口仍按原有规则读取。其他访客和新会话仍读取模板的原始内容。
 
-拍摄日期 `takenDate` 在独立的数据迁移及接口更新后提供，未知拍摄日允许为空。
+`takenDate` 支持 1000–9999 年的有效日期。旧图片的拍摄日期为 `null`。更新时省略该字段会保留日期，显式传 `null` 会清空。上传时间和模板清单日期独立保存。
 
-后续缩略图 GET /media/{id}/thumbnail?size=small，size 仅 small/medium，最长边目标分别 320/960px，保比例且不放大小图；输出 image/jpeg 或 image/png，去掉派生图元数据，GIF 使用首帧。校验像素数和解码资源上限，鉴权与原图相同。原始资源不存在/跨用户 404；派生图生成失败可重试，不公开原图路径。
+`GET /media/{id}/thumbnail?size=small` 支持 `small` 和 `medium`，最长边分别为 320、960 像素。缩略图保比例，不放大小图，不带原图元数据，GIF 取首帧。响应为 JPEG 或 PNG，禁止缓存，权限和相册隐藏规则与原图一致。临时生成繁忙返回 409，可稍后重试。缩略图按需生成，无需备份派生文件。
 
 ## 10. 年度资料接口
 
@@ -515,11 +517,11 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 ### 11.1 公共统计规则
 
-四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。后续支持 stageId，统计和明细必须应用相同条件。首版若未实现阶段筛选，不展示相应筛选入口。
+四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。年鉴边界、年份概况、年/月/日详情支持可选 `stageId`（正整数 ID），只匹配记录显式关联的当前账号阶段。数量、代表摘要、列表和分页应用相同条件。体验模板的原稿不继承模板阶段。筛选后，有匹配记录的年份可继续展示它的年度资料。
 
 日记用 recordDate，学习用 studyDate，事件用 eventDate。各业务对象分别计一条，事件关联日记仍为不同类型；UI 不把总数说成发生了几件事。筛选未选中的类型数量为 0、数组为空。hasRecords 等于筛选后数量之和大于 0，年度资料不计数。
 
-合法但无记录的时间段返回 200；空月份详情保留请求的 year、month，days=[]；空日期详情的记录列表为空、数量为 0。非法年月日 400。月份 days 的稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段筛选必须加入缓存键。
+合法但无记录的时间段返回 200；空月份详情保留请求的 year、month，days=[]；空日期详情的记录列表为空、数量为 0。非法年月日 400。月份 days 的稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。客户端年鉴缓存键包含阶段和记录类型。
 
 ### 11.2 年份总览
 
@@ -652,7 +654,9 @@ firstDate/lastDate为当前用户、当前筛选下的业务记录日期及年�
 
 ## 12. 搜索接口
 
-GET /api/v1/search，参数 q、types、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。
+GET /api/v1/search，参数 q、types、stageId、from、to、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。
+
+`from` 和 `to` 可分别省略，格式为 `YYYY-MM-DD`，包含边界；笔记按 UTC 创建日期，其余记录按业务日期筛选。`stageId` 可省略，匹配属于当前账号且显式关联该阶段的记录。笔记没有人生阶段，指定阶段时不会命中笔记。日期范围无效或阶段 ID 非正整数时返回 400。
 
 按字面查找标题或正文中的连续片段。学习记录还匹配理解和问题。每次在单个字段内匹配，百分号、下划线和反斜杠都是普通字符。结果摘要取自命中的字段，空关键词返回正文开头，正文为空时摘要为空字符串。数据库查询绑定关键词和当前用户 ID。记录库接口沿用年鉴的三种类型。
 
@@ -660,19 +664,20 @@ GET /api/v1/search，参数 q、types、page、pageSize。需要登录。q 必�
 
 ## 13. 数据导出与备份
 
-### 13.1 首版 JSON 导出
+### 13.1 文字导出（JSON 与 Markdown）
 
-POST /exports，请求：
+`POST /exports`，请求示例：
 
 ```json
-{"format":"json","include":["diaries","studyRecords","events","yearProfiles"]}
+{"format":"markdown","include":["diaries","knowledge"],"from":"2026-01-01","to":"2026-12-31","categoryId":"10"}
 ```
 
-首版只接受 format=json 及上述四类的非空子集，未知类型或未开放格式返回 400；不支持日期/分类筛选时明确返回 400，不能忽略参数。成功为 200 application/json 文件下载，Content-Disposition: attachment；这份文件不套 ApiResponse。错误仍返回 JSON ApiResponse 与相应非 2xx 状态。
+- `format` 接受 `json` 或 `markdown`。`include` 为 `diaries`、`studyRecords`、`events`、`yearProfiles`、`knowledge`、`stages` 中一项或多项，禁止重复。
+- `from` 和 `to` 可省略或传 `null`，日期边界计入。日记、学习和事件使用业务日期，知识笔记使用 UTC 创建日期，年度资料和人生阶段按时间范围相交。进行中的阶段结束日期为空。
+- `categoryId` 可省略，接受当前账号拥有的分类 ID 字符串，应用于选中的知识笔记，包含子分类。未选知识笔记却传分类返回 400；不存在或他人分类返回 404。
+- 成功时下载 `application/json` 或 `text/markdown; charset=UTF-8` 文件，带附件名与 `Cache-Control: no-store`。错误使用常规 JSON 响应。最多 5000 条、16 MiB，超限返回 413；同实例同一时刻生成一个文字导出，忙时返回 409。
 
-文件包含 schemaVersion、exportedAt、scope、各选中类型数组，以及 limitations:["不含媒体原文件，不可作为完整备份"]。保留现有可选关联 ID，媒体仅 ID 引用；不含密码、会话、服务器路径。导出数据必须来自当前用户。
-
-同步导出最多 5000 条且最多 16 MiB，超限返回 413。单实例同时生成一个导出文件，忙时返回 409，等待后可重试或按类型分批导出。
+JSON 保留原 `schemaVersion`、`exportedAt`、`scope`、`limitations` 和各已选类型数组，只有在指定筛选时才增加 `from`、`to`、`categoryId`。Markdown 按类型组织日期、标题、正文及可读的关联信息。两种格式均由当前会话确定数据所有者，均不打包照片原件。
 
 ### 13.1.1 完整资料 ZIP
 
@@ -680,15 +685,13 @@ POST /exports，请求：
 
 账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。
 
-### 13.2 后续普通导出扩展
+### 13.2 后续按范围打包
 
-增加 markdown/json/zip，include 增加 knowledge/stages，from/to 可空且含边界，categoryId 只作用于 knowledge（含其子分类）。diaries/studyRecords/events 按业务日期，knowledge 按 UTC 创建日期，stages 按阶段与区间相交，yearProfiles 按年份区间相交。没有选中 knowledge 却传 categoryId 返回 400。
-
-markdown 为一个文本文件，json 为结构化文件，zip 为各模块 Markdown + 索引 JSON + 明确选入的媒体；includeMedia 只对 zip 有效，默认 false。以上均是后续协议，首版不实现这些选择器。
+后续可增加按选定范围打包 Markdown、索引 JSON 和选定媒体的 ZIP。当前的完整资料 ZIP 见 §13.1.1。
 
 ### 13.3 AI 分析资料包（后续）
 
-POST /exports/ai-package，使用 §13.2 的 include/from/to/categoryId 范围参数，不接受任意文件路径。返回 ZIP，包含所选记录、照片描述和分析提示词；默认且本阶段不含原图。下载前显示选择范围及隐私提示，服务端不调用外部 AI、不自动发送资料。
+POST /exports/ai-package，使用 §13.1 的 include/from/to/categoryId 范围参数，不接受任意文件路径。返回 ZIP，包含所选记录、照片描述和分析提示词；默认且本阶段不含原图。下载前显示选择范围及隐私提示，服务端不调用外部 AI、不自动发送资料。
 
 ### 13.4 完整备份与恢复（后续自助能力）
 
@@ -737,9 +740,9 @@ confirmReplace 必须为 true。执行前重新校验同一文件，持有同用
 | 时间线明确 types、计数、空日期和范围 | 四级查询与缓存键统一 | 首版 |
 | 日期/年度事件摘要分页 | 改变原整篇数组假设，正文改走详情 API | 首版 |
 | JSON 导出精简范围 | 不把文件响应套 JSON 包装、不误称完整备份 | 首版 |
-| PUT 媒体元数据、takenDate | 需新增字段及迁移 | 后续 |
-| 鉴权缩略图 | 固定尺寸和生命周期 | 后续 |
-| 搜索笔记日期与阶段语义 | 统一搜索不能误当学习时间 | 后续 |
+| PUT 媒体元数据、takenDate | 已新增 V15 迁移，见 §9 | 已实施 |
+| 鉴权缩略图 | 320 / 960 像素，按需生成，见 §9 | 已实施 |
+| 搜索笔记日期与阶段语义 | 日期取 UTC 创建日期，阶段过滤仅用于三类时间线记录，见 §12 | 已实施 |
 | 恢复 validationId 协议 | 修改早期前端直接重复上传的形状 | 后续 |
 
 双主题仅本地外观状态，不新增接口。年度心路的 V1.3 待实施协议见 §16；追加回望、精选、模糊日期仍未冻结结构，不添加“占位可调用”的 API。文档有接口不等于服务器支持。

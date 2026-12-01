@@ -22,21 +22,26 @@ public interface TimelineService {
     PageResponse<TimelineLibraryItemVO> searchRecords(
         String types,
         String q,
+        Long stageId,
+        LocalDate from,
+        LocalDate to,
         int page,
         int size
     );
 
-    TimelineBoundsVO getNavigationBounds(String types);
+    TimelineBoundsVO getNavigationBounds(String types, Long stageId);
 
     List<TimelineYearOverviewVO> listYearOverviews(
         Integer from,
         Integer to,
-        String types
+        String types,
+        Long stageId
     );
 
     TimelineYearDetailVO getYearDetail(
         int year,
         String types,
+        Long stageId,
         long page,
         int size
     );
@@ -44,12 +49,14 @@ public interface TimelineService {
     TimelineMonthDetailVO getMonthDetail(
         int year,
         int month,
-        String types
+        String types,
+        Long stageId
     );
 
     TimelineDayDetailVO getDayDetail(
         LocalDate date,
         String types,
+        Long stageId,
         long diaryPage,
         long studyPage,
         long eventPage,

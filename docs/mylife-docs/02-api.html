@@ -52,9 +52,9 @@
 <a class="toc-link toc-h3" href="#119-私人记录库目录">11.9 私人记录库目录</a>
 <a class="toc-link toc-h2" href="#12-搜索接口">12. 搜索接口</a>
 <a class="toc-link toc-h2" href="#13-数据导出与备份">13. 数据导出与备份</a>
-<a class="toc-link toc-h3" href="#131-首版-json-导出">13.1 首版 JSON 导出</a>
+<a class="toc-link toc-h3" href="#131-文字导出json-与-markdown">13.1 文字导出（JSON 与 Markdown）</a>
 <a class="toc-link toc-h3" href="#1311-完整资料-zip">13.1.1 完整资料 ZIP</a>
-<a class="toc-link toc-h3" href="#132-后续普通导出扩展">13.2 后续普通导出扩展</a>
+<a class="toc-link toc-h3" href="#132-后续按范围打包">13.2 后续按范围打包</a>
 <a class="toc-link toc-h3" href="#133-ai-分析资料包后续">13.3 AI 分析资料包（后续）</a>
 <a class="toc-link toc-h3" href="#134-完整备份与恢复后续自助能力">13.4 完整备份与恢复（后续自助能力）</a>
 <a class="toc-link toc-h2" href="#14-api-统一开发要求">14. API 统一开发要求</a>
@@ -96,9 +96,9 @@
 <a class="toc-link toc-h3" href="#119-私人记录库目录">11.9 私人记录库目录</a>
 <a class="toc-link toc-h2" href="#12-搜索接口">12. 搜索接口</a>
 <a class="toc-link toc-h2" href="#13-数据导出与备份">13. 数据导出与备份</a>
-<a class="toc-link toc-h3" href="#131-首版-json-导出">13.1 首版 JSON 导出</a>
+<a class="toc-link toc-h3" href="#131-文字导出json-与-markdown">13.1 文字导出（JSON 与 Markdown）</a>
 <a class="toc-link toc-h3" href="#1311-完整资料-zip">13.1.1 完整资料 ZIP</a>
-<a class="toc-link toc-h3" href="#132-后续普通导出扩展">13.2 后续普通导出扩展</a>
+<a class="toc-link toc-h3" href="#132-后续按范围打包">13.2 后续按范围打包</a>
 <a class="toc-link toc-h3" href="#133-ai-分析资料包后续">13.3 AI 分析资料包（后续）</a>
 <a class="toc-link toc-h3" href="#134-完整备份与恢复后续自助能力">13.4 完整备份与恢复（后续自助能力）</a>
 <a class="toc-link toc-h2" href="#14-api-统一开发要求">14. API 统一开发要求</a>
@@ -135,7 +135,7 @@
 </tr>
 </tbody></table></div>
 <blockquote>
-<p>当前后端提供账号认证、人生阶段、日记、学习记录、重要事件、知识分类与笔记、媒体、年度资料、时间线、搜索和 JSON 导出。后续章节另行标明尚未交付的接口。内置「大学四年」通过临时体验会话访问。</p>
+<p>当前后端提供账号认证、人生阶段、日记、学习记录、重要事件、知识分类与笔记、媒体、年度资料、时间线、搜索和 JSON / Markdown 导出。后续章节另行标明尚未交付的接口。内置「大学四年」通过临时体验会话访问。</p>
 </blockquote>
 <h2 id="1-全局约定">1. 全局约定</h2>
 <h3 id="11-基础信息">1.1 基础信息</h3>
@@ -743,12 +743,12 @@
 <tr>
 <td>PUT</td>
 <td>/media/{id}</td>
-<td>修改照片描述</td>
+<td>修改照片描述和拍摄日期</td>
 </tr>
 <tr>
 <td>GET</td>
 <td>/media/{id}/thumbnail</td>
-<td>鉴权缩略图（后续）</td>
+<td>鉴权缩略图</td>
 </tr>
 <tr>
 <td>DELETE</td>
@@ -761,6 +761,7 @@
 <ul>
 <li>必填 <code>file</code>，照片文件</li>
 <li>可选 <code>description</code>，照片描述，去除首尾空白后最多 500 字符</li>
+<li>可选 <code>takenDate</code>，用户填写的拍摄日期，格式 <code>YYYY-MM-DD</code>。未知时留空。</li>
 </ul>
 <p>上传成功返回：</p>
 <pre><code class="language-json">{
@@ -769,6 +770,7 @@
   &quot;mimeType&quot;: &quot;image/jpeg&quot;,
   &quot;sizeBytes&quot;: 102400,
   &quot;description&quot;: null,
+  &quot;takenDate&quot;: null,
   &quot;templatePhoto&quot;: false
 }
 </code></pre>
@@ -777,11 +779,11 @@
 <p>上传格式为 JPEG、PNG、GIF 或 WebP。原始文件名含扩展名最多 255 个 Unicode 字符，文件名过长返回 400。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。容量超限返回 413，不能解码的文件返回 415。原图响应禁止缓存。</p>
 <p>列表和详情沿用 MediaVO。所有 MediaVO 都返回布尔值 <code>templatePhoto</code>，标记该照片是否是内置模板插图。<code>GET /media</code> 对「大学四年」体验访客先展示自己的上传照片，再按插图日期倒序展示模板配图。以合并并应用隐藏后的列表计算分页和总数。同一配图在各次体验使用同一个照片 ID，原图与年鉴插图接口读取同一份 WebP。模板账号在相册中另外上传的私人照片仅对该账号可见。</p>
 <p><code>PUT /media/{id}</code> 请求体示例：</p>
-<pre><code class="language-json">{&quot;description&quot;:&quot;毕业合影&quot;}
+<pre><code class="language-json">{&quot;description&quot;:&quot;毕业合影&quot;,&quot;takenDate&quot;:&quot;2026-06-22&quot;}
 </code></pre>
-<p><code>description</code> 最多 500 字符，保存时去除首尾空白。省略、<code>null</code> 或空白会清空描述。成功返回 200 和更新后的 MediaVO。访客修改模板配图时仅保存本次体验的描述。对模板配图调用 DELETE 后，本次体验的相册列表、照片详情和相册原图均无法读取该配图，年鉴和日记的插图入口仍按原有规则读取。其他访客和新会话仍读取模板的原始内容。</p>
-<p>拍摄日期 <code>takenDate</code> 在独立的数据迁移及接口更新后提供，未知拍摄日允许为空。</p>
-<p>后续缩略图 GET /media/{id}/thumbnail?size=small，size 仅 small/medium，最长边目标分别 320/960px，保比例且不放大小图；输出 image/jpeg 或 image/png，去掉派生图元数据，GIF 使用首帧。校验像素数和解码资源上限，鉴权与原图相同。原始资源不存在/跨用户 404；派生图生成失败可重试，不公开原图路径。</p>
+<p><code>description</code> 最多 500 字符，保存时去除首尾空白。省略、<code>null</code> 或空白会清空描述。成功返回 200 和更新后的 MediaVO。访客修改模板配图时仅保存本次体验的照片资料。对模板配图调用 DELETE 后，本次体验的相册列表、照片详情和相册原图均无法读取该配图，年鉴和日记的插图入口仍按原有规则读取。其他访客和新会话仍读取模板的原始内容。</p>
+<p><code>takenDate</code> 支持 1000–9999 年的有效日期。旧图片的拍摄日期为 <code>null</code>。更新时省略该字段会保留日期，显式传 <code>null</code> 会清空。上传时间和模板清单日期独立保存。</p>
+<p><code>GET /media/{id}/thumbnail?size=small</code> 支持 <code>small</code> 和 <code>medium</code>，最长边分别为 320、960 像素。缩略图保比例，不放大小图，不带原图元数据，GIF 取首帧。响应为 JPEG 或 PNG，禁止缓存，权限和相册隐藏规则与原图一致。临时生成繁忙返回 409，可稍后重试。缩略图按需生成，无需备份派生文件。</p>
 <h2 id="10-年度资料接口">10. 年度资料接口</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -847,9 +849,9 @@
 </tr>
 </tbody></table></div>
 <h3 id="111-公共统计规则">11.1 公共统计规则</h3>
-<p>四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。后续支持 stageId，统计和明细必须应用相同条件。首版若未实现阶段筛选，不展示相应筛选入口。</p>
+<p>四级支持 types=diary,study,event；省略为全部，空串或未知值 400，重复值去重。年鉴边界、年份概况、年/月/日详情支持可选 <code>stageId</code>（正整数 ID），只匹配记录显式关联的当前账号阶段。数量、代表摘要、列表和分页应用相同条件。体验模板的原稿不继承模板阶段。筛选后，有匹配记录的年份可继续展示它的年度资料。</p>
 <p>日记用 recordDate，学习用 studyDate，事件用 eventDate。各业务对象分别计一条，事件关联日记仍为不同类型；UI 不把总数说成发生了几件事。筛选未选中的类型数量为 0、数组为空。hasRecords 等于筛选后数量之和大于 0，年度资料不计数。</p>
-<p>合法但无记录的时间段返回 200；空月份详情保留请求的 year、month，days=[]；空日期详情的记录列表为空、数量为 0。非法年月日 400。月份 days 的稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。后续阶段筛选必须加入缓存键。</p>
+<p>合法但无记录的时间段返回 200；空月份详情保留请求的 year、month，days=[]；空日期详情的记录列表为空、数量为 0。非法年月日 400。月份 days 的稀疏结果由前端补齐完整合法日期长廊（V1.2 替代默认月历）；年度必须给出 12 个月。稳定排序：年份、月份、日期升序；同类同日按 createdAt、数值 ID 升序。客户端年鉴缓存键包含阶段和记录类型。</p>
 <h3 id="112-年份总览">11.2 年份总览</h3>
 <p>fromYear/toYear 必须同时提供或同时省略，显式范围含边界且跨度 ≤200 年。省略时返回当前用户所有有业务记录或年度资料的年份，不固定演示年份；响应只含这些年份，空节点由前端补。只有年度资料的年份仍返回，但 hasRecords=false。</p>
 <pre><code class="language-json">{
@@ -955,25 +957,29 @@
 <h3 id="119-私人记录库目录">11.9 私人记录库目录</h3>
 <p><code>GET /api/v1/timeline/records</code> 使用当前会话，types 沿用三类时间线筛选，q 最多 200 字符，按字面匹配标题、正文和学习理解/问题。page 从 1 开始，pageSize 默认 20、最大 100。返回统一分页结构，records 每条含 type、字符串 id、date、可空 title、snippet。按业务日期降序、类型代码升序、数值 ID 降序稳定混排，统计与分页使用同一账号和条件。全文与照片按选中项另行读取。</p>
 <h2 id="12-搜索接口">12. 搜索接口</h2>
-<p>GET /api/v1/search，参数 q、types、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。</p>
+<p>GET /api/v1/search，参数 q、types、stageId、from、to、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。</p>
+<p><code>from</code> 和 <code>to</code> 可分别省略，格式为 <code>YYYY-MM-DD</code>，包含边界；笔记按 UTC 创建日期，其余记录按业务日期筛选。<code>stageId</code> 可省略，匹配属于当前账号且显式关联该阶段的记录。笔记没有人生阶段，指定阶段时不会命中笔记。日期范围无效或阶段 ID 非正整数时返回 400。</p>
 <p>按字面查找标题或正文中的连续片段。学习记录还匹配理解和问题。每次在单个字段内匹配，百分号、下划线和反斜杠都是普通字符。结果摘要取自命中的字段，空关键词返回正文开头，正文为空时摘要为空字符串。数据库查询绑定关键词和当前用户 ID。记录库接口沿用年鉴的三种类型。</p>
 <p>返回统一分页，记录含 type、字符串 id、可空 title、date 及纯文本 snippet。笔记日期取创建日期，其余取业务日期。结果按日期降序、类型代码升序、数值 ID 降序。摘要最多 160 字符，包含命中位置附近的文本。</p>
 <h2 id="13-数据导出与备份">13. 数据导出与备份</h2>
-<h3 id="131-首版-json-导出">13.1 首版 JSON 导出</h3>
-<p>POST /exports，请求：</p>
-<pre><code class="language-json">{&quot;format&quot;:&quot;json&quot;,&quot;include&quot;:[&quot;diaries&quot;,&quot;studyRecords&quot;,&quot;events&quot;,&quot;yearProfiles&quot;]}
+<h3 id="131-文字导出json-与-markdown">13.1 文字导出（JSON 与 Markdown）</h3>
+<p><code>POST /exports</code>，请求示例：</p>
+<pre><code class="language-json">{&quot;format&quot;:&quot;markdown&quot;,&quot;include&quot;:[&quot;diaries&quot;,&quot;knowledge&quot;],&quot;from&quot;:&quot;2026-01-01&quot;,&quot;to&quot;:&quot;2026-12-31&quot;,&quot;categoryId&quot;:&quot;10&quot;}
 </code></pre>
-<p>首版只接受 format=json 及上述四类的非空子集，未知类型或未开放格式返回 400；不支持日期/分类筛选时明确返回 400，不能忽略参数。成功为 200 application/json 文件下载，Content-Disposition: attachment；这份文件不套 ApiResponse。错误仍返回 JSON ApiResponse 与相应非 2xx 状态。</p>
-<p>文件包含 schemaVersion、exportedAt、scope、各选中类型数组，以及 limitations:[&quot;不含媒体原文件，不可作为完整备份&quot;]。保留现有可选关联 ID，媒体仅 ID 引用；不含密码、会话、服务器路径。导出数据必须来自当前用户。</p>
-<p>同步导出最多 5000 条且最多 16 MiB，超限返回 413。单实例同时生成一个导出文件，忙时返回 409，等待后可重试或按类型分批导出。</p>
+<ul>
+<li><code>format</code> 接受 <code>json</code> 或 <code>markdown</code>。<code>include</code> 为 <code>diaries</code>、<code>studyRecords</code>、<code>events</code>、<code>yearProfiles</code>、<code>knowledge</code>、<code>stages</code> 中一项或多项，禁止重复。</li>
+<li><code>from</code> 和 <code>to</code> 可省略或传 <code>null</code>，日期边界计入。日记、学习和事件使用业务日期，知识笔记使用 UTC 创建日期，年度资料和人生阶段按时间范围相交。进行中的阶段结束日期为空。</li>
+<li><code>categoryId</code> 可省略，接受当前账号拥有的分类 ID 字符串，应用于选中的知识笔记，包含子分类。未选知识笔记却传分类返回 400；不存在或他人分类返回 404。</li>
+<li>成功时下载 <code>application/json</code> 或 <code>text/markdown; charset=UTF-8</code> 文件，带附件名与 <code>Cache-Control: no-store</code>。错误使用常规 JSON 响应。最多 5000 条、16 MiB，超限返回 413；同实例同一时刻生成一个文字导出，忙时返回 409。</li>
+</ul>
+<p>JSON 保留原 <code>schemaVersion</code>、<code>exportedAt</code>、<code>scope</code>、<code>limitations</code> 和各已选类型数组，只有在指定筛选时才增加 <code>from</code>、<code>to</code>、<code>categoryId</code>。Markdown 按类型组织日期、标题、正文及可读的关联信息。两种格式均由当前会话确定数据所有者，均不打包照片原件。</p>
 <h3 id="1311-完整资料-zip">13.1.1 完整资料 ZIP</h3>
 <p><code>POST /exports/archive</code> 需要有效普通账号会话与 CSRF，成功返回 <code>application/zip</code>、附件下载和 <code>Cache-Control: no-store</code>。ZIP 的 <code>records.json</code> 包含 <code>schemaVersion</code>、<code>exportedAt</code>、日记、学习记录、重要事件、年度资料、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 <code>photos/&lt;id&gt;.&lt;格式&gt;</code>，通过照片清单中的路径和记录 ID 关联。</p>
 <p>账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。</p>
-<h3 id="132-后续普通导出扩展">13.2 后续普通导出扩展</h3>
-<p>增加 markdown/json/zip，include 增加 knowledge/stages，from/to 可空且含边界，categoryId 只作用于 knowledge（含其子分类）。diaries/studyRecords/events 按业务日期，knowledge 按 UTC 创建日期，stages 按阶段与区间相交，yearProfiles 按年份区间相交。没有选中 knowledge 却传 categoryId 返回 400。</p>
-<p>markdown 为一个文本文件，json 为结构化文件，zip 为各模块 Markdown + 索引 JSON + 明确选入的媒体；includeMedia 只对 zip 有效，默认 false。以上均是后续协议，首版不实现这些选择器。</p>
+<h3 id="132-后续按范围打包">13.2 后续按范围打包</h3>
+<p>后续可增加按选定范围打包 Markdown、索引 JSON 和选定媒体的 ZIP。当前的完整资料 ZIP 见 §13.1.1。</p>
 <h3 id="133-ai-分析资料包后续">13.3 AI 分析资料包（后续）</h3>
-<p>POST /exports/ai-package，使用 §13.2 的 include/from/to/categoryId 范围参数，不接受任意文件路径。返回 ZIP，包含所选记录、照片描述和分析提示词；默认且本阶段不含原图。下载前显示选择范围及隐私提示，服务端不调用外部 AI、不自动发送资料。</p>
+<p>POST /exports/ai-package，使用 §13.1 的 include/from/to/categoryId 范围参数，不接受任意文件路径。返回 ZIP，包含所选记录、照片描述和分析提示词；默认且本阶段不含原图。下载前显示选择范围及隐私提示，服务端不调用外部 AI、不自动发送资料。</p>
 <h3 id="134-完整备份与恢复后续自助能力">13.4 完整备份与恢复（后续自助能力）</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -1052,18 +1058,18 @@
 </tr>
 <tr>
 <td>PUT 媒体元数据、takenDate</td>
-<td>需新增字段及迁移</td>
-<td>后续</td>
+<td>已新增 V15 迁移，见 §9</td>
+<td>已实施</td>
 </tr>
 <tr>
 <td>鉴权缩略图</td>
-<td>固定尺寸和生命周期</td>
-<td>后续</td>
+<td>320 / 960 像素，按需生成，见 §9</td>
+<td>已实施</td>
 </tr>
 <tr>
 <td>搜索笔记日期与阶段语义</td>
-<td>统一搜索不能误当学习时间</td>
-<td>后续</td>
+<td>日期取 UTC 创建日期，阶段过滤仅用于三类时间线记录，见 §12</td>
+<td>已实施</td>
 </tr>
 <tr>
 <td>恢复 validationId 协议</td>

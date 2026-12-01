@@ -1,8 +1,12 @@
 package cn.mengw21.mylife.module.media.service;
 
 import cn.mengw21.mylife.common.api.PageResponse;
+import cn.mengw21.mylife.module.media.dto.MediaMetadataUpdateRequest;
+import cn.mengw21.mylife.module.media.service.thumbnail.ThumbnailSize;
 import cn.mengw21.mylife.module.media.vo.MediaVO;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.time.LocalDate;
 
 /**
  * 照片服务
@@ -18,7 +22,7 @@ public interface MediaService {
      * @param file 上传文件（multipart/form-data 字段 file）
      * @return 照片信息
      */
-    MediaVO upload(MultipartFile file, String description);
+    MediaVO upload(MultipartFile file, String description, LocalDate takenDate);
 
     /**
      * 分页读取相册。体验相册先展示访客上传的照片，再展示模板插图。
@@ -28,8 +32,8 @@ public interface MediaService {
     /** 照片详情 */
     MediaVO getDetail(Long id);
 
-    /** 更新描述。体验模板照片的描述只对当前体验生效。 */
-    MediaVO updateDescription(Long id, String description);
+    /** 更新照片资料。体验模板照片的修改只对当前体验生效。 */
+    MediaVO updateMetadata(Long id, MediaMetadataUpdateRequest request);
 
     /**
      * 获取照片原图内容（登录 + 归属校验后流式返回）
@@ -37,6 +41,8 @@ public interface MediaService {
      * @return 文件资源（含 MIME 类型与原始文件名）
      */
     MediaContent getContent(Long id);
+
+    MediaContent getThumbnail(Long id, ThumbnailSize size);
 
     /**
      * 删除照片：仍被引用的照片返回 409

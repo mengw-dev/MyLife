@@ -128,6 +128,23 @@
         </choose>
     </sql>
 
+    <sql id="selectedStage">
+        <if test="stageId != null">
+            <choose>
+                <when test='type == "note"'>AND 1 = 0</when>
+                <otherwise>
+                    AND source_record.user_id = #{userId}
+                    AND source_record.stage_id = #{stageId}
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <sql id="searchDateRange">
+        <if test="from != null">AND <include refid="sourceRecordDate"/> &gt;= #{from}</if>
+        <if test="to != null">AND <include refid="sourceRecordDate"/> &lt;= #{to}</if>
+    </sql>
+
     <sql id="visibleRecordBucket">
         <choose>
             <when test='bucket.name() == "YEAR"'>YEAR(<include refid="sourceRecordDate"/>)</when>
@@ -167,6 +184,8 @@
                 source_record.title,
                 <include refid="firstMatchingSearchText"/> AS matched_text
             <include refid="visibleRecordSource"/>
+            <include refid="selectedStage"/>
+            <include refid="searchDateRange"/>
         ) AS matched_record
         WHERE matched_record.matched_text IS NOT NULL
     </sql>
@@ -178,7 +197,11 @@
                 SELECT COUNT(*) AS record_count
                 <choose>
                     <when test="keyword != ''"><include refid="matchedSearchRecords"/></when>
-                    <otherwise><include refid="visibleRecordSource"/></otherwise>
+                    <otherwise>
+                        <include refid="visibleRecordSource"/>
+                        <include refid="selectedStage"/>
+                        <include refid="searchDateRange"/>
+                    </otherwise>
                 </choose>
             </foreach>
         ) AS record_counts
@@ -211,6 +234,8 @@
                             source_record.title,
                             LEFT(COALESCE(<include refid="sourceRecordBody"/>, ''), 160) AS snippet
                         <include refid="visibleRecordSource"/>
+                        <include refid="selectedStage"/>
+                        <include refid="searchDateRange"/>
                     <if test="types.size() > 1">
                         ORDER BY day_key DESC, id DESC
                         LIMIT #{candidateLimit}
@@ -225,7 +250,7 @@
 
     <select id="selectRecordDateBounds" resultMap="boundsResult">
         <choose>
-            <when test="templateUserId != null">
+            <when test="templateUserId != null or stageId != null">
                 SELECT
                     MIN(<include refid="sourceRecordDate"/>) AS first_date,
                     MAX(<include refid="sourceRecordDate"/>) AS last_date,
@@ -234,6 +259,7 @@
                         THEN <include refid="sourceRecordDate"/>
                     END) AS recent_date
                 <include refid="visibleRecordSource"/>
+                <include refid="selectedStage"/>
             </when>
             <otherwise>
                 SELECT
@@ -264,9 +290,10 @@
 
     <select id="sumDailyRecordCountsByBucket" resultMap="bucketCountResult">
         <choose>
-            <when test="templateUserId != null">
+            <when test="templateUserId != null or stageId != null">
                 SELECT <include refid="visibleRecordBucket"/> AS bucket, COUNT(*) AS record_count
                 <include refid="visibleRecordSource"/>
+                <include refid="selectedStage"/>
                   AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
                 GROUP BY bucket
             </when>
@@ -282,6 +309,7 @@
     <select id="selectEntryPage" resultMap="entryResult">
         SELECT <include refid="entrySummaryColumns"/>
         <include refid="visibleRecordSource"/>
+        <include refid="selectedStage"/>
           AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
         <choose>
             <when test="byDate">
@@ -309,7 +337,7 @@
 
     <select id="selectPeriodPreviewCandidates" resultMap="entryResult">
         <choose>
-            <when test="templateUserId != null">
+            <when test="templateUserId != null or stageId != null">
                 WITH ranked_visible_records AS (
                     SELECT
                         <include refid="entrySummaryColumns"/>,
@@ -319,6 +347,7 @@
                                 <include refid="visibleRecordId"/>
                         ) AS preview_rank
                     <include refid="visibleRecordSource"/>
+                    <include refid="selectedStage"/>
                       AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
                 )
                 SELECT kind, id, record_date, title, snippet, stage_id, cover_media_id, created_at, updated_at

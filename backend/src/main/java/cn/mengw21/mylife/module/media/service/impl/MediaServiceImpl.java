@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.media.service.impl;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.diary.entity.DiaryMediaLink;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMediaLinkMapper;
@@ -10,6 +11,7 @@ import cn.mengw21.mylife.module.event.entity.EventMediaLink;
 import cn.mengw21.mylife.module.event.mapper.EventMediaLinkMapper;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMediaLink;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaLinkMapper;
+import cn.mengw21.mylife.module.media.dto.MediaMetadataUpdateRequest;
 import cn.mengw21.mylife.module.media.entity.MediaFile;
 import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
 import cn.mengw21.mylife.module.media.mapper.TrialMediaOverrideMapper;
@@ -17,6 +19,8 @@ import cn.mengw21.mylife.module.media.service.MediaContent;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.media.service.MediaService;
 import cn.mengw21.mylife.module.media.service.MediaStorageService;
+import cn.mengw21.mylife.module.media.service.thumbnail.MediaThumbnailRenderer;
+import cn.mengw21.mylife.module.media.service.thumbnail.ThumbnailSize;
 import cn.mengw21.mylife.module.media.service.upload.MediaUploadValidator;
 import cn.mengw21.mylife.module.media.service.upload.ValidatedMediaUpload;
 import cn.mengw21.mylife.module.media.vo.MediaVO;
@@ -37,7 +41,9 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.nio.file.Path;
+import java.time.LocalDate;
 
 @Service
 @RequiredArgsConstructor
@@ -47,6 +53,7 @@ public class MediaServiceImpl implements MediaService {
     private final TrialMediaOverrideMapper trialMediaOverrideMapper;
     private final CollegeLifeIllustrations collegeLifeIllustrations;
     private final MediaUploadValidator mediaUploadValidator;
+    private final MediaThumbnailRenderer mediaThumbnailRenderer;
     private final MediaStorageService mediaStorageService;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final AccountWriteLock accountWriteLock;
@@ -62,7 +69,8 @@ public class MediaServiceImpl implements MediaService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MediaVO upload(MultipartFile file, String description) {
+    public MediaVO upload(MultipartFile file, String description, LocalDate takenDate) {
+        RecordDates.validateRange(takenDate, null);
         ValidatedMediaUpload upload = mediaUploadValidator.validateUpload(file, description);
         byte[] bytes = upload.bytes();
 
@@ -78,6 +86,7 @@ public class MediaServiceImpl implements MediaService {
         media.setOriginalName(upload.originalName());
         media.setMimeType(upload.mimeType());
         media.setDescription(upload.description());
+        media.setTakenDate(takenDate);
         media.setWidth(upload.width());
         media.setHeight(upload.height());
         media.setSizeBytes((long) bytes.length);
@@ -113,17 +122,26 @@ public class MediaServiceImpl implements MediaService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MediaVO updateDescription(Long id, String description) {
+    public MediaVO updateMetadata(Long id, MediaMetadataUpdateRequest request) {
+        LocalDate takenDate = request.getTakenDate();
+        RecordDates.validateRange(takenDate, null);
         long userId = accountWriteLock.lockCurrentUser();
         MediaFile media = requireVisibleMediaFile(userId, id);
+        String description = request.getDescription();
         String normalizedDescription = description == null || description.isBlank() ? null : description.strip();
         if (media.getUserId() != userId) {
-            trialMediaOverrideMapper.saveTrialMediaDescription(userId, id, normalizedDescription);
+            trialMediaOverrideMapper.saveTrialMediaMetadata(
+                userId, id, normalizedDescription, takenDate, request.isTakenDateSpecified()
+            );
         } else {
             mediaFileMapper.update(null, Wrappers.<MediaFile>lambdaUpdate()
                 .eq(MediaFile::getUserId, userId)
                 .eq(MediaFile::getId, id)
-                .set(MediaFile::getDescription, normalizedDescription));
+                .set(MediaFile::getDescription, normalizedDescription)
+                .set(request.isTakenDateSpecified(), MediaFile::getTakenDate, takenDate));
+        }
+        if (request.isTakenDateSpecified()) {
+            media.setTakenDate(takenDate);
         }
         media.setDescription(normalizedDescription);
         return MediaVO.from(media);
@@ -132,6 +150,16 @@ public class MediaServiceImpl implements MediaService {
     @Override
     public MediaContent getContent(Long id) {
         MediaFile media = requireVisibleMediaFile(CurrentUser.requireUserId(), id);
+        return resolveOriginalContent(media);
+    }
+
+    @Override
+    public MediaContent getThumbnail(Long id, ThumbnailSize size) {
+        MediaFile media = requireVisibleMediaFile(CurrentUser.requireUserId(), id);
+        return mediaThumbnailRenderer.render(resolveOriginalContent(media), size);
+    }
+
+    private MediaContent resolveOriginalContent(MediaFile media) {
         if (media.getTemplateIllustrationDate() != null) {
             return new MediaContent(
                 collegeLifeIllustrations.requirePackagedContent(media.getTemplateIllustrationDate()),

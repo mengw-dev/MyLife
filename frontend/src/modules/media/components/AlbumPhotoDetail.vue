@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import type { MediaFile } from '@/shared/types/entities'
+import { validDateKey } from '@/shared/utils/date'
 import { formatFileSize } from '@/shared/utils/media'
 import { useAuthStore } from '@/stores/auth'
 import { mediaApi } from '../api/media.api'
@@ -17,6 +18,7 @@ const emit = defineEmits<{
 const auth = useAuthStore()
 const editing = ref(false)
 const description = ref('')
+const takenDate = ref('')
 const error = ref('')
 const busy = ref(false)
 const imageFailed = ref(false)
@@ -30,22 +32,28 @@ watch(() => props.media?.id, () => {
 
 function beginEdit() {
   description.value = props.media?.description ?? ''
+  takenDate.value = props.media?.takenDate ?? ''
   error.value = ''
   editing.value = true
 }
 
-async function saveDescription() {
+async function saveMetadata() {
   if (!props.media || busy.value) return
+  if (takenDate.value && !validDateKey(takenDate.value)) {
+    error.value = '请填写有效的拍摄日期。'
+    return
+  }
   busy.value = true
   error.value = ''
   try {
-    emit('updated', await mediaApi.updateDescription(props.media.id, {
+    emit('updated', await mediaApi.updateMetadata(props.media.id, {
       description: description.value.trim() || null,
+      takenDate: takenDate.value || null,
     }))
     editing.value = false
-    ElMessage.success('描述已保存')
+    ElMessage.success('照片资料已保存')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '保存描述失败，请重试。'
+    error.value = cause instanceof Error ? cause.message : '保存照片资料失败，请重试。'
   } finally {
     busy.value = false
   }
@@ -98,6 +106,7 @@ async function confirmRemoval() {
           <dt>{{ media.templatePhoto ? '收录时间' : '上传时间' }}</dt>
           <dd>{{ media.createdAt.slice(0, 16).replace('T', ' ') }}</dd>
         </div>
+        <div v-if="!editing" class="detail-row"><dt>拍摄日期</dt><dd>{{ media.takenDate || '未知' }}</dd></div>
         <div v-if="!editing" class="detail-row"><dt>描述</dt><dd>{{ media.description || '—' }}</dd></div>
       </dl>
       <div v-if="editing" class="description-editor">
@@ -111,14 +120,16 @@ async function confirmRemoval() {
           maxlength="500"
           show-word-limit
         />
-        <p v-if="borrowed" class="field-hint">描述修改只在本次体验的相册里生效。</p>
+        <label for="album-photo-date">拍摄日期（可选）</label>
+        <input id="album-photo-date" v-model="takenDate" type="date" min="1000-01-01" max="9999-12-31" :disabled="busy">
+        <p v-if="borrowed" class="field-hint">照片资料的修改只在本次体验的相册里生效。</p>
         <p v-if="error" class="description-error" role="alert">{{ error }}</p>
       </div>
     </div>
     <template #footer>
       <template v-if="media && editing">
         <ElButton :disabled="busy" @click="editing = false">取消修改</ElButton>
-        <ElButton type="primary" :loading="busy" @click="saveDescription">保存描述</ElButton>
+        <ElButton type="primary" :loading="busy" @click="saveMetadata">保存照片资料</ElButton>
       </template>
       <template v-else-if="media">
         <ElButton :disabled="busy" @click="emit('close')">关闭</ElButton>
@@ -131,7 +142,7 @@ async function confirmRemoval() {
         >
           {{ borrowed ? '在本次相册隐藏' : '删除' }}
         </ElButton>
-        <ElButton :disabled="busy" type="primary" @click="beginEdit">修改描述</ElButton>
+        <ElButton :disabled="busy" type="primary" @click="beginEdit">编辑照片资料</ElButton>
       </template>
     </template>
   </AppDialog>
@@ -188,6 +199,7 @@ async function confirmRemoval() {
   display: grid;
   gap: 6px;
 }
+.description-editor input { padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); }
 .description-error {
   color: var(--danger);
   overflow-wrap: anywhere;

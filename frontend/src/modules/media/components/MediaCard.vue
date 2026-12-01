@@ -3,7 +3,7 @@
  * 相册网格卡片：缩略图 + 文件名 + 大小，点击回传当前照片。
  */
 import AppImage from '@/shared/components/AppImage.vue'
-import { formatFileSize, mediaUrl } from '@/shared/utils/media'
+import { formatFileSize, mediaThumbnailUrl } from '@/shared/utils/media'
 import type { MediaFile } from '@/shared/types/entities'
 
 const props = defineProps<{ media: MediaFile }>()
@@ -16,10 +16,11 @@ const emit = defineEmits<{
 
 <template>
   <button type="button" class="media-card" @click="emit('select', props.media)">
-    <AppImage :src="mediaUrl(props.media.id)" :alt="props.media.originalName" />
+    <AppImage :src="mediaThumbnailUrl(props.media.id)" :alt="props.media.originalName" />
     <div class="media-meta">
       <span class="media-name">{{ props.media.originalName }}</span>
       <span class="media-size">
+        <template v-if="props.media.takenDate">{{ props.media.takenDate }} · </template>
         {{ props.media.templatePhoto ? '模板配图 · ' : '' }}{{ formatFileSize(props.media.sizeBytes) }}
       </span>
     </div>

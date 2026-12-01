@@ -44,7 +44,7 @@
 <a class="toc-link toc-h2" href="#7-数据库索引规范">7. 数据库索引规范</a>
 <a class="toc-link toc-h2" href="#8-flyway-迁移规范">8. Flyway 迁移规范</a>
 <a class="toc-link toc-h2" href="#9-2026-11-09-评审补充待迁移项与一致性">9. 2026-11-09 评审补充：待迁移项与一致性</a>
-<a class="toc-link toc-h3" href="#91-照片拍摄日期待迁移">9.1 照片拍摄日期（待迁移）</a>
+<a class="toc-link toc-h3" href="#91-照片拍摄日期v15">9.1 照片拍摄日期（V15）</a>
 <a class="toc-link toc-h3" href="#92-时间线聚合">9.2 时间线聚合</a>
 <a class="toc-link toc-h3" href="#93-数据库事务与磁盘文件">9.3 数据库事务与磁盘文件</a>
 <a class="toc-link toc-h3" href="#94-暂不实施的结构变化">9.4 暂不实施的结构变化</a>
@@ -75,7 +75,7 @@
 <a class="toc-link toc-h2" href="#7-数据库索引规范">7. 数据库索引规范</a>
 <a class="toc-link toc-h2" href="#8-flyway-迁移规范">8. Flyway 迁移规范</a>
 <a class="toc-link toc-h2" href="#9-2026-11-09-评审补充待迁移项与一致性">9. 2026-11-09 评审补充：待迁移项与一致性</a>
-<a class="toc-link toc-h3" href="#91-照片拍摄日期待迁移">9.1 照片拍摄日期（待迁移）</a>
+<a class="toc-link toc-h3" href="#91-照片拍摄日期v15">9.1 照片拍摄日期（V15）</a>
 <a class="toc-link toc-h3" href="#92-时间线聚合">9.2 时间线聚合</a>
 <a class="toc-link toc-h3" href="#93-数据库事务与磁盘文件">9.3 数据库事务与磁盘文件</a>
 <a class="toc-link toc-h3" href="#94-暂不实施的结构变化">9.4 暂不实施的结构变化</a>
@@ -112,7 +112,7 @@
 </tr>
 </tbody></table></div>
 <blockquote>
-<p>V4 移除标签，V5 建立并回填时间线日汇总，V6 建立媒体清理任务，V7 起加入体验能力，V14 加入账号恢复码。已有库发布前核对 Flyway 历史。</p>
+<p>V4 移除标签，V5 建立并回填时间线日汇总，V6 建立媒体清理任务，V7 起加入体验能力，V14 加入账号恢复码，V15 加入照片拍摄日期。已有库发布前核对 Flyway 历史。</p>
 </blockquote>
 <h2 id="1-数据库设计原则">1. 数据库设计原则</h2>
 <ol>
@@ -151,7 +151,7 @@ COLLATE utf8mb4_0900_ai_ci
 </tr>
 <tr>
 <td>trial_media_override</td>
-<td>体验用户对模板相册照片的个人描述或隐藏关系</td>
+<td>体验用户对模板相册照片的个人资料覆盖或隐藏关系</td>
 </tr>
 <tr>
 <td>life_stage</td>
@@ -779,7 +779,7 @@ COLLATE utf8mb4_0900_ai_ci
 <tr>
 <td>taken_date</td>
 <td>DATE NULL</td>
-<td>后续新增的目标字段，对应 takenDate；未知为 NULL，尚未迁移</td>
+<td>用户填写的拍摄日期，对应 takenDate；未知为 NULL</td>
 </tr>
 <tr>
 <td>created_at</td>
@@ -1002,9 +1002,9 @@ life_stage:
 <blockquote>
 <p>本节不表示迁移已执行；本次未改任何 SQL。与 API §9、§13 一起按阶段实施，评审证据见 <a href="05-review.html">设计评审</a>。</p>
 </blockquote>
-<h3 id="91-照片拍摄日期待迁移">9.1 照片拍摄日期（待迁移）</h3>
-<p><code>media_file</code> 后续计划新增 <code>taken_date DATE NULL</code>，已列入 §3.9 目标字段，映射 API §9 的 <code>takenDate</code>；首版不要求此迁移。上传时间 <code>created_at</code> 不变，历史记录默认 NULL，不用上传时间批量填充。描述沿用已有 <code>description VARCHAR(500)</code>，后续补编辑接口。</p>
-<p>新增下一可用版本的 Flyway 迁移，验证历史数据、上传/更新/读取及备份往返。不要修改已执行的 <code>V1__init_schema.sql</code>。若采用缩略图或去重，另行定义存储生命周期与迁移，不借此次元数据补充隐式加表。</p>
+<h3 id="91-照片拍摄日期v15">9.1 照片拍摄日期（V15）</h3>
+<p>V15 为 <code>media_file</code> 新增可空 <code>taken_date</code>。历史照片默认为 NULL，上传时间 <code>created_at</code> 和模板清单日期各自保留。<code>trial_media_override</code> 的 <code>taken_date_overridden</code> 区分继承模板日期和个人覆盖，个人覆盖可显式清空。</p>
+<p>缩略图从有权限访问的原图按需生成，无需数据库列、保存目录或单独清理。完整资料 ZIP 的照片清单随媒体响应包含拍摄日期。</p>
 <h3 id="92-时间线聚合">9.2 时间线聚合</h3>
 <ul>
 <li><code>timeline_daily_summary</code> 的主键为 <code>(user_id, record_type, record_date)</code>。每行保存该日该类型的记录数和预览记录 ID。删除账号时，外键级联清理汇总。</li>

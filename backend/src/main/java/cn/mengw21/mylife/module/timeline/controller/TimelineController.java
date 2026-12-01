@@ -12,6 +12,7 @@ import cn.mengw21.mylife.module.timeline.vo.year.TimelineYearDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.year.TimelineYearOverviewVO;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,41 +42,49 @@ public class TimelineController {
     }
 
     @GetMapping("/bounds")
-    public ApiResponse<TimelineBoundsVO> bounds(@RequestParam(required = false) String types) {
-        return ApiResponse.success(service.getNavigationBounds(types));
+    public ApiResponse<TimelineBoundsVO> bounds(
+        @RequestParam(required = false) String types,
+        @RequestParam(required = false) @Positive Long stageId
+    ) {
+        return ApiResponse.success(service.getNavigationBounds(types, stageId));
     }
 
     @GetMapping("/years")
     public ApiResponse<List<TimelineYearOverviewVO>> years(
         @RequestParam(required = false) @Min(1000) @Max(9999) Integer fromYear,
         @RequestParam(required = false) @Min(1000) @Max(9999) Integer toYear,
-        @RequestParam(required = false) String types) {
-        return ApiResponse.success(service.listYearOverviews(fromYear, toYear, types));
+        @RequestParam(required = false) String types,
+        @RequestParam(required = false) @Positive Long stageId
+    ) {
+        return ApiResponse.success(service.listYearOverviews(fromYear, toYear, types, stageId));
     }
 
     @GetMapping("/years/{year}")
     public ApiResponse<TimelineYearDetailVO> year(
         @PathVariable @Min(1000) @Max(9999) int year,
         @RequestParam(required = false) String types,
+        @RequestParam(required = false) @Positive Long stageId,
         @RequestParam(defaultValue = "1") @Min(1) long eventPage,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int eventPageSize
     ) {
-        return ApiResponse.success(service.getYearDetail(year, types, eventPage, eventPageSize));
+        return ApiResponse.success(service.getYearDetail(year, types, stageId, eventPage, eventPageSize));
     }
 
     @GetMapping("/months/{year}/{month}")
     public ApiResponse<TimelineMonthDetailVO> month(
         @PathVariable @Min(1000) @Max(9999) int year,
         @PathVariable @Min(1) @Max(12) int month,
-        @RequestParam(required = false) String types
+        @RequestParam(required = false) String types,
+        @RequestParam(required = false) @Positive Long stageId
     ) {
-        return ApiResponse.success(service.getMonthDetail(year, month, types));
+        return ApiResponse.success(service.getMonthDetail(year, month, types, stageId));
     }
 
     @GetMapping("/days/{date}")
     public ApiResponse<TimelineDayDetailVO> day(
         @PathVariable String date,
         @RequestParam(required = false) String types,
+        @RequestParam(required = false) @Positive Long stageId,
         @RequestParam(defaultValue = "1") @Min(1) long diaryPage,
         @RequestParam(defaultValue = "1") @Min(1) long studyPage,
         @RequestParam(defaultValue = "1") @Min(1) long eventPage,
@@ -90,6 +99,6 @@ public class TimelineController {
         } catch (DateTimeParseException e) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "日期格式或日期值无效");
         }
-        return ApiResponse.success(service.getDayDetail(day, types, diaryPage, studyPage, eventPage, pageSize));
+        return ApiResponse.success(service.getDayDetail(day, types, stageId, diaryPage, studyPage, eventPage, pageSize));
     }
 }

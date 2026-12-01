@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
+import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
+import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import type { EventSaveRequest } from '../api/event.api'
 import type { EventFormInitialValues } from '../types/event-form'
@@ -14,6 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   submit: [request: EventSaveRequest]
   cancel: []
+  associationChanged: []
   uploading: [busy: boolean]
   mediaChanged: []
 }>()
@@ -22,6 +25,8 @@ const form = reactive({
   description: props.initial?.description ?? '',
   eventDate: props.initial?.eventDate ?? '',
   mediaIds: [...(props.initial?.mediaIds ?? [])],
+  stageId: props.initial?.stageId ?? '',
+  diaryId: props.initial?.diaryId ?? '',
 })
 const error = ref('')
 const uploading = ref(false)
@@ -38,8 +43,8 @@ function submitEvent() {
     description: form.description.trim() || null,
     eventDate: form.eventDate,
     mediaIds: [...form.mediaIds],
-    stageId: props.initial?.stageId || null,
-    diaryId: props.initial?.diaryId || null,
+    stageId: form.stageId || null,
+    diaryId: form.diaryId || null,
   })
 }
 </script>
@@ -52,6 +57,9 @@ function submitEvent() {
       <label>描述<textarea v-model="form.description" maxlength="100000" rows="4" placeholder="补充一些细节"></textarea></label>
       <div><span class="field-label">照片</span><AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked"
         @update:model-value="emit('mediaChanged')" @uploading="busy => { uploading = busy; emit('uploading', busy) }" /></div>
+      <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />
+      <RelatedRecordSelect v-model="form.diaryId" kind="diary" :disabled="submitting || locked"
+        @update:model-value="emit('associationChanged')" />
     </fieldset>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
     <div class="editor-actions">

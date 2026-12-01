@@ -9,6 +9,9 @@ export type SearchItem = TimelineRecordListItem<SearchType>
 export interface SearchParams {
   q: string
   types?: string
+  stageId?: string
+  from?: string
+  to?: string
   page?: number
   pageSize?: number
 }

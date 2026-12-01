@@ -86,6 +86,7 @@ export interface TimelineDayDetail {
 
 export interface DayQuery {
   types?: string
+  stageId?: string
   diaryPage?: number
   studyPage?: number
   eventPage?: number

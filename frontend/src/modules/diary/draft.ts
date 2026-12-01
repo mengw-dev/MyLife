@@ -15,20 +15,24 @@ export function clearDiaryDrafts() {
 export function forgetDraft(key: string) {
   try { sessionStorage.removeItem(key) } catch { /* No persistent storage. */ }
 }
-type WrittenFields = Pick<DiaryFormInitialValues,'title'|'content'|'recordDate'|'mediaIds'>
+type WrittenFields = Pick<DiaryFormInitialValues, 'title' | 'content' | 'recordDate' | 'mediaIds'>
+  & Partial<Pick<DiaryFormInitialValues, 'stageId'>>
 export function readDraft(key: string): WrittenFields | undefined {
   try {
     const row = JSON.parse(sessionStorage.getItem(key) || 'null')
     if (row && typeof row.title === 'string' && typeof row.content === 'string' && typeof row.recordDate === 'string'
         && Array.isArray(row.mediaIds) && row.mediaIds.every((v: unknown) => typeof v === 'string')) {
-      return {title:row.title,content:row.content,recordDate:row.recordDate,mediaIds:row.mediaIds}
+      return {
+        title: row.title, content: row.content, recordDate: row.recordDate, mediaIds: row.mediaIds,
+        ...(typeof row.stageId === 'string' ? { stageId: row.stageId } : {}),
+      }
     }
   } catch { /* Invalid draft or unavailable storage. */ }
 }
 export function keepDraft(key: string, value: WrittenFields) {
   try {
-    const {title,content,recordDate,mediaIds} = value
-    sessionStorage.setItem(key, JSON.stringify({title,content,recordDate,mediaIds}))
+    const { title, content, recordDate, mediaIds, stageId } = value
+    sessionStorage.setItem(key, JSON.stringify({ title, content, recordDate, mediaIds, stageId }))
     return true
   } catch { return false }
 }
