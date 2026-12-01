@@ -4,7 +4,6 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { todayKey } from '@/shared/utils/date'
-import AppearanceFields from '@/shared/components/AppearanceFields.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import CurvedJourney from '../components/CurvedJourney.vue'
 import JourneyMemory from '../components/JourneyMemory.vue'
@@ -23,7 +22,7 @@ const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = u
 const width = ref(900), options = ref(false), events = ref(false)
 const destinationBusy = ref(false), destinationError = ref('')
 let destinationSequence = 0
-const scope = computed(() => `${timeline.demo.value ? 'demo' : auth.user?.id}.${auth.generation}.${timeline.types.value || 'all'}.${store.revision}`)
+const scope = computed(() => `${auth.user?.id}.${auth.generation}.${timeline.types.value || 'all'}.${store.revision}`)
 const data = useJourneyData(scope)
 const settled = ref<CameraPosition>({ center: dayNumber(todayKey()), scale: .65 })
 let pushOnSettle = false, loadTimer: ReturnType<typeof setTimeout> | undefined
@@ -117,7 +116,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
   <div class="journey-page">
     <CurvedJourney :camera="camera" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview" />
     <footer class="journey-footer">
-      <p class="journey-context"><span v-if="timeline.demo.value">公开年鉴 · </span>{{ context }}
+      <p class="journey-context">{{ context }}
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
       </p>
       <div class="journey-actions">
@@ -131,15 +130,11 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
             <summary>时间线场景</summary>
             <TimelineScenePicker />
           </details>
-          <details v-if="timeline.demo.value">
-            <summary>阅读外观</summary>
-            <AppearanceFields />
-          </details>
         </JourneyOptions>
       </div>
     </footer>
     <AppDialog v-if="chosen" :visible="true" width="500px" :title="chosen.label" @close="selected = null">
-      <JourneyMemory :memory="chosen" :demo="timeline.demo.value" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
+      <JourneyMemory :memory="chosen" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
     </AppDialog>
     <JourneyEvents v-if="events" :year="currentYear" :visible="events" @close="events = false" />
   </div>

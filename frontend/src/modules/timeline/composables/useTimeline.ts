@@ -1,8 +1,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { fetchDayDetail, fetchEntry, fetchMonthDetail, fetchTimelineBounds, fetchTimelineYears, fetchYearDetail } from '../api/timeline.api'
-import { ENTRY_TYPES, type EntryType, type TimelineEntrySummary } from '../types/timeline'
-import { demoTimeline } from '../demo/demoTimeline'
+import { ENTRY_TYPES, type TimelineEntrySummary } from '../types/timeline'
 import { useTimelineStore } from '../stores/timeline'
 import { useAuthStore } from '@/stores/auth'
 import { useResource } from '@/shared/composables/useResource'
@@ -13,8 +12,6 @@ export function useTimeline() {
   const router = useRouter()
   const auth = useAuthStore()
   const store = useTimelineStore()
-  const demo = computed(() => route.meta.demo === true)
-  const base = computed(() => demo.value ? '/demo' : '/timeline')
   const types = computed(() => {
     const raw = route.query.types
     if (typeof raw !== 'string') return undefined
@@ -23,7 +20,7 @@ export function useTimeline() {
   })
 
   const recordTypeQuery = (): LocationQueryRaw => types.value ? { types: types.value } : {}
-  const href = (suffix = '', extra: LocationQueryRaw = {}) => ({ path: base.value + suffix, query: { ...recordTypeQuery(), ...extra } })
+  const href = (suffix = '', extra: LocationQueryRaw = {}) => ({ path: '/timeline' + suffix, query: { ...recordTypeQuery(), ...extra } })
   const yearLink = (year: number) => href(`/year/${year}`)
   const monthLink = (year: number, month: number) => href(`/year/${year}/month/${month}`)
   // Carry the departure camera through days, reading, pagination and reloads.
@@ -51,29 +48,22 @@ export function useTimeline() {
   }
 
   const load = <T>(read: () => Promise<T>) => useResource(async () => {
-    if (!demo.value) {
-      void auth.generation
-      void store.revision
-    }
+    void auth.generation
+    void store.revision
     return read()
   })
 
   return {
-    demo, types, href, returnLink, yearLink, monthLink, dayLink, entryLink, filter, paginate, load,
-    bounds: () => demo.value ? Promise.resolve(demoTimeline.bounds(types.value)) : fetchTimelineBounds(types.value),
-    cover: (id: string) => demo.value ? demoTimeline.image(id) : mediaUrl(id),
-    years: (from?: number, to?: number) => demo.value ? Promise.resolve(demoTimeline.years(types.value, from, to)) : fetchTimelineYears(types.value, from, to),
-    year: (year: number, page = readPageNumber('eventPage')) => {
-      return demo.value ? Promise.resolve(demoTimeline.year(year, types.value, page))
-        : fetchYearDetail(year, types.value, page)
-    },
-    month: (year: number, month: number) => demo.value
-      ? Promise.resolve(demoTimeline.month(year, month, types.value)) : fetchMonthDetail(year, month, types.value),
+    types, href, returnLink, yearLink, monthLink, dayLink, entryLink, filter, paginate, load,
+    bounds: () => fetchTimelineBounds(types.value),
+    cover: mediaUrl,
+    years: (from?: number, to?: number) => fetchTimelineYears(types.value, from, to),
+    year: (year: number, page = readPageNumber('eventPage')) => fetchYearDetail(year, types.value, page),
+    month: (year: number, month: number) => fetchMonthDetail(year, month, types.value),
     day: (date: string) => {
       const params = { types: types.value, diaryPage: readPageNumber('diaryPage'), studyPage: readPageNumber('studyPage'), eventPage: readPageNumber('eventPage') }
-      return demo.value ? Promise.resolve(demoTimeline.day(date, params)) : fetchDayDetail(date, params)
+      return fetchDayDetail(date, params)
     },
-    entry: (type: EntryType, id: string) => demo.value
-      ? Promise.resolve(demoTimeline.entry(type, id)) : fetchEntry(type, id),
+    entry: fetchEntry,
   }
 }

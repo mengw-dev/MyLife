@@ -84,7 +84,7 @@ function changeRecordPage(type: EntryType, page: number) {
     <div class="day-spread"><header class="day-heading">
       <p>{{ dayHeading.year }} 年 · {{ dayHeading.weekday }}<span v-if="date > todayKey()"> · 未来日期</span></p>
       <h1><time :datetime="date">{{ dayHeading.monthDay }}</time></h1>
-      <AppPopover v-if="!timeline.demo.value" title="添加记录" :width="220">
+      <AppPopover title="添加记录" :width="220">
         <template #trigger>＋ 添加记录</template>
         <template #default="{ close }">
           <div class="create-kinds">
@@ -108,7 +108,7 @@ function changeRecordPage(type: EntryType, page: number) {
             <h2><RecordKind :type="type" /> <small>{{ data.pagination[type].total }} 条</small></h2>
             <div v-for="entry in data[groupKey[type]]" :key="entry.id" class="day-entry">
               <EntrySummary :entry="entry" />
-              <button v-if="!timeline.demo.value" type="button" class="quiet-button edit-entry"
+              <button type="button" class="quiet-button edit-entry"
                 :aria-label="'编辑' + (entry.title || ENTRY_LABELS[type])" @click="openEditor(type, entry.id)">编辑</button>
             </div>
             <p v-if="!data[groupKey[type]].length" class="text-muted">这一页没有记录。</p>
@@ -117,7 +117,7 @@ function changeRecordPage(type: EntryType, page: number) {
         </div>
       </template>
     </ResourceState></div></div>
-    <DayRecordDialog v-if="composing && !timeline.demo.value" :type="composing" :date="date" :day-label="dayHeading.monthDay"
+    <DayRecordDialog v-if="composing" :type="composing" :date="date" :day-label="dayHeading.monthDay"
       :record-id="editingId" @close="closeEditor" @saved="onSaved" @recheck="refreshRecords" />
   </div>
 </template>

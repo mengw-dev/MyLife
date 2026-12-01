@@ -12,7 +12,7 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
   const auth = useAuthStore()
   const timeline = useTimeline()
   const internal = new Set<string>()
-  const cameraStorageKey = () => `mylife.camera.${timeline.demo.value ? 'demo' : auth.user?.id}`
+  const cameraStorageKey = () => `mylife.camera.${auth.user?.id}`
   function restoreCameraFromLocation(): CameraPosition {
     const center = typeof route.query.center === 'string' ? dayNumber(route.query.center) : NaN
     const offset = typeof route.query.offset === 'string' ? Number(route.query.offset) : 0
@@ -32,7 +32,6 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
         if (Number.isFinite(saved.center) && saved.center >= MIN_DAY && saved.center <= MAX_DAY && Number.isFinite(saved.scale) && saved.scale > 0) return constrain(saved, width.value)
       }
     } catch { /* Recovery is optional; private records never live here. */ }
-    if (timeline.demo.value) return constrain({center: dayNumber('2023-04-16'), scale:.65}, width.value)
     const year = Number(todayKey().slice(0, 4))
     return constrain({ center: dayNumber(`${year - 2}-07-01`), scale: .65 }, width.value)
   }

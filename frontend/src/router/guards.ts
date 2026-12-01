@@ -5,7 +5,7 @@ import { authApi } from '@/modules/auth/api/auth.api'
 
 export function setupGuards(router: Router) {
   router.beforeEach(async (to) => {
-    if (to.meta.demo || to.meta.public) return true
+    if (to.meta.public) return true
     const auth = useAuthStore()
     await auth.init()
     const isAuthPage = to.name === 'login' || to.name === 'register' || to.name === 'recover-password'
@@ -29,7 +29,6 @@ export function setupGuards(router: Router) {
       if (!status?.enabled) return { path: '/login', query: { redirect: to.query.redirect } }
     }
     if (isAuthPage) return true
-    if (to.redirectedFrom?.path === '/') return { path: '/demo' }
     return { path: '/login', query: { redirect: to.fullPath } }
   })
 

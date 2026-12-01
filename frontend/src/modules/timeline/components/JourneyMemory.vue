@@ -2,7 +2,7 @@
 import AppImage from '@/shared/components/AppImage.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import type { JourneyMemory } from '../types/journey'
-defineProps<{ memory: JourneyMemory; demo: boolean }>()
+defineProps<{ memory: JourneyMemory }>()
 defineEmits<{ open: []; read: []; retry: [] }>()
 </script>
 

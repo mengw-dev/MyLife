@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test'
 import { AxiosHeaders } from 'axios'
 import { createServer } from 'vite'
 
-let server, snapshotTimeline, demoTimeline, matchMock
+let server, snapshotTimeline, matchMock
 const stamp = { createdAt: '2024-02-01T08:00:00', updatedAt: '2024-02-01T08:00:00', stageId: null }
 const snapshot = {
   diaries: ['2024-02-29', '2024-02-01', '2024-03-01'].map((recordDate, index) => ({
@@ -20,8 +20,7 @@ before(async () => {
     appType: 'custom',
     optimizeDeps: { noDiscovery: true, include: [] },
   })
-  ;({ snapshotTimeline } = await server.ssrLoadModule('/src/modules/timeline/demo/snapshotTimeline.ts'))
-  ;({ demoTimeline } = await server.ssrLoadModule('/src/modules/timeline/demo/demoTimeline.ts'))
+  ;({ snapshotTimeline } = await server.ssrLoadModule('/src/shared/api/mock/modules/timelineSnapshot.ts'))
   ;({ matchMock } = await server.ssrLoadModule('/src/shared/api/mock/registry.ts'))
   const { registerTimelineMock } = await server.ssrLoadModule('/src/shared/api/mock/modules/timeline.mock.ts')
   const { mockLogin } = await server.ssrLoadModule('/src/shared/api/mock/session.ts')
@@ -57,13 +56,6 @@ test('月份筛选与空月保持详情对象结构', () => {
   assert.equal(filtered.days[0].preview.type, 'study')
   assert.deepEqual(timeline.month(2023, 2), { year: 2023, month: 2, days: [] })
   assert.deepEqual(timeline.month(2024, 3, 'event'), { year: 2024, month: 3, days: [] })
-})
-
-test('演示时间线返回月份详情对象', () => {
-  const detail = demoTimeline.month(2025, 6)
-  assert.equal(detail.year, 2025)
-  assert.equal(detail.month, 6)
-  assert.ok(detail.days.some(day => day.date === '2025-06-12'))
 })
 
 test('Mock 月份接口与时间线快照采用相同契约', async () => {

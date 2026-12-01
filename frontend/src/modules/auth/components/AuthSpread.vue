@@ -4,14 +4,14 @@ import nightIllustration from '../assets/riverside-journal-night.webp'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
 import { useTheme } from '@/shared/composables/useTheme'
 
-withDefaults(defineProps<{ title: string; demoPath?: string }>(), { demoPath: '/demo' })
+defineProps<{ title: string }>()
 const { isDark } = useTheme()
 </script>
 
 <template>
   <main class="auth-page">
     <header class="masthead">
-      <RouterLink to="/demo" class="wordmark">MyLife</RouterLink>
+      <RouterLink to="/" class="wordmark">MyLife</RouterLink>
       <ThemeSelect />
     </header>
     <div class="auth-spread">
@@ -20,7 +20,6 @@ const { isDark } = useTheme()
         <div class="illustration-caption">
           <h2 id="product-title">你的私人年鉴</h2>
           <p>记下日常、所学和重要时刻，沿着时间线慢慢回看。</p>
-          <RouterLink :to="demoPath" class="demo-link">翻阅公开年鉴 <span aria-hidden="true">→</span></RouterLink>
         </div>
       </section>
       <section class="auth-card"><h1>{{ title }}</h1><slot /></section>
@@ -76,18 +75,6 @@ const { isDark } = useTheme()
 }
 .illustration-caption h2 { margin: 0 0 8px; color: inherit; font: 500 clamp(30px, 3vw, 46px)/1.25 var(--font-serif); }
 .illustration-caption p { margin: 0; font: 400 15px/1.7 var(--font-sans); }
-.demo-link {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 36px;
-  margin-top: 8px;
-  color: white;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.demo-link:focus-visible { outline-color: white; }
 .auth-card { padding: 32px clamp(20px, 3vw, 36px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
 h1 { font: 600 26px/1.4 var(--font-sans); margin: 0 0 26px; }
 .auth-card :deep(.submit-btn) { width: 100%; min-height: 44px; }
@@ -95,7 +82,6 @@ h1 { font: 600 26px/1.4 var(--font-sans); margin: 0 0 26px; }
 .auth-card :deep(.el-form-item__label) { margin-bottom:6px; font-weight:500; }
 .auth-card :deep(.auth-links) { text-align:center; margin-top:18px; color:var(--muted); font-size:14px; }
 .auth-card :deep(.auth-links a:hover) { text-decoration:underline; text-underline-offset:3px; }
-.auth-card :deep(.mock-hint) { margin-top: 10px; color: var(--muted); font-size: 13px; }
 @media (max-width: 780px) {
   .auth-spread { display: flex; flex-direction: column; align-items: stretch; gap: 28px; min-height: auto; padding-block: 24px 0; }
   .auth-card { order: -1; }

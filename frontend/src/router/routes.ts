@@ -2,22 +2,6 @@ import type { RouteRecordRaw } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
 import ManageLayout from '@/layouts/ManageLayout.vue'
 
-function timelineRoutes(demo: boolean): RouteRecordRaw {
-  const prefix = demo ? 'demo' : 'timeline'
-  return {
-    path: '/' + prefix,
-    component: MainLayout,
-    meta: { demo },
-    children: [
-      { path: '', name: prefix, component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: demo ? '年鉴' : '人生时间线', depth: 1 } },
-      { path: 'year/:year', name: prefix + '-year', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '年度章节', depth: 2 } },
-      { path: 'year/:year/month/:month', name: prefix + '-month', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '月份长廊', depth: 3 } },
-      { path: 'day/:date', name: prefix + '-day', component: () => import('@/modules/timeline/views/DayDetailView.vue'), meta: { title: '当日记录', depth: 4, dayWorkspace: true } },
-      { path: 'day/:date/:type/:id', name: prefix + '-entry', component: () => import('@/modules/timeline/views/EntryReadingView.vue'), meta: { title: '阅读记录', depth: 5 } },
-    ],
-  }
-}
-
 export const routes: RouteRecordRaw[] = [
   {
     path: '/privacy',
@@ -47,8 +31,17 @@ export const routes: RouteRecordRaw[] = [
     path: '/',
     redirect: '/timeline',
   },
-  timelineRoutes(false),
-  timelineRoutes(true),
+  {
+    path: '/timeline',
+    component: MainLayout,
+    children: [
+      { path: '', name: 'timeline', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '人生时间线', depth: 1 } },
+      { path: 'year/:year', name: 'timeline-year', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '年度章节', depth: 2 } },
+      { path: 'year/:year/month/:month', name: 'timeline-month', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '月份长廊', depth: 3 } },
+      { path: 'day/:date', name: 'timeline-day', component: () => import('@/modules/timeline/views/DayDetailView.vue'), meta: { title: '当日记录', depth: 4, dayWorkspace: true } },
+      { path: 'day/:date/:type/:id', name: 'timeline-entry', component: () => import('@/modules/timeline/views/EntryReadingView.vue'), meta: { title: '阅读记录', depth: 5 } },
+    ],
+  },
   {
     path: '/account',
     component: MainLayout,
@@ -96,5 +89,5 @@ export const routes: RouteRecordRaw[] = [
       { path: 'settings', name: 'manage-settings', redirect: { name: 'account-settings' } },
     ],
   },
-  { path: '/:pathMatch(.*)*', redirect: '/timeline' },
+  { path: '/:pathMatch(.*)*', redirect: { path: '/timeline', query: {}, hash: '' } },
 ]

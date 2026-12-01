@@ -10,7 +10,7 @@ const router = createRouter({
   scrollBehavior(_to, from, saved) {
     if (_to.path === from.path) return false
     const inJourney = (depth: unknown) => Number(depth) >= 1 && Number(depth) <= 3
-    if (inJourney(_to.meta.depth) && inJourney(from.meta.depth) && _to.meta.demo === from.meta.demo) return false
+    if (inJourney(_to.meta.depth) && inJourney(from.meta.depth)) return false
     return saved || { top: 0 }
   },
 })
@@ -21,7 +21,7 @@ setUnauthorizedHandler(() => {
   if (!auth.isLoggedIn) return
   auth.setSession(null)
   const current = router.currentRoute.value
-  if (!current.meta.demo) {
+  if (!current.meta.public) {
     void router.replace({ path: '/login', query: { redirect: current.fullPath } })
   }
 })

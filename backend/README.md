@@ -30,21 +30,13 @@ MySQL 只监听宿主机回环地址。空数据卷会初始化 mylife 库和 my
 
 ## 启用体验账号
 
-本机开发环境默认开启体验并初始化「大学四年」。启动后端后，打开前端的 `/login`，选择该模板并点击「进入体验」。故事正文集中在 [college-life.json](src/main/resources/trial/college-life.json)。年度、月份与日记插图的日期可查阅 [插图清单](src/main/resources/trial/college-life-illustrations/manifest.json)。账号、记录、年度资料和时间线日汇总一次写入。后续重启只补录缺失的内置年度资料，保留已安装的记录和既有年度内容。
+本机开发环境默认开启体验并初始化「大学四年」。启动后端后，打开前端的 `/login`，点击「体验大学四年」。故事正文集中在 [college-life.json](src/main/resources/trial/college-life.json)。年度、月份与日记插图的日期可查阅 [插图清单](src/main/resources/trial/college-life-illustrations/manifest.json)。账号、记录、年度资料和时间线日汇总一次写入。后续重启只补录缺失的内置年度资料，保留已安装的记录和既有年度内容。
 
 `MYLIFE_TRIAL_ENABLED=false` 关闭体验。`MYLIFE_TRIAL_COLLEGE_LIFE_ENABLED=false` 跳过初始化，已安装模板仍可体验。生产环境默认关闭体验和初始化，部署者可分别将两个变量设置为 `true` 来启用。
 
 `application.yaml` 中的模板项配置在 `mylife.trial.templates` 下。内置的「大学四年」按 `t_user.trial_template_key = 'college-life'` 查找账号。初始化和验证见 [大学四年模板初始数据](../docs/implementation/2026-11-30-大学四年模板初始数据.md)。
 
-本地调试也可以为程序员或教师模板指定已准备好的专用账号。将示例 ID 替换为实际 ID，再在启动后端的 PowerShell 设置：
-
-```powershell
-$env:MYLIFE_TRIAL_ENABLED = 'true'
-$env:MYLIFE_TRIAL_PROGRAMMER_USER_ID = '10'
-$env:MYLIFE_TRIAL_TEACHER_USER_ID = '11'
-```
-
-所有模板账号的 `trial_template_key` 都必须等于目录中的 `key`。省略 `user-id` 时按标识查找。正数额外限定账号 ID，0 隐藏该项。已有按 ID 配置的模板需要为确认可公开的专用账号补设标识。可用 `MYLIFE_TRIAL_IDLE_TIMEOUT` 调整空闲时限，默认 `30m`。
+默认体验目录只有「大学四年」。可用 `MYLIFE_TRIAL_IDLE_TIMEOUT` 调整空闲时限，默认 `30m`。
 
 体验相关迁移为 V7 至 V13。升级时按目标环境的迁移历史核对版本顺序。V11 修订「大学四年」模板的文字。V12 为仍保留初始文本的模板日记补充与风景相符的细节，封面的选取规则见 [大学四年风景封面](../docs/implementation/2026-12-01-大学四年风景封面.md)。V13 增加模板相册和访客覆盖所需的字段及表。体验开启时，启动服务会为已安装的「大学四年」补录相册插图。关闭模板初始化仍允许已安装模板补录相册。实现入口见 [体验账号模块](../docs/implementation/2026-11-29-体验账号模块.md) 和 [大学四年体验相册](../docs/implementation/2026-12-01-大学四年体验相册.md)。
 

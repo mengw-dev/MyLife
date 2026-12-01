@@ -5,7 +5,6 @@ import { useAuthStore } from '@/stores/auth'
 import { usePreviewStore } from '@/stores/preview'
 import { ElMessageBox } from 'element-plus'
 import AppPopover from './AppPopover.vue'
-import ThemeSelect from './ThemeSelect.vue'
 import { PATHS } from '@/shared/constants/paths'
 
 defineProps<{ managing?: boolean }>()
@@ -14,8 +13,7 @@ const auth = useAuthStore()
 const preview = usePreviewStore()
 const route = useRoute()
 const router = useRouter()
-const demo = computed(() => route.meta.demo === true)
-const home = computed(() => demo.value || !auth.isLoggedIn ? '/demo' : '/timeline')
+const home = computed(() => auth.isLoggedIn ? PATHS.timeline : PATHS.login)
 const initial = computed(() => Array.from(auth.displayName)[0]?.toUpperCase())
 
 const ExportDialog = defineAsyncComponent(() => import('@/modules/data-management/ExportDialog.vue'))
@@ -43,7 +41,7 @@ async function logout() {
       })
     }
     await auth.logout()
-    await router.replace('/demo')
+    await router.replace(PATHS.login)
   } catch { /* The request layer displays the error. */ }
 }
 </script>
@@ -55,9 +53,7 @@ async function logout() {
         <span>MyLife</span>
       </RouterLink>
       <nav class="header-actions" aria-label="主导航">
-        <ThemeSelect v-if="demo && Number(route.meta.depth) > 3" />
-        <RouterLink v-if="demo" class="header-link" :to="auth.isLoggedIn ? '/timeline' : '/login'">我的年鉴</RouterLink>
-        <template v-else-if="auth.isLoggedIn">
+        <template v-if="auth.isLoggedIn">
           <RouterLink class="top-link" :aria-current="route.path.startsWith('/timeline') ? 'page' : undefined" to="/timeline">年鉴</RouterLink>
           <RouterLink class="top-link" :aria-current="managing ? 'page' : undefined" to="/manage">记录库</RouterLink>
           <RouterLink class="top-link settings-link" :to="PATHS.settings">设置</RouterLink>
@@ -75,7 +71,6 @@ async function logout() {
             <div class="account-menu">
               <RouterLink :to="PATHS.settings" @click="accountOpen = false">外观与账号设置</RouterLink>
               <button type="button" @click="openExport">导出记录</button>
-              <RouterLink to="/demo" @click="accountOpen = false">公开年鉴</RouterLink>
               <button type="button" @click="logout">{{ auth.user?.trial ? '退出体验' : '退出登录' }}</button>
             </div>
           </AppPopover>
@@ -92,8 +87,6 @@ async function logout() {
 .brand { display: inline-flex; align-items: center; gap: 9px; font: 600 24px/1 var(--font-numeral); color: var(--ink); }
 .brand-icon { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-deep); }
 .header-actions { display: flex; align-items: center; gap: clamp(8px, 2vw, 20px); font-size: 13px; }
-.header-link { border: 0; border-radius: 999px; min-height: 38px; display: inline-flex; align-items: center; padding: 4px 13px; color: var(--accent-deep); white-space: nowrap; }
-.header-link:hover { background: var(--accent-soft); }
 .account { position: relative; }
 .account :deep(.popover-trigger) { width:38px; padding:0; border:0; border-radius:50%; background:var(--accent-soft); color:var(--accent-deep); }
 .account-menu { display:grid; gap:2px; }
@@ -107,7 +100,7 @@ async function logout() {
 .account-menu::before,.account-menu button:last-child::before { content:''; height:1px; background:var(--line); }
 .account-menu button:last-child { position:relative; margin-top:10px; }
 .account-menu button:last-child::before { position:absolute; inset:-6px 0 auto; }
-@media (max-width: 400px) { .brand { font-size: 20px; gap: 5px; } .brand-icon { width: 28px; height: 28px; } .header-link { padding-inline: 8px; } .header-actions { font-size: 12px; } }
+@media (max-width: 400px) { .brand { font-size: 20px; gap: 5px; } .brand-icon { width: 28px; height: 28px; } .header-actions { font-size: 12px; } }
 @media (max-width: 420px) {
   .header-inner:has(.account) { flex-wrap: wrap; padding-block: 8px; gap: 6px; }
   .header-actions:has(.account) { flex: 1 1 auto; justify-content: flex-end; flex-wrap: wrap; }

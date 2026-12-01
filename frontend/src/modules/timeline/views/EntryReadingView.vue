@@ -73,7 +73,7 @@ watch(loading, async busy => {
     <ResourceState :loading="loading" :error="error" label="正在读取这一页…" @retry="retry">
       <article v-if="data" class="reading-sheet">
         <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time></p>
-          <button v-if="!timeline.demo.value" type="button" class="quiet-button" @click="editing = true">
+          <button type="button" class="quiet-button" @click="editing = true">
             编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
           </button>
         </div>
@@ -94,7 +94,7 @@ watch(loading, async busy => {
 
       </article>
     </ResourceState>
-    <DayRecordDialog v-if="editing && !timeline.demo.value" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"
+    <DayRecordDialog v-if="editing" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"
       @close="editing = false" @saved="onSaved" @recheck="store.invalidateTimelineData()" />
     <AppDialog :visible="openPhoto" title="记录配图" width="880px" @close="openPhoto = false">
       <img :src="photo" alt="记录配图原图" class="full-photo">

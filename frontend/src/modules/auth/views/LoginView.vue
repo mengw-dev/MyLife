@@ -2,7 +2,7 @@
 /**
  * 登录页：进入 MyLife 的门。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElForm, ElFormItem, ElInput, ElButton } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -15,15 +15,13 @@ const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 
-/** 是否 Mock 演示模式（模板中不能直接写 import.meta） */
-const isMock = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true'
-
 const form = reactive({ username: '', password: '' })
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const registrationOpen = ref(false)
 const trials = ref<TrialTemplates | null>(null)
 const selectedTemplate = ref('')
+const onlyTemplate = computed(() => trials.value?.templates.length === 1 ? trials.value.templates[0] : undefined)
 const startingTrial = ref(false)
 
 onMounted(() => {
@@ -61,7 +59,7 @@ async function submitTrial() {
   if (submitting.value || startingTrial.value) return
   startingTrial.value = true
   try {
-    await auth.startTrial(selectedTemplate.value || undefined)
+    await auth.startTrial(onlyTemplate.value?.key || selectedTemplate.value || undefined)
     await router.replace(PATHS.timeline)
   } catch {
     // 错误由请求层统一显示。
@@ -72,7 +70,7 @@ async function submitTrial() {
 </script>
 
 <template>
-  <AuthSpread title="登录" demo-path="/demo/year/2023/month/4?center=2023-04-16&amp;scale=55">
+  <AuthSpread title="登录">
       <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submitLogin">
         <ElFormItem label="用户名" prop="username">
           <ElInput v-model="form.username" placeholder="用户名" autocomplete="username" />
@@ -88,25 +86,25 @@ async function submitTrial() {
         <RouterLink v-if="registrationOpen" :to="{ path: PATHS.register, query: { redirect: route.query.redirect } }">创建账号</RouterLink>
         <RouterLink :to="PATHS.dataPrivacy">隐私与数据</RouterLink>
       </nav>
-      <form v-if="trials?.enabled" class="trial-entry" @submit.prevent="submitTrial">
-        <label for="trial-template">体验模板</label>
-        <select id="trial-template" v-model="selectedTemplate" :disabled="startingTrial || submitting">
-          <option value="">随机选择</option>
-          <option v-for="template in trials.templates" :key="template.key" :value="template.key">
-            {{ template.name }}
-          </option>
-        </select>
+      <form v-if="trials?.enabled && trials.templates.length" class="trial-entry" @submit.prevent="submitTrial">
+        <template v-if="!onlyTemplate">
+          <label for="trial-template">体验模板</label>
+          <select id="trial-template" v-model="selectedTemplate" :disabled="startingTrial || submitting">
+            <option value="">随机选择</option>
+            <option v-for="template in trials.templates" :key="template.key" :value="template.key">
+              {{ template.name }}
+            </option>
+          </select>
+        </template>
         <ElButton
           native-type="submit"
           :loading="startingTrial"
           :disabled="submitting"
         >
-          开始体验
+          {{ onlyTemplate?.key === 'college-life' ? '体验大学四年' : '开始体验' }}
         </ElButton>
         <p>退出或长时间无操作后，体验数据会被清除。</p>
       </form>
-
-      <p v-if="isMock" class="mock-hint">演示账号：demo / 12345678</p>
   </AuthSpread>
 </template>
 

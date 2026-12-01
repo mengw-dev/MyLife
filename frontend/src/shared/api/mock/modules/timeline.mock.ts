@@ -2,7 +2,7 @@ import { registerMock, ok, mockFail, paginate } from '@/shared/api/mock/registry
 import { listMatchingRecords } from '../recordSearch'
 import { mockDb } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
-import { snapshotTimeline } from '@/modules/timeline/demo/snapshotTimeline'
+import { snapshotTimeline } from './timelineSnapshot'
 
 function buildTimelineSnapshot() {
   return snapshotTimeline({ diaries: mockDb.diaries, studyRecords: mockDb.records, events: mockDb.events, profiles: mockDb.yearProfiles })

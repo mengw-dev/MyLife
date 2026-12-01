@@ -44,9 +44,3 @@ mylife:
     templates:
       - key: college-life
         name: 大学四年
-      - key: programmer
-        name: 程序员的一生
-        user-id: ${MYLIFE_TRIAL_PROGRAMMER_USER_ID:0}
-      - key: teacher
-        name: 教师的一生
-        user-id: ${MYLIFE_TRIAL_TEACHER_USER_ID:0}

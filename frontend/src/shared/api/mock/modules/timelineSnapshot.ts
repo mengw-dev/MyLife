@@ -1,6 +1,6 @@
 import type { Diary, ImportantEvent, StudyRecord, YearProfile } from '@/shared/types/entities'
 import { todayKey } from '@/shared/utils/date'
-import { diaryReading, eventReading, studyReading } from '../api/timeline.api'
+import { diaryReading, eventReading, studyReading } from '@/modules/timeline/api/timeline.api'
 import type {
   TimelineCounts,
   DayQuery,
@@ -8,7 +8,7 @@ import type {
   ReadingEntry,
   TimelineEntrySummary,
   TimelineMonthDetail,
-} from '../types/timeline'
+} from '@/modules/timeline/types/timeline'
 
 interface Snapshot {
   diaries: readonly Diary[]
