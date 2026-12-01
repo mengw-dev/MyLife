@@ -8,9 +8,11 @@ import { useRouter } from 'vue-router'
 import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { validatePasswordLength } from '@/modules/auth/utils/password'
+import { useSessionExit } from '@/modules/auth/composables/useSessionExit'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/modules/auth/api/auth.api'
 import AppDialog from '@/shared/components/AppDialog.vue'
+import AccountAvatar from '@/shared/components/AccountAvatar.vue'
 import AppearanceFields from '@/shared/components/AppearanceFields.vue'
 import TimelineScenePicker from '@/modules/timeline/components/TimelineScenePicker.vue'
 import { PATHS } from '@/shared/constants/paths'
@@ -19,6 +21,7 @@ import RecoveryCodeSetting from '../components/RecoveryCodeSetting.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const { exitSession, exiting } = useSessionExit()
 
 const createdAt = computed(() => (auth.user ? toDateKey(new Date(auth.user.createdAt)) : ''))
 
@@ -121,9 +124,10 @@ async function deleteAccount() {
   <section class="app-page account-page scroll-page">
     <header class="workspace-heading"><h1>设置</h1></header>
     <div class="identity">
-      <span class="monogram" aria-hidden="true">{{ Array.from(auth.displayName)[0]?.toUpperCase() }}</span>
+      <AccountAvatar class="profile-avatar" />
       <div><strong>{{ auth.displayName }}</strong>
-        <p><span>用户名 {{ auth.user?.username }}</span><span v-if="createdAt">注册于 {{ createdAt }}</span></p>
+        <p v-if="auth.user?.trial">昵称仅用于本次体验。</p>
+        <p v-else><span>用户名 {{ auth.user?.username }}</span><span v-if="createdAt">注册于 {{ createdAt }}</span></p>
       </div>
       <button type="button" class="workspace-action edit-name" @click="openNicknameEditor">修改昵称</button>
     </div>
@@ -139,15 +143,16 @@ async function deleteAccount() {
         <h3 class="scene-heading">时间线场景</h3><TimelineScenePicker />
       </section>
       <section class="workspace-panel">
-        <h2>账号与安全</h2>
+        <h2>{{ auth.user?.trial ? '体验账号' : '账号与安全' }}</h2>
         <div v-if="!auth.user?.trial" class="security-row"><div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
           <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
         </div>
         <RecoveryCodeSetting v-if="!auth.user?.trial" class="security-row" />
-        <div class="security-row"><div><h3>隐私与数据</h3><p>了解资料导出、体验清理和账号注销。</p></div>
-          <RouterLink class="workspace-action" :to="PATHS.dataPrivacy">查看说明</RouterLink>
+        <div v-if="auth.user?.trial" class="security-row">
+          <div><h3>本次体验</h3><p>退出或长时间无操作后，系统会清除本次体验数据。</p></div>
+          <ElButton :loading="exiting" @click="exitSession">退出体验</ElButton>
         </div>
-        <div class="security-row"><div><h3>注销账号</h3><p>永久删除账号和全部记录。</p></div>
+        <div v-else class="security-row"><div><h3>注销账号</h3><p>永久删除账号和全部记录。</p></div>
           <button type="button" class="delete-action" aria-label="注销账号" @click="deleteAccount">注销</button>
         </div>
       </section>
@@ -175,7 +180,7 @@ async function deleteAccount() {
 .account-page { width:100%; }
 .scene-heading { margin:18px 0 10px; padding-top:16px; border-top:1px solid var(--line); font:600 15px/1.5 var(--font-sans); }
 .identity { display:flex; align-items:center; gap:16px; margin-bottom:22px; padding-bottom:22px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
-.monogram { width:54px; height:54px; flex:none; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent-deep); border-radius:16px; font:500 28px var(--font-serif); }
+.profile-avatar { --account-avatar-size: 44px; }
 .identity strong { font:600 19px/1.4 var(--font-sans); }
 .identity p,.security-row p { margin:4px 0 0; font:14px/1.5 var(--font-sans); color:var(--muted); }
 .identity > div { flex:1 1 12rem; min-width:0; }

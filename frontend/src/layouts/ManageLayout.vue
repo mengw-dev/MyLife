@@ -59,9 +59,30 @@ function openDay(date: string) {
 .secondary :deep(.page-head .page-title) { font:600 clamp(26px,3.2vw,36px)/1.35 var(--font-sans); }
 .secondary :deep(.page-head .el-button) { min-height:38px; }
 .secondary :deep(.filter-bar) { padding:12px; background:var(--bg-soft); border-radius:var(--radius); }
-.secondary :deep(:is(.diary-list,.record-list,.event-list,.note-list)) { overflow-wrap:anywhere; display:grid; gap:0; border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:0 clamp(12px,2vw,24px); }
-.secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item)) { padding:18px 0; border:0; border-radius:0; background:transparent; box-shadow:none; align-items:flex-start; }
-.secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item) + *) { border-top:1px solid var(--line); }
+.secondary :deep(:is(.diary-list, .record-list, .event-list, .note-list)) {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 2px;
+  overflow-wrap: anywhere;
+}
+.secondary :deep(:is(.diary-card, .record-card, .event-card, .note-item)) {
+  align-items: flex-start;
+  padding: 16px clamp(12px, 2vw, 18px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: none;
+}
+.secondary :deep(:is(.stage-card, .media-card)) { box-shadow: none; }
+.manage-main.secondary :deep(:is(
+  .diary-card, .record-card, .event-card, .note-item, .stage-card, .media-card
+):is(:hover, :focus-visible, :has(:focus-visible))) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 26%, var(--surface));
+  box-shadow: none;
+  transform: none;
+}
 .secondary :deep(.card-excerpt) { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .secondary :deep(.stage-card .record-actions) { margin-top:12px; }
 .organizing .workspace-nav { margin-bottom:14px; }

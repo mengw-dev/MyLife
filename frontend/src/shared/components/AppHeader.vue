@@ -2,19 +2,18 @@
 import { defineAsyncComponent, computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { usePreviewStore } from '@/stores/preview'
-import { ElMessageBox } from 'element-plus'
+import { useSessionExit } from '@/modules/auth/composables/useSessionExit'
 import AppPopover from './AppPopover.vue'
+import AccountAvatar from './AccountAvatar.vue'
 import { PATHS } from '@/shared/constants/paths'
 
 defineProps<{ managing?: boolean }>()
 
 const auth = useAuthStore()
-const preview = usePreviewStore()
+const { exitSession, exiting } = useSessionExit()
 const route = useRoute()
 const router = useRouter()
 const home = computed(() => auth.isLoggedIn ? PATHS.timeline : PATHS.login)
-const initial = computed(() => Array.from(auth.displayName)[0]?.toUpperCase())
 
 const ExportDialog = defineAsyncComponent(() => import('@/modules/data-management/ExportDialog.vue'))
 const exportOpen = ref(false)
@@ -31,19 +30,6 @@ function openExport() {
 const accountOpen = ref(false)
 watch(() => route.fullPath, () => { accountOpen.value = false })
 
-async function logout() {
-  try {
-    if (auth.user?.trial || preview.hasDraft) {
-      const title = auth.user?.trial ? '退出体验' : '退出登录'
-      const message = auth.user?.trial ? '退出会清除本次体验数据和草稿。' : '退出会丢弃当前未保存的草稿。'
-      await ElMessageBox.confirm(message, title, {
-        confirmButtonText: '退出', cancelButtonText: '继续编辑', type: 'warning',
-      })
-    }
-    await auth.logout()
-    await router.replace(PATHS.login)
-  } catch { /* The request layer displays the error. */ }
-}
 </script>
 
 <template>
@@ -58,10 +44,13 @@ async function logout() {
           <RouterLink class="top-link" :aria-current="managing ? 'page' : undefined" to="/manage">记录库</RouterLink>
           <RouterLink class="top-link settings-link" :to="PATHS.settings">设置</RouterLink>
           <AppPopover v-model="accountOpen" title="账号菜单" :width="248" class="account">
-            <template #trigger><span :aria-label="auth.displayName + '的账号菜单'">{{ initial }}</span></template>
+            <template #trigger>
+              <span class="account-trigger-label">{{ auth.displayName }}的账号菜单</span>
+              <AccountAvatar />
+            </template>
             <template #heading>
               <div class="menu-identity">
-                <span class="avatar-initial" aria-hidden="true">{{ initial }}</span>
+                <AccountAvatar />
                 <div><strong>{{ auth.displayName }}</strong>
                   <small v-if="auth.user?.trial">临时体验账号</small>
                   <small v-else-if="auth.user?.username !== auth.displayName">{{ auth.user?.username }}</small>
@@ -71,7 +60,9 @@ async function logout() {
             <div class="account-menu">
               <RouterLink :to="PATHS.settings" @click="accountOpen = false">外观与账号设置</RouterLink>
               <button type="button" @click="openExport">导出记录</button>
-              <button type="button" @click="logout">{{ auth.user?.trial ? '退出体验' : '退出登录' }}</button>
+              <button type="button" :disabled="exiting" @click="exitSession">
+                {{ auth.user?.trial ? '退出体验' : '退出登录' }}
+              </button>
             </div>
           </AppPopover>
         </template>
@@ -94,7 +85,7 @@ async function logout() {
 .menu-identity div { min-width:0; overflow-wrap:anywhere; }
 .menu-identity strong { display:block; font:600 16px/1.5 var(--font-sans); }
 .menu-identity small { color:var(--muted); font:var(--type-meta); }
-.avatar-initial { display:grid; flex:none; place-items:center; width:36px; height:36px; border-radius:50%; color:var(--accent-deep); background:var(--accent-soft); font-weight:600; }
+.account-trigger-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .account-menu a,.account-menu button { display:flex; align-items:center; min-height:40px; padding:7px 10px; border:0; border-radius:7px; background:none; text-align:left; color:var(--ink-2); font:500 14px/1.5 var(--font-sans); }
 .account-menu :is(a,button):is(:hover,:focus-visible) { background:var(--bg-soft); color:var(--ink); }
 .account-menu::before,.account-menu button:last-child::before { content:''; height:1px; background:var(--line); }

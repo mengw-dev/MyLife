@@ -43,4 +43,4 @@ mylife:
     idle-timeout: ${MYLIFE_TRIAL_IDLE_TIMEOUT:30m}
     templates:
       - key: college-life
-        name: 大学四年
+        name: 一名普通计算机专业学生的大学四年

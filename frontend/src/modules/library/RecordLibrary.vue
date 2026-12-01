@@ -213,9 +213,17 @@ button:disabled { opacity:.5; }
 .month-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:40px; color:var(--ink-2); font:600 13px var(--font-sans); }
 .chevron { font:20px/1 var(--font-sans); }
 [aria-expanded=true] .chevron { transform:rotate(90deg); }
-.row { display:grid; width:100%; grid-template-columns:24px minmax(0,1fr); gap:8px; align-items:baseline; padding:10px 8px; border-radius:7px; text-align:left; color:var(--ink); }
-.row:hover,.month-toggle:hover { background:var(--bg-soft); }
-.row[aria-pressed=true] { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent); }
+.row { display:grid; width:100%; grid-template-columns:24px minmax(0,1fr); gap:8px; align-items:baseline; padding:10px 8px; border:1px solid transparent; border-radius:7px; text-align:left; color:var(--ink); }
+.month-toggle:hover { background:var(--bg-soft); }
+.catalog .month .row[aria-pressed]:is(:hover, :focus-visible) {
+  border-color: var(--line-strong);
+  background: var(--bg-soft);
+  transform: none;
+}
+.catalog .month .row[aria-pressed=true] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
 .row > span { min-width:0; }
 .row b,.row small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .row b { margin-bottom:4px; font:580 15px/1.6 var(--font-sans); }

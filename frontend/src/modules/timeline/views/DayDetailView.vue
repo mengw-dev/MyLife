@@ -130,7 +130,22 @@ function changeRecordPage(type: EntryType, page: number) {
 .create-kinds :deep(.kind svg) { box-sizing:content-box; padding:5px; border-radius:7px; background:color-mix(in srgb,currentColor 10%,transparent); }
 .saved-record { margin-top:12px; }
 .saved-record a { display:block; }
-.day-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:12px; }
+.day-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 0 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.day-page .record-group .day-entry:is(:hover, :has(:focus-visible)) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 26%, var(--surface));
+  box-shadow: none;
+  transform: none;
+}
 .edit-entry { margin-top:10px; }
 .day-page { width: 100%; max-width: 1040px; }
 .day-spread { display:grid; grid-template-columns:minmax(145px, .7fr) minmax(0,2.5fr); align-items:start; gap:clamp(18px,3vw,36px); padding:clamp(18px,3vw,40px); border:1px solid var(--line); background:var(--surface); border-radius:16px; }

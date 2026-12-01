@@ -180,7 +180,8 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/trial/templates"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.enabled").value(true))
-            .andExpect(jsonPath("$.data.templates[0].key").value("college-life"));
+            .andExpect(jsonPath("$.data.templates[0].key").value("college-life"))
+            .andExpect(jsonPath("$.data.templates[0].name").value("一名普通计算机专业学生的大学四年"));
 
         MockHttpSession guest = enterCollegeLife();
 

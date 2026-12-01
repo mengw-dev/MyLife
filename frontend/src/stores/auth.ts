@@ -11,7 +11,7 @@ export const useAuthStore = defineStore('auth', {
   state: () => ({ user: null as User | null, initialized: false, generation: 0 }),
   getters: {
     isLoggedIn: (state) => state.user !== null,
-    displayName: (state) => state.user?.nickname || state.user?.username || '',
+    displayName: (state) => state.user?.nickname || (state.user?.trial ? '体验访客' : state.user?.username ?? ''),
   },
   actions: {
     async init() {
