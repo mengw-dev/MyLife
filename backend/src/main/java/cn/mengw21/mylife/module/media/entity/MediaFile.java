@@ -7,10 +7,14 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 
 /**
- * 实际文件存储在服务器本地私有目录，数据库只保存文件元数据。
+ * 记录上传文件或内置模板插图的元数据。
  */
 @Data
 @TableName("media_file")
@@ -24,6 +28,9 @@ public class MediaFile {
 
     /** 服务端生成的文件存储标识（相对私有目录的路径） */
     private String storageKey;
+
+    /** 内置模板插图在随应用发布的清单中的日期。 */
+    private LocalDate templateIllustrationDate;
 
     private String originalName;
 
@@ -47,4 +54,12 @@ public class MediaFile {
     /** 上传时间，插入时自动填充（UTC） */
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
+
+    public static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 算法不可用", exception);
+        }
+    }
 }

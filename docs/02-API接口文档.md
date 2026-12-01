@@ -229,6 +229,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 - 模板提供日记、学习和事件记录内容。内置模板还可为时间线提供年度标题和简介。模板账号的私人照片、人生阶段、笔记及关联 ID 仍受原有归属校验；借用记录的响应省略这些关联。访客可为自己的记录添加自己的关联资源。事件可关联访客自己的日记，模板日记有私人副本后才可以关联。
 - 有效的业务 API 请求会续期。认证状态查询、CSRF、模板目录和照片原图加载不会续期。默认空闲时限是 30 分钟，已过期或禁用的会话返回 401。体验账号禁用修改密码。
 - `GET /trial/illustrations/{id}` 向当前「大学四年」体验会话返回 WebP 二进制，`id` 是返回在 `illustrationId` 中的 ISO 日期。请求只校验会话，响应禁止缓存。普通账号和其他体验模板读取该资源时返回 404。
+- 「大学四年」的内置插图同时通过[相册接口](#9-照片接口)提供。模板相册中的描述修改和隐藏仅对本次体验的相册生效。
 - `POST /auth/logout` 结束体验并清理临时账号数据。过期账号由后台定时清理。再次体验分配新账号并从模板开始。
 
 ## 3. 人生阶段接口
@@ -427,9 +428,9 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 | GET | /media | 照片列表 |
 | GET | /media/{id} | 照片详情 |
 | GET | /media/{id}/content | 获取照片原图（首版） |
-| PUT | /media/{id} | 修改描述与拍摄日期（后续） |
+| PUT | /media/{id} | 修改照片描述 |
 | GET | /media/{id}/thumbnail | 鉴权缩略图（后续） |
-| DELETE | /media/{id} | 删除照片 |
+| DELETE | /media/{id} | 删除上传照片，或在本次体验相册隐藏模板配图 |
 
 上传使用 `multipart/form-data`。
 
@@ -446,7 +447,8 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
   "originalName": "photo.jpg",
   "mimeType": "image/jpeg",
   "sizeBytes": 102400,
-  "description": null
+  "description": null,
+  "templatePhoto": false
 }
 ```
 
@@ -454,13 +456,17 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 上传格式为 JPEG、PNG、GIF 或 WebP。原始文件名含扩展名最多 255 个 Unicode 字符，文件名过长返回 400。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。容量超限返回 413，不能解码的文件返回 415。原图响应禁止缓存。
 
-后续 PUT /media/{id} 请求：
+列表和详情沿用 MediaVO。所有 MediaVO 都返回布尔值 `templatePhoto`，标记该照片是否是内置模板插图。`GET /media` 对「大学四年」体验访客先展示自己的上传照片，再按插图日期倒序展示模板配图。以合并并应用隐藏后的列表计算分页和总数。同一配图在各次体验使用同一个照片 ID，原图与年鉴插图接口读取同一份 WebP。模板账号在相册中另外上传的私人照片仅对该账号可见。
+
+`PUT /media/{id}` 请求体示例：
 
 ```json
-{"description":"毕业合影","takenDate":"2026-06-20"}
+{"description":"毕业合影"}
 ```
 
-两字段必须出现，均允许 null；description 最多 500 字符，takenDate 为合法 LocalDate。成功 200 + MediaVO。列表/详情及上传响应同时扩展 takenDate；未知拍摄日为 null，不拿上传日期代替。需先完成数据库迁移。
+`description` 最多 500 字符，保存时去除首尾空白。省略、`null` 或空白会清空描述。成功返回 200 和更新后的 MediaVO。访客修改模板配图时仅保存本次体验的描述。对模板配图调用 DELETE 后，本次体验的相册列表、照片详情和相册原图均无法读取该配图，年鉴和日记的插图入口仍按原有规则读取。其他访客和新会话仍读取模板的原始内容。
+
+拍摄日期 `takenDate` 在独立的数据迁移及接口更新后提供，未知拍摄日允许为空。
 
 后续缩略图 GET /media/{id}/thumbnail?size=small，size 仅 small/medium，最长边目标分别 320/960px，保比例且不放大小图；输出 image/jpeg 或 image/png，去掉派生图元数据，GIF 使用首帧。校验像素数和解码资源上限，鉴权与原图相同。原始资源不存在/跨用户 404；派生图生成失败可重试，不公开原图路径。
 

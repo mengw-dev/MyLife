@@ -99,4 +99,5 @@ export interface MediaFile {
   width: number | null
   height: number | null
   createdAt: string
+  templatePhoto: boolean
 }

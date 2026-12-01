@@ -17,7 +17,8 @@ import java.time.LocalDateTime;
  * @param description  照片描述
  * @param width        图片宽度（无法解析时为 null）
  * @param height       图片高度（无法解析时为 null）
- * @param createdAt    上传时间（UTC）
+ * @param createdAt    上传或收录时间（UTC）
+ * @param templatePhoto 是否是内置模板插图
  */
 @Schema(description = "照片视图")
 public record MediaVO(
@@ -44,8 +45,11 @@ public record MediaVO(
     @Schema(description = "图片高度")
     Integer height,
 
-    @Schema(description = "上传时间", example = "2026-11-06T10:00:00Z")
-    LocalDateTime createdAt
+    @Schema(description = "上传或收录时间", example = "2026-11-06T10:00:00Z")
+    LocalDateTime createdAt,
+
+    @Schema(description = "是否是内置模板插图")
+    boolean templatePhoto
 ) {
 
     /**
@@ -60,7 +64,8 @@ public record MediaVO(
             media.getDescription(),
             media.getWidth(),
             media.getHeight(),
-            media.getCreatedAt()
+            media.getCreatedAt(),
+            media.getTemplateIllustrationDate() != null
         );
     }
 }

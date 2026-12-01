@@ -1,4 +1,4 @@
-import { get, post, del } from '@/shared/api/http'
+import { get, post, put, del } from '@/shared/api/http'
 import type { MediaFile } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 import { mediaUrl } from '@/shared/utils/media'
@@ -13,11 +13,18 @@ export interface MockMediaUploadRequest {
   description: string | null
 }
 
+export interface MediaDescriptionUpdateRequest {
+  description: string | null
+}
+
 export const mediaApi = {
   list: (page: number, pageSize: number) =>
     get<PageResponse<MediaFile>>(BASE, { page, pageSize }, { quiet: true }),
 
   detail: (id: string) => get<MediaFile>(`${BASE}/${id}`),
+
+  updateDescription: (id: string, request: MediaDescriptionUpdateRequest) =>
+    put<MediaFile>(`${BASE}/${id}`, request, { quiet: true }),
 
   remove: (id: string) => del<null>(`${BASE}/${id}`),
 

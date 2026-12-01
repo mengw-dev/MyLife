@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.mengw21.mylife.module.media.mapper.MediaFileMapper">
+
+    <sql id="selectVisibleTrialAlbumMedia">
+        SELECT media.id, media.user_id, media.storage_key, media.template_illustration_date,
+               media.original_name, media.mime_type, media.size_bytes, media.sha256,
+               media.width, media.height, media.created_at,
+               CASE WHEN personal.template_media_id IS NOT NULL THEN personal.description
+                    ELSE media.description END AS description
+        FROM media_file AS media
+        LEFT JOIN trial_media_override AS personal
+            ON personal.trial_user_id = #{userId}
+            AND personal.template_media_id = media.id
+            AND media.user_id = #{templateUserId}
+        WHERE (
+            media.user_id = #{userId}
+            OR (
+                media.user_id = #{templateUserId}
+                AND media.template_illustration_date IS NOT NULL
+                AND (personal.hidden IS NULL OR personal.hidden = FALSE)
+            )
+        )
+    </sql>
+
+    <select id="selectTrialAlbumPage" resultType="cn.mengw21.mylife.module.media.entity.MediaFile">
+        <include refid="selectVisibleTrialAlbumMedia"/>
+        ORDER BY media.template_illustration_date IS NOT NULL,
+                 media.template_illustration_date DESC, media.created_at DESC, media.id DESC
+    </select>
+
+    <select id="selectTrialAlbumMedia" resultType="cn.mengw21.mylife.module.media.entity.MediaFile">
+        <include refid="selectVisibleTrialAlbumMedia"/>
+        AND media.id = #{mediaId}
+    </select>
+</mapper>

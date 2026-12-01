@@ -372,6 +372,7 @@
 <li>模板提供日记、学习和事件记录内容。内置模板还可为时间线提供年度标题和简介。模板账号的私人照片、人生阶段、笔记及关联 ID 仍受原有归属校验；借用记录的响应省略这些关联。访客可为自己的记录添加自己的关联资源。事件可关联访客自己的日记，模板日记有私人副本后才可以关联。</li>
 <li>有效的业务 API 请求会续期。认证状态查询、CSRF、模板目录和照片原图加载不会续期。默认空闲时限是 30 分钟，已过期或禁用的会话返回 401。体验账号禁用修改密码。</li>
 <li><code>GET /trial/illustrations/{id}</code> 向当前「大学四年」体验会话返回 WebP 二进制，<code>id</code> 是返回在 <code>illustrationId</code> 中的 ISO 日期。请求只校验会话，响应禁止缓存。普通账号和其他体验模板读取该资源时返回 404。</li>
+<li>「大学四年」的内置插图同时通过<a href="#9-%E7%85%A7%E7%89%87%E6%8E%A5%E5%8F%A3">相册接口</a>提供。模板相册中的描述修改和隐藏仅对本次体验的相册生效。</li>
 <li><code>POST /auth/logout</code> 结束体验并清理临时账号数据。过期账号由后台定时清理。再次体验分配新账号并从模板开始。</li>
 </ul>
 <h2 id="3-人生阶段接口">3. 人生阶段接口</h2>
@@ -721,7 +722,7 @@
 <tr>
 <td>PUT</td>
 <td>/media/{id}</td>
-<td>修改描述与拍摄日期（后续）</td>
+<td>修改照片描述</td>
 </tr>
 <tr>
 <td>GET</td>
@@ -731,7 +732,7 @@
 <tr>
 <td>DELETE</td>
 <td>/media/{id}</td>
-<td>删除照片</td>
+<td>删除上传照片，或在本次体验相册隐藏模板配图</td>
 </tr>
 </tbody></table></div>
 <p>上传使用 <code>multipart/form-data</code>。</p>
@@ -746,15 +747,18 @@
   &quot;originalName&quot;: &quot;photo.jpg&quot;,
   &quot;mimeType&quot;: &quot;image/jpeg&quot;,
   &quot;sizeBytes&quot;: 102400,
-  &quot;description&quot;: null
+  &quot;description&quot;: null,
+  &quot;templatePhoto&quot;: false
 }
 </code></pre>
 <p>删除仍被引用的照片时返回 409，包括阶段/年度封面。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。</p>
 <p>上传格式为 JPEG、PNG、GIF 或 WebP。原始文件名含扩展名最多 255 个 Unicode 字符，文件名过长返回 400。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。容量超限返回 413，不能解码的文件返回 415。原图响应禁止缓存。</p>
-<p>后续 PUT /media/{id} 请求：</p>
-<pre><code class="language-json">{&quot;description&quot;:&quot;毕业合影&quot;,&quot;takenDate&quot;:&quot;2026-06-20&quot;}
+<p>列表和详情沿用 MediaVO。所有 MediaVO 都返回布尔值 <code>templatePhoto</code>，标记该照片是否是内置模板插图。<code>GET /media</code> 对「大学四年」体验访客先展示自己的上传照片，再按插图日期倒序展示模板配图。以合并并应用隐藏后的列表计算分页和总数。同一配图在各次体验使用同一个照片 ID，原图与年鉴插图接口读取同一份 WebP。模板账号在相册中另外上传的私人照片仅对该账号可见。</p>
+<p><code>PUT /media/{id}</code> 请求体示例：</p>
+<pre><code class="language-json">{&quot;description&quot;:&quot;毕业合影&quot;}
 </code></pre>
-<p>两字段必须出现，均允许 null；description 最多 500 字符，takenDate 为合法 LocalDate。成功 200 + MediaVO。列表/详情及上传响应同时扩展 takenDate；未知拍摄日为 null，不拿上传日期代替。需先完成数据库迁移。</p>
+<p><code>description</code> 最多 500 字符，保存时去除首尾空白。省略、<code>null</code> 或空白会清空描述。成功返回 200 和更新后的 MediaVO。访客修改模板配图时仅保存本次体验的描述。对模板配图调用 DELETE 后，本次体验的相册列表、照片详情和相册原图均无法读取该配图，年鉴和日记的插图入口仍按原有规则读取。其他访客和新会话仍读取模板的原始内容。</p>
+<p>拍摄日期 <code>takenDate</code> 在独立的数据迁移及接口更新后提供，未知拍摄日允许为空。</p>
 <p>后续缩略图 GET /media/{id}/thumbnail?size=small，size 仅 small/medium，最长边目标分别 320/960px，保比例且不放大小图；输出 image/jpeg 或 image/png，去掉派生图元数据，GIF 使用首帧。校验像素数和解码资源上限，鉴权与原图相同。原始资源不存在/跨用户 404；派生图生成失败可重试，不公开原图路径。</p>
 <h2 id="10-年度资料接口">10. 年度资料接口</h2>
 <div class="table-wrap"><table>
@@ -916,7 +920,7 @@
 </tbody></table></div>
 <p>代表记录在该时间桶内应用当前用户、业务日期和 <code>types</code> 等已支持筛选后，优先取重要事件。候选记录按业务日期升序，同日依次取事件、日记、学习，同类再按创建时间和数值 ID 升序。它是一条明确来源的真实记录，不是 AI 总结、情绪评分或人工精选。日期同类分页原有排序不改。</p>
 <p>复用 §11.5 摘要定义，<code>snippet</code> 最多 160 Unicode 字符；封面只取所选记录已有合法关联照片，无图为 null，不跨记录找装饰图，不为学习记录新增媒体模型。显示正文仍请求对应业务详情接口，禁止将代表摘要当作完整内容。</p>
-<p>年度概况和详情优先使用本人年度资料。体验访客没有该年资料时可读到内置模板的 <code>title</code> 和 <code>summary</code>。内置模板文字只用于浏览时间线，个人年度资料接口、封面 ID、导航边界和记录计数沿用各自的归属规则。显式按账号 ID 配置的普通模板不提供年度资料。各字段显示缺失时可回退到 <code>preview</code>，并标为“记录片段”。筛选不改写年度资料。「大学四年」的年度概况和详情可附带年度封面的 <code>illustrationId</code>。月份与日期的 <code>preview</code> 可使用同一日期的插图日记，并返回 <code>preview.illustrationId</code>。隐藏模板原稿或写入私人副本后，原稿不再参与访客的插图预览。日记详情可返回 <code>illustrationId</code>，独立于可编辑的 <code>mediaIds</code>。月份不新增可编辑 title/summary 字段、月份资料表或保存接口。前端基于 <code>preview</code> 展示月度代表片段；旧响应缺失该字段时可暂按 null 做兼容显示，但不能把正式新能力标为已通过。</p>
+<p>年度概况和详情优先使用本人年度资料。体验访客没有该年资料时可读到内置模板的 <code>title</code> 和 <code>summary</code>。内置模板文字只用于浏览时间线，个人年度资料接口、封面 ID、导航边界和记录计数沿用各自的归属规则。显式按账号 ID 配置的普通模板不提供年度资料。各字段显示缺失时可回退到 <code>preview</code>，并标为“记录片段”。筛选不改写年度资料。「大学四年」的年度概况和详情可附带年度封面的 <code>illustrationId</code>。月份与日期的 <code>preview</code> 可使用同一日期的插图日记，并返回 <code>preview.illustrationId</code>。 月份优先使用可见的指定月份代表图。指定日记不可见或月份未配置代表图时，使用月内日期最早的可见插图日记。隐藏模板原稿或写入私人副本后，原稿不再参与访客的插图预览。日记详情可返回 <code>illustrationId</code>，独立于可编辑的 <code>mediaIds</code>。月份不新增可编辑 title/summary 字段、月份资料表或保存接口。前端基于 <code>preview</code> 展示月度代表片段；旧响应缺失该字段时可暂按 null 做兼容显示，但不能把正式新能力标为已通过。</p>
 <p>统计与代表记录读取使用相同筛选，但不因摘要关联照片而重复计数；禁止循环调用每个月/每天的详情接口或逐桶 SQL。实现用批量查询/分桶选取并检查实际查询次数和计划。年份代表摘要按显式 <code>fromYear/toYear</code> 窗口获取（既有上限 200 年）；客户端只请求当前所需范围，不因首屏展示四个年份就拉取全部历史摘要/原图。省略范围时仍保留既有“所有有资料年份”契约，调用者须控制使用场景。</p>
 <p>代表记录无匹配时为 null；删除、日期迁移、照片引用改变后，失效原/新年、月、日的统计与代表摘要缓存。所有媒体仍走鉴权读取。切层与手势坐标属于前端状态，不增加“缩放”“惯性”或像素位置后端接口。</p>
 <h3 id="118-已实现浏览定位范围">11.8 已实现：浏览定位范围</h3>

@@ -19,7 +19,9 @@ const emit = defineEmits<{
     <AppImage :src="mediaUrl(props.media.id)" :alt="props.media.originalName" />
     <div class="media-meta">
       <span class="media-name">{{ props.media.originalName }}</span>
-      <span class="media-size">{{ formatFileSize(props.media.sizeBytes) }}</span>
+      <span class="media-size">
+        {{ props.media.templatePhoto ? '模板配图 · ' : '' }}{{ formatFileSize(props.media.sizeBytes) }}
+      </span>
     </div>
   </button>
 </template>

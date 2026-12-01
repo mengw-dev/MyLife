@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.trial.seed;
 
+import cn.mengw21.mylife.module.trial.illustration.CollegeLifeIllustrations;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -15,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -38,6 +41,130 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private CollegeLifeIllustrations illustrations;
+
+    @Test
+    void backfillsTheTemplateAlbumAndServesTheSameImageFromBothRoutes() throws Exception {
+        runSeed();
+        long templateId = templateUserId();
+        long originalId = findTemplateMediaId(templateId, "2022-09-04");
+        jdbc.update("""
+            DELETE FROM media_file
+            WHERE user_id = ? AND template_illustration_date = '2022-09-08'
+            """, templateId);
+        runSeed();
+
+        int imageCount = illustrations.catalog().illustrations().size();
+        assertEquals(imageCount, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM media_file
+            WHERE user_id = ? AND template_illustration_date IS NOT NULL AND storage_key IS NULL
+            """, Integer.class, templateId));
+        assertEquals(originalId, findTemplateMediaId(templateId, "2022-09-04"));
+
+        MockHttpSession guest = enterCollegeLife();
+        long privateId = uploadPng(guest);
+        mockMvc.perform(get("/api/v1/media").param("pageSize", "1").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(imageCount + 1))
+            .andExpect(jsonPath("$.data.records[0].id").value(Long.toString(privateId)))
+            .andExpect(jsonPath("$.data.records[0].templatePhoto").value(false));
+        mockMvc.perform(get("/api/v1/media").param("pageSize", "1").param("page", "2").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.records[0].templatePhoto").value(true));
+
+        byte[] albumImage = mockMvc.perform(get("/api/v1/media/{id}/content", originalId).session(guest))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("image/webp"))
+            .andReturn().getResponse().getContentAsByteArray();
+        byte[] diaryImage = mockMvc.perform(get("/api/v1/trial/illustrations/2022-09-04").session(guest))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsByteArray();
+        assertTrue(albumImage.length > 0);
+        assertArrayEquals(diaryImage, albumImage);
+    }
+
+    @Test
+    void editsAndHidesTemplatePhotosOnlyForTheCurrentTrial() throws Exception {
+        runSeed();
+        long templateId = templateUserId();
+        long photoId = findTemplateMediaId(templateId, "2022-09-04");
+        String originalDescription = jdbc.queryForObject(
+            "SELECT description FROM media_file WHERE id = ?", String.class, photoId);
+        MockHttpSession first = enterCollegeLife();
+        MockHttpSession second = enterCollegeLife();
+
+        updatePhotoDescription(first, photoId, "  体验者自己的说明  ")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value(Long.toString(photoId)))
+            .andExpect(jsonPath("$.data.description").value("体验者自己的说明"));
+        mockMvc.perform(get("/api/v1/media/{id}", photoId).session(second))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.description").value(originalDescription));
+        updatePhotoDescription(first, photoId, "")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.description").doesNotExist());
+        mockMvc.perform(get("/api/v1/media/{id}", photoId).session(first))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.description").doesNotExist());
+
+        mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", photoId), fetchCsrfToken()).session(first))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/media").session(first))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(illustrations.catalog().illustrations().size() - 1));
+        mockMvc.perform(get("/api/v1/media/{id}/content", photoId).session(first))
+            .andExpect(status().isNotFound());
+        updatePhotoDescription(first, photoId, "再编辑")
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/trial/illustrations/2022-09-04").session(first))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/media/{id}/content", photoId).session(second))
+            .andExpect(status().isOk());
+
+        long firstId = currentUserId(first);
+        mockMvc.perform(withCsrf(post("/api/v1/auth/logout"), fetchCsrfToken()).session(first))
+            .andExpect(status().isOk());
+        assertEquals(0, jdbc.queryForObject(
+            "SELECT COUNT(*) FROM trial_media_override WHERE trial_user_id = ?", Integer.class, firstId));
+        mockMvc.perform(get("/api/v1/media/{id}", photoId).session(enterCollegeLife()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.description").value(originalDescription));
+    }
+
+    @Test
+    void rejectsCrossAccountPhotosAndKeepsNormalDescriptionUpdatesWorking() throws Exception {
+        runSeed();
+        long templateId = templateUserId();
+        long templatePhoto = findTemplateMediaId(templateId, "2022-09-04");
+        jdbc.update("""
+            INSERT INTO media_file (user_id, storage_key, original_name, mime_type, size_bytes, sha256, created_at)
+            VALUES (?, 'album-test/private.png', 'private.png', 'image/png', 1, REPEAT('0', 64), UTC_TIMESTAMP(3))
+            """, templateId);
+        long privateTemplatePhoto = jdbc.queryForObject(
+            "SELECT id FROM media_file WHERE storage_key = 'album-test/private.png'", Long.class);
+
+        MockHttpSession guest = enterCollegeLife();
+        MockHttpSession ordinary = registerAndLogin(randomUsername(), "pass12345");
+        long ordinaryPhoto = uploadPng(ordinary);
+        mockMvc.perform(get("/api/v1/media/{id}/content", privateTemplatePhoto).session(guest))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/media/{id}", ordinaryPhoto).session(guest))
+            .andExpect(status().isNotFound());
+        updatePhotoDescription(ordinary, templatePhoto, "越权")
+            .andExpect(status().isNotFound());
+        mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", templatePhoto), fetchCsrfToken()).session(ordinary))
+            .andExpect(status().isNotFound());
+        updatePhotoDescription(ordinary, ordinaryPhoto, "字".repeat(501))
+            .andExpect(status().isBadRequest());
+        updatePhotoDescription(ordinary, ordinaryPhoto, "新描述")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.templatePhoto").value(false));
+        mockMvc.perform(get("/api/v1/media/{id}", ordinaryPhoto).session(ordinary))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.description").value("新描述"));
+    }
 
     @Test
     void installsAllThreeRecordTypesAndKeepsThemAfterRunningAgain() throws Exception {
@@ -275,6 +402,20 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
 
     private long templateUserId() {
         return jdbc.queryForObject("SELECT id FROM t_user WHERE trial_template_key = 'college-life'", Long.class);
+    }
+
+    private long findTemplateMediaId(long userId, String date) {
+        return jdbc.queryForObject("""
+            SELECT id FROM media_file WHERE user_id = ? AND template_illustration_date = ?
+            """, Long.class, userId, date);
+    }
+
+    private ResultActions updatePhotoDescription(MockHttpSession session, long mediaId, String description) throws Exception {
+        return mockMvc.perform(jsonRequest(
+            put("/api/v1/media/{id}", mediaId),
+            session,
+            objectMapper.createObjectNode().put("description", description)
+        ));
     }
 
     private void assertTemplateRecordCounts(long userId) {

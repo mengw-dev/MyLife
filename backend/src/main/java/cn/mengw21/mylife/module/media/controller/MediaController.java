@@ -2,12 +2,14 @@ package cn.mengw21.mylife.module.media.controller;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
+import cn.mengw21.mylife.module.media.dto.MediaDescriptionUpdateRequest;
 import cn.mengw21.mylife.module.media.service.MediaContent;
 import cn.mengw21.mylife.module.media.service.MediaService;
 import cn.mengw21.mylife.module.media.vo.MediaVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -31,7 +35,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-@Tag(name = "照片", description = "上传 / 列表 / 详情 / 原图 / 删除")
+@Tag(name = "照片", description = "上传 / 列表 / 详情 / 修改描述 / 原图 / 删除")
 @Validated
 @RestController
 @RequestMapping("/api/v1/media")
@@ -67,6 +71,15 @@ public class MediaController {
         return ApiResponse.success(mediaService.getDetail(id));
     }
 
+    @Operation(summary = "更新照片描述", description = "模板照片的修改只对本次体验生效")
+    @PutMapping("/{id}")
+    public ApiResponse<MediaVO> updateDescription(
+        @PathVariable Long id,
+        @Valid @RequestBody MediaDescriptionUpdateRequest request
+    ) {
+        return ApiResponse.success(mediaService.updateDescription(id, request.description()));
+    }
+
     /** 获取照片原图（登录 + 归属校验） */
     @Operation(summary = "获取照片原图", description = "鉴权后流式返回图片二进制，私人照片不允许公开静态访问")
     @GetMapping("/{id}/content")
@@ -81,7 +94,7 @@ public class MediaController {
     }
 
     /** 删除照片 */
-    @Operation(summary = "删除照片", description = "仍被日记/阶段/笔记/事件引用（含封面）时返回 409")
+    @Operation(summary = "删除照片", description = "体验模板照片仅对本次相册隐藏，自己上传的照片仍受引用保护")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         mediaService.delete(id);

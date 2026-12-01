@@ -85,8 +85,8 @@ export function createMockDb(): MockDb {
     ],
 
     medias: [
-      { id: '801', originalName: 'campus.jpg', mimeType: 'image/jpeg', sizeBytes: 128000, description: '校园的秋天', width: 640, height: 420, createdAt: isoTimestampDaysAgo(600) },
-      { id: '802', originalName: 'sunset.png', mimeType: 'image/png', sizeBytes: 256000, description: '入职那天傍晚', width: 640, height: 420, createdAt: isoTimestampDaysAgo(159) },
+      { id: '801', originalName: 'campus.jpg', mimeType: 'image/jpeg', sizeBytes: 128000, description: '校园的秋天', width: 640, height: 420, createdAt: isoTimestampDaysAgo(600), templatePhoto: false },
+      { id: '802', originalName: 'sunset.png', mimeType: 'image/png', sizeBytes: 256000, description: '入职那天傍晚', width: 640, height: 420, createdAt: isoTimestampDaysAgo(159), templatePhoto: false },
     ],
   }
 }

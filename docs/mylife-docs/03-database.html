@@ -32,6 +32,7 @@
 <a class="toc-link toc-h3" href="#37-studyrecord-学习记录表">3.7 study_record 学习记录表</a>
 <a class="toc-link toc-h3" href="#38-importantevent-重要事件表">3.8 important_event 重要事件表</a>
 <a class="toc-link toc-h3" href="#39-mediafile-媒体文件表">3.9 media_file 媒体文件表</a>
+<a class="toc-link toc-h3" href="#391-trialmediaoverride-体验相册覆盖">3.9.1 trial_media_override 体验相册覆盖</a>
 <a class="toc-link toc-h2" href="#4-多对多关联表">4. 多对多关联表</a>
 <a class="toc-link toc-h2" href="#5-数据表关系">5. 数据表关系</a>
 <a class="toc-link toc-h2" href="#6-重要数据库约束">6. 重要数据库约束</a>
@@ -60,6 +61,7 @@
 <a class="toc-link toc-h3" href="#37-studyrecord-学习记录表">3.7 study_record 学习记录表</a>
 <a class="toc-link toc-h3" href="#38-importantevent-重要事件表">3.8 important_event 重要事件表</a>
 <a class="toc-link toc-h3" href="#39-mediafile-媒体文件表">3.9 media_file 媒体文件表</a>
+<a class="toc-link toc-h3" href="#391-trialmediaoverride-体验相册覆盖">3.9.1 trial_media_override 体验相册覆盖</a>
 <a class="toc-link toc-h2" href="#4-多对多关联表">4. 多对多关联表</a>
 <a class="toc-link toc-h2" href="#5-数据表关系">5. 数据表关系</a>
 <a class="toc-link toc-h2" href="#6-重要数据库约束">6. 重要数据库约束</a>
@@ -138,6 +140,10 @@ COLLATE utf8mb4_0900_ai_ci
 <tr>
 <td>trial_record_override</td>
 <td>体验用户对模板记录的副本或隐藏关系</td>
+</tr>
+<tr>
+<td>trial_media_override</td>
+<td>体验用户对模板相册照片的个人描述或隐藏关系</td>
 </tr>
 <tr>
 <td>life_stage</td>
@@ -719,8 +725,13 @@ COLLATE utf8mb4_0900_ai_ci
 </tr>
 <tr>
 <td>storage_key</td>
-<td>VARCHAR(255)</td>
-<td>服务端生成的文件存储标识</td>
+<td>VARCHAR(255) NULL</td>
+<td>上传照片在私有目录的存储标识</td>
+</tr>
+<tr>
+<td>template_illustration_date</td>
+<td>DATE NULL</td>
+<td>内置模板插图在发布清单中的日期，上传照片为空</td>
 </tr>
 <tr>
 <td>original_name</td>
@@ -765,15 +776,46 @@ COLLATE utf8mb4_0900_ai_ci
 <tr>
 <td>created_at</td>
 <td>DATETIME(3)</td>
-<td>上传时间</td>
+<td>上传或收录时间</td>
 </tr>
 </tbody></table></div>
 <p>索引：</p>
 <pre><code class="language-sql">UNIQUE(storage_key)
+UNIQUE(user_id, template_illustration_date)
 (user_id, created_at)
 </code></pre>
-<p>实际文件存储在服务器本地私有目录。</p>
-<p>数据库不保存图片二进制。</p>
+<p>上传照片存储在服务器的私有目录。内置模板插图在 V13 迁移后登记到「大学四年」账号下，原图随应用发布。两种照片各使用自己的资源标识，由数据库检查约束保证。数据库保存照片元数据。</p>
+<h3 id="391-trialmediaoverride-体验相册覆盖">3.9.1 trial_media_override 体验相册覆盖</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>trial_user_id</td>
+<td>BIGINT</td>
+<td>体验账号 ID</td>
+</tr>
+<tr>
+<td>template_media_id</td>
+<td>BIGINT</td>
+<td>模板账号的照片 ID</td>
+</tr>
+<tr>
+<td>description</td>
+<td>VARCHAR(500) NULL</td>
+<td>本次体验的个人描述，空值表示清空</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>BOOLEAN</td>
+<td>是否在本次体验的相册中隐藏</td>
+</tr>
+</tbody></table></div>
+<p>体验账号和模板照片 ID 组成联合主键，两列分别建立外键。账号或照片删除时级联清理。照片只读浏览时沿用模板描述，修改或隐藏时才创建覆盖行。照片留在模板账号下。</p>
 <h2 id="4-多对多关联表">4. 多对多关联表</h2>
 <p>照片关联：</p>
 <div class="table-wrap"><table>

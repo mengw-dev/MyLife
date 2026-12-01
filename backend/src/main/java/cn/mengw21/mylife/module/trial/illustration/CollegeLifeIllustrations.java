@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** 本项目随大学四年模板发布的图文。资源不经过用户照片存储。 */
+/** 随大学四年模板发布的插图清单和 WebP 资源。 */
 @Service
 public class CollegeLifeIllustrations {
 
@@ -54,6 +54,15 @@ public class CollegeLifeIllustrations {
         if (findForCurrentTrial().filter(available -> available.contains(illustrationId)).isEmpty()) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "插图不存在");
         }
+        return requirePackagedContent(illustrationId);
+    }
+
+    public Catalog catalog() {
+        return catalog;
+    }
+
+    /** 调用方先按使用场景校验归属。 */
+    public Resource requirePackagedContent(LocalDate illustrationId) {
         Resource content = new ClassPathResource(RESOURCE_DIRECTORY + illustrationId + ".webp");
         if (!content.exists()) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "插图不存在");

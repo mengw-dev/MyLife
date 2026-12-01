@@ -12,6 +12,7 @@ import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMediaLink;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaLinkMapper;
 import cn.mengw21.mylife.module.media.entity.MediaFile;
 import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
+import cn.mengw21.mylife.module.media.mapper.TrialMediaOverrideMapper;
 import cn.mengw21.mylife.module.media.service.MediaContent;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.media.service.MediaService;
@@ -23,6 +24,7 @@ import cn.mengw21.mylife.module.stage.entity.LifeStage;
 import cn.mengw21.mylife.module.stage.entity.LifeStageMediaLink;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMediaLinkMapper;
+import cn.mengw21.mylife.module.trial.illustration.CollegeLifeIllustrations;
 import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
 import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
 import cn.mengw21.mylife.security.CurrentUser;
@@ -36,15 +38,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 
 @Service
 @RequiredArgsConstructor
 public class MediaServiceImpl implements MediaService {
 
     private final MediaFileMapper mediaFileMapper;
+    private final TrialMediaOverrideMapper trialMediaOverrideMapper;
+    private final CollegeLifeIllustrations collegeLifeIllustrations;
     private final MediaUploadValidator mediaUploadValidator;
     private final MediaStorageService mediaStorageService;
     private final MediaOwnershipGuard mediaOwnershipGuard;
@@ -80,7 +81,7 @@ public class MediaServiceImpl implements MediaService {
         media.setWidth(upload.width());
         media.setHeight(upload.height());
         media.setSizeBytes((long) bytes.length);
-        media.setSha256(sha256(bytes));
+        media.setSha256(MediaFile.sha256(bytes));
         mediaFileMapper.insert(media);
 
         return MediaVO.from(media);
@@ -88,7 +89,13 @@ public class MediaServiceImpl implements MediaService {
 
     @Override
     public PageResponse<MediaVO> page(long pageNo, long pageSize) {
-        Long userId = CurrentUser.requireUserId();
+        long userId = CurrentUser.requireUserId();
+        Long templateUserId = findTrialAlbumTemplateId();
+        if (templateUserId != null) {
+            Page<MediaFile> page = new Page<>(pageNo, pageSize);
+            page.setOptimizeJoinOfCountSql(false);
+            return PageResponse.of(mediaFileMapper.selectTrialAlbumPage(page, userId, templateUserId), MediaVO::from);
+        }
         IPage<MediaFile> result = mediaFileMapper.selectPage(
             new Page<>(pageNo, pageSize),
             Wrappers.<MediaFile>lambdaQuery()
@@ -101,13 +108,37 @@ public class MediaServiceImpl implements MediaService {
 
     @Override
     public MediaVO getDetail(Long id) {
-        MediaFile media = requireOwnedMediaFile(id);
+        return MediaVO.from(requireVisibleMediaFile(CurrentUser.requireUserId(), id));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MediaVO updateDescription(Long id, String description) {
+        long userId = accountWriteLock.lockCurrentUser();
+        MediaFile media = requireVisibleMediaFile(userId, id);
+        String normalizedDescription = description == null || description.isBlank() ? null : description.strip();
+        if (media.getUserId() != userId) {
+            trialMediaOverrideMapper.saveTrialMediaDescription(userId, id, normalizedDescription);
+        } else {
+            mediaFileMapper.update(null, Wrappers.<MediaFile>lambdaUpdate()
+                .eq(MediaFile::getUserId, userId)
+                .eq(MediaFile::getId, id)
+                .set(MediaFile::getDescription, normalizedDescription));
+        }
+        media.setDescription(normalizedDescription);
         return MediaVO.from(media);
     }
 
     @Override
     public MediaContent getContent(Long id) {
-        MediaFile media = requireOwnedMediaFile(id);
+        MediaFile media = requireVisibleMediaFile(CurrentUser.requireUserId(), id);
+        if (media.getTemplateIllustrationDate() != null) {
+            return new MediaContent(
+                collegeLifeIllustrations.requirePackagedContent(media.getTemplateIllustrationDate()),
+                media.getMimeType(),
+                media.getOriginalName()
+            );
+        }
         Path path = mediaStorageService.resolve(media.getStorageKey());
         if (!path.toFile().exists()) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "照片文件不存在");
@@ -119,8 +150,16 @@ public class MediaServiceImpl implements MediaService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         long userId = accountWriteLock.lockCurrentUser();
-        MediaFile media = mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, id);
+        MediaFile media = requireVisibleMediaFile(userId, id);
+        if (media.getUserId() != userId) {
+            trialMediaOverrideMapper.hideTrialMedia(userId, id);
+            return;
+        }
+        if (media.getTemplateIllustrationDate() != null) {
+            throw new BusinessException(ApiResponse.CONFLICT, "内置模板照片随应用发布，无法删除");
+        }
 
+        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, id);
         requireMediaUnreferenced(id);
 
         mediaFileMapper.deleteById(media.getId());
@@ -146,28 +185,22 @@ public class MediaServiceImpl implements MediaService {
         }
     }
 
-    private MediaFile requireOwnedMediaFile(Long id) {
-        Long userId = CurrentUser.requireUserId();
-        MediaFile media = mediaFileMapper.selectOne(
-            Wrappers.<MediaFile>lambdaQuery()
+    private MediaFile requireVisibleMediaFile(long userId, Long id) {
+        Long templateUserId = findTrialAlbumTemplateId();
+        MediaFile media = templateUserId == null
+            ? mediaFileMapper.selectOne(Wrappers.<MediaFile>lambdaQuery()
                 .eq(MediaFile::getId, id)
-                .eq(MediaFile::getUserId, userId)
-        );
+                .eq(MediaFile::getUserId, userId))
+            : mediaFileMapper.selectTrialAlbumMedia(userId, templateUserId, id);
         if (media == null) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "照片不存在");
         }
         return media;
     }
 
-    /**
-     * SHA-256 十六进制摘要
-     */
-    private String sha256(byte[] bytes) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(bytes));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 算法不可用", e);
-        }
+    private Long findTrialAlbumTemplateId() {
+        return collegeLifeIllustrations.findForCurrentTrial().isPresent()
+            ? CurrentUser.getTrialTemplateUserId()
+            : null;
     }
 }

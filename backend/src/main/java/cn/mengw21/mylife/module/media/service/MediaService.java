@@ -21,12 +21,15 @@ public interface MediaService {
     MediaVO upload(MultipartFile file, String description);
 
     /**
-     * 照片列表（分页，按上传时间倒序）
+     * 分页读取相册。体验相册先展示访客上传的照片，再展示模板插图。
      */
     PageResponse<MediaVO> page(long pageNo, long pageSize);
 
     /** 照片详情 */
     MediaVO getDetail(Long id);
+
+    /** 更新描述。体验模板照片的描述只对当前体验生效。 */
+    MediaVO updateDescription(Long id, String description);
 
     /**
      * 获取照片原图内容（登录 + 归属校验后流式返回）

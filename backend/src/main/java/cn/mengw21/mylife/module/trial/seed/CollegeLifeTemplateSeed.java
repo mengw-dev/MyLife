@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,7 +37,7 @@ import java.util.UUID;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(prefix = "mylife.trial", name = {"enabled", "college-life-seed-enabled"}, havingValue = "true")
+@ConditionalOnProperty(prefix = "mylife.trial", name = "enabled", havingValue = "true")
 public class CollegeLifeTemplateSeed implements ApplicationRunner {
 
     private static final String TEMPLATE_KEY = "college-life";
@@ -52,26 +53,38 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
     private final ImportantEventMapper eventMapper;
     private final TimelineDailySummaryService timelineSummaries;
     private final YearProfileMapper yearProfileMapper;
+    private final CollegeLifeAlbumSeed albumSeed;
+
+    @Value("${mylife.trial.college-life-seed-enabled:false}")
+    private boolean initializeTemplate;
 
     @Override
     public void run(ApplicationArguments args) {
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         try {
-            int inserted = new TransactionTemplate(transactionManager).execute(status -> installTemplateData());
+            int inserted = transaction.execute(status -> installTemplateData());
             if (inserted > 0) {
                 log.info("初始化内置体验模板：key={}, records={}", TEMPLATE_KEY, inserted);
             }
         } catch (DuplicateKeyException exception) {
-            // 另一个实例可能先提交了整套数据。回滚后重新确认模板标识。
+            // 另一个实例可能先安装了账号。用新事务补齐当前版本的资源。
             if (findTemplateUserId() == null) {
                 throw exception;
             }
+            transaction.executeWithoutResult(status -> installTemplateData());
         }
     }
 
     private int installTemplateData() {
         Long installedUserId = findTemplateUserId();
         if (installedUserId != null && userMapper.selectUserIdForUpdate(installedUserId) != null) {
-            insertMissingYearProfiles(installedUserId);
+            if (initializeTemplate) {
+                insertMissingYearProfiles(installedUserId);
+            }
+            albumSeed.insertMissingIllustrations(installedUserId);
+            return 0;
+        }
+        if (!initializeTemplate) {
             return 0;
         }
 
@@ -87,6 +100,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
             timelineSummaries.refreshDate(userId, record.type(), record.date());
         }
         insertMissingYearProfiles(userId);
+        albumSeed.insertMissingIllustrations(userId);
         return records.size();
     }
 

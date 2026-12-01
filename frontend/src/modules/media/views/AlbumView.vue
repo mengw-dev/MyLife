@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElInput, ElMessage } from 'element-plus'
 import { mediaApi } from '../api/media.api'
 import type { MediaFile } from '@/shared/types/entities'
-import { formatFileSize, photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
+import { photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
+import AlbumPhotoDetail from '../components/AlbumPhotoDetail.vue'
 import MediaCard from '../components/MediaCard.vue'
 
 const { records, total, loading, failed: error, loadPage } = useLatestPage<MediaFile>()
@@ -23,14 +24,7 @@ const uploadError = ref('')
 const uploadDescription = ref('')
 const uploading = ref(false)
 
-const detailOpen = ref(false)
 const detail = ref<MediaFile | null>(null)
-const detailImageFailed = ref(false)
-
-
-function formatUploadDate(iso: string): string {
-  return iso.slice(0, 16).replace('T', ' ')
-}
 
 function loadMediaPage() {
   return loadPage(() => mediaApi.list(page.value, pageSize.value))
@@ -92,32 +86,15 @@ async function submitUpload() {
   }
 }
 
-function openDetail(media: MediaFile) {
-  detailImageFailed.value = false
+function updatePhoto(media: MediaFile) {
   detail.value = media
-  detailOpen.value = true
+  records.value = records.value.map((record) => record.id === media.id ? media : record)
 }
 
-function closeDetail() {
-  detailOpen.value = false
+function onPhotoRemoved() {
   detail.value = null
-}
-
-async function confirmDelete(media: MediaFile) {
-  try {
-    await ElMessageBox.confirm(`确定删除「${media.originalName}」吗？删除后不可恢复。`, '删除照片', { type: 'warning' })
-  } catch {
-    return
-  }
-  try {
-    await mediaApi.remove(media.id)
-    ElMessage.success('已删除')
-    if (detail.value?.id === media.id) closeDetail()
-    if (records.value.length === 1 && page.value > 1) page.value -= 1
-    loadMediaPage()
-  } catch {
-    // 删除失败（如照片仍被引用 409）由拦截器统一提示
-  }
+  if (records.value.length === 1 && page.value > 1) page.value -= 1
+  void loadMediaPage()
 }
 
 onMounted(loadMediaPage)
@@ -129,7 +106,6 @@ onBeforeUnmount(clearSelectedUpload)
     <header class="page-head">
       <div>
         <h1 class="page-title">相册</h1>
-        <p class="page-sub">集中查看与整理你上传的照片</p>
       </div>
       <ElButton type="primary" @click="openUpload">上传照片</ElButton>
     </header>
@@ -142,32 +118,17 @@ onBeforeUnmount(clearSelectedUpload)
     <AppEmpty v-else-if="records.length === 0" text="还没有照片，点击右上角上传第一张吧" />
     <template v-else>
       <div class="media-grid-fallback scroll-content" tabindex="0" aria-label="相册照片">
-        <MediaCard v-for="m in records" :key="m.id" :media="m" @select="openDetail" />
+        <MediaCard v-for="m in records" :key="m.id" :media="m" @select="detail = $event" />
       </div>
       <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
     </template>
 
-    <!-- 详情弹窗 -->
-    <AppDialog :visible="detailOpen" title="照片详情" @close="closeDetail">
-      <div v-if="detail" class="detail-body">
-        <img v-if="!detailImageFailed" class="detail-img" :src="mediaApi.url(detail.id)" :alt="detail.description || detail.originalName" @error="detailImageFailed = true" />
-        <div v-else class="detail-error">
-          <p role="status">未能加载这张照片</p>
-          <ElButton @click="detailImageFailed = false">重新加载</ElButton>
-        </div>
-        <dl class="detail-meta">
-          <div class="detail-row"><dt>文件名</dt><dd>{{ detail.originalName }}</dd></div>
-          <div class="detail-row"><dt>类型</dt><dd>{{ detail.mimeType }}</dd></div>
-          <div class="detail-row"><dt>大小</dt><dd>{{ formatFileSize(detail.sizeBytes, 2) }}</dd></div>
-          <div class="detail-row"><dt>上传时间</dt><dd>{{ formatUploadDate(detail.createdAt) }}</dd></div>
-          <div class="detail-row"><dt>描述</dt><dd>{{ detail.description || '—' }}</dd></div>
-        </dl>
-      </div>
-      <template #footer>
-        <ElButton @click="closeDetail">关闭</ElButton>
-        <ElButton v-if="detail" type="danger" plain @click="confirmDelete(detail)">删除</ElButton>
-      </template>
-    </AppDialog>
+    <AlbumPhotoDetail
+      :media="detail"
+      @close="detail = null"
+      @updated="updatePhoto"
+      @removed="onPhotoRemoved"
+    />
 
     <!-- 上传弹窗 -->
     <AppDialog :visible="uploadOpen" :busy="uploading" title="上传照片" @close="closeUpload">
@@ -207,43 +168,6 @@ onBeforeUnmount(clearSelectedUpload)
   flex-direction: column;
   align-items: center;
   gap: 12px;
-}
-.detail-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.detail-img {
-  width: 100%;
-  max-height: min(52dvh, 560px);
-  object-fit: contain;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--bg-soft);
-}
-.detail-meta {
-  margin: 0;
-}
-.detail-error { display:grid; justify-items:center; align-content:center; gap:10px; min-height:160px; background:var(--bg-soft); border-radius:var(--radius); color:var(--muted); }
-.detail-row {
-  display: flex;
-  gap: 12px;
-  padding: 6px 0;
-  border-bottom: 1px dashed var(--line);
-  font-size: 13px;
-}
-.detail-row:last-child {
-  border-bottom: none;
-}
-.detail-row dt {
-  flex: none;
-  width: 72px;
-  color: var(--muted);
-}
-.detail-row dd {
-  margin: 0;
-  color: var(--ink-2);
-  word-break: break-all;
 }
 .upload-body {
   display: flex;

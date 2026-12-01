@@ -1,4 +1,4 @@
-import type { MockMediaUploadRequest } from '@/modules/media/api/media.api'
+import type { MediaDescriptionUpdateRequest, MockMediaUploadRequest } from '@/modules/media/api/media.api'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
@@ -20,6 +20,18 @@ export function registerMediaMock(): void {
     return ok(media)
   })
 
+  registerMock('PUT', '/media/:id', (p, body, _q, cfg) => {
+    requireMockUser(cfg)
+    const media = mockDb.medias.find((m) => m.id === p.id)
+    if (!media) throw mockFail(cfg, 404, 40401, '照片不存在')
+    const { description } = (body ?? {}) as Partial<MediaDescriptionUpdateRequest>
+    if (description != null && (typeof description !== 'string' || description.length > 500)) {
+      throw mockFail(cfg, 400, 40001, '照片描述最长 500 字')
+    }
+    media.description = description?.trim() || null
+    return ok(media)
+  })
+
   registerMock('POST', '/media', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
     const request = (body ?? {}) as Partial<MockMediaUploadRequest>
@@ -36,6 +48,7 @@ export function registerMediaMock(): void {
       width: null,
       height: null,
       createdAt: new Date().toISOString(),
+      templatePhoto: false,
     }
     mockDb.medias.push(media)
     return ok(media, 201)
