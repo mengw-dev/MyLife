@@ -1,11 +1,13 @@
 import type { DiaryFormInitialValues } from './types/diary-form'
 
+import { recordDraftPrefix } from '@/shared/composables/useRecordDraft'
+
 const prefix = 'mylife.diaryDraft.'
 export function draftKey(userId: string, record: string) { return prefix + userId + '.' + record }
 export function clearDiaryDrafts() {
   try {
     for (const key of Object.keys(sessionStorage)) {
-      if ([prefix, 'mylife.noteDraft.', 'mylife.library.', 'mylife.searchPosition.'].some(start => key.startsWith(start))) {
+      if ([prefix, recordDraftPrefix, 'mylife.noteDraft.', 'mylife.library.', 'mylife.searchPosition.'].some(start => key.startsWith(start))) {
         sessionStorage.removeItem(key)
       }
     }

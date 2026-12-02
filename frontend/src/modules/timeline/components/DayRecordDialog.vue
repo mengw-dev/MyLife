@@ -12,6 +12,7 @@ import DiaryForm from '@/modules/diary/components/DiaryForm.vue'
 import type { DiaryFormSubmission } from '@/modules/diary/types/diary-form'
 import { diaryApi, isDiaryVersionConflict } from '@/modules/diary/api/diary.api'
 import { useDiaryCreation } from '@/modules/diary/useDiaryCreation'
+import { recordDraftKey, forgetRecordDraft } from '@/shared/composables/useRecordDraft'
 import { draftKey, forgetDraft } from '@/modules/diary/draft'
 import StudyRecordForm from '@/modules/study/components/StudyRecordForm.vue'
 import { studyApi } from '@/modules/study/api/study.api'
@@ -28,6 +29,7 @@ const mode = id ? 'edit' : 'create'
 const title = (id ? '编辑' : '添加') + ENTRY_LABELS[props.type]
 const returnLabel = id ? '返回记录' : '返回' + props.dayLabel
 const key = draftKey(String(auth.user?.id), id ? 'edit.' + id : 'new.' + props.date)
+const recordKey = props.type === 'diary' ? key : recordDraftKey(String(auth.user?.id), props.type, id, props.date)
 const creation = useDiaryCreation(key)
 const resumed = props.type === 'diary' && !id ? creation.pending.value?.request : undefined
 const retryNotice = '保存结果待确认，可以重试上次保存。'
@@ -68,6 +70,7 @@ async function closeRecordEditor() {
     } catch { return }
   }
   if (props.type === 'diary' && !uncertain.value) forgetDraft(key)
+  if (props.type !== 'diary' && !uncertain.value) forgetRecordDraft(recordKey)
   if (uncertain.value) emit('recheck')
   emit('close')
 }
@@ -81,6 +84,7 @@ async function saveRecord(date: string, write: () => Promise<{ id: string } | nu
     const saved = await write()
     if (auth.generation !== generation) return
     if (props.type === 'diary') forgetDraft(key)
+    else forgetRecordDraft(recordKey)
     const savedId = id ?? saved?.id
     if (savedId) emit('saved', { id: savedId, date, type: props.type })
   } catch (cause) {
@@ -130,10 +134,10 @@ function retryCreation() {
         <DiaryForm v-if="initial.type === 'diary'" :initial="initial.value" :mode="mode" :draft-key="key" :locked="uncertain"
           :submitting="saving" :version-conflict="versionConflict" @reviewed-version="versionConflict = false"
           @uploading="uploading = $event" @cancel="closeRecordEditor" @submit="saveDiary" />
-        <StudyRecordForm v-else-if="initial.type === 'study'" :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
+        <StudyRecordForm v-else-if="initial.type === 'study'" :draft-key="recordKey" :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @association-changed="edited = true" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyApi.create(payload))" />
-        <EventForm v-else :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
+        <EventForm v-else :draft-key="recordKey" :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @uploading="uploading = $event" @media-changed="edited = true" @association-changed="edited = true" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.eventDate, () => id ? eventApi.update(id, payload) : eventApi.create(payload))" />
       </div>

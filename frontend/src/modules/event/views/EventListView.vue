@@ -18,6 +18,10 @@ import { eventApi, type EventSaveRequest } from '../api/event.api'
 import type { EventFormInitialValues } from '../types/event-form'
 import type { ImportantEvent } from '@/shared/types/entities'
 
+import { useAuthStore } from '@/stores/auth'
+import { recordDraftKey, forgetRecordDraft } from '@/shared/composables/useRecordDraft'
+
+const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const preview = usePreviewStore()
@@ -30,6 +34,7 @@ const pageSize = ref(10)
 const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const dialogInitial = ref<EventFormInitialValues | null>(null)
+const draftKey = ref('')
 const submitting = ref(false)
 const creationUncertain = ref(false)
 const uploading = ref(false)
@@ -46,6 +51,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 
 function openCreate(date: string = todayKey()) {
   creationUncertain.value = false
+  draftKey.value = recordDraftKey(String(auth.user?.id), 'event', undefined, date)
   dialogMode.value = 'create'
   dialogInitial.value = {
     title: '',
@@ -60,6 +66,7 @@ function openCreate(date: string = todayKey()) {
 
 function openEdit(event: ImportantEvent) {
   creationUncertain.value = false
+  draftKey.value = recordDraftKey(String(auth.user?.id), 'event', event.id, event.eventDate)
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: event.id,
@@ -80,6 +87,7 @@ function closeDialog() {
     page.value = 1
     void loadEventPage()
   }
+  if (!creationUncertain.value) forgetRecordDraft(draftKey.value)
   preview.discard()
   dialogOpen.value = false
   dialogInitial.value = null
@@ -97,6 +105,7 @@ async function saveEventFromForm(request: EventSaveRequest) {
     } else {
       await eventApi.create(request)
     }
+    forgetRecordDraft(draftKey.value)
     preview.commit()
     timeline.invalidateTimelineData()
     ElMessage.success(dialogMode.value === 'edit' ? '已保存' : '已创建')
@@ -183,7 +192,7 @@ onMounted(async () => {
       <EventForm
         v-if="dialogInitial"
         :mode="dialogMode"
-        :initial="dialogInitial"
+        :initial="dialogInitial" :draft-key="draftKey"
         :submitting="submitting" :locked="creationUncertain"
         @submit="saveEventFromForm"
         @uploading="uploading = $event"

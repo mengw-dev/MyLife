@@ -21,6 +21,10 @@ import StudyRecordForm from '../components/StudyRecordForm.vue'
 import { studyApi, type StudyRecordSaveRequest } from '../api/study.api'
 import type { StudyRecord } from '@/shared/types/entities'
 
+import { useAuthStore } from '@/stores/auth'
+import { recordDraftKey, forgetRecordDraft } from '@/shared/composables/useRecordDraft'
+
+const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const preview = usePreviewStore()
@@ -33,6 +37,7 @@ const pageSize = ref(10)
 const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const dialogInitial = ref<StudyRecordFormInitialValues | null>(null)
+const draftKey = ref('')
 const submitting = ref(false)
 const creationUncertain = ref(false)
 
@@ -48,6 +53,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 
 function openCreate(date: string = todayKey()) {
   creationUncertain.value = false
+  draftKey.value = recordDraftKey(String(auth.user?.id), 'study', undefined, date)
   dialogMode.value = 'create'
   dialogInitial.value = {
     title: '',
@@ -63,6 +69,7 @@ function openCreate(date: string = todayKey()) {
 
 function openEdit(r: StudyRecord) {
   creationUncertain.value = false
+  draftKey.value = recordDraftKey(String(auth.user?.id), 'study', r.id, r.studyDate)
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: r.id,
@@ -84,6 +91,7 @@ function closeDialog() {
     page.value = 1
     void loadStudyRecordPage()
   }
+  if (!creationUncertain.value) forgetRecordDraft(draftKey.value)
   preview.discard()
   dialogOpen.value = false
   dialogInitial.value = null
@@ -101,6 +109,7 @@ async function saveStudyRecordFromForm(payload: StudyRecordSaveRequest) {
     } else {
       await studyApi.create(payload)
     }
+    forgetRecordDraft(draftKey.value)
     preview.commit()
     timeline.invalidateTimelineData()
     ElMessage.success(dialogMode.value === 'edit' ? '已保存' : '已创建')
@@ -186,7 +195,7 @@ onMounted(async () => {
       <StudyRecordForm
         v-if="dialogInitial"
         :mode="dialogMode"
-        :initial="dialogInitial"
+        :initial="dialogInitial" :draft-key="draftKey"
         :submitting="submitting" :locked="creationUncertain"
         @submit="saveStudyRecordFromForm"
         @cancel="closeDialog"

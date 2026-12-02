@@ -6,7 +6,9 @@ import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue
 import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
 import type { StudyRecordSaveRequest } from '../api/study.api'
 
-const props = defineProps<{ mode: 'create' | 'edit'; initial: StudyRecordFormInitialValues | null; submitting?: boolean; locked?: boolean }>()
+import { useRecordDraft } from '@/shared/composables/useRecordDraft'
+
+const props = defineProps<{ draftKey: string; mode: 'create' | 'edit'; initial: StudyRecordFormInitialValues | null; submitting?: boolean; locked?: boolean }>()
 const emit = defineEmits<{ submit: [payload: StudyRecordSaveRequest]; cancel: []; associationChanged: [] }>()
 const form = reactive({
   title: props.initial?.title ?? '', content: props.initial?.content ?? '',
@@ -15,6 +17,7 @@ const form = reactive({
   stageId: props.initial?.stageId ?? '',
   noteId: props.initial?.noteId ?? '',
 })
+const draftNotice = useRecordDraft(props.draftKey, form)
 const error = ref('')
 
 function submitStudyRecord() {
@@ -44,6 +47,7 @@ function submitStudyRecord() {
       <RelatedRecordSelect v-model="form.noteId" kind="note" :disabled="submitting || locked"
         @update:model-value="emit('associationChanged')" />
     </fieldset>
+    <p v-if="draftNotice" role="status">{{ draftNotice }}</p>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
     <div class="editor-actions">
       <button type="button" class="quiet-button" :disabled="submitting || locked" @click="$emit('cancel')">取消</button>

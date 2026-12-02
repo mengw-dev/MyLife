@@ -7,8 +7,10 @@ import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import type { EventSaveRequest } from '../api/event.api'
 import type { EventFormInitialValues } from '../types/event-form'
 
+import { useRecordDraft } from '@/shared/composables/useRecordDraft'
+
 const props = defineProps<{
-  mode: 'create' | 'edit'
+  draftKey: string; mode: 'create' | 'edit'
   initial: EventFormInitialValues | null
   submitting?: boolean
   locked?: boolean
@@ -28,6 +30,7 @@ const form = reactive({
   stageId: props.initial?.stageId ?? '',
   diaryId: props.initial?.diaryId ?? '',
 })
+const draftNotice = useRecordDraft(props.draftKey, form)
 const error = ref('')
 const uploading = ref(false)
 
@@ -61,6 +64,7 @@ function submitEvent() {
       <RelatedRecordSelect v-model="form.diaryId" kind="diary" :disabled="submitting || locked"
         @update:model-value="emit('associationChanged')" />
     </fieldset>
+    <p v-if="draftNotice" role="status">{{ draftNotice }}</p>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
     <div class="editor-actions">
       <button type="button" class="quiet-button" :disabled="submitting || locked || uploading" @click="$emit('cancel')">取消</button>
