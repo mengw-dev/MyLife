@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -150,6 +151,55 @@ def monitor(health_url, backup_directory, maximum_age_hours):
     print(f"服务健康，最新备份通过 SHA-256 校验：{newest.name}")
 
 
+def read_media_storage_keys(command):
+    # 单条查询读取同一数据库快照。内置体验配图随应用发布，没有私有文件。
+    query = b"""
+        SELECT 'registered', HEX(storage_key) FROM media_file WHERE storage_key IS NOT NULL
+        UNION ALL
+        SELECT 'pending', HEX(storage_key) FROM pending_media_deletion
+    """
+    result = run(command, "exec", "-T", "mysql", "sh", "-ec",
+                 MYSQL_CLIENT + " --batch --skip-column-names", input=query, stdout=subprocess.PIPE)
+    keys = {b"registered": set(), b"pending": set()}
+    for row in result.stdout.splitlines():
+        source, encoded_key = row.split(b"\t")
+        keys[source].add(bytes.fromhex(encoded_key.decode("ascii")).decode("utf-8"))
+    return keys[b"registered"], keys[b"pending"]
+
+
+def read_media_file_times(command):
+    # 从私有卷内列出普通文件，不跟随符号链接。NUL 分隔可容纳带空格和换行的文件名。
+    result = run(command, "exec", "-T", "--workdir", "/var/lib/mylife/media", "backend",
+                 "find", ".", "-ignore_readdir_race", "-type", "f", "-printf", "%T@ %P\\0",
+                 stdout=subprocess.PIPE)
+    modified = {}
+    for entry in result.stdout.split(b"\0"):
+        if entry:
+            timestamp, path = entry.split(b" ", 1)
+            modified[path.decode("utf-8", errors="surrogateescape")] = float(timestamp)
+    return modified
+
+
+def audit_media(command, grace_hours):
+    if grace_hours < 1:
+        raise ValueError("照片对账宽限期至少为 1 小时")
+    cutoff = time.time() - grace_hours * 3600
+    registered_before, pending_before = read_media_storage_keys(command)
+    modified = read_media_file_times(command)
+    registered_after, pending_after = read_media_storage_keys(command)
+
+    # 只报告扫描前后都存在的缺失记录；跨过扫描时刻的正常上传和删除留给下次检查。
+    missing = (registered_before & registered_after) - modified.keys()
+    candidates = modified.keys() - registered_before - registered_after - pending_before - pending_after
+    unregistered = sorted(key for key in candidates if modified[key] <= cutoff)
+    return {
+        "missingOriginals": sorted(missing),
+        "unregisteredFiles": unregistered,
+        "filesWithinGracePeriod": len(candidates) - len(unregistered),
+        "graceHours": grace_hours,
+    }
+
+
 def notify_failure(unit):
     webhook = os.environ.get("MYLIFE_ALERT_WEBHOOK", "")
     if not webhook:
@@ -179,6 +229,8 @@ def main():
     monitor_args.add_argument("health_url")
     monitor_args.add_argument("backup_directory", type=Path)
     monitor_args.add_argument("--maximum-age-hours", type=int, default=30)
+    audit_args = subcommands.add_parser("audit-media", help="只读核对私有照片文件与数据库登记")
+    audit_args.add_argument("--grace-hours", type=int, default=24, help="列出未登记文件前等待的小时数，默认 24")
     alert_args = subcommands.add_parser("notify-failure")
     alert_args.add_argument("unit")
     args = parser.parse_args()
@@ -187,6 +239,11 @@ def main():
             restore(args.env_file, args.backup_folder)
         elif args.command == "monitor":
             monitor(args.health_url, args.backup_directory, args.maximum_age_hours)
+        elif args.command == "audit-media":
+            report = audit_media(compose(args.env_file), args.grace_hours)
+            print(json.dumps(report, indent=2))
+            if report["missingOriginals"] or report["unregisteredFiles"]:
+                parser.exit(2)
         elif args.command == "notify-failure":
             notify_failure(args.unit)
         else:

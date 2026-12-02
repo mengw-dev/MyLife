@@ -57,4 +57,12 @@ journalctl -u mylife-backup.service -u mylife-monitor.service
 
 有现成监控时也可直接调度监测命令，按非零退出码通知值守人员。建议从服务器之外检查域名可达性。健康检查覆盖数据库和照片卷剩余空间，照片卷低于 512 MiB 时报告不可用。照图库清理失败可在 `docker compose logs backend` 中按「媒体文件待清理」追踪，数据库继续持有待处理任务。后台备份恢复适合实例故障，用户可通过完整 ZIP 带走数据，也可保留已有文字 JSON。
 
+## 私有照片对账
+
+在运行中的 Compose 实例上，从 `deploy` 目录执行 `python3 maintenance.py audit-media`。命令只查询数据库和扫描照片卷中的普通文件，可以在线运行。默认宽限期为 24 小时，可用 `--grace-hours 48` 调整。它会完整遍历照片目录，适合上传异常、恢复演练后或低峰期运行。
+
+JSON 报告中，`missingOriginals` 列出数据库仍登记、磁盘却缺失的原图存储键，优先从可信备份核对。`unregisteredFiles` 列出超过宽限期且未登记的文件，包括上传中断遗留的临时文件。`filesWithinGracePeriod` 是暂缓判断的文件数。已登记的待删除项交给现有重试任务处理，应用自带的体验插图随应用发布。报告仅供维护者使用，复核期间保留原文件。
+
+退出码 0 表示本次未发现差异，2 表示有差异需复核，1 表示执行失败、未取得完整报告。
+
 参考 [Compose 服务启动顺序](https://docs.docker.com/compose/how-tos/startup-order)、[Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https) 和 [MySQL 备份选项](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html)。
