@@ -1,5 +1,4 @@
-/** 媒体展示地址：Mock 模式用占位图，真实模式走鉴权内容接口。 */
-const MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+import { apiBaseUrl, mockApiEnabled } from '@/shared/api/config'
 
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 export const photoAccept = photoTypes.join(',')
@@ -12,19 +11,19 @@ export function photoValidationError(file: File): string {
 }
 
 export function mediaUrl(id: string): string {
-  if (MOCK) {
+  if (mockApiEnabled) {
     return `https://picsum.photos/seed/mylife-media-${id}/640/420`
   }
-  return `${import.meta.env.VITE_API_BASE}/media/${id}/content`
+  return `${apiBaseUrl}/media/${id}/content`
 }
 
 export function mediaThumbnailUrl(id: string, size: 'small' | 'medium' = 'small'): string {
-  if (MOCK) return mediaUrl(id)
-  return `${import.meta.env.VITE_API_BASE}/media/${encodeURIComponent(id)}/thumbnail?size=${size}`
+  if (mockApiEnabled) return mediaUrl(id)
+  return `${apiBaseUrl}/media/${encodeURIComponent(id)}/thumbnail?size=${size}`
 }
 
 export function trialIllustrationUrl(id?: string | null): string | null {
-  return id ? `${import.meta.env.VITE_API_BASE}/trial/illustrations/${encodeURIComponent(id)}` : null
+  return id ? `${apiBaseUrl}/trial/illustrations/${encodeURIComponent(id)}` : null
 }
 
 export function formatFileSize(bytes: number, megabyteDecimals = 1): string {

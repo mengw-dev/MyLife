@@ -10,12 +10,13 @@ import '@/styles/transitions.css'
 
 import App from '@/app/App.vue'
 import router from '@/router'
+import { mockApiEnabled } from '@/shared/api/config'
 import http from '@/shared/api/http'
 import { initializeReadingSize } from '@/shared/composables/useReadingSize'
 
 async function boot() {
   initializeReadingSize()
-  if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true') {
+  if (mockApiEnabled) {
     const [{ registerMock }, { mockAdapter }] = await Promise.all([
       import('@/shared/api/mock'), import('@/shared/api/mock/adapter'),
     ])

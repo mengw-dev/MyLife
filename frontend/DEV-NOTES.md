@@ -24,7 +24,7 @@
 - 基础路径来自 `VITE_API_BASE`（默认 `/api/v1`）；Session Cookie 自动携带（withCredentials）；CSRF 自动处理（`X-XSRF-TOKEN` 头，仅 Mock 关闭时生效）。
 - 响应统一解包 `ApiResponse<T> { code, message, data }`，业务失败自动 ElMessage 提示；401 自动跳登录。
 - ID 一律是字符串（后端契约）；时间戳为 UTC ISO 字符串（`2026-11-06T10:00:00Z`），业务日期为 `YYYY-MM-DD`。
-- `VITE_USE_MOCK=true` 时走 Mock 适配器：在 `shared/api/mock/registry.ts` 注册处理器，数据操作共享内存库 `shared/api/mock/db.ts`（初始化种子在 db.ts 内）。禁止组件内写死假数据，禁止用 localStorage 当业务库。
+- `VITE_USE_MOCK=true` 只在开发模式启用 Mock。启动入口、CSRF、媒体和导出共用 `shared/api/config.ts` 的判断。开发模式启用后走 Mock 适配器：在 `shared/api/mock/registry.ts` 注册处理器，数据操作共享内存库 `shared/api/mock/db.ts`（初始化种子在 db.ts 内）。禁止组件内写死假数据，禁止用 localStorage 当业务库。
 
 ## 4. 设计语言（数字档案馆）
 

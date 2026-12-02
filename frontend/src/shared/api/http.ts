@@ -1,5 +1,6 @@
 import axios, { CanceledError, type AxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
+import { apiBaseUrl, mockApiEnabled } from './config'
 import type { ApiResponse } from '@/shared/types/http'
 
 declare module 'axios' {
@@ -9,9 +10,8 @@ declare module 'axios' {
   }
 }
 
-const useMock = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === 'true'
 const http = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE || '/api/v1',
+  baseURL: apiBaseUrl,
   withCredentials: true,
   timeout: 20000,
 })
@@ -60,7 +60,7 @@ function ensureCsrfToken() {
 http.interceptors.request.use(async (config) => {
   config.mylifeGeneration = generation
   config.signal = config.signal ? AbortSignal.any([config.signal as AbortSignal, session.signal]) : session.signal
-  if (!useMock && !safeMethods.has((config.method ?? 'get').toLowerCase())) {
+  if (!mockApiEnabled && !safeMethods.has((config.method ?? 'get').toLowerCase())) {
     try {
       const token = await ensureCsrfToken()
       config.headers.set('X-XSRF-TOKEN', token)

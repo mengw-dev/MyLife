@@ -1,9 +1,9 @@
 import { get, post, put, del } from '@/shared/api/http'
+import { mockApiEnabled } from '@/shared/api/config'
 import type { MediaFile } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 import { mediaUrl } from '@/shared/utils/media'
 
-const MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 const BASE = '/media'
 
 export interface MockMediaUploadRequest {
@@ -32,7 +32,7 @@ export const mediaApi = {
 
   /** 上传：Mock 提交 JSON 元信息，真实模式提交 FormData（file 字段，可选 description） */
   upload: (file: File, description?: string, takenDate?: string) => {
-    if (MOCK) {
+    if (mockApiEnabled) {
       const request: MockMediaUploadRequest = {
         originalName: file.name,
         mimeType: file.type || 'application/octet-stream',

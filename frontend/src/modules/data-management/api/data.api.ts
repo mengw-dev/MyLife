@@ -1,7 +1,7 @@
 import { post } from '@/shared/api/http'
+import { mockApiEnabled } from '@/shared/api/config'
 
-const MOCK = import.meta.env.VITE_USE_MOCK === 'true'
-export const accountArchiveAvailable = !MOCK
+export const accountArchiveAvailable = !mockApiEnabled
 
 export type ExportFormat = 'markdown' | 'json'
 export type ExportSection = 'diaries' | 'studyRecords' | 'events' | 'yearProfiles' | 'knowledge' | 'stages'
@@ -50,7 +50,7 @@ export const dataApi = {
   },
   /** 普通导出 */
   async exportFile(payload: ExportRequest): Promise<ExportDownloadMetadata> {
-    if (MOCK) {
+    if (mockApiEnabled) {
       const data = await post<MockExportFile>('/exports', payload)
       downloadBlob(new Blob([data.content], { type: contentTypeOf[payload.format] }), data.fileName)
       return { fileName: data.fileName, sizeBytes: data.sizeBytes }
