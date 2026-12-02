@@ -196,6 +196,11 @@ public abstract class BaseIntegrationTest {
         return idOf(response, "$.data.id");
     }
 
+    protected String withDiaryVersion(String diary, long version) throws Exception {
+        var request = objectMapper.readValue(diary, com.fasterxml.jackson.databind.node.ObjectNode.class);
+        return objectMapper.writeValueAsString(request.put("expectedVersion", version));
+    }
+
     protected String diaryJson(String date, List<Long> media) throws Exception {
         return objectMapper.writeValueAsString(java.util.Map.of(
             "title", "日记标题", "content", "日记正文", "recordDate", date,

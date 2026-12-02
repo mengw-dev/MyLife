@@ -36,6 +36,9 @@ public record DiaryVO(
     @Schema(description = "随内置体验模板发布的插图 ID")
     LocalDate illustrationId,
 
+    @Schema(description = "编辑时提交为 expectedVersion", example = "0")
+    long version,
+
     @Schema(description = "创建时间", example = "2026-11-06T10:00:00Z")
     LocalDateTime createdAt,
 

@@ -9,7 +9,8 @@ import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { useResource } from '@/shared/composables/useResource'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import DiaryForm from '@/modules/diary/components/DiaryForm.vue'
-import { diaryApi } from '@/modules/diary/api/diary.api'
+import type { DiaryFormSubmission } from '@/modules/diary/types/diary-form'
+import { diaryApi, isDiaryVersionConflict } from '@/modules/diary/api/diary.api'
 import { draftKey, forgetDraft } from '@/modules/diary/draft'
 import StudyRecordForm from '@/modules/study/components/StudyRecordForm.vue'
 import { studyApi } from '@/modules/study/api/study.api'
@@ -47,6 +48,7 @@ const saving = ref(false)
 const uploading = ref(false)
 const uncertain = ref(false)
 const error = ref('')
+const versionConflict = ref(false)
 const edited = ref(false)
 const dirty = computed(() => props.type === 'diary' ? preview.hasDraft : edited.value)
 useUnsavedGuard(() => dirty.value || saving.value || uploading.value)
@@ -78,10 +80,21 @@ async function saveRecord(date: string, write: () => Promise<{ id: string } | nu
     const savedId = id ?? saved?.id
     if (savedId) emit('saved', { id: savedId, date, type: props.type })
   } catch (cause) {
+    if (isDiaryVersionConflict(cause)) {
+      versionConflict.value = true
+      return
+    }
     uncertain.value = cause instanceof ApiError && cause.writeUncertain
     error.value = uncertain.value ? '保存结果待确认，请返回核对记录。' : '保存失败，内容已保留，可以重试。'
   } finally {
     saving.value = false
+  }
+}
+function saveDiary(submission: DiaryFormSubmission) {
+  if (submission.mode === 'edit' && id) {
+    void saveRecord(submission.request.recordDate, () => diaryApi.update(id, submission.request))
+  } else if (submission.mode === 'create') {
+    void saveRecord(submission.request.recordDate, () => diaryApi.create(submission.request))
   }
 }
 </script>
@@ -98,8 +111,8 @@ async function saveRecord(date: string, write: () => Promise<{ id: string } | nu
     <ResourceState :loading="loading" :error="loadError" label="正在读取记录…" @retry="retry">
       <div v-if="initial" @input="edited = true" @change="edited = true">
         <DiaryForm v-if="initial.type === 'diary'" :initial="initial.value" :mode="mode" :draft-key="key" :locked="uncertain"
-          :submitting="saving" @uploading="uploading = $event" @cancel="closeRecordEditor"
-          @submit="payload => saveRecord(payload.recordDate, () => id ? diaryApi.update(id, payload) : diaryApi.create(payload))" />
+          :submitting="saving" :version-conflict="versionConflict" @reviewed-version="versionConflict = false"
+          @uploading="uploading = $event" @cancel="closeRecordEditor" @submit="saveDiary" />
         <StudyRecordForm v-else-if="initial.type === 'study'" :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @association-changed="edited = true" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyApi.create(payload))" />

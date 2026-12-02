@@ -63,7 +63,7 @@ public class DiaryController {
         return ApiResponse.success(diaryService.getDetail(id));
     }
 
-    @Operation(summary = "修改日记", description = "mediaIds 表示完整替换照片关联；修改日期后时间线自动调整归属")
+    @Operation(summary = "修改日记", description = "expectedVersion 必填，版本冲突返回 409；mediaIds 完整替换照片关联，修改日期后调整时间线归属")
     @PutMapping("/{id}")
     public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody DiarySaveRequest request) {
         diaryService.update(id, request);

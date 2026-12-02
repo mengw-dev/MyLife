@@ -36,6 +36,7 @@ export interface YearProfile {
 
 export interface Diary {
   id: string
+  version: number
   title: string
   content: string
   recordDate: string

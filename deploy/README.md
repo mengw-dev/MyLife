@@ -41,6 +41,8 @@ python3 maintenance.py restore /srv/mylife-backups/备份目录名
 python3 maintenance.py monitor https://你的域名/actuator/health /mnt/mylife-offsite --maximum-age-hours 30
 ```
 
+监控按 UTC 目录名选取最近一次已发布的备份，核对发布时间，并从磁盘重新计算数据库包和照片包的 SHA-256。最近一份损坏或缺失文件会触发失败。校验会完整读取两个包，照片库较大时应根据实测耗时调整监控频率。
+
 恢复只接收维护者生成的可信备份。脚本核对 SHA-256 和媒体包路径，再创建新的 Compose 项目和数据卷。输出恢复项目名后，通过 `docker compose -p 恢复项目名 up -d --wait backend` 验证恢复副本，保持它的端口与公网隔离。要用浏览器检查恢复副本时，可另建只绑定回环地址的入口。比对各类记录和关联、使用原账号读照片，并核对原图 SHA-256。恢复演练通过之前保留来源备份。
 
 仓库附带 [systemd 定时任务](systemd)。默认在服务器时区的 03:30 做备份，每十分钟检查 HTTPS 和异地副本是否过期。此方案按项目位于 `/opt/mylife` 编写，其他路径可调整服务文件。将 `maintenance.env.example` 配置为服务器的 `/etc/mylife/maintenance.env`，限制为部署管理员可读。设置加密存储挂载点、健康检查 URL 和可选的 HTTPS 告警入口。定时任务在挂载缺失时失败并触发告警，避免误写到本机。告警入口接收 JSON 文本消息，未配置时失败记入系统日志。先启动一次备份并检查日志，再开启两个定时器：

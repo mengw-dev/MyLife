@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import os
+import re
 from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
@@ -18,6 +19,8 @@ from urllib.request import Request, urlopen
 
 DEPLOY = Path(__file__).resolve().parent
 BACKUP_FILES = ("database.sql.gz", "media.tar.gz")
+BACKUP_STAMP_FORMAT = "%Y%m%dT%H%M%S%fZ"
+BACKUP_STAMP = re.compile(r"[0-9]{8}T[0-9]{12}Z")
 MYSQL_CLIENT = 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$MYSQL_USER" "$MYSQL_DATABASE"'
 MYSQL_DUMP = (
     'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -h 127.0.0.1 -u "$MYSQL_USER" '
@@ -68,7 +71,7 @@ def save_database(command, output):
 
 def backup(command, destination, offsite):
     destination.mkdir(parents=True, exist_ok=True, mode=0o700)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.now(timezone.utc).strftime(BACKUP_STAMP_FORMAT)
     with tempfile.TemporaryDirectory(prefix=".mylife-", dir=destination) as temporary:
         folder = Path(temporary) / stamp
         folder.mkdir(mode=0o700)
@@ -90,9 +93,15 @@ def backup(command, destination, offsite):
             staged.rename(offsite / stamp)
 
 
-def validate_backup(folder):
+def verify_backup_checksums(folder):
+    if any(not (folder / name).is_file() for name in (*BACKUP_FILES, "SHA256SUMS")):
+        raise ValueError(f"备份文件不齐全：{folder.name}")
     if (folder / "SHA256SUMS").read_text(encoding="ascii") != checksums(folder):
-        raise ValueError("备份 SHA-256 校验失败")
+        raise ValueError(f"备份 SHA-256 校验失败：{folder.name}")
+
+
+def validate_backup(folder):
+    verify_backup_checksums(folder)
     with tarfile.open(folder / BACKUP_FILES[1], "r:gz") as archive:
         for member in archive:
             path = PurePosixPath(member.name)
@@ -124,16 +133,21 @@ def monitor(health_url, backup_directory, maximum_age_hours):
     with urlopen(health_url, timeout=8) as response:
         if json.load(response).get("status") != "UP":
             raise RuntimeError("生产健康检查未通过")
-    completed = (
-        folder for folder in backup_directory.iterdir()
-        if folder.is_dir() and not folder.name.startswith(".") and all(
-            (folder / name).is_file() for name in (*BACKUP_FILES, "SHA256SUMS")
-        )
+    # Published snapshots use UTC directory names. Temporary snapshots are dot-prefixed.
+    # Include a published directory even if files went missing after publishing.
+    newest = max(
+        (folder for folder in backup_directory.iterdir() if folder.is_dir() and BACKUP_STAMP.fullmatch(folder.name)),
+        key=lambda folder: folder.name,
+        default=None,
     )
-    newest = max((folder.stat().st_mtime for folder in completed), default=0)
-    if datetime.now(timezone.utc) - datetime.fromtimestamp(newest, timezone.utc) > timedelta(hours=maximum_age_hours):
-        raise RuntimeError("近期没有完整备份，请检查备份任务")
-    print("服务健康，备份在预期时限内")
+    if newest is None:
+        raise RuntimeError("没有已发布备份，请检查备份任务")
+    published_at = datetime.strptime(newest.name, BACKUP_STAMP_FORMAT).replace(tzinfo=timezone.utc)
+    age = datetime.now(timezone.utc) - published_at
+    if not timedelta(0) <= age <= timedelta(hours=maximum_age_hours):
+        raise RuntimeError("最新备份时间超出预期范围，请检查备份任务")
+    verify_backup_checksums(newest)
+    print(f"服务健康，最新备份通过 SHA-256 校验：{newest.name}")
 
 
 def notify_failure(unit):

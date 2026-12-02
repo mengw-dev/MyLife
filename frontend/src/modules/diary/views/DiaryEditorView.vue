@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DiaryFormInitialValues } from '../types/diary-form'
+import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary-form'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
@@ -14,7 +14,7 @@ import { todayKey, validDateKey } from '@/shared/utils/date'
 import { ElMessageBox } from 'element-plus'
 import { draftKey, forgetDraft } from '../draft'
 import DiaryForm from '../components/DiaryForm.vue'
-import { diaryApi, type DiarySaveRequest } from '../api/diary.api'
+import { diaryApi, isDiaryVersionConflict, type DiarySaveRequest } from '../api/diary.api'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,6 +40,7 @@ const state = ref<'idle' | 'saving' | 'uncertain' | 'saved' | 'saved-stale'>('id
 const message = ref('')
 const submitted = ref<DiarySaveRequest>()
 const checking = ref(false)
+const versionConflict = ref(false)
 const locked = computed(() => ['uncertain', 'saved', 'saved-stale'].includes(state.value))
 const { data: initial, loading, error, retry } = useResource<DiaryFormInitialValues>(async () => {
   if (isEdit) {
@@ -69,20 +70,24 @@ async function verifySavedDiary() {
   }
 }
 
-async function saveDiary(payload: DiarySaveRequest) {
+async function saveDiary(submission: DiaryFormSubmission) {
+  const { request } = submission
   if (state.value !== 'idle') return
   const generation = auth.generation
   state.value = 'saving'
   message.value = ''
-  submitted.value = payload
+  submitted.value = request
   preview.markSaving()
   try {
-    if (isEdit) await diaryApi.update(id, payload)
-    else savedId.value = (await diaryApi.create(payload)).id
+    if (submission.mode === 'edit') await diaryApi.update(id, submission.request)
+    else savedId.value = (await diaryApi.create(request)).id
   } catch (cause) {
     if (auth.generation !== generation) return
     preview.saving = false
-    if (cause instanceof ApiError && cause.writeUncertain) {
+    if (isDiaryVersionConflict(cause)) {
+      state.value = 'idle'
+      versionConflict.value = true
+    } else if (cause instanceof ApiError && cause.writeUncertain) {
       state.value = 'uncertain'
       message.value = '服务端可能已收到这次保存。请先核对当日记录，避免重复创建。'
     } else {
@@ -115,7 +120,8 @@ async function saveDiary(payload: DiarySaveRequest) {
         </div>
       </div>
       <DiaryForm class="scroll-content" v-if="initial && state !== 'saved'" :draft-key="key"  :initial="initial" :mode="isEdit ? 'edit' : 'create'"
-        :submitting="state === 'saving'" :locked="locked" @submit="saveDiary" @cancel="cancel" />
+        :submitting="state === 'saving'" :locked="locked" :version-conflict="versionConflict"
+        @reviewed-version="versionConflict = false" @submit="saveDiary" @cancel="cancel" />
     </ResourceState>
   </section>
 </template>

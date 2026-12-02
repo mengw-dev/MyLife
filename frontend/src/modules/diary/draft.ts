@@ -17,6 +17,7 @@ export function forgetDraft(key: string) {
 }
 type WrittenFields = Pick<DiaryFormInitialValues, 'title' | 'content' | 'recordDate' | 'mediaIds'>
   & Partial<Pick<DiaryFormInitialValues, 'stageId'>>
+  & { expectedVersion?: number | null }
 export function readDraft(key: string): WrittenFields | undefined {
   try {
     const row = JSON.parse(sessionStorage.getItem(key) || 'null')
@@ -25,14 +26,16 @@ export function readDraft(key: string): WrittenFields | undefined {
       return {
         title: row.title, content: row.content, recordDate: row.recordDate, mediaIds: row.mediaIds,
         ...(typeof row.stageId === 'string' ? { stageId: row.stageId } : {}),
+        ...(Number.isSafeInteger(row.expectedVersion) && row.expectedVersion >= 0
+          ? { expectedVersion: row.expectedVersion } : {}),
       }
     }
   } catch { /* Invalid draft or unavailable storage. */ }
 }
 export function keepDraft(key: string, value: WrittenFields) {
   try {
-    const { title, content, recordDate, mediaIds, stageId } = value
-    sessionStorage.setItem(key, JSON.stringify({ title, content, recordDate, mediaIds, stageId }))
+    const { title, content, recordDate, mediaIds, stageId, expectedVersion } = value
+    sessionStorage.setItem(key, JSON.stringify({ title, content, recordDate, mediaIds, stageId, expectedVersion }))
     return true
   } catch { return false }
 }

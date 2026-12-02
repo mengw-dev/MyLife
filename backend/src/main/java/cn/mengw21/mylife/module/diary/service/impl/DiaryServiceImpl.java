@@ -154,6 +154,7 @@ public class DiaryServiceImpl implements DiaryService {
         long userId = accountWriteLock.lockCurrentUser();
         TrialRecordReference reference = trialRecords.requireRecord(EntryType.DIARY, userId, id, "日记不存在");
         Diary diary = requireOwnedDiary(reference.ownerUserId(), reference.recordId());
+        long nextVersion = requireNextDiaryVersion(diary, request.expectedVersion());
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
@@ -162,6 +163,8 @@ public class DiaryServiceImpl implements DiaryService {
             Diary copy = new Diary();
             copy.setUserId(userId);
             applyDiaryFields(copy, request);
+            // The borrowed ID remains visible after copy-on-write, so advance its visible version as well.
+            copy.setVersion(nextVersion);
             diaryMapper.insert(copy);
             trialRecords.insertPrivateCopy(EntryType.DIARY, userId, reference.visibleId(), copy.getId());
             insertDiaryMediaLinks(copy.getId(), mediaIds);
@@ -171,7 +174,14 @@ public class DiaryServiceImpl implements DiaryService {
 
         LocalDate previousDate = diary.getRecordDate();
         applyDiaryFields(diary, request);
-        diaryMapper.updateById(diary);
+        diary.setVersion(nextVersion);
+        int updated = diaryMapper.update(diary, Wrappers.<Diary>lambdaUpdate()
+            .eq(Diary::getId, diary.getId())
+            .eq(Diary::getUserId, userId)
+            .eq(Diary::getVersion, request.expectedVersion()));
+        if (updated != 1) {
+            throw diaryVersionConflict();
+        }
         replaceDiaryMediaLinks(diary.getId(), mediaIds);
         timelineSummaries.refreshAfterDateChange(userId, EntryType.DIARY, previousDate, diary.getRecordDate());
     }
@@ -188,6 +198,20 @@ public class DiaryServiceImpl implements DiaryService {
             diaryMapper.deleteById(diary.getId());
             timelineSummaries.refreshDate(userId, EntryType.DIARY, diary.getRecordDate());
         }
+    }
+
+    private long requireNextDiaryVersion(Diary diary, Long expectedVersion) {
+        if (expectedVersion == null) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "请重新读取日记后再提交版本");
+        }
+        if (!expectedVersion.equals(diary.getVersion())) {
+            throw diaryVersionConflict();
+        }
+        return Math.incrementExact(expectedVersion);
+    }
+
+    private BusinessException diaryVersionConflict() {
+        return new BusinessException(ApiResponse.DIARY_VERSION_CONFLICT, "日记已更新，请先核对已保存版本");
     }
 
     /**
@@ -261,6 +285,7 @@ public class DiaryServiceImpl implements DiaryService {
             ownRecord ? diary.getStageId() : null,
             mediaIds,
             illustrationId,
+            diary.getVersion(),
             diary.getCreatedAt(),
             diary.getUpdatedAt()
         );

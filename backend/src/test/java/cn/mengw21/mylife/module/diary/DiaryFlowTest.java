@@ -48,11 +48,26 @@ class DiaryFlowTest extends BaseIntegrationTest {
         csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"今天的记录v2\",\"content\":\"更新后的正文\",\"recordDate\":\"2026-11-06\",\"mediaIds\":[]}"))
+                .content("{\"expectedVersion\":0,\"title\":\"今天的记录v2\",\"content\":\"更新后的正文\",\"recordDate\":\"2026-11-06\",\"mediaIds\":[]}"))
             .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
             .andExpect(jsonPath("$.data.title").value("今天的记录v2"))
+            .andExpect(jsonPath("$.data.mediaIds").isEmpty());
+
+        mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), csrf)
+                .session(session).contentType(MediaType.APPLICATION_JSON)
+                .content(diaryJson("2026-11-07", java.util.List.of(mediaId))))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), csrf)
+                .session(session).contentType(MediaType.APPLICATION_JSON)
+                .content(withDiaryVersion(diaryJson("2026-11-07", java.util.List.of(mediaId)), 0)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value(40902));
+        mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
+            .andExpect(jsonPath("$.data.version").value(1))
+            .andExpect(jsonPath("$.data.title").value("今天的记录v2"))
+            .andExpect(jsonPath("$.data.recordDate").value("2026-11-06"))
             .andExpect(jsonPath("$.data.mediaIds").isEmpty());
 
         // 删除
@@ -184,7 +199,7 @@ class DiaryFlowTest extends BaseIntegrationTest {
         JsonNode before = diary(session, id);
         // 留出超过 DATETIME(3) 精度的时间间隔。
         Thread.sleep(25);
-        mockMvc.perform(jsonRequest(put("/api/v1/diaries/{id}", id), session, payload.put("title", "新标题")))
+        mockMvc.perform(jsonRequest(put("/api/v1/diaries/{id}", id), session, payload.put("title", "新标题").put("expectedVersion", before.get("version").asLong())))
             .andExpect(status().isOk());
 
         JsonNode after = diary(session, id);

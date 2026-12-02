@@ -513,7 +513,7 @@
   &quot;mediaIds&quot;: [&quot;100&quot;, &quot;101&quot;]
 }
 </code></pre>
-<p>修改请求与创建请求使用相同结构。</p>
+<p>日记详情和列表中的 <code>version</code> 从 0 开始。修改时还须传入打开日记时读到的 <code>expectedVersion</code>，例如 <code>&quot;expectedVersion&quot;: 0</code>。每次成功修改后版本加一。缺少版本返回 400，版本过期返回 409（业务码 40902）。客户端保留草稿，供用户核对最新内容后再次提交。</p>
 <p><code>mediaIds</code> 在 PUT 时表示完整替换照片关联。</p>
 <h2 id="5-知识分类接口">5. 知识分类接口</h2>
 <div class="table-wrap"><table>

@@ -165,7 +165,7 @@ class TimelineFlowTest extends BaseIntegrationTest {
         long originalPhoto = uploadPng(session);
         long newPhoto = uploadPng(session);
         long id = createDiary(session, "2024-12-31", List.of(originalPhoto));
-        String update = diaryJson("2025-01-01", List.of(newPhoto));
+        String update = withDiaryVersion(diaryJson("2025-01-01", List.of(newPhoto)), 0);
 
         // Force the failure after the record UPDATE and after deletion of the old association.
         jdbc.execute("""
@@ -358,7 +358,7 @@ class TimelineFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.diaries[0].coverMediaId").value(Long.toString(mediaA)))
             .andExpect(jsonPath("$.data.diaries[0].content").doesNotExist());
         mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), fetchCsrfToken()).session(first)
-            .contentType(MediaType.APPLICATION_JSON).content(diaryJson("2025-01-01", List.of(mediaA, mediaB))))
+            .contentType(MediaType.APPLICATION_JSON).content(withDiaryVersion(diaryJson("2025-01-01", List.of(mediaA, mediaB)), 0)))
             .andExpect(status().isOk());
         mockMvc.perform(get(TIMELINE + "/days/2024-12-31").session(first))
             .andExpect(jsonPath("$.data.counts.diaryCount").value(0))

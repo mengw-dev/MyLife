@@ -42,6 +42,7 @@ public class ApiResponse<T> {
 
     /** 业务冲突，如唯一键重复、资源被引用（HTTP 409） */
     public static final int CONFLICT = 40901;
+    public static final int DIARY_VERSION_CONFLICT = 40902;
 
     /** 文件大小超过限制（HTTP 413） */
     public static final int PAYLOAD_TOO_LARGE = 41301;

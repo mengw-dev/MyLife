@@ -1,4 +1,4 @@
-import { get, post, put, del } from '@/shared/api/http'
+import { ApiError, get, post, put, del } from '@/shared/api/http'
 import type { Diary, MediaFile } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 
@@ -20,11 +20,21 @@ export interface DiarySaveRequest {
   mediaIds?: string[]
 }
 
+export interface DiaryUpdateRequest extends DiarySaveRequest {
+  expectedVersion: number
+}
+
+const DIARY_VERSION_CONFLICT = 40902
+
+export function isDiaryVersionConflict(cause: unknown): boolean {
+  return cause instanceof ApiError && cause.code === DIARY_VERSION_CONFLICT
+}
+
 export const diaryApi = {
   list: (query: DiaryQuery) => get<PageResponse<Diary>>('/diaries', query),
-  get: (id: string) => get<Diary>(`/diaries/${id}`),
+  get: (id: string) => get<Diary>(`/diaries/${id}`, undefined, { quiet: true }),
   create: (payload: DiarySaveRequest) => post<{ id: string }>('/diaries', payload),
-  update: (id: string, payload: DiarySaveRequest) => put<null>(`/diaries/${id}`, payload),
+  update: (id: string, payload: DiaryUpdateRequest) => put<null>(`/diaries/${id}`, payload, { quiet: true }),
   remove: (id: string) => del<null>(`/diaries/${id}`),
 }
 

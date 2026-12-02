@@ -179,8 +179,8 @@ class TrialFlowTest extends BaseIntegrationTest {
         long userA = currentUserId(a);
         assertEquals(0, count("SELECT COUNT(*) FROM diary WHERE user_id = ?", userA));
 
-        updateRecord(a, DIARIES, original, diary("A 的第一次修改", "2025-05-01"));
-        updateRecord(a, DIARIES, original, diary("A 的第二次修改", "2025-05-01"));
+        updateRecord(a, DIARIES, original, withDiaryVersion(diary("A 的第一次修改", "2025-05-01"), 0));
+        updateRecord(a, DIARIES, original, withDiaryVersion(diary("A 的第二次修改", "2025-05-01"), 1));
         assertTitle(a, DIARIES, original, "A 的第二次修改");
         assertTitle(b, DIARIES, original, "模板原文");
         assertTitle(template, DIARIES, original, "模板原文");
@@ -297,20 +297,24 @@ class TrialFlowTest extends BaseIntegrationTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var first = executor.submit(() -> {
                 assertTrue(start.await(5, TimeUnit.SECONDS));
-                updateRecord(guest, DIARIES, original, diary("第一份修改", "2025-04-01"));
-                return true;
+                return editTemplateDiary(guest, original, "第一份修改");
             });
             var second = executor.submit(() -> {
                 assertTrue(start.await(5, TimeUnit.SECONDS));
-                updateRecord(guest, DIARIES, original, diary("第二份修改", "2025-04-01"));
-                return true;
+                return editTemplateDiary(guest, original, "第二份修改");
             });
             start.countDown();
-            assertTrue(first.get(15, TimeUnit.SECONDS));
-            assertTrue(second.get(15, TimeUnit.SECONDS));
+            assertEquals(Set.of(200, 409), Set.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)));
         }
         assertEquals(1, count("SELECT COUNT(*) FROM diary WHERE user_id = ?", userId));
         assertEquals(1, count("SELECT COUNT(*) FROM trial_record_override WHERE trial_user_id = ?", userId));
+    }
+
+    private int editTemplateDiary(MockHttpSession guest, long original, String title) throws Exception {
+        String request = withDiaryVersion(diary(title, "2025-04-01"), 0);
+        return mockMvc.perform(withCsrf(put(DIARIES + "/{id}", original), fetchCsrfToken())
+                .session(guest).contentType(MediaType.APPLICATION_JSON).content(request))
+            .andReturn().getResponse().getStatus();
     }
 
     private void insertAccount(long id, String username, String hash, String templateKey) {

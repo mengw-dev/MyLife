@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { DiaryFormInitialValues } from '../types/diary-form'
+import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary-form'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { forgetDraft, keepDraft, readDraft } from '../draft'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { validDateKey } from '@/shared/utils/date'
-import type { DiarySaveRequest } from '../api/diary.api'
+import type { Diary } from '@/shared/types/entities'
+import DiaryVersionReview from './DiaryVersionReview.vue'
 
 const props = defineProps<{
   draftKey: string
@@ -14,12 +15,28 @@ const props = defineProps<{
   initial: DiaryFormInitialValues
   submitting?: boolean
   locked?: boolean
+  versionConflict?: boolean
 }>()
-const emit = defineEmits<{ submit: [payload: DiarySaveRequest]; cancel: []; uploading: [busy: boolean] }>()
+const emit = defineEmits<{
+  submit: [submission: DiaryFormSubmission]
+  cancel: []
+  uploading: [busy: boolean]
+  reviewedVersion: []
+}>()
 const preview = usePreviewStore()
 const form = reactive({ ...props.initial, mediaIds: [...props.initial.mediaIds] })
 const restored = readDraft(props.draftKey)
 if (restored) Object.assign(form, restored)
+const baseline = ref(props.initial)
+const expectedVersion = ref(restored ? restored.expectedVersion ?? null : props.initial.version ?? null)
+const needsVersionReview = computed(() => props.mode === 'edit'
+  && (props.versionConflict || expectedVersion.value === null || expectedVersion.value !== baseline.value.version))
+
+function reviewVersion(latest: Diary) {
+  baseline.value = { ...latest, stageId: latest.stageId ?? '' }
+  expectedVersion.value = latest.version
+  emit('reviewedVersion')
+}
 const draftNote = ref('')
 const bodyInput = ref<HTMLTextAreaElement>()
 onMounted(() => { if (props.mode === 'create') bodyInput.value?.focus({preventScroll:true}) })
@@ -27,13 +44,14 @@ const suggestedTitle = computed(() => Array.from(form.content.trim().split(/[。
 const uploading = ref(false)
 const validation = ref('')
 
-watch(() => [form.title, form.content, form.recordDate, form.stageId, form.mediaIds.join(',')], () => {
+watch(() => [form.title, form.content, form.recordDate, form.stageId, form.mediaIds.join(','), expectedVersion.value, needsVersionReview.value], () => {
   if (props.locked || props.submitting) return
-  const changed = form.title !== props.initial.title || form.content !== props.initial.content
-    || form.recordDate !== props.initial.recordDate || form.stageId !== props.initial.stageId
-    || form.mediaIds.join(',') !== props.initial.mediaIds.join(',')
+  const original = baseline.value
+  const changed = needsVersionReview.value || form.title !== original.title || form.content !== original.content
+    || form.recordDate !== original.recordDate || form.stageId !== original.stageId
+    || form.mediaIds.join(',') !== original.mediaIds.join(',')
   if (changed) {
-    const saved = keepDraft(props.draftKey, form)
+    const saved = keepDraft(props.draftKey, { ...form, expectedVersion: expectedVersion.value })
     draftNote.value = saved ? (restored && form.content === restored.content ? '已恢复本标签页草稿' : '草稿已在本标签页保留') : '草稿仅在当前页面，请保存后离开'
   } else {
     forgetDraft(props.draftKey)
@@ -41,28 +59,35 @@ watch(() => [form.title, form.content, form.recordDate, form.stageId, form.media
   }
   preview.setDraft(changed ? {
     kind: 'diary', mode: props.mode, id: form.id, date: form.recordDate,
-    originDate: props.mode === 'edit' ? props.initial.recordDate : undefined,
+    originDate: props.mode === 'edit' ? original.recordDate : undefined,
     title: form.title, content: form.content, mediaIds: [...form.mediaIds],
   } : null)
 }, { immediate: true })
 
 function submitDiary() {
-  if (props.locked || props.submitting || uploading.value) return
+  if (props.locked || props.submitting || uploading.value || needsVersionReview.value) return
   validation.value = ''
   const title = form.title.trim() || (props.mode === 'create' ? suggestedTitle.value : '')
   if (!title || !form.content.trim() || !validDateKey(form.recordDate)) {
     validation.value = '请填写标题、正文和有效的记录日期。'
     return
   }
-  emit('submit', {
+  const request = {
     title, content: form.content, recordDate: form.recordDate,
     stageId: form.stageId || null, mediaIds: [...form.mediaIds],
-  })
+  }
+  if (props.mode === 'create') {
+    emit('submit', { mode: 'create', request })
+  } else if (expectedVersion.value !== null) {
+    emit('submit', { mode: 'edit', request: { ...request, expectedVersion: expectedVersion.value } })
+  }
 }
 </script>
 
 <template>
   <form class="diary-form" @submit.prevent="submitDiary">
+    <DiaryVersionReview v-if="needsVersionReview && initial.id" :id="initial.id" :draft-stage-id="form.stageId"
+      :disabled="submitting || locked || uploading" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <div class="diary-heading">
         <label>标题<input v-model="form.title" :required="mode === 'edit'"  maxlength="200" :placeholder="mode === 'edit' ? '填写日记标题' : suggestedTitle || '留空时从正文生成'" ></label>
@@ -78,7 +103,7 @@ function submitDiary() {
     <p v-if="validation" class="validation" role="alert">{{ validation }}</p>
     <div class="form-actions">
       <button type="button" class="quiet-button" :disabled="submitting || uploading" @click="emit('cancel')">取消</button>
-      <button type="submit" class="primary-link" :disabled="submitting || locked || uploading">{{ submitting ? '正在保存…' : '保存日记' }}</button>
+      <button type="submit" class="primary-link" :disabled="submitting || locked || uploading || needsVersionReview">{{ submitting ? '正在保存…' : '保存日记' }}</button>
     </div>
   </form>
 </template>

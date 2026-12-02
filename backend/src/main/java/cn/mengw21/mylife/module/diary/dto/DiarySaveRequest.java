@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.diary.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
@@ -32,6 +33,10 @@ public record DiarySaveRequest(
 
     @Schema(description = "相关照片 ID 集合（完整替换）", example = "[\"100\",\"101\"]")
     @Size(max = 50, message = "照片最多 50 张")
-    List<Long> mediaIds
+    List<Long> mediaIds,
+
+    @Schema(description = "修改时必填的日记版本，取自详情的 version", example = "0")
+    @PositiveOrZero
+    Long expectedVersion
 ) {
 }

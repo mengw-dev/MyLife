@@ -1,0 +1,2 @@
+ALTER TABLE diary
+    ADD COLUMN version BIGINT NOT NULL DEFAULT 0 COMMENT '日记编辑版本，成功修改后递增';

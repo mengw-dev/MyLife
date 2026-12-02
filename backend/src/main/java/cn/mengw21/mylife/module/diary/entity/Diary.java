@@ -28,4 +28,6 @@ public class Diary extends BaseEntity {
     private String content;
 
     private LocalDate recordDate;
+
+    private Long version;
 }
