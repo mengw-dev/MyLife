@@ -14,6 +14,7 @@ export interface MockDb {
   stages: LifeStage[]
   yearProfiles: YearProfile[]
   monthProfiles: (MonthProfile & { userId: string })[]
+  diaryCreationReceipts: Map<string, { diaryId: string; requestHash: string }>
   diaries: Diary[]
   categories: KnowledgeCategory[]
   notes: KnowledgeNote[]
@@ -34,6 +35,7 @@ export const mockDb: MockDb = {
   stages: [],
   yearProfiles: [],
   monthProfiles: [],
+  diaryCreationReceipts: new Map(),
   diaries: [],
   categories: [],
   notes: [],

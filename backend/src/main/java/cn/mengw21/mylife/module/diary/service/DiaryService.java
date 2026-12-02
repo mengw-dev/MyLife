@@ -37,7 +37,7 @@ public interface DiaryService {
     DiaryVO getDetail(Long id);
 
     /** 创建日记 */
-    Long create(DiarySaveRequest request);
+    Long create(DiarySaveRequest request, String requestKey);
 
     /** 修改日记（mediaIds 完整替换照片关联） */
     void update(Long id, DiarySaveRequest request);

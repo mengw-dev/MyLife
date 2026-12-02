@@ -489,6 +489,38 @@ COLLATE utf8mb4_0900_ai_ci
 (user_id, stage_id, record_date)
 </code></pre>
 <p>同一天允许多篇日记。</p>
+<h4 id="diarycreationreceipt-日记创建回执">diary_creation_receipt 日记创建回执</h4>
+<p>V21 引入此表，支持客户端在响应丢失后查询同一次提交的结果。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>user_id</td>
+<td>BIGINT</td>
+<td>提交请求的账号，外键指向 t_user</td>
+</tr>
+<tr>
+<td>request_key</td>
+<td>CHAR(36)</td>
+<td>客户端为本次保存生成的小写 UUID，与 user_id 组成主键</td>
+</tr>
+<tr>
+<td>request_hash</td>
+<td>CHAR(64)</td>
+<td>首次创建内容的 SHA-256 十六进制摘要，用于检查重试内容是否一致</td>
+</tr>
+<tr>
+<td>diary_id</td>
+<td>BIGINT，可空</td>
+<td>首次创建的日记 ID，日记删除后由外键置空</td>
+</tr>
+</tbody></table></div>
+<p>回执与日记在同一事务内写入。日记删除后保留回执，防止延迟到达的重试重新创建记录。账号删除时级联清理回执。</p>
 <h3 id="35-knowledgecategory-知识分类表">3.5 knowledge_category 知识分类表</h3>
 <div class="table-wrap"><table>
 <thead>

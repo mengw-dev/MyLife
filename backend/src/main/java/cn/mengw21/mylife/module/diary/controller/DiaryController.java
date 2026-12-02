@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -50,11 +52,17 @@ public class DiaryController {
         return ApiResponse.success(diaryService.page(page, pageSize, keyword, from, to, stageId));
     }
 
-    @Operation(summary = "创建日记")
+    @Operation(summary = "创建日记", description = "Idempotency-Key 可选；同账号用相同标识重试原请求时返回原 ID")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<IdVO> create(@Valid @RequestBody DiarySaveRequest request) {
-        return ApiResponse.success(new IdVO(diaryService.create(request)));
+    public ApiResponse<IdVO> create(
+        @Valid @RequestBody DiarySaveRequest request,
+        @RequestHeader(name = "Idempotency-Key", required = false)
+        @Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+            message = "创建请求标识须为小写 UUID")
+        String requestKey
+    ) {
+        return ApiResponse.success(new IdVO(diaryService.create(request, requestKey)));
     }
 
     @Operation(summary = "日记详情")

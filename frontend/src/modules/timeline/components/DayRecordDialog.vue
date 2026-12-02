@@ -11,6 +11,7 @@ import ResourceState from '@/shared/components/ResourceState.vue'
 import DiaryForm from '@/modules/diary/components/DiaryForm.vue'
 import type { DiaryFormSubmission } from '@/modules/diary/types/diary-form'
 import { diaryApi, isDiaryVersionConflict } from '@/modules/diary/api/diary.api'
+import { useDiaryCreation } from '@/modules/diary/useDiaryCreation'
 import { draftKey, forgetDraft } from '@/modules/diary/draft'
 import StudyRecordForm from '@/modules/study/components/StudyRecordForm.vue'
 import { studyApi } from '@/modules/study/api/study.api'
@@ -27,11 +28,14 @@ const mode = id ? 'edit' : 'create'
 const title = (id ? '编辑' : '添加') + ENTRY_LABELS[props.type]
 const returnLabel = id ? '返回记录' : '返回' + props.dayLabel
 const key = draftKey(String(auth.user?.id), id ? 'edit.' + id : 'new.' + props.date)
+const creation = useDiaryCreation(key)
+const resumed = props.type === 'diary' && !id ? creation.pending.value?.request : undefined
+const retryNotice = '保存结果待确认，可以重试上次保存。'
 const { data: initial, loading, error: loadError, retry } = useResource(async () => {
   const common = { title: '', stageId: props.stageId ?? '' }
   if (props.type === 'diary') {
-    const row = id ? await diaryApi.get(id) : { ...common, recordDate: props.date, content: '', mediaIds: [] }
-    return { type: 'diary' as const, value: { ...row, stageId: row.stageId ?? '' } }
+    const row = id ? await diaryApi.get(id) : resumed ?? { ...common, recordDate: props.date, content: '', mediaIds: [] }
+    return { type: 'diary' as const, value: { ...row, stageId: row.stageId ?? '', mediaIds: row.mediaIds ?? [] } }
   }
   if (props.type === 'study') {
     const row = id ? await studyApi.get(id)
@@ -46,8 +50,8 @@ const { data: initial, loading, error: loadError, retry } = useResource(async ()
 })
 const saving = ref(false)
 const uploading = ref(false)
-const uncertain = ref(false)
-const error = ref('')
+const uncertain = ref(Boolean(resumed))
+const error = ref(resumed ? retryNotice : '')
 const versionConflict = ref(false)
 const edited = ref(false)
 const dirty = computed(() => props.type === 'diary' ? preview.hasDraft : edited.value)
@@ -84,8 +88,11 @@ async function saveRecord(date: string, write: () => Promise<{ id: string } | nu
       versionConflict.value = true
       return
     }
-    uncertain.value = cause instanceof ApiError && cause.writeUncertain
-    error.value = uncertain.value ? '保存结果待确认，请返回核对记录。' : '保存失败，内容已保留，可以重试。'
+    const pendingCreation = props.type === 'diary' && !id && creation.pending.value
+    uncertain.value = Boolean(pendingCreation) || (cause instanceof ApiError && cause.writeUncertain)
+    if (pendingCreation) error.value = retryNotice
+    else if (uncertain.value) error.value = '保存结果待确认，请返回核对记录。'
+    else error.value = cause instanceof Error ? cause.message : '保存失败，内容已保留，可以重试。'
   } finally {
     saving.value = false
   }
@@ -94,8 +101,14 @@ function saveDiary(submission: DiaryFormSubmission) {
   if (submission.mode === 'edit' && id) {
     void saveRecord(submission.request.recordDate, () => diaryApi.update(id, submission.request))
   } else if (submission.mode === 'create') {
-    void saveRecord(submission.request.recordDate, () => diaryApi.create(submission.request))
+    void saveRecord(submission.request.recordDate, () => creation.create(submission.request))
   }
+}
+function retryCreation() {
+  const attempt = creation.pending.value
+  if (!uncertain.value || !attempt || props.type !== 'diary' || id) return
+  uncertain.value = false
+  saveDiary({ mode: 'create', request: attempt.request })
 }
 </script>
 
@@ -108,6 +121,10 @@ function saveDiary(submission: DiaryFormSubmission) {
       <h2 :id="titleId">{{ title }}</h2>
     </template>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
+    <template v-if="type === 'diary' && !id && uncertain && creation.pending.value">
+      <p v-if="!creation.stored.value">本页可重试，关闭前请先核对保存结果。</p>
+      <button type="button" class="quiet-button" @click="retryCreation">重试上次保存</button>
+    </template>
     <ResourceState :loading="loading" :error="loadError" label="正在读取记录…" @retry="retry">
       <div v-if="initial" @input="edited = true" @change="edited = true">
         <DiaryForm v-if="initial.type === 'diary'" :initial="initial.value" :mode="mode" :draft-key="key" :locked="uncertain"

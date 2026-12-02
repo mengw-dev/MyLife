@@ -44,6 +44,7 @@ public class ApiResponse<T> {
     public static final int CONFLICT = 40901;
     public static final int DIARY_VERSION_CONFLICT = 40902;
     public static final int NOTE_VERSION_CONFLICT = 40903;
+    public static final int DIARY_CREATION_CONFLICT = 40904;
 
     /** 文件大小超过限制（HTTP 413） */
     public static final int PAYLOAD_TOO_LARGE = 41301;

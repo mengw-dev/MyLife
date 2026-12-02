@@ -5,6 +5,8 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
+import cn.mengw21.mylife.module.diary.creation.DiaryCreationReceipt;
+import cn.mengw21.mylife.module.diary.creation.DiaryCreationReceiptMapper;
 import cn.mengw21.mylife.module.diary.dto.DiarySaveRequest;
 import cn.mengw21.mylife.module.diary.entity.Diary;
 import cn.mengw21.mylife.module.diary.entity.DiaryMediaLink;
@@ -41,6 +43,7 @@ public class DiaryServiceImpl implements DiaryService {
     private static final long DEFAULT_PAGE_SIZE = 20L;
 
     private final DiaryMapper diaryMapper;
+    private final DiaryCreationReceiptMapper creationReceipts;
     private final DiaryMediaLinkMapper diaryMediaLinkMapper;
     private final LifeStageOwnershipGuard lifeStageOwnershipGuard;
     private final MediaOwnershipGuard mediaOwnershipGuard;
@@ -131,8 +134,22 @@ public class DiaryServiceImpl implements DiaryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long create(DiarySaveRequest request) {
+    public Long create(DiarySaveRequest request, String requestKey) {
         long userId = accountWriteLock.lockCurrentUser();
+        String requestHash = null;
+        if (requestKey != null) {
+            requestHash = DiaryCreationReceipt.hashRequest(request);
+            DiaryCreationReceipt receipt = creationReceipts.findReceipt(userId, requestKey);
+            if (receipt != null) {
+                if (!requestHash.equals(receipt.requestHash())) {
+                    throw new BusinessException(ApiResponse.DIARY_CREATION_CONFLICT, "该创建标识已用于不同内容");
+                }
+                if (receipt.diaryId() == null) {
+                    throw new BusinessException(ApiResponse.DIARY_CREATION_CONFLICT, "本次创建的日记已删除");
+                }
+                return receipt.diaryId();
+            }
+        }
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
         // 照片归属校验（他人照片 / 不存在 → 404）
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
@@ -145,6 +162,9 @@ public class DiaryServiceImpl implements DiaryService {
 
         insertDiaryMediaLinks(diary.getId(), mediaIds);
         timelineSummaries.refreshDate(userId, EntryType.DIARY, diary.getRecordDate());
+        if (requestKey != null) {
+            creationReceipts.insertReceipt(userId, requestKey, requestHash, diary.getId());
+        }
         return diary.getId();
     }
 

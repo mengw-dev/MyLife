@@ -24,9 +24,27 @@ export function registerDiaryMock(): void {
     return ok(paginate(list.map(diary => ({ ...diary, version: diary.version ?? 0 })), Number(q.page ?? 1), Number(q.pageSize ?? 20)))
   })
 
-  registerMock('POST', '/diaries', (_p, body, _q, cfg) => {
-    requireMockUser(cfg)
+  registerMock('POST', '/diaries', async (_p, body, _q, cfg) => {
+    const userId = requireMockUser(cfg)
+    const db = mockDb
     const request = (body ?? {}) as Partial<DiarySaveRequest>
+    const key = cfg.headers.get('Idempotency-Key')
+    let requestHash = ''
+    const receiptKey = userId + ':' + key
+    if (key != null) {
+      if (typeof key !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key)) {
+        throw mockFail(cfg, 400, 40001, '创建请求标识须为小写 UUID')
+      }
+      const fields = [request.title, request.content, request.recordDate, request.stageId ?? null, [...new Set(request.mediaIds)]]
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(fields)))
+      requestHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+      const receipt = db.diaryCreationReceipts.get(receiptKey)
+      if (receipt) {
+        if (receipt.requestHash !== requestHash) throw mockFail(cfg, 409, 40904, '该创建标识已用于不同内容')
+        if (!db.diaries.some(diary => diary.id === receipt.diaryId)) throw mockFail(cfg, 409, 40904, '本次创建的日记已删除')
+        return ok({ id: receipt.diaryId }, 201)
+      }
+    }
     const now = new Date().toISOString()
     const diary: Diary = {
       id: nextId(),
@@ -39,7 +57,8 @@ export function registerDiaryMock(): void {
       createdAt: now,
       updatedAt: now,
     }
-    mockDb.diaries.push(diary)
+    db.diaries.push(diary)
+    if (key != null) db.diaryCreationReceipts.set(receiptKey, { diaryId: diary.id, requestHash })
     return ok({ id: diary.id }, 201)
   })
 

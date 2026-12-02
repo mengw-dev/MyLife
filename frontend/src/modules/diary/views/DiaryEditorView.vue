@@ -13,6 +13,7 @@ import { fetchDayDetail } from '@/modules/timeline/api/timeline.api'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import { ElMessageBox } from 'element-plus'
 import { draftKey, forgetDraft } from '../draft'
+import { useDiaryCreation } from '../useDiaryCreation'
 import DiaryForm from '../components/DiaryForm.vue'
 import { diaryApi, isDiaryVersionConflict, type DiarySaveRequest } from '../api/diary.api'
 
@@ -24,21 +25,31 @@ const timeline = useTimelineStore()
 const isEdit = route.params.id != null
 const id = String(route.params.id ?? '')
 const key = draftKey(String(auth.user?.id), isEdit ? 'edit.' + id : 'new.' + route.query.draft)
+const creation = useDiaryCreation(key)
+const resumed = !isEdit ? creation.pending.value?.request : undefined
+const retryNotice = '保存结果待确认，可以重试上次保存。'
 const savedId = ref(id)
 const back = typeof route.query.back === 'string' && /^\/timeline\/day\//.test(route.query.back) ? route.query.back : ''
 const returnToCatalog = () => ({name:'library',query:{...route.query, draft:undefined, back:undefined,
   focusDate:submitted.value?.recordDate, item:savedId.value ? 'diary-'+savedId.value : route.query.item}})
 async function cancel() {
-  if (preview.hasDraft) {
-    try { await ElMessageBox.confirm('放弃这次未保存的修改？','取消编辑',{confirmButtonText:'放弃修改',cancelButtonText:'继续写'}) } catch {return}
+  if (preview.hasDraft || creation.pending.value) {
+    const prompt = creation.pending.value ? '上次保存可能已成功。放弃重试并离开？' : '放弃这次未保存的修改？'
+    try {
+      await ElMessageBox.confirm(prompt, '取消编辑', {
+        confirmButtonText: creation.pending.value ? '放弃重试' : '放弃修改',
+        cancelButtonText: '留在本页',
+      })
+    } catch { return }
   }
+  creation.discard()
   forgetDraft(key)
   preview.discard()
   await router.push(back || returnToCatalog())
 }
-const state = ref<'idle' | 'saving' | 'uncertain' | 'saved' | 'saved-stale'>('idle')
-const message = ref('')
-const submitted = ref<DiarySaveRequest>()
+const state = ref<'idle' | 'saving' | 'uncertain' | 'saved' | 'saved-stale'>(resumed ? 'uncertain' : 'idle')
+const message = ref(resumed ? retryNotice : '')
+const submitted = ref<DiarySaveRequest | undefined>(resumed)
 const checking = ref(false)
 const versionConflict = ref(false)
 const locked = computed(() => ['uncertain', 'saved', 'saved-stale'].includes(state.value))
@@ -47,6 +58,7 @@ const { data: initial, loading, error, retry } = useResource<DiaryFormInitialVal
     const diary = await diaryApi.get(id)
     return { ...diary, stageId: diary.stageId ?? '', mediaIds: [...diary.mediaIds] }
   }
+  if (resumed) return { ...resumed, stageId: resumed.stageId ?? '', mediaIds: resumed.mediaIds ?? [] }
   const from = route.query.recordDate
   return { title: '', content: '', recordDate: typeof from === 'string' && validDateKey(from) ? from : todayKey(),
     stageId: '', mediaIds: [] }
@@ -80,16 +92,16 @@ async function saveDiary(submission: DiaryFormSubmission) {
   preview.markSaving()
   try {
     if (submission.mode === 'edit') await diaryApi.update(id, submission.request)
-    else savedId.value = (await diaryApi.create(request)).id
+    else savedId.value = (await creation.create(request)).id
   } catch (cause) {
     if (auth.generation !== generation) return
     preview.saving = false
     if (isDiaryVersionConflict(cause)) {
       state.value = 'idle'
       versionConflict.value = true
-    } else if (cause instanceof ApiError && cause.writeUncertain) {
+    } else if (creation.pending.value || (cause instanceof ApiError && cause.writeUncertain)) {
       state.value = 'uncertain'
-      message.value = '服务端可能已收到这次保存。请先核对当日记录，避免重复创建。'
+      message.value = creation.pending.value ? retryNotice : '修改结果待确认，请先核对当日记录。'
     } else {
       state.value = 'idle'
       message.value = cause instanceof Error ? cause.message : '保存失败，草稿已保留。'
@@ -102,6 +114,12 @@ async function saveDiary(submission: DiaryFormSubmission) {
   timeline.invalidateTimelineData()
   await verifySavedDiary()
 }
+function retryCreation() {
+  const attempt = creation.pending.value
+  if (state.value !== 'uncertain' || !attempt) return
+  state.value = 'idle'
+  void saveDiary({ mode: 'create', request: attempt.request })
+}
 </script>
 
 <template>
@@ -112,6 +130,8 @@ async function saveDiary(submission: DiaryFormSubmission) {
     <ResourceState :loading="loading" :error="error" label="正在读取日记…" @retry="retry">
       <div v-if="message" class="save-notice" :data-state="state" role="status">
         <p>{{ message }}</p>
+        <p v-if="state === 'uncertain' && creation.pending.value && !creation.stored.value">本页可重试，关闭前请先核对保存结果。</p>
+        <button v-if="state === 'uncertain' && creation.pending.value" type="button" class="quiet-button" @click="retryCreation">重试上次保存</button>
         <div v-if="submitted && locked" class="notice-actions">
           <button v-if="state === 'saved-stale'" type="button" class="quiet-button" :disabled="checking" @click="verifySavedDiary">刷新时间线</button>
           <RouterLink class="quiet-button" :to="'/timeline/day/' + submitted.recordDate">{{ state === 'uncertain' ? '核对当日记录' : '查看这一天' }}</RouterLink>

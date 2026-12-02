@@ -33,7 +33,8 @@ export function isDiaryVersionConflict(cause: unknown): boolean {
 export const diaryApi = {
   list: (query: DiaryQuery) => get<PageResponse<Diary>>('/diaries', query),
   get: (id: string) => get<Diary>(`/diaries/${id}`, undefined, { quiet: true }),
-  create: (payload: DiarySaveRequest) => post<{ id: string }>('/diaries', payload),
+  create: (payload: DiarySaveRequest, requestKey: string) =>
+    post<{ id: string }>('/diaries', payload, { headers: { 'Idempotency-Key': requestKey }, quiet: true }),
   update: (id: string, payload: DiaryUpdateRequest) => put<null>(`/diaries/${id}`, payload, { quiet: true }),
   remove: (id: string) => del<null>(`/diaries/${id}`),
 }
