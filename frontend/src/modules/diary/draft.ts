@@ -5,7 +5,7 @@ export function draftKey(userId: string, record: string) { return prefix + userI
 export function clearDiaryDrafts() {
   try {
     for (const key of Object.keys(sessionStorage)) {
-      if ([prefix, 'mylife.library.', 'mylife.searchPosition.'].some(start => key.startsWith(start))) {
+      if ([prefix, 'mylife.noteDraft.', 'mylife.library.', 'mylife.searchPosition.'].some(start => key.startsWith(start))) {
         sessionStorage.removeItem(key)
       }
     }

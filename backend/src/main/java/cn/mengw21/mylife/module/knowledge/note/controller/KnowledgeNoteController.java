@@ -61,7 +61,7 @@ public class KnowledgeNoteController {
         return ApiResponse.success(noteService.getDetail(id));
     }
 
-    @Operation(summary = "修改笔记", description = "mediaIds 表示完整替换照片关联")
+    @Operation(summary = "修改笔记", description = "expectedVersion 必填；版本冲突返回 409。mediaIds 完整替换照片关联")
     @PutMapping("/{id}")
     public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody KnowledgeNoteSaveRequest request) {
         noteService.update(id, request);

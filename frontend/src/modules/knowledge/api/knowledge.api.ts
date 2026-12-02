@@ -1,4 +1,4 @@
-import { get, post, put, del } from '@/shared/api/http'
+import { ApiError, get, post, put, del } from '@/shared/api/http'
 import type { KnowledgeCategory, KnowledgeNote, StudyRecord } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 
@@ -15,6 +15,14 @@ export interface KnowledgeNoteSaveRequest {
   contentMarkdown: string
   categoryId: string
   mediaIds?: string[]
+}
+
+export interface KnowledgeNoteUpdateRequest extends KnowledgeNoteSaveRequest {
+  expectedVersion: number
+}
+
+export function isNoteVersionConflict(cause: unknown): boolean {
+  return cause instanceof ApiError && cause.code === 40903
 }
 
 /** 笔记分页查询参数 */
@@ -44,7 +52,7 @@ export const knowledgeApi = {
   /** 笔记详情 */
   getNote: (id: string) => get<KnowledgeNote>(`${BASE}/notes/${id}`),
   /** 修改笔记 */
-  updateNote: (id: string, payload: KnowledgeNoteSaveRequest) => put<null>(`${BASE}/notes/${id}`, payload),
+  updateNote: (id: string, payload: KnowledgeNoteUpdateRequest) => put<null>(`${BASE}/notes/${id}`, payload),
   /** 删除笔记 */
   deleteNote: (id: string) => del<null>(`${BASE}/notes/${id}`),
   /** 笔记关联的学习记录 */

@@ -56,6 +56,7 @@ export interface KnowledgeCategory {
 }
 
 export interface KnowledgeNote {
+  version: number
   id: string
   title: string
   contentMarkdown: string

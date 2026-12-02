@@ -1,4 +1,4 @@
-import type { KnowledgeCategorySaveRequest, KnowledgeNoteSaveRequest } from '@/modules/knowledge/api/knowledge.api'
+import type { KnowledgeCategorySaveRequest, KnowledgeNoteSaveRequest, KnowledgeNoteUpdateRequest } from '@/modules/knowledge/api/knowledge.api'
 /**
  * 知识库接口 Mock（分类树 + 笔记 CRUD + 学习记录关联）。
  */
@@ -96,7 +96,7 @@ export function registerKnowledgeMock(): void {
     }
     if (categoryId) list = list.filter((n) => n.categoryId === categoryId)
     list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id, undefined, { numeric: true }))
-    return ok(paginate(list, page, pageSize))
+    return ok(paginate(list.map(note => ({ ...note, version: note.version ?? 0 })), page, pageSize))
   })
 
   registerMock('POST', '/knowledge/notes', (_p, body, _q, cfg) => {
@@ -107,6 +107,7 @@ export function registerKnowledgeMock(): void {
     }
     const now = new Date().toISOString()
     const note: KnowledgeNote = {
+      version: 0,
       id: nextId(),
       title: title.trim(),
       contentMarkdown: contentMarkdown ?? '',
@@ -123,18 +124,38 @@ export function registerKnowledgeMock(): void {
     requireMockUser(cfg)
     const note = mockDb.notes.find((n) => n.id === p.id)
     if (!note) throw mockFail(cfg, 404, 40401, '笔记不存在')
-    return ok(note)
+    return ok({ ...note, version: note.version ?? 0 })
   })
 
   registerMock('PUT', '/knowledge/notes/:id', (p, body, _q, cfg) => {
     requireMockUser(cfg)
     const note = mockDb.notes.find((n) => n.id === p.id)
     if (!note) throw mockFail(cfg, 404, 40401, '笔记不存在')
-    const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as Partial<KnowledgeNoteSaveRequest>
-    if (title !== undefined) note.title = title.trim() || note.title
-    if (contentMarkdown !== undefined) note.contentMarkdown = contentMarkdown
-    if (categoryId !== undefined) note.categoryId = categoryId
-    if (mediaIds !== undefined) note.mediaIds = mediaIds
+    const { title, contentMarkdown, categoryId, mediaIds, expectedVersion } = (body ?? {}) as Partial<KnowledgeNoteUpdateRequest>
+    if (typeof expectedVersion !== 'number' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
+      throw mockFail(cfg, 400, 40001, '请重新读取笔记后再提交版本')
+    }
+    if (expectedVersion !== (note.version ?? 0)) {
+      throw mockFail(cfg, 409, 40903, '笔记已更新，请先核对已保存版本')
+    }
+    if (!title?.trim() || title.length > 200 || !contentMarkdown?.trim() || !categoryId) {
+      throw mockFail(cfg, 400, 40001, '请填写笔记标题、正文和分类')
+    }
+    const attachments = mediaIds ?? []
+    if (!Array.isArray(attachments) || attachments.length > 50) {
+      throw mockFail(cfg, 400, 40001, '照片最多 50 张')
+    }
+    if (!mockDb.categories.some(category => category.id === categoryId)) {
+      throw mockFail(cfg, 404, 40401, '分类不存在')
+    }
+    if (attachments.some(id => !mockDb.medias.some(media => media.id === id))) {
+      throw mockFail(cfg, 404, 40401, '照片不存在')
+    }
+    note.title = title
+    note.contentMarkdown = contentMarkdown
+    note.categoryId = categoryId
+    note.mediaIds = [...new Set(attachments)]
+    note.version = expectedVersion + 1
     note.updatedAt = new Date().toISOString()
     return ok(null)
   })

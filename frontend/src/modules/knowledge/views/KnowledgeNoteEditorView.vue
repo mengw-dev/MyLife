@@ -2,12 +2,16 @@
 /**
  * 笔记编辑器：新建/编辑共用（/manage/knowledge/notes/new 与 /:id/edit）。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElOption, ElSelect } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
+import { isNoteVersionConflict, knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import { flatCategories, type FlatCategory } from '@/modules/knowledge/utils/category'
+import { useAuthStore } from '@/stores/auth'
+import type { KnowledgeNote } from '@/shared/types/entities'
+import { noteDraftPrefix, readNoteDraft, storeNoteDraft, type NoteEditDraft } from '../noteDraft'
+import KnowledgeNoteVersionReview from '../components/KnowledgeNoteVersionReview.vue'
 import MarkdownEditor from '@/modules/knowledge/components/MarkdownEditor.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
@@ -21,6 +25,12 @@ const router = useRouter()
 const searchReturn = useSearchReturn()
 
 const noteId = typeof route.params.id === 'string' ? route.params.id : ''
+const auth = useAuthStore()
+const sessionGeneration = auth.generation
+const draftKey = noteId && auth.user ? noteDraftPrefix + auth.user.id + '.' + noteId : ''
+const expectedVersion = ref<number | null>(null)
+const needsVersionReview = ref(false)
+const draftStorageFailed = ref(false)
 const isEdit = computed(() => noteId !== '')
 
 const loading = ref(true)
@@ -38,17 +48,36 @@ const rules: FormRules = {
   categoryId: [{ required: true, message: '请选择分类', trigger: 'change' }],
 }
 
-function serializeNoteDraft(): string {
-  return JSON.stringify({
-    title: form.title,
-    categoryId: form.categoryId,
-    contentMarkdown: form.contentMarkdown,
-    mediaIds: mediaIds.value,
-  })
+type NoteFields = Omit<NoteEditDraft, 'expectedVersion'>
+
+function serializeNoteDraft(note: NoteFields = { ...form, mediaIds: mediaIds.value }): string {
+  return JSON.stringify([note.title, note.categoryId, note.contentMarkdown, note.mediaIds])
 }
 
 const dirty = computed(() => !loading.value && !loadFailed.value && serializeNoteDraft() !== savedSnapshot.value)
 useUnsavedGuard(() => dirty.value)
+
+function applyNote(note: NoteFields) {
+  form.title = note.title
+  form.categoryId = note.categoryId
+  form.contentMarkdown = note.contentMarkdown
+  mediaIds.value = [...note.mediaIds]
+}
+
+function reviewNote(note: KnowledgeNote, useSaved = false) {
+  savedSnapshot.value = serializeNoteDraft(note)
+  expectedVersion.value = note.version
+  if (useSaved) applyNote(note)
+  needsVersionReview.value = false
+}
+
+watch([() => serializeNoteDraft(), dirty, expectedVersion, needsVersionReview], () => {
+  if (!draftKey || loading.value || loadFailed.value || auth.generation !== sessionGeneration || expectedVersion.value === null) return
+  const draft = dirty.value || needsVersionReview.value
+    ? { ...form, mediaIds: mediaIds.value, expectedVersion: expectedVersion.value } : null
+  draftStorageFailed.value = !storeNoteDraft(draftKey, draft)
+})
+
 
 async function loadNoteEditor() {
   loading.value = true
@@ -60,12 +89,16 @@ async function loadNoteEditor() {
     ])
     categoryOptions.value = categories
     if (note) {
-      form.title = note.title
-      form.categoryId = note.categoryId
-      form.contentMarkdown = note.contentMarkdown
-      mediaIds.value = [...note.mediaIds]
+      reviewNote(note, true)
+      const draft = readNoteDraft(draftKey)
+      if (draft) {
+        applyNote(draft)
+        expectedVersion.value = draft.expectedVersion
+        needsVersionReview.value = draft.expectedVersion !== note.version
+      }
+    } else {
+      savedSnapshot.value = serializeNoteDraft()
     }
-    savedSnapshot.value = serializeNoteDraft()
   } catch {
     loadFailed.value = true
   } finally {
@@ -75,6 +108,7 @@ async function loadNoteEditor() {
 onMounted(loadNoteEditor)
 
 async function saveNote() {
+  if (needsVersionReview.value) return
   if (saving.value || uploading.value) return
   saving.value = true
   try {
@@ -82,20 +116,27 @@ async function saveNote() {
     if (!valid) return
     const snapshotAtSave = serializeNoteDraft()
     const payload = { ...form, mediaIds: [...mediaIds.value] }
-    if (isEdit.value) await knowledgeApi.updateNote(noteId, payload)
-    else await knowledgeApi.createNote(payload)
+    if (isEdit.value) {
+      if (expectedVersion.value === null) return
+      await knowledgeApi.updateNote(noteId, { ...payload, expectedVersion: expectedVersion.value })
+      expectedVersion.value++
+    } else {
+      await knowledgeApi.createNote(payload)
+    }
     savedSnapshot.value = snapshotAtSave
     ElMessage.success(isEdit.value ? '笔记已更新' : '笔记已创建')
     if (!dirty.value) await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
-  } catch {
-    // 请求失败时保留编辑内容，请求层显示错误。
+  } catch (cause) {
+    if (isNoteVersionConflict(cause)) needsVersionReview.value = true
   } finally {
     saving.value = false
   }
 }
 
-function cancelNoteEditing() {
-  if (!saving.value && !uploading.value) void router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+async function cancelNoteEditing() {
+  if (saving.value || uploading.value) return
+  const failure = await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+  if (!failure && draftKey) storeNoteDraft(draftKey, null)
 }
 </script>
 
@@ -105,7 +146,7 @@ function cancelNoteEditing() {
       <h1 class="page-title">{{ isEdit ? '编辑笔记' : '新建笔记' }}</h1>
       <div class="head-actions">
         <ElButton :disabled="saving || uploading" @click="cancelNoteEditing">{{ searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
-        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading" @click="saveNote">保存</ElButton>
+        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading || needsVersionReview" @click="saveNote">保存</ElButton>
       </div>
     </header>
 
@@ -115,6 +156,10 @@ function cancelNoteEditing() {
       <ElButton class="state-btn" @click="loadNoteEditor">重试</ElButton>
     </div>
     <ElForm v-else ref="formRef" :model="form" :rules="rules" label-position="top" class="editor-form scroll-content" tabindex="0" aria-label="笔记内容">
+      <KnowledgeNoteVersionReview v-if="needsVersionReview" :id="noteId" :categories="categoryOptions"
+        :disabled="saving || uploading"
+        @reviewed="reviewNote($event)" @use-saved="reviewNote($event, true)" />
+      <p v-if="draftStorageFailed" role="status">草稿仅保留在当前页面，关闭或刷新前请先复制内容。</p>
       <ElFormItem label="标题" prop="title">
         <ElInput v-model="form.title" placeholder="笔记标题" />
       </ElFormItem>

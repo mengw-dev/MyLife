@@ -47,6 +47,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     private final AccountWriteLock accountWriteLock;
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<KnowledgeNoteVO> page(long pageNo, long pageSize, String keyword, Long categoryId) {
         Long userId = CurrentUser.requireUserId();
 
@@ -66,6 +67,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<KnowledgeNoteVO> pageForExport(
         long pageNo,
         long pageSize,
@@ -103,6 +105,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public KnowledgeNoteVO getDetail(Long id) {
         KnowledgeNote note = requireOwnedNote(CurrentUser.requireUserId(), id);
         List<Long> mediaIds = findMediaIdsByNoteId(List.of(note)).getOrDefault(id, List.of());
@@ -131,12 +134,26 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     public void update(Long id, KnowledgeNoteSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
         KnowledgeNote note = requireOwnedNote(userId, id);
+        Long expectedVersion = request.expectedVersion();
+        if (expectedVersion == null) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "请重新读取笔记后再提交版本");
+        }
+        if (!expectedVersion.equals(note.getVersion())) {
+            throw noteVersionConflict();
+        }
         verifyOwnedCategory(userId, request.categoryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
         applyNoteFields(note, request);
-        noteMapper.updateById(note);
+        note.setVersion(Math.incrementExact(expectedVersion));
+        int updated = noteMapper.update(note, Wrappers.<KnowledgeNote>lambdaUpdate()
+            .eq(KnowledgeNote::getId, id)
+            .eq(KnowledgeNote::getUserId, userId)
+            .eq(KnowledgeNote::getVersion, expectedVersion));
+        if (updated != 1) {
+            throw noteVersionConflict();
+        }
 
         replaceNoteMediaLinks(id, mediaIds);
     }
@@ -195,6 +212,10 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
         }
     }
 
+    private BusinessException noteVersionConflict() {
+        return new BusinessException(ApiResponse.NOTE_VERSION_CONFLICT, "笔记已更新，请先核对已保存版本");
+    }
+
     private void applyNoteFields(KnowledgeNote note, KnowledgeNoteSaveRequest request) {
         note.setTitle(request.title());
         note.setContentMarkdown(request.contentMarkdown());
@@ -242,6 +263,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
             note.getContentMarkdown(),
             note.getCategoryId(),
             mediaIds,
+            note.getVersion(),
             note.getCreatedAt(),
             note.getUpdatedAt()
         );

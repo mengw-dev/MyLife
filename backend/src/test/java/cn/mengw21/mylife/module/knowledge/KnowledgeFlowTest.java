@@ -42,6 +42,53 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
     @Autowired PlatformTransactionManager transactionManager;
 
     @Test
+    void concurrentNoteEditsRequireTheLastReadVersionAndPreserveAttachments() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "pass12345");
+        var other = registerAndLogin(randomUsername(), "pass12345");
+        long category = createCategory(owner, "学习", null);
+        long photo = uploadPng(owner);
+        String notes = "/api/v1/knowledge/notes";
+        var request = objectMapper.createObjectNode().put("title", "原题")
+            .put("categoryId", category).put("contentMarkdown", "原文");
+        long id = idOf(mockMvc.perform(jsonRequest(post(notes), owner, request))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.data.id");
+        String detail = notes + "/" + id;
+        mockMvc.perform(get(detail).session(owner)).andExpect(jsonPath("$.data.version").value(0));
+        mockMvc.perform(jsonRequest(put(detail), owner, request)).andExpect(status().isBadRequest());
+        request.put("expectedVersion", 0);
+        mockMvc.perform(jsonRequest(put(detail), other, request)).andExpect(status().isNotFound());
+        request.putArray("mediaIds").add(photo);
+
+        var first = jsonRequest(put(detail), owner, request.put("contentMarkdown", "第一份正文"));
+        var second = jsonRequest(put(detail), owner, request.put("contentMarkdown", "第二份正文"));
+        var start = new CountDownLatch(1);
+        String accepted;
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var a = workers.submit(() -> performAfterRelease(start, first));
+            var b = workers.submit(() -> performAfterRelease(start, second));
+            start.countDown();
+            int firstStatus = a.get(10, SECONDS);
+            assertThat(List.of(firstStatus, b.get(10, SECONDS))).containsExactlyInAnyOrder(200, 409);
+            accepted = firstStatus == 200 ? "第一份正文" : "第二份正文";
+        }
+
+        request.putArray("mediaIds");
+        request.put("title", "过期标题");
+        mockMvc.perform(jsonRequest(put(detail), owner, request))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(40903));
+        mockMvc.perform(get(detail).session(owner))
+            .andExpect(jsonPath("$.data.version").value(1))
+            .andExpect(jsonPath("$.data.title").value("原题"))
+            .andExpect(jsonPath("$.data.contentMarkdown").value(accepted))
+            .andExpect(jsonPath("$.data.mediaIds[0]").value(String.valueOf(photo)));
+        mockMvc.perform(jsonRequest(put(detail), owner, request.put("expectedVersion", 1)))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(notes).session(owner))
+            .andExpect(jsonPath("$.data.records[0].version").value(2))
+            .andExpect(jsonPath("$.data.records[0].mediaIds").isEmpty());
+    }
+
+    @Test
     void creatingNoteWaitsForCategoryDeletionAndReturnsNotFound() throws Exception {
         var session = registerAndLogin(randomUsername(), "pass12345");
         long userId = currentUserId(session);

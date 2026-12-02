@@ -19,4 +19,6 @@ public class KnowledgeNote extends BaseEntity {
 
     /** Markdown 正文 */
     private String contentMarkdown;
+
+    private Long version;
 }

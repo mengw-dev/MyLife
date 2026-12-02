@@ -29,6 +29,9 @@ public record KnowledgeNoteVO(
     @JsonSerialize(contentUsing = ToStringSerializer.class)
     List<Long> mediaIds,
 
+    @Schema(description = "编辑版本", example = "0")
+    long version,
+
     @Schema(description = "创建时间", example = "2026-11-06T10:00:00Z")
     LocalDateTime createdAt,
 
