@@ -15,8 +15,10 @@ import { useDiaryCreation } from '@/modules/diary/useDiaryCreation'
 import { recordDraftKey, forgetRecordDraft } from '@/shared/composables/useRecordDraft'
 import { draftKey, forgetDraft } from '@/modules/diary/draft'
 import StudyRecordForm from '@/modules/study/components/StudyRecordForm.vue'
+import { useStudyRecordCreation } from '@/modules/study/useStudyRecordCreation'
 import { studyApi } from '@/modules/study/api/study.api'
 import EventForm from '@/modules/event/components/EventForm.vue'
+import { useEventCreation } from '@/modules/event/useEventCreation'
 import { eventApi } from '@/modules/event/api/event.api'
 import { ENTRY_LABELS, type EntryType } from '../types/timeline'
 
@@ -32,6 +34,15 @@ const key = draftKey(String(auth.user?.id), id ? 'edit.' + id : 'new.' + props.d
 const recordKey = props.type === 'diary' ? key : recordDraftKey(String(auth.user?.id), props.type, id, props.date)
 const creation = useDiaryCreation(key)
 const resumed = props.type === 'diary' && !id ? creation.pending.value?.request : undefined
+const studyCreation = props.type === 'study' && !id ? useStudyRecordCreation(recordKey) : null
+const eventCreation = props.type === 'event' && !id ? useEventCreation(recordKey) : null
+const pendingCreation = computed(() => {
+  if (id) return null
+  if (props.type === 'study') return studyCreation?.pending.value
+  if (props.type === 'event') return eventCreation?.pending.value
+  return creation.pending.value
+})
+const retryStored = computed(() => studyCreation?.stored.value ?? eventCreation?.stored.value ?? creation.stored.value)
 const retryNotice = '保存结果待确认，可以重试上次保存。'
 const { data: initial, loading, error: loadError, retry } = useResource(async () => {
   const common = { title: '', stageId: props.stageId ?? '' }
@@ -52,8 +63,8 @@ const { data: initial, loading, error: loadError, retry } = useResource(async ()
 })
 const saving = ref(false)
 const uploading = ref(false)
-const uncertain = ref(Boolean(resumed))
-const error = ref(resumed ? retryNotice : '')
+const uncertain = ref(Boolean(pendingCreation.value))
+const error = ref(pendingCreation.value ? retryNotice : '')
 const versionConflict = ref(false)
 const edited = ref(false)
 const dirty = computed(() => props.type === 'diary' ? preview.hasDraft : edited.value)
@@ -92,9 +103,8 @@ async function saveRecord(date: string, write: () => Promise<{ id: string } | nu
       versionConflict.value = true
       return
     }
-    const pendingCreation = props.type === 'diary' && !id && creation.pending.value
-    uncertain.value = Boolean(pendingCreation) || (cause instanceof ApiError && cause.writeUncertain)
-    if (pendingCreation) error.value = retryNotice
+    uncertain.value = Boolean(pendingCreation.value) || (cause instanceof ApiError && cause.writeUncertain)
+    if (pendingCreation.value) error.value = retryNotice
     else if (uncertain.value) error.value = '保存结果待确认，请返回核对记录。'
     else error.value = cause instanceof Error ? cause.message : '保存失败，内容已保留，可以重试。'
   } finally {
@@ -109,9 +119,20 @@ function saveDiary(submission: DiaryFormSubmission) {
   }
 }
 function retryCreation() {
-  const attempt = creation.pending.value
-  if (!uncertain.value || !attempt || props.type !== 'diary' || id) return
+  if (!uncertain.value || saving.value || id || !pendingCreation.value) return
+  const study = studyCreation?.pending.value
+  const event = eventCreation?.pending.value
   uncertain.value = false
+  if (study && studyCreation) {
+    void saveRecord(study.request.studyDate, () => studyCreation.create(study.request))
+    return
+  }
+  if (event && eventCreation) {
+    void saveRecord(event.request.eventDate, () => eventCreation.create(event.request))
+    return
+  }
+  const attempt = creation.pending.value
+  if (!attempt) return
   saveDiary({ mode: 'create', request: attempt.request })
 }
 </script>
@@ -125,8 +146,8 @@ function retryCreation() {
       <h2 :id="titleId">{{ title }}</h2>
     </template>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
-    <template v-if="type === 'diary' && !id && uncertain && creation.pending.value">
-      <p v-if="!creation.stored.value">本页可重试，关闭前请先核对保存结果。</p>
+    <template v-if="uncertain && pendingCreation">
+      <p v-if="!retryStored">本页可重试，关闭前请先核对保存结果。</p>
       <button type="button" class="quiet-button" @click="retryCreation">重试上次保存</button>
     </template>
     <ResourceState :loading="loading" :error="loadError" label="正在读取记录…" @retry="retry">
@@ -137,11 +158,11 @@ function retryCreation() {
         <StudyRecordForm v-else-if="initial.type === 'study'" :draft-key="recordKey" :version-conflict="versionConflict" @reviewed="versionConflict = false"
           :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @association-changed="edited = true" @cancel="closeRecordEditor"
-          @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyApi.create(payload))" />
+          @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyCreation!.create(payload))" />
         <EventForm v-else :draft-key="recordKey" :version-conflict="versionConflict" @reviewed="versionConflict = false"
           :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @uploading="uploading = $event" @media-changed="edited = true" @association-changed="edited = true" @cancel="closeRecordEditor"
-          @submit="payload => saveRecord(payload.eventDate, () => id ? eventApi.update(id, payload) : eventApi.create(payload))" />
+          @submit="payload => saveRecord(payload.eventDate, () => id ? eventApi.update(id, payload) : eventCreation!.create(payload))" />
       </div>
     </ResourceState>
   </ElDialog>

@@ -33,7 +33,7 @@ public interface ImportantEventService {
     ImportantEventVO getDetail(Long id);
 
     /** 创建事件并返回新事件 ID。 */
-    Long create(ImportantEventSaveRequest request);
+    Long create(ImportantEventSaveRequest request, String requestKey);
 
     /** 修改事件（mediaIds 完整替换照片关联） */
     void update(Long id, ImportantEventSaveRequest request);

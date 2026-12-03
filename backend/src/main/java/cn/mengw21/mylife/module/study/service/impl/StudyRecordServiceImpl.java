@@ -2,6 +2,9 @@ package cn.mengw21.mylife.module.study.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.util.RecordVersions;
+import cn.mengw21.mylife.module.record.creation.RecordCreationService;
+import cn.mengw21.mylife.module.record.creation.RecordCreationService.RecordType;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
@@ -41,6 +44,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     private final KnowledgeNoteMapper noteMapper;
     private final LifeStageOwnershipGuard lifeStageOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
+    private final RecordCreationService creationService;
     private final AccountWriteLock accountWriteLock;
     private final TrialRecordService trialRecords;
 
@@ -110,8 +114,21 @@ public class StudyRecordServiceImpl implements StudyRecordService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long create(StudyRecordSaveRequest request) {
+    public Long create(StudyRecordSaveRequest request, String requestKey) {
         long userId = accountWriteLock.lockCurrentUser();
+        var fields = JsonNodeFactory.instance.arrayNode();
+        fields.add(request.title());
+        fields.add(request.content());
+        fields.add(request.understanding());
+        fields.add(request.questions());
+        fields.add(request.studyDate().toString());
+        fields.add(request.stageId());
+        fields.add(request.noteId());
+        return creationService.createOrReplay(userId, RecordType.STUDY, requestKey, fields,
+            () -> insertStudyRecord(userId, request));
+    }
+
+    private long insertStudyRecord(long userId, StudyRecordSaveRequest request) {
         // 关联归属校验：笔记 / 阶段（外键只保证存在，归属必须 Service 校验）
         String noteTitle = resolveOwnedNoteTitle(userId, request.noteId());
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());

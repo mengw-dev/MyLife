@@ -1,6 +1,7 @@
 import type { StudyRecordSaveRequest } from '@/modules/study/api/study.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
+import { createMockRecord } from '../recordCreation'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import type { StudyRecord } from '@/shared/types/entities'
@@ -33,23 +34,27 @@ export function registerStudyMock(): void {
   registerMock('POST', '/study-records', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
     const request = (body ?? {}) as Partial<StudyRecordSaveRequest>
-    const now = new Date().toISOString()
-    const record: StudyRecord = {
-      id: nextId(),
-      version: 0,
-      title: request.title ?? null,
-      content: request.content ?? '',
-      understanding: request.understanding ?? null,
-      questions: request.questions ?? null,
-      studyDate: request.studyDate ?? '',
-      noteId: request.noteId ?? null,
-      noteTitleSnapshot: noteSnapshot(request.noteId),
-      stageId: request.stageId ?? null,
-      createdAt: now,
-      updatedAt: now,
-    }
-    mockDb.records.push(record)
-    return ok({ id: record.id }, 201)
+    const fields = [request.title, request.content, request.understanding, request.questions,
+      request.studyDate, request.stageId, request.noteId]
+    return createMockRecord(cfg, 'study', fields, id => mockDb.records.some(row => row.id === id), () => {
+      const now = new Date().toISOString()
+      const record: StudyRecord = {
+        id: nextId(),
+        version: 0,
+        title: request.title ?? null,
+        content: request.content ?? '',
+        understanding: request.understanding ?? null,
+        questions: request.questions ?? null,
+        studyDate: request.studyDate ?? '',
+        noteId: request.noteId ?? null,
+        noteTitleSnapshot: noteSnapshot(request.noteId),
+        stageId: request.stageId ?? null,
+        createdAt: now,
+        updatedAt: now,
+      }
+      mockDb.records.push(record)
+      return record.id
+    })
   })
 
   registerMock('GET', '/study-records/:id', (p, _b, _q, cfg) => {

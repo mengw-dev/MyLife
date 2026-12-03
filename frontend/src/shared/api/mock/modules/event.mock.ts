@@ -1,6 +1,7 @@
 import type { EventSaveRequest } from '@/modules/event/api/event.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
+import { createMockRecord } from '../recordCreation'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { requireMockUser } from '@/shared/api/mock/session'
 import type { ImportantEvent } from '@/shared/types/entities'
@@ -27,21 +28,25 @@ export function registerEventMock(): void {
   registerMock('POST', '/events', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
     const request = (body ?? {}) as Partial<EventSaveRequest>
-    const now = new Date().toISOString()
-    const event: ImportantEvent = {
-      id: nextId(),
-      version: 0,
-      title: request.title ?? '',
-      eventDate: request.eventDate ?? '',
-      description: request.description ?? null,
-      stageId: request.stageId ?? null,
-      diaryId: request.diaryId ?? null,
-      mediaIds: request.mediaIds ?? [],
-      createdAt: now,
-      updatedAt: now,
-    }
-    mockDb.events.push(event)
-    return ok({ id: event.id }, 201)
+    const fields = [request.title, request.description, request.eventDate, request.stageId,
+      request.diaryId, [...new Set(request.mediaIds)]]
+    return createMockRecord(cfg, 'event', fields, id => mockDb.events.some(row => row.id === id), () => {
+      const now = new Date().toISOString()
+      const event: ImportantEvent = {
+        id: nextId(),
+        version: 0,
+        title: request.title ?? '',
+        eventDate: request.eventDate ?? '',
+        description: request.description ?? null,
+        stageId: request.stageId ?? null,
+        diaryId: request.diaryId ?? null,
+        mediaIds: request.mediaIds ?? [],
+        createdAt: now,
+        updatedAt: now,
+      }
+      mockDb.events.push(event)
+      return event.id
+    })
   })
 
   registerMock('GET', '/events/:id', (p, _b, _q, cfg) => {

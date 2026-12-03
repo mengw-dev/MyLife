@@ -39,7 +39,7 @@ public interface StudyRecordService {
     StudyRecordVO getDetail(Long id);
 
     /** 创建学习记录（关联笔记时写入标题快照） */
-    Long create(StudyRecordSaveRequest request);
+    Long create(StudyRecordSaveRequest request, String requestKey);
 
     /** 修改学习记录（noteId 有值时更新标题快照；置空时保留原快照） */
     void update(Long id, StudyRecordSaveRequest request);

@@ -706,6 +706,8 @@ COLLATE utf8mb4_0900_ai_ci
 <pre><code class="language-sql">note_id = NULL
 </code></pre>
 <p>但保留 <code>note_title_snapshot</code>。</p>
+<h4 id="recordcreationreceipt-学习与事件创建回执">record_creation_receipt 学习与事件创建回执</h4>
+<p>V23 以账号 user_id、类型 record_type 和小写 UUID request_key 为联合主键。request_hash 保存首次提交字段的 SHA-256，study_id 或 event_id 指向创建的记录。删除业务记录后外键置空，延迟重试仍可识别。账号删除时级联清理回执。</p>
 <h3 id="38-importantevent-重要事件表">3.8 important_event 重要事件表</h3>
 <div class="table-wrap"><table>
 <thead>

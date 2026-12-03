@@ -2,7 +2,7 @@
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 import { useRoute, useRouter } from 'vue-router'
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, shallowRef } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
@@ -21,6 +21,8 @@ import type { ImportantEvent } from '@/shared/types/entities'
 import { useAuthStore } from '@/stores/auth'
 import { recordDraftKey, forgetRecordDraft } from '@/shared/composables/useRecordDraft'
 
+import { useEventCreation } from '../useEventCreation'
+
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -37,6 +39,7 @@ const dialogInitial = ref<EventFormInitialValues | null>(null)
 const draftKey = ref('')
 const submitting = ref(false)
 const versionConflict = ref(false)
+const creation = shallowRef<ReturnType<typeof useEventCreation>>()
 const creationUncertain = ref(false)
 const uploading = ref(false)
 
@@ -54,6 +57,8 @@ function openCreate(date: string = todayKey()) {
   versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'event', undefined, date)
+  creation.value = useEventCreation(draftKey.value)
+  creationUncertain.value = Boolean(creation.value.pending.value)
   dialogMode.value = 'create'
   dialogInitial.value = {
     title: '',
@@ -70,6 +75,7 @@ function openEdit(event: ImportantEvent) {
   versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'event', event.id, event.eventDate)
+  creation.value = undefined
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: event.id,
@@ -107,7 +113,7 @@ async function saveEventFromForm(request: EventSaveRequest) {
     if (dialogMode.value === 'edit') {
       await eventApi.update(dialogInitial.value!.id!, request)
     } else {
-      await eventApi.create(request)
+      await creation.value!.create(request)
     }
     forgetRecordDraft(draftKey.value)
     preview.commit()
@@ -121,11 +127,18 @@ async function saveEventFromForm(request: EventSaveRequest) {
     } else void loadEventPage()
   } catch (cause) {
     versionConflict.value = cause instanceof ApiError && cause.code === 40905
-    creationUncertain.value = dialogMode.value === 'create' && cause instanceof ApiError && cause.writeUncertain
+    creationUncertain.value = dialogMode.value === 'create' && Boolean(creation.value?.pending.value)
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
     submitting.value = false
   }
+}
+
+function retryCreation() {
+  const attempt = creation.value?.pending.value
+  if (!attempt || submitting.value) return
+  creationUncertain.value = false
+  void saveEventFromForm(attempt.request)
 }
 
 async function removeEvent(event: ImportantEvent) {
@@ -191,7 +204,9 @@ onMounted(async () => {
 
     <AppDialog :visible="dialogOpen" :busy="submitting || uploading" :title="dialogMode === 'edit' ? '编辑重要事件' : '新建重要事件'" width="620px" @close="closeDialog">
       <div v-if="creationUncertain" role="alert" class="verification-notice">
-        <p>保存结果待确认。请先核对列表，再决定是否重新创建。</p>
+        <p>保存结果待确认，可以重试上次保存。</p>
+        <p v-if="creation && !creation.stored.value">重试信息仅保留在本页。</p>
+        <ElButton :disabled="submitting" @click="retryCreation">重试上次保存</ElButton>
         <ElButton @click="closeDialog">返回核对</ElButton>
       </div>
       <EventForm

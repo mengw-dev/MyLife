@@ -44,6 +44,7 @@ public class ApiResponse<T> {
     public static final int CONFLICT = 40901;
     public static final int DIARY_VERSION_CONFLICT = 40902;
     public static final int NOTE_VERSION_CONFLICT = 40903;
+    public static final int RECORD_CREATION_CONFLICT = 40906;
     public static final int RECORD_VERSION_CONFLICT = 40905;
     public static final int DIARY_CREATION_CONFLICT = 40904;
 

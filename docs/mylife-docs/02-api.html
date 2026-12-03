@@ -613,6 +613,7 @@
 <li>保留原笔记标题快照。</li>
 </ul>
 <h2 id="7-学习记录接口">7. 学习记录接口</h2>
+<p>创建支持可选请求头 <code>Idempotency-Key</code>（带连字符的小写 UUID）。同账号、同记录类型、同标识和原内容重试返回 201 及原 ID。相同标识用于不同内容或记录已删除返回 409（40906），格式错误返回 400。省略标识时每次独立创建。</p>
 <p>列表及详情返回 <code>version</code>。修改时提交读取时的 <code>expectedVersion</code>。缺少版本返回 400，版本过期返回 409（40905），成功修改后版本加一。</p>
 <div class="table-wrap"><table>
 <thead>
@@ -670,6 +671,7 @@
 }
 </code></pre>
 <h2 id="8-重要事件接口">8. 重要事件接口</h2>
+<p>创建支持可选请求头 <code>Idempotency-Key</code>（带连字符的小写 UUID）。同账号、同记录类型、同标识和原内容重试返回 201 及原 ID。相同标识用于不同内容或记录已删除返回 409（40906），格式错误返回 400。省略标识时每次独立创建。</p>
 <p>列表及详情返回 <code>version</code>。修改时提交读取时的 <code>expectedVersion</code>。缺少版本返回 400，版本过期返回 409（40905），成功修改后版本加一。</p>
 <div class="table-wrap"><table>
 <thead>

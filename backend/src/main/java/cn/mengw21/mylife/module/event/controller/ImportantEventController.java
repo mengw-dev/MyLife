@@ -10,6 +10,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import org.springframework.web.bind.annotation.RequestHeader;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
@@ -52,8 +54,14 @@ public class ImportantEventController {
     @Operation(summary = "创建事件", description = "一条事件最多关联一篇日记；stageId / diaryId 均需属于当前用户")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<IdVO> create(@Valid @RequestBody ImportantEventSaveRequest request) {
-        return ApiResponse.success(new IdVO(eventService.create(request)));
+    public ApiResponse<IdVO> create(
+        @Valid @RequestBody ImportantEventSaveRequest request,
+        @RequestHeader(name = "Idempotency-Key", required = false)
+        @Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+            message = "创建请求标识须为小写 UUID")
+        String requestKey
+    ) {
+        return ApiResponse.success(new IdVO(eventService.create(request, requestKey)));
     }
 
     @Operation(summary = "事件详情")

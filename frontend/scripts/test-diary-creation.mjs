@@ -3,19 +3,26 @@ import test from 'node:test'
 import { AxiosError } from 'axios'
 import { createServer } from 'vite'
 
-test('日记提交响应丢失，重新打开草稿后使用原标识和原内容重试', async t => {
+const scenarios = [
+  { module: 'diary', form: 'Diary', api: 'diaryApi', title: '日记', date: 'recordDate', conflict: 40904 },
+  { module: 'study', form: 'StudyRecord', api: 'studyApi', title: '学习记录', date: 'studyDate', conflict: 40906 },
+  { module: 'event', form: 'Event', api: 'eventApi', title: '事件', date: 'eventDate', conflict: 40906 },
+]
+
+for (const scenario of scenarios) test(scenario.title + '创建响应丢失后重试返回原记录', async t => {
   const server = await createServer({
     server: { middlewareMode: true, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
     appType: 'custom',
   })
   t.after(() => server.close())
-  const { registerDiaryMock } = await server.ssrLoadModule('/src/shared/api/mock/modules/diary.mock.ts')
+  const mocks = await server.ssrLoadModule('/src/shared/api/mock/modules/' + scenario.module + '.mock.ts')
   const { mockLogin } = await server.ssrLoadModule('/src/shared/api/mock/session.ts')
   const { mockAdapter } = await server.ssrLoadModule('/src/shared/api/mock/adapter.ts')
   const { default: http } = await server.ssrLoadModule('/src/shared/api/http.ts')
-  const { useDiaryCreation } = await server.ssrLoadModule('/src/modules/diary/useDiaryCreation.ts')
-  const { diaryApi } = await server.ssrLoadModule('/src/modules/diary/api/diary.api.ts')
+  const name = 'use' + scenario.form + 'Creation'
+  const { [name]: useCreation } = await server.ssrLoadModule('/src/modules/' + scenario.module + '/' + name + '.ts')
+  const { [scenario.api]: api } = await server.ssrLoadModule('/src/modules/' + scenario.module + '/api/' + scenario.module + '.api.ts')
   const storage = new Map()
   const globals = {
     sessionStorage: {
@@ -30,7 +37,8 @@ test('日记提交响应丢失，重新打开草稿后使用原标识和原内�
     Object.defineProperty(globalThis, key, { value, configurable: true })
     t.after(() => original ? Object.defineProperty(globalThis, key, original) : Reflect.deleteProperty(globalThis, key))
   }
-  registerDiaryMock()
+  const register = { diary: 'registerDiaryMock', study: 'registerStudyMock', event: 'registerEventMock' }
+  mocks[register[scenario.module]]()
   mockLogin('diary-author')
   const accepted = []
   http.defaults.adapter = async config => {
@@ -42,19 +50,19 @@ test('日记提交响应丢失，重新打开草稿后使用原标识和原内�
     return response
   }
   const draft = 'diary-author.new.first'
-  const request = { title: '在路上', content: '原正文', recordDate: '2026-11-01', stageId: null, mediaIds: [] }
-  await assert.rejects(useDiaryCreation(draft).create(request))
-  const reopened = useDiaryCreation(draft)
+  const request = { title: '在路上', content: '原正文', [scenario.date]: '2026-11-01', stageId: null, mediaIds: [] }
+  await assert.rejects(useCreation(draft).create(request))
+  const reopened = useCreation(draft)
   assert.equal(accepted.length, 1)
   assert.deepEqual(reopened.pending.value.request, request)
-  assert.equal(useDiaryCreation('diary-author.new.second').pending.value, null)
-  const replay = await reopened.create({ ...request, content: '不能替换上次请求' })
+  assert.equal(useCreation('diary-author.new.second').pending.value, null)
+  const replay = await reopened.create({ ...request, title: '不能替换上次请求' })
   assert.deepEqual(accepted[0], accepted[1])
   assert.equal(replay.id, accepted[0].id)
-  assert.equal(useDiaryCreation(draft).pending.value, null)
-  await assert.rejects(diaryApi.create({ ...request, content: '另一篇' }, accepted[0].key), error => error.code === 40904)
-  await diaryApi.remove(replay.id)
-  await assert.rejects(diaryApi.create(request, accepted[0].key), error => error.code === 40904)
+  assert.equal(useCreation(draft).pending.value, null)
+  await assert.rejects(api.create({ ...request, title: '另一篇' }, accepted[0].key), error => error.code === scenario.conflict)
+  await api.remove(replay.id)
+  await assert.rejects(api.create(request, accepted[0].key), error => error.code === scenario.conflict)
   const next = await reopened.create(request)
   assert.notEqual(next.id, replay.id)
   assert.notEqual(accepted.at(-1).key, accepted[0].key)

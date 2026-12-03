@@ -10,6 +10,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import org.springframework.web.bind.annotation.RequestHeader;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
@@ -54,8 +56,14 @@ public class StudyRecordController {
     @Operation(summary = "创建学习记录", description = "关联知识笔记时自动写入笔记标题快照")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<IdVO> create(@Valid @RequestBody StudyRecordSaveRequest request) {
-        return ApiResponse.success(new IdVO(studyRecordService.create(request)));
+    public ApiResponse<IdVO> create(
+        @Valid @RequestBody StudyRecordSaveRequest request,
+        @RequestHeader(name = "Idempotency-Key", required = false)
+        @Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+            message = "创建请求标识须为小写 UUID")
+        String requestKey
+    ) {
+        return ApiResponse.success(new IdVO(studyRecordService.create(request, requestKey)));
     }
 
     @Operation(summary = "学习记录详情")

@@ -24,7 +24,8 @@ export const eventApi = {
   list: (query: EventQuery) =>
     get<PageResponse<ImportantEvent>>('/events', query, { quiet: true }),
   get: (id: string) => get<ImportantEvent>(`/events/${id}`),
-  create: (payload: EventSaveRequest) => post<{ id: string }>('/events', payload),
+  create: (payload: EventSaveRequest, requestKey: string) =>
+    post<{ id: string }>('/events', payload, { headers: { 'Idempotency-Key': requestKey } }),
   update: (id: string, payload: EventSaveRequest) => put<null>(`/events/${id}`, payload),
   remove: (id: string) => del<null>(`/events/${id}`),
 }

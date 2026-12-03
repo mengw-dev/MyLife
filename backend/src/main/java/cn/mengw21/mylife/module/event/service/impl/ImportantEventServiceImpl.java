@@ -2,6 +2,9 @@ package cn.mengw21.mylife.module.event.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.util.RecordVersions;
+import cn.mengw21.mylife.module.record.creation.RecordCreationService;
+import cn.mengw21.mylife.module.record.creation.RecordCreationService.RecordType;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
@@ -46,6 +49,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     private final LifeStageOwnershipGuard lifeStageOwnershipGuard;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
+    private final RecordCreationService creationService;
     private final AccountWriteLock accountWriteLock;
     private final TrialRecordService trialRecords;
 
@@ -129,8 +133,23 @@ public class ImportantEventServiceImpl implements ImportantEventService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Long create(ImportantEventSaveRequest request) {
+    public Long create(ImportantEventSaveRequest request, String requestKey) {
         long userId = accountWriteLock.lockCurrentUser();
+        var fields = JsonNodeFactory.instance.arrayNode();
+        fields.add(request.title());
+        fields.add(request.description());
+        fields.add(request.eventDate().toString());
+        fields.add(request.stageId());
+        fields.add(request.diaryId());
+        var photos = fields.addArray();
+        if (request.mediaIds() != null) {
+            request.mediaIds().stream().distinct().forEach(photos::add);
+        }
+        return creationService.createOrReplay(userId, RecordType.EVENT, requestKey, fields,
+            () -> insertImportantEvent(userId, request));
+    }
+
+    private long insertImportantEvent(long userId, ImportantEventSaveRequest request) {
         // 外键只保证关联记录存在，归属校验在账号行锁内进行。
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
         Long ownedDiaryId = resolveOwnedDiaryId(userId, request.diaryId());

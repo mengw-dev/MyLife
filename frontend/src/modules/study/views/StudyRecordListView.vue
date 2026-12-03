@@ -6,7 +6,7 @@ import RecordActions from '@/shared/components/RecordActions.vue'
  * 学习记录列表：分页 + 新建/编辑弹窗 + 删除确认。
  */
 import { useRoute, useRouter } from 'vue-router'
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, shallowRef } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
@@ -24,6 +24,8 @@ import type { StudyRecord } from '@/shared/types/entities'
 import { useAuthStore } from '@/stores/auth'
 import { recordDraftKey, forgetRecordDraft } from '@/shared/composables/useRecordDraft'
 
+import { useStudyRecordCreation } from '../useStudyRecordCreation'
+
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -40,6 +42,7 @@ const dialogInitial = ref<StudyRecordFormInitialValues | null>(null)
 const draftKey = ref('')
 const submitting = ref(false)
 const versionConflict = ref(false)
+const creation = shallowRef<ReturnType<typeof useStudyRecordCreation>>()
 const creationUncertain = ref(false)
 
 function loadStudyRecordPage() {
@@ -56,6 +59,8 @@ function openCreate(date: string = todayKey()) {
   versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'study', undefined, date)
+  creation.value = useStudyRecordCreation(draftKey.value)
+  creationUncertain.value = Boolean(creation.value.pending.value)
   dialogMode.value = 'create'
   dialogInitial.value = {
     title: '',
@@ -73,6 +78,7 @@ function openEdit(r: StudyRecord) {
   versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'study', r.id, r.studyDate)
+  creation.value = undefined
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: r.id,
@@ -111,7 +117,7 @@ async function saveStudyRecordFromForm(payload: StudyRecordSaveRequest) {
     if (dialogMode.value === 'edit') {
       await studyApi.update(dialogInitial.value!.id!, payload)
     } else {
-      await studyApi.create(payload)
+      await creation.value!.create(payload)
     }
     forgetRecordDraft(draftKey.value)
     preview.commit()
@@ -125,11 +131,18 @@ async function saveStudyRecordFromForm(payload: StudyRecordSaveRequest) {
     } else void loadStudyRecordPage()
   } catch (cause) {
     versionConflict.value = cause instanceof ApiError && cause.code === 40905
-    creationUncertain.value = dialogMode.value === 'create' && cause instanceof ApiError && cause.writeUncertain
+    creationUncertain.value = dialogMode.value === 'create' && Boolean(creation.value?.pending.value)
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
     submitting.value = false
   }
+}
+
+function retryCreation() {
+  const attempt = creation.value?.pending.value
+  if (!attempt || submitting.value) return
+  creationUncertain.value = false
+  void saveStudyRecordFromForm(attempt.request)
 }
 
 async function removeRecord(r: StudyRecord) {
@@ -194,7 +207,9 @@ onMounted(async () => {
 
     <AppDialog :visible="dialogOpen" :busy="submitting" :title="dialogMode === 'edit' ? '编辑学习记录' : '新建学习记录'" width="620px" @close="closeDialog">
       <div v-if="creationUncertain" role="alert" class="verification-notice">
-        <p>保存结果待确认。请先核对列表，再决定是否重新创建。</p>
+        <p>保存结果待确认，可以重试上次保存。</p>
+        <p v-if="creation && !creation.stored.value">重试信息仅保留在本页。</p>
+        <ElButton :disabled="submitting" @click="retryCreation">重试上次保存</ElButton>
         <ElButton @click="closeDialog">返回核对</ElButton>
       </div>
       <StudyRecordForm
