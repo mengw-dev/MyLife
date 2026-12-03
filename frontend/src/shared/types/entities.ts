@@ -68,6 +68,7 @@ export interface KnowledgeNote {
 
 export interface StudyRecord {
   id: string
+  version: number
   title: string | null
   content: string
   understanding: string | null
@@ -82,6 +83,7 @@ export interface StudyRecord {
 
 export interface ImportantEvent {
   id: string
+  version: number
   title: string
   eventDate: string
   description: string | null

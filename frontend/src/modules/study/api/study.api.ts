@@ -13,6 +13,7 @@ export interface StudyRecordQuery {
 }
 
 export interface StudyRecordSaveRequest {
+  expectedVersion?: number
   title?: string | null
   content: string
   understanding?: string | null

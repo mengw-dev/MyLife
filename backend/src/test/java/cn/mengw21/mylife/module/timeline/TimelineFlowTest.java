@@ -464,7 +464,7 @@ class TimelineFlowTest extends BaseIntegrationTest {
         var csrf = fetchCsrfToken();
         String endpoint = "/api/v1/" + resource;
         String payload = """
-            {"title":"跨月记录","%s":"正文","%s":"2025-09-30"}
+            {"expectedVersion":0,"title":"跨月记录","%s":"正文","%s":"2025-09-30"}
             """.formatted(bodyField, dateField);
         String response = mockMvc.perform(withCsrf(post(endpoint), csrf).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content(payload))

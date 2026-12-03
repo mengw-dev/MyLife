@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import type { StudyRecordFormInitialValues } from '../types/study-record-form'
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
 import type { StudyRecordSaveRequest } from '../api/study.api'
 
+import RecordVersionReview from '@/shared/components/RecordVersionReview.vue'
 import { useRecordDraft } from '@/shared/composables/useRecordDraft'
 
-const props = defineProps<{ draftKey: string; mode: 'create' | 'edit'; initial: StudyRecordFormInitialValues | null; submitting?: boolean; locked?: boolean }>()
-const emit = defineEmits<{ submit: [payload: StudyRecordSaveRequest]; cancel: []; associationChanged: [] }>()
+const props = defineProps<{ versionConflict?: boolean; draftKey: string; mode: 'create' | 'edit'; initial: StudyRecordFormInitialValues | null; submitting?: boolean; locked?: boolean }>()
+const emit = defineEmits<{ reviewed: []; submit: [payload: StudyRecordSaveRequest]; cancel: []; associationChanged: [] }>()
 const form = reactive({
   title: props.initial?.title ?? '', content: props.initial?.content ?? '',
   understanding: props.initial?.understanding ?? '', questions: props.initial?.questions ?? '',
@@ -17,17 +18,28 @@ const form = reactive({
   stageId: props.initial?.stageId ?? '',
   noteId: props.initial?.noteId ?? '',
 })
-const draftNotice = useRecordDraft(props.draftKey, form)
+const readVersion = ref(props.initial?.version ?? null)
+const expectedVersion = ref(readVersion.value)
+const draftNotice = useRecordDraft(props.draftKey, form, expectedVersion)
+const needsReview = computed(() => props.mode === 'edit'
+  && (props.versionConflict || expectedVersion.value === null || expectedVersion.value !== readVersion.value))
+
+function reviewVersion(version: number) {
+  readVersion.value = version
+  expectedVersion.value = version
+  emit('reviewed')
+}
 const error = ref('')
 
 function submitStudyRecord() {
-  if (props.submitting || props.locked) return
+  if (needsReview.value || props.submitting || props.locked) return
   error.value = ''
   if (!form.content.trim() || !validDateKey(form.studyDate)) {
     error.value = '请填写学习内容和有效日期。'
     return
   }
   emit('submit', {
+    ...(props.mode === 'edit' && expectedVersion.value !== null ? { expectedVersion: expectedVersion.value } : {}),
     title: form.title.trim() || null, content: form.content,
     understanding: form.understanding.trim() || null, questions: form.questions.trim() || null, studyDate: form.studyDate,
     noteId: form.noteId || null, stageId: form.stageId || null,
@@ -37,6 +49,7 @@ function submitStudyRecord() {
 
 <template>
   <form class="editor-fields" @submit.prevent="submitStudyRecord">
+    <RecordVersionReview v-if="needsReview && initial?.id" type="study" :id="initial.id" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <label>学习日期<input v-model="form.studyDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
       <label>标题<input v-model="form.title" maxlength="200" placeholder="可选，一句话概括"></label>
@@ -51,7 +64,7 @@ function submitStudyRecord() {
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>
     <div class="editor-actions">
       <button type="button" class="quiet-button" :disabled="submitting || locked" @click="$emit('cancel')">取消</button>
-      <button type="submit" class="primary-link" :disabled="submitting || locked">{{ locked ? '结果待确认' : submitting ? '正在保存…' : mode === 'create' ? '新增学习记录' : '保存学习记录' }}</button>
+      <button type="submit" class="primary-link" :disabled="needsReview || submitting || locked">{{ locked ? '结果待确认' : submitting ? '正在保存…' : mode === 'create' ? '新增学习记录' : '保存学习记录' }}</button>
     </div>
   </form>
 </template>

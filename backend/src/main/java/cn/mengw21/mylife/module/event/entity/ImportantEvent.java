@@ -19,6 +19,8 @@ public class ImportantEvent extends BaseEntity {
 
     private Long userId;
 
+    private Long version;
+
     // 完整保存时，可空字段必须写入 null 才能清除已有内容或关联。
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long stageId;

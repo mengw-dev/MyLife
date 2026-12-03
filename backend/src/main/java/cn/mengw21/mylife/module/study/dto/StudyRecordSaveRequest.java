@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import jakarta.validation.constraints.PositiveOrZero;
+
 import java.time.LocalDate;
 
 /** 学习标题和关联的知识笔记均可为空。 */
@@ -36,6 +38,10 @@ public record StudyRecordSaveRequest(
     Long noteId,
 
     @Schema(description = "所属人生阶段 ID", example = "1")
-    Long stageId
+    Long stageId,
+
+    @Schema(description = "修改时必填，取自已读取记录的 version")
+    @PositiveOrZero
+    Long expectedVersion
 ) {
 }

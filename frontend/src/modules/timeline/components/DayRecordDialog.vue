@@ -88,7 +88,7 @@ async function saveRecord(date: string, write: () => Promise<{ id: string } | nu
     const savedId = id ?? saved?.id
     if (savedId) emit('saved', { id: savedId, date, type: props.type })
   } catch (cause) {
-    if (isDiaryVersionConflict(cause)) {
+    if (isDiaryVersionConflict(cause) || (cause instanceof ApiError && cause.code === 40905)) {
       versionConflict.value = true
       return
     }
@@ -134,10 +134,12 @@ function retryCreation() {
         <DiaryForm v-if="initial.type === 'diary'" :initial="initial.value" :mode="mode" :draft-key="key" :locked="uncertain"
           :submitting="saving" :version-conflict="versionConflict" @reviewed-version="versionConflict = false"
           @uploading="uploading = $event" @cancel="closeRecordEditor" @submit="saveDiary" />
-        <StudyRecordForm v-else-if="initial.type === 'study'" :draft-key="recordKey" :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
+        <StudyRecordForm v-else-if="initial.type === 'study'" :draft-key="recordKey" :version-conflict="versionConflict" @reviewed="versionConflict = false"
+          :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @association-changed="edited = true" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyApi.create(payload))" />
-        <EventForm v-else :draft-key="recordKey" :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
+        <EventForm v-else :draft-key="recordKey" :version-conflict="versionConflict" @reviewed="versionConflict = false"
+          :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
           @uploading="uploading = $event" @media-changed="edited = true" @association-changed="edited = true" @cancel="closeRecordEditor"
           @submit="payload => saveRecord(payload.eventDate, () => id ? eventApi.update(id, payload) : eventApi.create(payload))" />
       </div>

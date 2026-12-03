@@ -11,6 +11,7 @@ export interface EventQuery {
 }
 
 export interface EventSaveRequest {
+  expectedVersion?: number
   title: string
   eventDate: string
   description?: string | null

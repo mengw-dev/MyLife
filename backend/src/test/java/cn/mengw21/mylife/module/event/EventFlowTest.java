@@ -66,7 +66,7 @@ class EventFlowTest extends BaseIntegrationTest {
         mockMvc.perform(withCsrf(put("/api/v1/events/{id}", id), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"title":"完成设计v2","eventDate":"2026-11-06","diaryId":null,"mediaIds":[%d]}
+                    {"expectedVersion":0,"title":"完成设计v2","eventDate":"2026-11-06","diaryId":null,"mediaIds":[%d]}
                     """.formatted(replacementMediaId)))
             .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/events/{id}", id).session(session))
@@ -141,14 +141,14 @@ class EventFlowTest extends BaseIntegrationTest {
         mockMvc.perform(withCsrf(put("/api/v1/events/{id}", strangerEventId), csrf)
                 .session(stranger).contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"title":"非法阶段","eventDate":"2026-11-06","stageId":%d}
+                    {"expectedVersion":0,"title":"非法阶段","eventDate":"2026-11-06","stageId":%d}
                     """.formatted(stageId)))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.message").value("阶段不存在"));
         mockMvc.perform(withCsrf(put("/api/v1/events/{id}", strangerEventId), csrf)
                 .session(stranger).contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"title":"非法照片","eventDate":"2026-11-06","mediaIds":[%d]}
+                    {"expectedVersion":0,"title":"非法照片","eventDate":"2026-11-06","mediaIds":[%d]}
                     """.formatted(mediaId)))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.message").value("照片不存在"));

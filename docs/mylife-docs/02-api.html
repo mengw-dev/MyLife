@@ -613,6 +613,7 @@
 <li>保留原笔记标题快照。</li>
 </ul>
 <h2 id="7-学习记录接口">7. 学习记录接口</h2>
+<p>列表及详情返回 <code>version</code>。修改时提交读取时的 <code>expectedVersion</code>。缺少版本返回 400，版本过期返回 409（40905），成功修改后版本加一。</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -669,6 +670,7 @@
 }
 </code></pre>
 <h2 id="8-重要事件接口">8. 重要事件接口</h2>
+<p>列表及详情返回 <code>version</code>。修改时提交读取时的 <code>expectedVersion</code>。缺少版本返回 400，版本过期返回 409（40905），成功修改后版本加一。</p>
 <div class="table-wrap"><table>
 <thead>
 <tr>

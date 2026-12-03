@@ -27,7 +27,7 @@ export function registerStudyMock(): void {
         && (!q.stageId || r.stageId === q.stageId)
     })
     list = [...list].sort((first, second) => second.studyDate.localeCompare(first.studyDate) || second.id.localeCompare(first.id, undefined, { numeric: true }))
-    return ok(paginate(list, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
+    return ok(paginate(list.map(row => ({ ...row, version: row.version ?? 0 })), Number(q.page ?? 1), Number(q.pageSize ?? 20)))
   })
 
   registerMock('POST', '/study-records', (_p, body, _q, cfg) => {
@@ -36,6 +36,7 @@ export function registerStudyMock(): void {
     const now = new Date().toISOString()
     const record: StudyRecord = {
       id: nextId(),
+      version: 0,
       title: request.title ?? null,
       content: request.content ?? '',
       understanding: request.understanding ?? null,
@@ -55,7 +56,7 @@ export function registerStudyMock(): void {
     requireMockUser(cfg)
     const record = mockDb.records.find((r) => r.id === p.id)
     if (!record) throw notFound(cfg)
-    return ok(record)
+    return ok({ ...record, version: record.version ?? 0 })
   })
 
   registerMock('PUT', '/study-records/:id', (p, body, _q, cfg) => {
@@ -63,6 +64,12 @@ export function registerStudyMock(): void {
     const record = mockDb.records.find((r) => r.id === p.id)
     if (!record) throw notFound(cfg)
     const request = (body ?? {}) as Partial<StudyRecordSaveRequest>
+    const version = record.version ?? 0
+    if (!Number.isSafeInteger(request.expectedVersion) || request.expectedVersion! < 0) {
+      throw mockFail(cfg, 400, 40001, '请提交打开记录时的版本')
+    }
+    if (version !== request.expectedVersion) throw mockFail(cfg, 409, 40905, '记录已更新，请核对已保存的版本')
+    record.version = version + 1
     record.title = request.title ?? record.title
     record.content = request.content ?? record.content
     record.understanding = request.understanding ?? null

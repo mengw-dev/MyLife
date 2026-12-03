@@ -36,6 +36,7 @@ const dialogMode = ref<'create' | 'edit'>('create')
 const dialogInitial = ref<EventFormInitialValues | null>(null)
 const draftKey = ref('')
 const submitting = ref(false)
+const versionConflict = ref(false)
 const creationUncertain = ref(false)
 const uploading = ref(false)
 
@@ -50,6 +51,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 function openCreate(date: string = todayKey()) {
+  versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'event', undefined, date)
   dialogMode.value = 'create'
@@ -65,11 +67,13 @@ function openCreate(date: string = todayKey()) {
 }
 
 function openEdit(event: ImportantEvent) {
+  versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'event', event.id, event.eventDate)
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: event.id,
+    version: event.version,
     title: event.title,
     eventDate: event.eventDate,
     description: event.description ?? '',
@@ -116,6 +120,7 @@ async function saveEventFromForm(request: EventSaveRequest) {
       await router.push(back)
     } else void loadEventPage()
   } catch (cause) {
+    versionConflict.value = cause instanceof ApiError && cause.code === 40905
     creationUncertain.value = dialogMode.value === 'create' && cause instanceof ApiError && cause.writeUncertain
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
@@ -193,6 +198,7 @@ onMounted(async () => {
         v-if="dialogInitial"
         :mode="dialogMode"
         :initial="dialogInitial" :draft-key="draftKey"
+        :version-conflict="versionConflict" @reviewed="versionConflict = false"
         :submitting="submitting" :locked="creationUncertain"
         @submit="saveEventFromForm"
         @uploading="uploading = $event"

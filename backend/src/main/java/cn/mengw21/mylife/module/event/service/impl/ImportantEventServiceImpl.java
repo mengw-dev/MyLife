@@ -1,6 +1,7 @@
 package cn.mengw21.mylife.module.event.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
+import cn.mengw21.mylife.common.util.RecordVersions;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
@@ -152,6 +153,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         long userId = accountWriteLock.lockCurrentUser();
         TrialRecordReference reference = trialRecords.requireRecord(EntryType.EVENT, userId, id, "事件不存在");
         ImportantEvent event = requireOwnedEvent(reference.ownerUserId(), reference.recordId());
+        long nextVersion = RecordVersions.nextVersion(event.getVersion(), request.expectedVersion());
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
         Long ownedDiaryId = resolveOwnedDiaryId(userId, request.diaryId());
         List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
@@ -160,6 +162,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         if (!reference.isOwnedBy(userId)) {
             ImportantEvent copy = new ImportantEvent();
             copy.setUserId(userId);
+            copy.setVersion(nextVersion);
             applyEventFields(copy, request, ownedDiaryId);
             eventMapper.insert(copy);
             trialRecords.insertPrivateCopy(EntryType.EVENT, userId, reference.visibleId(), copy.getId());
@@ -170,7 +173,14 @@ public class ImportantEventServiceImpl implements ImportantEventService {
 
         LocalDate previousDate = event.getEventDate();
         applyEventFields(event, request, ownedDiaryId);
-        eventMapper.updateById(event);
+        event.setVersion(nextVersion);
+        int updated = eventMapper.update(event, Wrappers.<ImportantEvent>lambdaUpdate()
+            .eq(ImportantEvent::getId, event.getId())
+            .eq(ImportantEvent::getUserId, userId)
+            .eq(ImportantEvent::getVersion, request.expectedVersion()));
+        if (updated != 1) {
+            throw RecordVersions.conflict();
+        }
         replaceEventMediaLinks(event.getId(), mediaIds);
         timelineSummaries.refreshAfterDateChange(userId, EntryType.EVENT, previousDate, event.getEventDate());
     }
@@ -267,6 +277,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     ) {
         return new ImportantEventVO(
             visibleId,
+            event.getVersion(),
             event.getTitle(),
             event.getEventDate(),
             event.getDescription(),

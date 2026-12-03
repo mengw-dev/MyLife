@@ -39,6 +39,7 @@ const dialogMode = ref<'create' | 'edit'>('create')
 const dialogInitial = ref<StudyRecordFormInitialValues | null>(null)
 const draftKey = ref('')
 const submitting = ref(false)
+const versionConflict = ref(false)
 const creationUncertain = ref(false)
 
 function loadStudyRecordPage() {
@@ -52,6 +53,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 function openCreate(date: string = todayKey()) {
+  versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'study', undefined, date)
   dialogMode.value = 'create'
@@ -68,11 +70,13 @@ function openCreate(date: string = todayKey()) {
 }
 
 function openEdit(r: StudyRecord) {
+  versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'study', r.id, r.studyDate)
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: r.id,
+    version: r.version,
     title: r.title ?? '',
     content: r.content,
     understanding: r.understanding ?? '',
@@ -120,6 +124,7 @@ async function saveStudyRecordFromForm(payload: StudyRecordSaveRequest) {
       await router.push(back)
     } else void loadStudyRecordPage()
   } catch (cause) {
+    versionConflict.value = cause instanceof ApiError && cause.code === 40905
     creationUncertain.value = dialogMode.value === 'create' && cause instanceof ApiError && cause.writeUncertain
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
@@ -196,6 +201,7 @@ onMounted(async () => {
         v-if="dialogInitial"
         :mode="dialogMode"
         :initial="dialogInitial" :draft-key="draftKey"
+        :version-conflict="versionConflict" @reviewed="versionConflict = false"
         :submitting="submitting" :locked="creationUncertain"
         @submit="saveStudyRecordFromForm"
         @cancel="closeDialog"

@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import jakarta.validation.constraints.PositiveOrZero;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -33,6 +35,10 @@ public record ImportantEventSaveRequest(
 
     @Schema(description = "相关照片 ID 集合（完整替换）")
     @Size(max = 50, message = "照片最多 50 张")
-    List<Long> mediaIds
+    List<Long> mediaIds,
+
+    @Schema(description = "修改时必填，取自已读取记录的 version")
+    @PositiveOrZero
+    Long expectedVersion
 ) {
 }

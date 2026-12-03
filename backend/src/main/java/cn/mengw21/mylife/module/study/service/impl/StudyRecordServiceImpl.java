@@ -1,6 +1,7 @@
 package cn.mengw21.mylife.module.study.service.impl;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
+import cn.mengw21.mylife.common.util.RecordVersions;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
@@ -130,12 +131,14 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         long userId = accountWriteLock.lockCurrentUser();
         TrialRecordReference reference = trialRecords.requireRecord(EntryType.STUDY, userId, id, "学习记录不存在");
         StudyRecord record = requireOwnedStudyRecord(reference.ownerUserId(), reference.recordId());
+        long nextVersion = RecordVersions.nextVersion(record.getVersion(), request.expectedVersion());
         String noteTitle = resolveOwnedNoteTitle(userId, request.noteId());
         lifeStageOwnershipGuard.verifyOwnedStageIfPresent(userId, request.stageId());
 
         if (!reference.isOwnedBy(userId)) {
             StudyRecord copy = new StudyRecord();
             copy.setUserId(userId);
+            copy.setVersion(nextVersion);
             applyStudyRecordFields(copy, request, noteTitle);
             studyRecordMapper.insert(copy);
             trialRecords.insertPrivateCopy(EntryType.STUDY, userId, reference.visibleId(), copy.getId());
@@ -146,7 +149,14 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         // 关联了笔记才覆盖快照；解除关联时保留已有快照。
         LocalDate previousDate = record.getStudyDate();
         applyStudyRecordFields(record, request, noteTitle);
-        studyRecordMapper.updateById(record);
+        record.setVersion(nextVersion);
+        int updated = studyRecordMapper.update(record, Wrappers.<StudyRecord>lambdaUpdate()
+            .eq(StudyRecord::getId, record.getId())
+            .eq(StudyRecord::getUserId, userId)
+            .eq(StudyRecord::getVersion, request.expectedVersion()));
+        if (updated != 1) {
+            throw RecordVersions.conflict();
+        }
         timelineSummaries.refreshAfterDateChange(userId, EntryType.STUDY, previousDate, record.getStudyDate());
     }
 

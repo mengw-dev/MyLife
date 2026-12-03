@@ -21,7 +21,7 @@ export function registerEventMock(): void {
       second.eventDate.localeCompare(first.eventDate)
       || second.id.localeCompare(first.id, undefined, { numeric: true })
     )
-    return ok(paginate(matchingEvents, Number(q.page ?? 1), Number(q.pageSize ?? 20)))
+    return ok(paginate(matchingEvents.map(row => ({ ...row, version: row.version ?? 0 })), Number(q.page ?? 1), Number(q.pageSize ?? 20)))
   })
 
   registerMock('POST', '/events', (_p, body, _q, cfg) => {
@@ -30,6 +30,7 @@ export function registerEventMock(): void {
     const now = new Date().toISOString()
     const event: ImportantEvent = {
       id: nextId(),
+      version: 0,
       title: request.title ?? '',
       eventDate: request.eventDate ?? '',
       description: request.description ?? null,
@@ -47,7 +48,7 @@ export function registerEventMock(): void {
     requireMockUser(cfg)
     const event = mockDb.events.find((e) => e.id === p.id)
     if (!event) throw notFound(cfg)
-    return ok(event)
+    return ok({ ...event, version: event.version ?? 0 })
   })
 
   registerMock('PUT', '/events/:id', (p, body, _q, cfg) => {
@@ -55,6 +56,12 @@ export function registerEventMock(): void {
     const event = mockDb.events.find((e) => e.id === p.id)
     if (!event) throw notFound(cfg)
     const request = (body ?? {}) as Partial<EventSaveRequest>
+    const version = event.version ?? 0
+    if (!Number.isSafeInteger(request.expectedVersion) || request.expectedVersion! < 0) {
+      throw mockFail(cfg, 400, 40001, '请提交打开记录时的版本')
+    }
+    if (version !== request.expectedVersion) throw mockFail(cfg, 409, 40905, '记录已更新，请核对已保存的版本')
+    event.version = version + 1
     event.title = request.title ?? event.title
     event.eventDate = request.eventDate ?? event.eventDate
     event.description = request.description ?? null

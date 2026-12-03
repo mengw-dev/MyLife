@@ -15,6 +15,9 @@ public record StudyRecordVO(
     @JsonSerialize(using = ToStringSerializer.class)
     Long id,
 
+    @Schema(description = "编辑版本")
+    Long version,
+
     @Schema(description = "学习标题")
     String title,
 
@@ -56,6 +59,7 @@ public record StudyRecordVO(
     public static StudyRecordVO from(Long visibleId, StudyRecord record, boolean ownRecord) {
         return new StudyRecordVO(
             visibleId,
+            record.getVersion(),
             record.getTitle(),
             record.getContent(),
             record.getUnderstanding(),

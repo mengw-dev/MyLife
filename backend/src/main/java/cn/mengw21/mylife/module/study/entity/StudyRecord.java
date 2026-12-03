@@ -20,6 +20,8 @@ public class StudyRecord extends BaseEntity {
 
     private Long userId;
 
+    private Long version;
+
     /** 关联知识笔记 ID，可空（修改时允许置空） */
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long noteId;
@@ -38,8 +40,10 @@ public class StudyRecord extends BaseEntity {
 
     private String content;
 
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String understanding;
 
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String questions;
 
     private LocalDate studyDate;

@@ -15,6 +15,9 @@ public record ImportantEventVO(
     @JsonSerialize(using = ToStringSerializer.class)
     Long id,
 
+    @Schema(description = "编辑版本")
+    Long version,
+
     @Schema(description = "事件标题")
     String title,
 

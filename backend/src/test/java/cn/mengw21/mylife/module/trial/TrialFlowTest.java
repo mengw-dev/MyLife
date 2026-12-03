@@ -227,8 +227,8 @@ class TrialFlowTest extends BaseIntegrationTest {
         long event = createRecord(template, EVENTS, "{\"title\":\"模板事件\",\"eventDate\":\"2025-04-01\"}");
         MockHttpSession a = enterTrial("programmer");
         MockHttpSession b = enterTrial("programmer");
-        updateRecord(a, STUDY, study, "{\"title\":\"A 的学习\",\"content\":\"学习正文\",\"studyDate\":\"2025-05-03\"}");
-        updateRecord(a, EVENTS, event, "{\"title\":\"A 的事件\",\"eventDate\":\"2025-05-03\"}");
+        updateRecord(a, STUDY, study, "{\"expectedVersion\":0,\"title\":\"A 的学习\",\"content\":\"学习正文\",\"studyDate\":\"2025-05-03\"}");
+        updateRecord(a, EVENTS, event, "{\"expectedVersion\":0,\"title\":\"A 的事件\",\"eventDate\":\"2025-05-03\"}");
         assertTitle(a, STUDY, study, "A 的学习");
         assertTitle(b, STUDY, study, "模板学习");
         assertTitle(a, EVENTS, event, "A 的事件");
