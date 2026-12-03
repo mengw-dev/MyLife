@@ -22,8 +22,10 @@ export function mediaThumbnailUrl(id: string, size: 'small' | 'medium' = 'small'
   return `${apiBaseUrl}/media/${encodeURIComponent(id)}/thumbnail?size=${size}`
 }
 
-export function trialIllustrationUrl(id?: string | null): string | null {
-  return id ? `${apiBaseUrl}/trial/illustrations/${encodeURIComponent(id)}` : null
+export function trialIllustrationUrl(id?: string | null, size?: 'small' | 'medium'): string | null {
+  if (!id) return null
+  const url = `${apiBaseUrl}/trial/illustrations/${encodeURIComponent(id)}`
+  return size ? `${url}?size=${size}` : url
 }
 
 export function formatFileSize(bytes: number, megabyteDecimals = 1): string {

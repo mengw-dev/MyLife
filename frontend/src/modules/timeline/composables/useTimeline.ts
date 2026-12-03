@@ -5,7 +5,7 @@ import { ENTRY_TYPES, type TimelineEntrySummary } from '../types/timeline'
 import { useTimelineStore } from '../stores/timeline'
 import { useAuthStore } from '@/stores/auth'
 import { useResource } from '@/shared/composables/useResource'
-import { mediaUrl } from '@/shared/utils/media'
+import { mediaThumbnailUrl } from '@/shared/utils/media'
 
 export function useTimeline() {
   const route = useRoute()
@@ -64,7 +64,7 @@ export function useTimeline() {
   return {
     types, stageId, filterQuery, href, returnLink, yearLink, monthLink, dayLink, entryLink, filter, filterStage, paginate, load,
     bounds: () => fetchTimelineBounds(types.value, stageId.value),
-    cover: mediaUrl,
+    cover: mediaThumbnailUrl,
     years: (from?: number, to?: number) => fetchTimelineYears(types.value, from, to, stageId.value),
     year: (year: number, page = readPageNumber('eventPage')) => fetchYearDetail(year, types.value, page, stageId.value),
     month: (year: number, month: number) => fetchMonthDetail(year, month, types.value, stageId.value),

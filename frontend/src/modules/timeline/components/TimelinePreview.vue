@@ -6,7 +6,7 @@ import { fetchDayDetail } from '../api/timeline.api'
 import { useResource } from '@/shared/composables/useResource'
 import { diaryChanges, diaryDelta } from '../utils/preview'
 import AppImage from '@/shared/components/AppImage.vue'
-import { mediaUrl } from '@/shared/utils/media'
+import { mediaThumbnailUrl } from '@/shared/utils/media'
 
 const emit = defineEmits<{ 'open-full': [date: string] }>()
 const preview = usePreviewStore()
@@ -45,7 +45,7 @@ const { data: day, loading, error, retry } = useResource(async () => {
         <p class="folio-kicker">{{ preview.saving ? '正在保存' : '草稿 · 尚未保存' }}</p>
         <h3>{{ preview.draft?.title || '未命名日记' }}</h3>
         <p v-if="preview.draft?.content" class="preview-text">{{ [...preview.draft.content].slice(0, 120).join('') }}</p>
-        <AppImage v-if="cover" :src="mediaUrl(cover)" alt="草稿照片" ratio="16 / 9" />
+        <AppImage v-if="cover" :src="mediaThumbnailUrl(cover)" alt="草稿照片" ratio="16 / 9" />
       </article>
       <p v-if="day && day.date === date" class="preview-intro">目标日现有 {{ day.counts.diaryCount }} 篇，预计 {{ Math.max(0, day.counts.diaryCount + targetDelta) }} 篇。</p>
       <p v-else-if="loading" class="preview-intro">正在读取正式统计…</p>

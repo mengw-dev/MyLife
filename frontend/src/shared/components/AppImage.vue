@@ -27,6 +27,7 @@ function onError() {
       :src="src"
       :alt="alt"
       loading="lazy"
+      decoding="async"
       @error="onError"
     />
     <div v-else class="image-fallback" aria-label="图片不可用">

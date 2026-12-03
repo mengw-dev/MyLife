@@ -120,8 +120,8 @@ export function useJourneyData(scope: Ref<string>) {
       ? monthTitle || (hasMonthProfile ? '本月回顾' : preview ? '本月概况' : '这个月还没有记录')
       : profile?.title || entryTitle || (hasYearProfile ? '年度回顾' : preview ? '这一段的记录'
         : level === 'day' ? '这一天还没有记录' : '这一年还没有记录')
-    const yearCover = profile?.coverMediaId ? timeline.cover(profile.coverMediaId) : trialIllustrationUrl(profile?.illustrationId)
-    const entryCover = preview?.coverMediaId ? timeline.cover(preview.coverMediaId) : trialIllustrationUrl(preview?.illustrationId)
+    const yearCover = profile?.coverMediaId ? timeline.cover(profile.coverMediaId) : trialIllustrationUrl(profile?.illustrationId, 'small')
+    const entryCover = preview?.coverMediaId ? timeline.cover(preview.coverMediaId) : trialIllustrationUrl(preview?.illustrationId, 'small')
     const monthCover = monthCoverMediaId ? timeline.cover(monthCoverMediaId) : null
     const cover = yearCover ?? monthCover ?? entryCover
     return {

@@ -374,9 +374,15 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(content().contentType("image/webp"))
             .andReturn().getResponse().getContentAsByteArray();
         assertEquals("WEBP", new String(image, 8, 4, StandardCharsets.US_ASCII));
+        var small = mockMvc.perform(get(illustrationPath).param("size", "small").session(guest))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsByteArray();
+        assertTrue(small.length > 0 && small.length < image.length);
         mockMvc.perform(get(illustrationPath)).andExpect(status().isUnauthorized());
         var regular = registerAndLogin(randomUsername(), "pass12345");
         mockMvc.perform(get(illustrationPath).session(regular)).andExpect(status().isNotFound());
+        mockMvc.perform(get(illustrationPath).param("size", "small").session(regular))
+            .andExpect(status().isNotFound());
 
         mockMvc.perform(get("/api/v1/timeline/years/2022").session(guest))
             .andExpect(status().isOk())

@@ -5,7 +5,7 @@ import AppDialog from '@/shared/components/AppDialog.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
-import { trialIllustrationUrl } from '@/shared/utils/media'
+import { mediaUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import ReadingNavigation from '../components/ReadingNavigation.vue'
 import { useTimeline } from '../composables/useTimeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
@@ -79,15 +79,15 @@ watch(loading, async busy => {
         </div>
         <h1 class="folio-title">{{ data.title }}</h1>
         <button v-if="illustration" type="button" class="reading-illustration" aria-label="查看日记插图" @click="showPhoto(illustration)">
-          <AppImage :src="illustration" :alt="data.title + '插图'" ratio="3 / 2" />
+          <AppImage :src="trialIllustrationUrl(data.illustrationId, 'medium')" :alt="data.title + '插图'" ratio="3 / 2" />
         </button>
         <div v-if="data.content" class="reading-text" v-html="html" />
         <section v-if="data.understanding" class="reading-note"><h2>当时的理解</h2><p>{{ data.understanding }}</p></section>
         <section v-if="data.questions" class="reading-note"><h2>还想弄明白</h2><p>{{ data.questions }}</p></section>
         <div v-if="data.mediaIds.length" class="reading-photos">
           <template v-for="media in data.mediaIds" :key="media">
-            <button v-if="timeline.cover(media)" class="reading-photo" type="button" aria-label="查看原图" @click="showPhoto(timeline.cover(media)!)">
-              <AppImage :src="timeline.cover(media)" alt="这条记录的照片" />
+            <button class="reading-photo" type="button" aria-label="查看原图" @click="showPhoto(mediaUrl(media))">
+              <AppImage :src="timeline.cover(media, data.mediaIds.length <= 2 ? 'medium' : 'small')" alt="这条记录的照片" />
             </button>
           </template>
         </div>

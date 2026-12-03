@@ -3,7 +3,10 @@ package cn.mengw21.mylife.module.media.service.thumbnail;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.media.service.MediaContent;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 import javax.imageio.ImageIO;
@@ -13,6 +16,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
@@ -22,7 +26,34 @@ public class MediaThumbnailRenderer {
     private static final long MAX_PIXELS = 20_000_000;
     private final Semaphore decoders = new Semaphore(4);
 
+    // 上传文件使用唯一存储路径，模板资源随应用发布；调用方每次先核实当前会话和原件。
+    private final Cache<ThumbnailKey, EncodedThumbnail> thumbnails = Caffeine.newBuilder()
+        .maximumWeight(24 * 1024 * 1024)
+        .weigher((ThumbnailKey key, EncodedThumbnail value) -> value.bytes().length + 256)
+        .expireAfterAccess(Duration.ofMinutes(10))
+        .build();
+
+    private record ThumbnailKey(
+        Resource source,
+        ThumbnailSize size
+    ) {
+    }
+
+    private record EncodedThumbnail(
+        byte[] bytes,
+        String format
+    ) {
+        MediaContent asContent() {
+            return new MediaContent(new ByteArrayResource(bytes), "image/" + format, "thumbnail." + format);
+        }
+    }
+
     public MediaContent render(MediaContent original, ThumbnailSize size) {
+        var key = new ThumbnailKey(original.resource(), size);
+        return thumbnails.get(key, ignored -> encode(original, size)).asContent();
+    }
+
+    private EncodedThumbnail encode(MediaContent original, ThumbnailSize size) {
         acquireDecoder();
         try {
             BufferedImage image = readFirstFrame(original, size.maxEdge());
@@ -30,7 +61,7 @@ public class MediaThumbnailRenderer {
             String format = transparent ? "png" : "jpeg";
             var bytes = new ByteArrayOutputStream();
             ImageIO.write(scaleDown(image, size.maxEdge(), transparent), format, bytes);
-            return new MediaContent(new ByteArrayResource(bytes.toByteArray()), "image/" + format, "thumbnail." + format);
+            return new EncodedThumbnail(bytes.toByteArray(), format);
         } catch (FileNotFoundException cause) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "照片文件不存在");
         } catch (IOException cause) {
