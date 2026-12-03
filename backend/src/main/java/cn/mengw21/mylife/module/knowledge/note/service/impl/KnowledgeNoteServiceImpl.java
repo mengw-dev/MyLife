@@ -4,6 +4,8 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
+import cn.mengw21.mylife.module.trash.model.DeletedRecordType;
+import cn.mengw21.mylife.module.trash.service.DeletedRecordService;
 import cn.mengw21.mylife.module.knowledge.category.entity.KnowledgeCategory;
 import cn.mengw21.mylife.module.knowledge.category.mapper.KnowledgeCategoryMapper;
 import cn.mengw21.mylife.module.knowledge.note.dto.KnowledgeNoteSaveRequest;
@@ -44,6 +46,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     private final KnowledgeCategoryMapper categoryMapper;
     private final StudyRecordMapper studyRecordMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
+    private final DeletedRecordService deletedRecords;
     private final AccountWriteLock accountWriteLock;
 
     @Override
@@ -164,6 +167,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
         long userId = accountWriteLock.lockCurrentUser();
         KnowledgeNote note = requireOwnedNote(userId, id);
         // 外键将学习记录的 note_id 置空，标题快照保留。
+        deletedRecords.archiveBeforeDelete(userId, DeletedRecordType.NOTE, note.getId());
         noteMapper.deleteById(note.getId());
     }
 

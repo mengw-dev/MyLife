@@ -9,6 +9,8 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
+import cn.mengw21.mylife.module.trash.model.DeletedRecordType;
+import cn.mengw21.mylife.module.trash.service.DeletedRecordService;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNote;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMapper;
 import cn.mengw21.mylife.module.stage.service.LifeStageOwnershipGuard;
@@ -45,6 +47,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
     private final LifeStageOwnershipGuard lifeStageOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
     private final RecordCreationService creationService;
+    private final DeletedRecordService deletedRecords;
     private final AccountWriteLock accountWriteLock;
     private final TrialRecordService trialRecords;
 
@@ -185,6 +188,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         StudyRecord record = requireOwnedStudyRecord(reference.ownerUserId(), reference.recordId());
         trialRecords.hideTemplateRecordIfPresent(EntryType.STUDY, userId, reference);
         if (reference.isOwnedBy(userId)) {
+            deletedRecords.archiveBeforeDelete(userId, DeletedRecordType.STUDY, record.getId());
             studyRecordMapper.deleteById(record.getId());
             timelineSummaries.refreshDate(userId, EntryType.STUDY, record.getStudyDate());
         }

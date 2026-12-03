@@ -1,3 +1,4 @@
+import { archiveMockRecord } from './trash.mock'
 import type { StudyRecordSaveRequest } from '@/modules/study/api/study.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
@@ -88,9 +89,10 @@ export function registerStudyMock(): void {
   })
 
   registerMock('DELETE', '/study-records/:id', (p, _b, _q, cfg) => {
-    requireMockUser(cfg)
+    const userId = requireMockUser(cfg)
     const record = mockDb.records.find((r) => r.id === p.id)
     if (!record) throw notFound(cfg)
+    archiveMockRecord(userId, { type: 'study', row: record })
     mockDb.records = mockDb.records.filter((r) => r.id !== p.id)
     return ok(null)
   })

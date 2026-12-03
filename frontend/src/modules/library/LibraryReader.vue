@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deletionMessage } from '@/modules/trash/deletionMessage'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
@@ -33,7 +34,7 @@ function openRecordEditor() {
 async function confirmRecordDeletion() {
   const row=props.item
   if (!row || busy.value) return
-  try {await ElMessageBox.confirm('删除「'+ (data.value?.title || row.title || '记录') +'」后无法恢复。','删除记录',{type:'warning',confirmButtonText:'删除',cancelButtonText:'取消'})} catch {return}
+  try {await ElMessageBox.confirm(deletionMessage((data.value?.title || row.title || '记录')),'删除记录',{type:'warning',confirmButtonText:'删除',cancelButtonText:'取消'})} catch {return}
   busy.value=true
   try {
     await ({diary:diaryApi,study:studyApi,event:eventApi}[row.type]).remove(row.id)

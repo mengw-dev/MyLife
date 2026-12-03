@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deletionMessage } from '@/modules/trash/deletionMessage'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
@@ -74,7 +75,7 @@ function editDiary(d: Diary) {
 
 async function removeDiary(d: Diary) {
   try {
-    await ElMessageBox.confirm(`确定删除「${d.title}」吗？`, '删除日记', { type: 'warning' })
+    await ElMessageBox.confirm(deletionMessage(d.title), '删除日记', { type: 'warning' })
   } catch {
     return
   }

@@ -1,3 +1,4 @@
+import { archiveMockRecord } from './trash.mock'
 import type { KnowledgeCategorySaveRequest, KnowledgeNoteSaveRequest, KnowledgeNoteUpdateRequest } from '@/modules/knowledge/api/knowledge.api'
 /**
  * 知识库接口 Mock（分类树 + 笔记 CRUD + 学习记录关联）。
@@ -161,12 +162,11 @@ export function registerKnowledgeMock(): void {
   })
 
   registerMock('DELETE', '/knowledge/notes/:id', (p, _b, _q, cfg) => {
-    requireMockUser(cfg)
+    const userId = requireMockUser(cfg)
+    const note = mockDb.notes.find(item => item.id === p.id)
+    if (!note) throw mockFail(cfg, 404, 40401, '笔记不存在')
+    archiveMockRecord(userId, { type: 'note', row: note })
     mockDb.notes = mockDb.notes.filter((n) => n.id !== p.id)
-    // 关联学习记录保留 noteTitleSnapshot，仅解除关联
-    mockDb.records.forEach((r) => {
-      if (r.noteId === p.id) r.noteId = null
-    })
     return ok(null)
   })
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deletionMessage } from '@/modules/trash/deletionMessage'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 知识笔记列表：分页 + 关键字/分类筛选 + 增删改入口。
@@ -68,7 +69,7 @@ function editNote(id: string) {
 
 async function removeNote(note: KnowledgeNote) {
   try {
-    await ElMessageBox.confirm(`确定删除笔记「${note.title}」吗？删除后关联学习记录将保留但解除关联。`, '删除笔记', {
+    await ElMessageBox.confirm(deletionMessage(note.title), '删除笔记', {
       type: 'warning',
       confirmButtonText: '删除',
       cancelButtonText: '取消',

@@ -9,6 +9,8 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
+import cn.mengw21.mylife.module.trash.model.DeletedRecordType;
+import cn.mengw21.mylife.module.trash.service.DeletedRecordService;
 import cn.mengw21.mylife.module.diary.entity.Diary;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMapper;
 import cn.mengw21.mylife.module.event.dto.ImportantEventSaveRequest;
@@ -50,6 +52,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
     private final RecordCreationService creationService;
+    private final DeletedRecordService deletedRecords;
     private final AccountWriteLock accountWriteLock;
     private final TrialRecordService trialRecords;
 
@@ -212,6 +215,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         ImportantEvent event = requireOwnedEvent(reference.ownerUserId(), reference.recordId());
         trialRecords.hideTemplateRecordIfPresent(EntryType.EVENT, userId, reference);
         if (reference.isOwnedBy(userId)) {
+            deletedRecords.archiveBeforeDelete(userId, DeletedRecordType.EVENT, event.getId());
             eventMapper.deleteById(event.getId());
             timelineSummaries.refreshDate(userId, EntryType.EVENT, event.getEventDate());
         }

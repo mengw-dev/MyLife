@@ -1,6 +1,7 @@
 import type { ChangePasswordRequest, LoginRequest, RegisterRequest, ResetPasswordRequest } from '@/modules/auth/api/auth.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, mockFail } from '@/shared/api/mock/registry'
+import { clearDeletedRecords } from './trash.mock'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import { mockExpireUserSession, mockLogin, mockLogout, mockCurrentUserId, requireMockUser } from '@/shared/api/mock/session'
 import type { User } from '@/shared/types/entities'
@@ -105,7 +106,10 @@ export function registerAuthMock(): void {
 
   registerMock('DELETE', '/account', () => {
     const id = mockCurrentUserId()
-    if (id) recoveryCodes.delete(id)
+    if (id) {
+      clearDeletedRecords(id)
+      recoveryCodes.delete(id)
+    }
     mockDb.users = mockDb.users.filter((u) => u.id !== id)
     mockDb.diaries = mockDb.diaries.filter((d) => d.stageId !== 'stale')
     mockLogout()

@@ -1,6 +1,7 @@
 /**
  * Mock 注册入口：集中登记全部模拟路由（各业务模块的 registerXxxMock 在此汇总）。
  */
+import { registerTrashMock } from './modules/trash.mock'
 import { registerAuthMock } from './modules/auth.mock'
 import { registerTimelineMock } from './modules/timeline.mock'
 // 各管理模块的 mock（diary/study/life-stage/event/knowledge/media/search/data）由对应模块实现并在此登记
@@ -24,4 +25,5 @@ export function registerMock(): void {
   registerMediaMock()
   registerSearchMock()
   registerDataMock()
+  registerTrashMock()
 }

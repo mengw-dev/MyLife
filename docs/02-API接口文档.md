@@ -318,6 +318,18 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 `mediaIds` 在 PUT 时表示完整替换照片关联。
 
+### 最近删除（普通账号）
+
+日记、知识笔记、学习记录和重要事件的原 DELETE 路径在同一事务内存档并从正式数据移除。保留期从删除时起算 30 天，体验账号保持原有删除行为。
+
+| 方法 | 路径 | 结果 |
+| --- | --- | --- |
+| GET | /deleted-records?page=1&pageSize=20 | 当前账号的有效存档，按删除时间和存档 ID 倒序，标准分页，每页 1–100 条 |
+| POST | /deleted-records/{id}/restore | 恢复到原业务 ID，版本加一，成功返回 200、data 为 null |
+| DELETE | /deleted-records/{id} | 彻底删除当前账号的一份存档，成功返回 200、data 为 null |
+
+列表字段为字符串存档 `id`、`recordType`（diary、study、event、note）、可空标题 `title` 和 UTC 时间 `deletedAt`、`expiresAt`。操作路径使用存档 ID。已处理、过期和他人存档统一返回 404。写操作要求有效会话和 CSRF。恢复时重新计入时间线，原图或阶段已删除的关联会略过。原分类已删除的笔记放入根分类「已恢复笔记」。关联记录有后续编辑时保留其新内容和关联选择。
+
 ## 5. 知识分类接口
 
 | 方法 | 接口 | 功能 |

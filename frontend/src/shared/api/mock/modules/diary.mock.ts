@@ -1,3 +1,4 @@
+import { archiveMockRecord } from './trash.mock'
 import type { DiarySaveRequest, DiaryUpdateRequest } from '@/modules/diary/api/diary.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
@@ -92,9 +93,10 @@ export function registerDiaryMock(): void {
   })
 
   registerMock('DELETE', '/diaries/:id', (p, _b, _q, cfg) => {
-    requireMockUser(cfg)
+    const userId = requireMockUser(cfg)
     const diary = mockDb.diaries.find((d) => d.id === p.id)
     if (!diary) throw notFound(cfg)
+    archiveMockRecord(userId, { type: 'diary', row: diary })
     mockDb.diaries = mockDb.diaries.filter((d) => d.id !== p.id)
     return ok(null)
   })

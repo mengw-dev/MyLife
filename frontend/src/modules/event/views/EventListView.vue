@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deletionMessage } from '@/modules/trash/deletionMessage'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -143,7 +144,7 @@ function retryCreation() {
 
 async function removeEvent(event: ImportantEvent) {
   try {
-    await ElMessageBox.confirm(`确定删除事件「${event.title}」吗？`, '删除事件', { type: 'warning' })
+    await ElMessageBox.confirm(deletionMessage(event.title), '删除事件', { type: 'warning' })
   } catch {
     return
   }

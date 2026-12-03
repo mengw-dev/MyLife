@@ -72,6 +72,7 @@ export const routes: RouteRecordRaw[] = [
         { path: 'diary/new', name:'library-new', component: () => import('@/modules/diary/views/DiaryEditorView.vue') },
         { path: 'diary/:id/edit', name:'library-edit', component: () => import('@/modules/diary/views/DiaryEditorView.vue') },
       ], meta: {title:'记录库'} },
+      { path: 'deleted-records', name: 'manage-trash', component: () => import('@/modules/trash/views/DeletedRecordsView.vue'), meta: { title: '最近删除' } },
       { path: 'diaries', name: 'manage-diaries', component: () => import('@/modules/diary/views/DiaryListView.vue'), meta: { title: '日记管理' } },
       { path: 'diaries/new', name: 'manage-diary-new', component: () => import('@/modules/diary/views/DiaryEditorView.vue'), meta: { title: '新建日记' } },
       { path: 'diaries/:id/edit', name: 'manage-diary-edit', component: () => import('@/modules/diary/views/DiaryEditorView.vue'), meta: { title: '编辑日记' } },

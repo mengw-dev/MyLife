@@ -1,3 +1,4 @@
+import { archiveMockRecord } from './trash.mock'
 import type { EventSaveRequest } from '@/modules/event/api/event.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, paginate, mockFail } from '@/shared/api/mock/registry'
@@ -78,9 +79,10 @@ export function registerEventMock(): void {
   })
 
   registerMock('DELETE', '/events/:id', (p, _b, _q, cfg) => {
-    requireMockUser(cfg)
+    const userId = requireMockUser(cfg)
     const event = mockDb.events.find((e) => e.id === p.id)
     if (!event) throw notFound(cfg)
+    archiveMockRecord(userId, { type: 'event', row: event })
     mockDb.events = mockDb.events.filter((e) => e.id !== p.id)
     return ok(null)
   })

@@ -34,6 +34,7 @@
 <a class="toc-link toc-h3" href="#22-体验账号">2.2 体验账号</a>
 <a class="toc-link toc-h2" href="#3-人生阶段接口">3. 人生阶段接口</a>
 <a class="toc-link toc-h2" href="#4-日记接口">4. 日记接口</a>
+<a class="toc-link toc-h3" href="#最近删除普通账号">最近删除（普通账号）</a>
 <a class="toc-link toc-h2" href="#5-知识分类接口">5. 知识分类接口</a>
 <a class="toc-link toc-h2" href="#6-知识笔记接口">6. 知识笔记接口</a>
 <a class="toc-link toc-h2" href="#7-学习记录接口">7. 学习记录接口</a>
@@ -79,6 +80,7 @@
 <a class="toc-link toc-h3" href="#22-体验账号">2.2 体验账号</a>
 <a class="toc-link toc-h2" href="#3-人生阶段接口">3. 人生阶段接口</a>
 <a class="toc-link toc-h2" href="#4-日记接口">4. 日记接口</a>
+<a class="toc-link toc-h3" href="#最近删除普通账号">最近删除（普通账号）</a>
 <a class="toc-link toc-h2" href="#5-知识分类接口">5. 知识分类接口</a>
 <a class="toc-link toc-h2" href="#6-知识笔记接口">6. 知识笔记接口</a>
 <a class="toc-link toc-h2" href="#7-学习记录接口">7. 学习记录接口</a>
@@ -517,6 +519,33 @@
 <p>同一标识改用其他内容，或原日记已经删除，返回 HTTP 409（业务码 40904）。标识格式错误返回 HTTP 400。另写一篇日记应生成新标识，即使两篇内容相同。省略该请求头时，每次请求独立创建。</p>
 <p>日记详情和列表中的 <code>version</code> 从 0 开始。修改时还须传入打开日记时读到的 <code>expectedVersion</code>，例如 <code>&quot;expectedVersion&quot;: 0</code>。每次成功修改后版本加一。缺少版本返回 400，版本过期返回 409（业务码 40902）。客户端保留草稿，供用户核对最新内容后再次提交。</p>
 <p><code>mediaIds</code> 在 PUT 时表示完整替换照片关联。</p>
+<h3 id="最近删除普通账号">最近删除（普通账号）</h3>
+<p>日记、知识笔记、学习记录和重要事件的原 DELETE 路径在同一事务内存档并从正式数据移除。保留期从删除时起算 30 天，体验账号保持原有删除行为。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>路径</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET</td>
+<td>/deleted-records?page=1&amp;pageSize=20</td>
+<td>当前账号的有效存档，按删除时间和存档 ID 倒序，标准分页，每页 1–100 条</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>/deleted-records/{id}/restore</td>
+<td>恢复到原业务 ID，版本加一，成功返回 200、data 为 null</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td>/deleted-records/{id}</td>
+<td>彻底删除当前账号的一份存档，成功返回 200、data 为 null</td>
+</tr>
+</tbody></table></div>
+<p>列表字段为字符串存档 <code>id</code>、<code>recordType</code>（diary、study、event、note）、可空标题 <code>title</code> 和 UTC 时间 <code>deletedAt</code>、<code>expiresAt</code>。操作路径使用存档 ID。已处理、过期和他人存档统一返回 404。写操作要求有效会话和 CSRF。恢复时重新计入时间线，原图或阶段已删除的关联会略过。原分类已删除的笔记放入根分类「已恢复笔记」。关联记录有后续编辑时保留其新内容和关联选择。</p>
 <h2 id="5-知识分类接口">5. 知识分类接口</h2>
 <div class="table-wrap"><table>
 <thead>

@@ -5,6 +5,8 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
+import cn.mengw21.mylife.module.trash.model.DeletedRecordType;
+import cn.mengw21.mylife.module.trash.service.DeletedRecordService;
 import cn.mengw21.mylife.module.diary.creation.DiaryCreationReceipt;
 import cn.mengw21.mylife.module.diary.creation.DiaryCreationReceiptMapper;
 import cn.mengw21.mylife.module.diary.dto.DiarySaveRequest;
@@ -48,6 +50,7 @@ public class DiaryServiceImpl implements DiaryService {
     private final LifeStageOwnershipGuard lifeStageOwnershipGuard;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final TimelineDailySummaryService timelineSummaries;
+    private final DeletedRecordService deletedRecords;
     private final AccountWriteLock accountWriteLock;
     private final TrialRecordService trialRecords;
     private final CollegeLifeIllustrations illustrations;
@@ -215,6 +218,7 @@ public class DiaryServiceImpl implements DiaryService {
         trialRecords.hideTemplateRecordIfPresent(EntryType.DIARY, userId, reference);
         if (reference.isOwnedBy(userId)) {
             // 关联表随外键级联删除；事件保留并解除 diary_id；被引用的照片不删除。
+            deletedRecords.archiveBeforeDelete(userId, DeletedRecordType.DIARY, diary.getId());
             diaryMapper.deleteById(diary.getId());
             timelineSummaries.refreshDate(userId, EntryType.DIARY, diary.getRecordDate());
         }

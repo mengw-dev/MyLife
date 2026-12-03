@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.mengw21.mylife.module.trash.mapper.DeletedRecordMapper">
+
+    <insert id="archiveRecord">
+        <choose>
+            <when test="type.name() == 'DIARY'">
+                INSERT INTO deleted_record
+                    (user_id, record_id, record_type, title, version, original_created_at, deleted_at, expires_at, body,
+                     record_date, stage_id, request_key)
+                SELECT r.user_id, r.id, 'DIARY', r.title, r.version, r.created_at, UTC_TIMESTAMP(3),
+                       UTC_TIMESTAMP(3) + INTERVAL 30 DAY, r.content, r.record_date, r.stage_id, receipt.request_key
+                FROM diary r
+                LEFT JOIN diary_creation_receipt receipt ON receipt.diary_id = r.id AND receipt.user_id = r.user_id
+                WHERE r.user_id = #{userId} AND r.id = #{recordId}
+            </when>
+            <when test="type.name() == 'STUDY'">
+                INSERT INTO deleted_record
+                    (user_id, record_id, record_type, title, version, original_created_at, deleted_at, expires_at, body,
+                     understanding, questions, record_date, related_id, note_title_snapshot, stage_id, request_key)
+                SELECT r.user_id, r.id, 'STUDY', r.title, r.version, r.created_at, UTC_TIMESTAMP(3),
+                       UTC_TIMESTAMP(3) + INTERVAL 30 DAY, r.content, r.understanding, r.questions, r.study_date, r.note_id,
+                       r.note_title_snapshot, r.stage_id, receipt.request_key
+                FROM study_record r
+                LEFT JOIN record_creation_receipt receipt ON receipt.study_id = r.id AND receipt.user_id = r.user_id
+                WHERE r.user_id = #{userId} AND r.id = #{recordId}
+            </when>
+            <when test="type.name() == 'EVENT'">
+                INSERT INTO deleted_record
+                    (user_id, record_id, record_type, title, version, original_created_at, deleted_at, expires_at, body,
+                     record_date, related_id, stage_id, request_key)
+                SELECT r.user_id, r.id, 'EVENT', r.title, r.version, r.created_at, UTC_TIMESTAMP(3),
+                       UTC_TIMESTAMP(3) + INTERVAL 30 DAY, r.description, r.event_date, r.diary_id, r.stage_id, receipt.request_key
+                FROM important_event r
+                LEFT JOIN record_creation_receipt receipt ON receipt.event_id = r.id AND receipt.user_id = r.user_id
+                WHERE r.user_id = #{userId} AND r.id = #{recordId}
+            </when>
+            <when test="type.name() == 'NOTE'">
+                INSERT INTO deleted_record
+                    (user_id, record_id, record_type, title, version, original_created_at, deleted_at, expires_at, body,
+                     category_id)
+                SELECT r.user_id, r.id, 'NOTE', r.title, r.version, r.created_at, UTC_TIMESTAMP(3),
+                       UTC_TIMESTAMP(3) + INTERVAL 30 DAY, r.content_markdown, r.category_id
+                FROM knowledge_note r
+                WHERE r.user_id = #{userId} AND r.id = #{recordId}
+            </when>
+        </choose>
+    </insert>
+
+    <select id="findArchivedId" resultType="long">
+        SELECT id FROM deleted_record WHERE user_id = #{userId} AND record_type = #{type} AND record_id = #{recordId}
+    </select>
+
+    <select id="pageRecords" resultType="cn.mengw21.mylife.module.trash.vo.DeletedRecordVO">
+        SELECT id, LOWER(record_type) AS record_type, title, deleted_at, expires_at
+        FROM deleted_record
+        WHERE user_id = #{userId} AND expires_at > UTC_TIMESTAMP(3)
+        ORDER BY deleted_at DESC, id DESC
+    </select>
+
+    <select id="lockAvailableRecord" resultType="cn.mengw21.mylife.module.trash.model.DeletedRecordReference">
+        SELECT record_type, record_id, record_date FROM deleted_record
+        WHERE user_id = #{userId} AND id = #{id} AND expires_at > UTC_TIMESTAMP(3)
+        FOR UPDATE
+    </select>
+
+    <insert id="restoreRecord">
+        <choose>
+            <when test="type.name() == 'DIARY'">
+                INSERT INTO diary
+                    (id, user_id, title, version, created_at, updated_at, content, record_date, stage_id)
+                SELECT d.record_id, d.user_id, d.title, d.version + 1,
+                       d.original_created_at, UTC_TIMESTAMP(3), d.body,
+                       d.record_date, stage.id
+                FROM deleted_record d
+                LEFT JOIN life_stage stage ON stage.id = d.stage_id AND stage.user_id = d.user_id
+                WHERE d.id = #{id} AND d.user_id = #{userId}
+            </when>
+            <when test="type.name() == 'STUDY'">
+                INSERT INTO study_record
+                    (id, user_id, title, version, created_at, updated_at, content, understanding, questions, study_date,
+                     note_id, note_title_snapshot, stage_id)
+                SELECT d.record_id, d.user_id, d.title, d.version + 1,
+                       d.original_created_at, UTC_TIMESTAMP(3), d.body,
+                       d.understanding, d.questions, d.record_date, note.id, d.note_title_snapshot, stage.id
+                FROM deleted_record d
+                LEFT JOIN knowledge_note note ON note.id = d.related_id AND note.user_id = d.user_id
+                LEFT JOIN life_stage stage ON stage.id = d.stage_id AND stage.user_id = d.user_id
+                WHERE d.id = #{id} AND d.user_id = #{userId}
+            </when>
+            <when test="type.name() == 'EVENT'">
+                INSERT INTO important_event
+                    (id, user_id, title, version, created_at, updated_at, description, event_date, diary_id, stage_id)
+                SELECT d.record_id, d.user_id, d.title, d.version + 1,
+                       d.original_created_at, UTC_TIMESTAMP(3), d.body,
+                       d.record_date, diary.id, stage.id
+                FROM deleted_record d
+                LEFT JOIN diary ON diary.id = d.related_id AND diary.user_id = d.user_id
+                LEFT JOIN life_stage stage ON stage.id = d.stage_id AND stage.user_id = d.user_id
+                WHERE d.id = #{id} AND d.user_id = #{userId}
+            </when>
+            <when test="type.name() == 'NOTE'">
+                INSERT INTO knowledge_note
+                    (id, user_id, title, version, created_at, updated_at, content_markdown, category_id)
+                SELECT d.record_id, d.user_id, d.title, d.version + 1,
+                       d.original_created_at, UTC_TIMESTAMP(3), d.body,
+                       COALESCE(category.id, (SELECT MIN(id) FROM knowledge_category
+                           WHERE user_id = d.user_id AND parent_id IS NULL AND name = '已恢复笔记'))
+                FROM deleted_record d
+                LEFT JOIN knowledge_category category ON category.id = d.category_id AND category.user_id = d.user_id
+                WHERE d.id = #{id} AND d.user_id = #{userId}
+            </when>
+        </choose>
+    </insert>
+
+    <insert id="ensureRecoveryCategory">
+        INSERT INTO knowledge_category (user_id, name, sort_order, created_at, updated_at)
+        SELECT d.user_id, '已恢复笔记', 0, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)
+        FROM deleted_record d
+        WHERE d.id = #{id} AND d.user_id = #{userId}
+          AND NOT EXISTS (SELECT 1 FROM knowledge_category WHERE id = d.category_id AND user_id = d.user_id)
+          AND NOT EXISTS (SELECT 1 FROM knowledge_category WHERE user_id = d.user_id AND parent_id IS NULL AND name = '已恢复笔记')
+    </insert>
+
+    <insert id="archiveMediaLinks">
+        INSERT INTO deleted_record_link (deleted_id, link_type, target_id, original_order)
+        SELECT #{id}, 'media', media_id, id FROM ${type.mediaTable} WHERE ${type.linkColumn} = #{recordId}
+    </insert>
+
+    <insert id="restoreMediaLinks">
+        INSERT INTO ${type.mediaTable} (${type.linkColumn}, media_id, created_at)
+        SELECT #{recordId}, target.id, UTC_TIMESTAMP(3)
+        FROM deleted_record_link link JOIN media_file target ON target.id = link.target_id AND target.user_id = #{userId}
+        WHERE link.deleted_id = #{id} AND link.link_type = 'media'
+        ORDER BY link.original_order
+    </insert>
+
+    <select id="findRemainingMediaIds" resultType="long">
+        SELECT m.id FROM deleted_record_link link
+        JOIN media_file m ON m.id = link.target_id AND m.user_id = #{userId}
+        WHERE link.deleted_id = #{id} AND link.link_type = 'media'
+    </select>
+
+    <insert id="archiveDiaryReferences">
+        INSERT INTO deleted_record_link (deleted_id, link_type, target_id, original_order, target_version)
+        SELECT #{id}, 'ref', id, id, version FROM important_event
+        WHERE user_id = #{userId} AND diary_id = #{recordId}
+    </insert>
+
+    <update id="restoreDiaryReferences">
+        UPDATE important_event r
+        JOIN deleted_record_link link ON link.target_id = r.id AND link.deleted_id = #{id} AND link.link_type = 'ref'
+        SET r.diary_id = #{recordId}, r.version = r.version + 1, r.updated_at = UTC_TIMESTAMP(3)
+        WHERE r.user_id = #{userId} AND r.diary_id IS NULL AND r.version = link.target_version
+    </update>
+
+    <insert id="archiveNoteReferences">
+        INSERT INTO deleted_record_link (deleted_id, link_type, target_id, original_order, target_version)
+        SELECT #{id}, 'ref', id, id, version FROM study_record
+        WHERE user_id = #{userId} AND note_id = #{recordId}
+    </insert>
+
+    <update id="restoreNoteReferences">
+        UPDATE study_record r
+        JOIN deleted_record_link link ON link.target_id = r.id AND link.deleted_id = #{id} AND link.link_type = 'ref'
+        SET r.note_id = #{recordId}, r.version = r.version + 1, r.updated_at = UTC_TIMESTAMP(3)
+        WHERE r.user_id = #{userId} AND r.note_id IS NULL AND r.version = link.target_version
+    </update>
+
+    <update id="restoreCreationReceipt">
+        <choose>
+            <when test="type.name() == 'DIARY'">
+                UPDATE diary_creation_receipt r JOIN deleted_record d ON d.request_key = r.request_key AND d.user_id = r.user_id
+                SET r.diary_id = d.record_id
+                WHERE d.id = #{id} AND d.user_id = #{userId} AND r.diary_id IS NULL
+            </when>
+            <when test="type.name() == 'STUDY'">
+                UPDATE record_creation_receipt r JOIN deleted_record d ON d.request_key = r.request_key AND d.user_id = r.user_id
+                SET r.study_id = d.record_id
+                WHERE d.id = #{id} AND d.user_id = #{userId} AND r.study_id IS NULL AND r.record_type = d.record_type
+            </when>
+            <when test="type.name() == 'EVENT'">
+                UPDATE record_creation_receipt r JOIN deleted_record d ON d.request_key = r.request_key AND d.user_id = r.user_id
+                SET r.event_id = d.record_id
+                WHERE d.id = #{id} AND d.user_id = #{userId} AND r.event_id IS NULL AND r.record_type = d.record_type
+            </when>
+        </choose>
+    </update>
+
+    <delete id="deleteArchive">
+        DELETE FROM deleted_record WHERE id = #{id} AND user_id = #{userId}
+    </delete>
+
+    <!-- 父记录先删时外键已经置空。只有子记录仍是当时的版本，才沿用原关系。 -->
+    <update id="captureDeletedParent">
+        UPDATE deleted_record child
+        JOIN deleted_record_link link ON link.link_type = 'ref' AND link.target_id = child.record_id
+            AND link.target_version = child.version
+        JOIN deleted_record parent ON parent.id = link.deleted_id AND parent.user_id = child.user_id
+            AND parent.record_type = CASE child.record_type WHEN 'EVENT' THEN 'DIARY' WHEN 'STUDY' THEN 'NOTE' END
+        SET child.related_id = parent.record_id
+        WHERE child.id = #{id} AND child.user_id = #{userId} AND child.related_id IS NULL
+            AND parent.expires_at > UTC_TIMESTAMP(3)
+    </update>
+
+    <!-- 子记录先恢复时先保持空关联，父记录恢复后按新的可见版本核对。 -->
+    <insert id="rememberRestoredChild">
+        INSERT INTO deleted_record_link (deleted_id, link_type, target_id, original_order, target_version)
+        SELECT parent.id, 'ref', child.record_id, child.record_id, child.version + 1
+        FROM deleted_record child
+        JOIN deleted_record parent ON parent.record_id = child.related_id AND parent.user_id = child.user_id
+            AND parent.record_type = CASE child.record_type WHEN 'EVENT' THEN 'DIARY' WHEN 'STUDY' THEN 'NOTE' END
+        WHERE child.id = #{id} AND child.user_id = #{userId} AND parent.expires_at > UTC_TIMESTAMP(3)
+        ON DUPLICATE KEY UPDATE target_version = child.version + 1
+    </insert>
+
+    <delete id="purgeExpired">
+        DELETE FROM deleted_record WHERE expires_at &lt;= UTC_TIMESTAMP(3) ORDER BY expires_at LIMIT 500
+    </delete>
+</mapper>

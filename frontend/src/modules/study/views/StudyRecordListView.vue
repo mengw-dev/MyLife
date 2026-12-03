@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deletionMessage } from '@/modules/trash/deletionMessage'
 import type { StudyRecordFormInitialValues } from '../types/study-record-form'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
@@ -147,7 +148,7 @@ function retryCreation() {
 
 async function removeRecord(r: StudyRecord) {
   try {
-    await ElMessageBox.confirm('确定删除「' + (r.title || '学习记录') + '」吗？', '删除学习记录', { type: 'warning' })
+    await ElMessageBox.confirm(deletionMessage(r.title || '学习记录'), '删除学习记录', { type: 'warning' })
   } catch {
     return
   }

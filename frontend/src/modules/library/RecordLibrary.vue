@@ -20,11 +20,13 @@ const page = computed(() => readPageNumber(route.query.page))
 const term = ref(keyword.value)
 const organizeOpen = ref(false)
 const organizeLinks = [
+  { name: 'manage-trash', label: '最近删除' },
   { name: 'search', label: '搜索全部内容' },
   { name: 'manage-diaries', label: '日记高级筛选', kind:'diary' },
   { name: 'manage-study', label: '整理学习记录', kind:'study' },
   { name: 'manage-events', label: '整理重要事件', kind:'event' },
 ] as const
+const visibleOrganizeLinks = computed(() => organizeLinks.filter(link => link.name !== 'manage-trash' || !auth.user?.trial))
 watch(keyword, value => { term.value = value })
 const collapsed = ref(false)
 const hideCatalogButton = ref<HTMLButtonElement>()
@@ -139,7 +141,7 @@ onMounted(() => {
         </ElSelect></div>
         <AppPopover v-model="organizeOpen" class="organize" title="整理选项" :width="208" compact>
           <template #trigger>整理选项 <span aria-hidden="true" class="menu-caret">⌄</span></template>
-          <nav aria-label="整理记录"><RouterLink v-for="link in organizeLinks" :key="link.name"
+          <nav aria-label="整理记录"><RouterLink v-for="link in visibleOrganizeLinks" :key="link.name"
             :to="{name:link.name, query:{fromCatalog:route.fullPath}}" @click="leaveForOrganize">
             <span aria-hidden="true" class="option-symbol">
               <RecordKind v-if="'kind' in link" :type="link.kind" icon-only />

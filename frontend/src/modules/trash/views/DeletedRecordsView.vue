@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ApiError } from '@/shared/api/http'
+import AppPagination from '@/shared/components/AppPagination.vue'
+import AppEmpty from '@/shared/components/AppEmpty.vue'
+import AppLoading from '@/shared/components/AppLoading.vue'
+import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
+import { useLatestPage } from '@/shared/composables/useLatestPage'
+import { useTimelineStore } from '@/modules/timeline/stores/timeline'
+import { deletedRecordApi, type DeletedRecord } from '../api/deleted-record.api'
+
+const labels = { diary: '日记', study: '学习记录', event: '重要事件', note: '知识笔记' }
+const timeline = useTimelineStore()
+const { records, total, loading, failed, loadPage } = useLatestPage<DeletedRecord>()
+const page = ref(1)
+const pageSize = ref(20)
+const busy = ref(false)
+const formatDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+function displayDate(value: string) {
+  return formatDate.format(new Date(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + 'Z'))
+}
+async function load() {
+  await loadPage(() => deletedRecordApi.list(page.value, pageSize.value))
+  const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value))
+  if (!failed.value && page.value > lastPage) {
+    page.value = lastPage
+    await loadPage(() => deletedRecordApi.list(page.value, pageSize.value))
+  }
+}
+function changePage(next: { page: number; pageSize: number }) {
+  page.value = next.page
+  pageSize.value = next.pageSize
+  void load()
+}
+async function act(record: DeletedRecord, restore: boolean) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    if (restore) {
+      await deletedRecordApi.restore(record.id)
+      timeline.invalidateTimelineData()
+      ElMessage.success('记录已恢复')
+    } else {
+      try {
+        await ElMessageBox.confirm('彻底删除「' + (record.title || labels[record.recordType]) + '」后无法恢复。',
+          '彻底删除记录', { confirmButtonText: '彻底删除', cancelButtonText: '取消', type: 'warning' })
+      } catch { return }
+      await deletedRecordApi.remove(record.id)
+      ElMessage.success('已彻底删除')
+    }
+    await load()
+  } catch (cause) {
+    // 可能已过期，或另一个标签页已处理这条记录。
+    if (cause instanceof ApiError && cause.status === 404) await load()
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(load)
+</script>
+
+<template>
+  <section class="trash-page scroll-page">
+    <CatalogToolHeader title="最近删除" :count="total + ' 条记录'" />
+    <p class="retention">删除后保留 30 天，到期自动清理。</p>
+    <AppLoading v-if="loading" text="正在读取最近删除的记录…" />
+    <div v-else-if="failed" role="alert">暂时无法读取记录。<button class="quiet-button" @click="load">重试</button></div>
+    <AppEmpty v-else-if="!records.length" text="最近没有删除的记录" />
+    <ul v-else class="trash-list scroll-content">
+      <li v-for="row in records" :key="row.id">
+        <div><span class="kind">{{ labels[row.recordType] }}</span>
+          <h2>{{ row.title || '无标题' }}</h2>
+          <p>{{ displayDate(row.deletedAt) }} 删除 · {{ displayDate(row.expiresAt) }} 到期</p>
+        </div>
+        <div class="actions">
+          <button class="quiet-button" type="button" :disabled="busy" @click="act(row, true)">恢复</button>
+          <button class="quiet-button danger" type="button" :disabled="busy" @click="act(row, false)">彻底删除</button>
+        </div>
+      </li>
+    </ul>
+    <AppPagination :page="page" :page-size="pageSize" :total="total" @change="changePage" />
+  </section>
+</template>
+
+<style scoped>
+.retention, .trash-list p, .kind { color:var(--muted); font:var(--type-meta); }
+.retention { margin-bottom:18px; }
+.trash-list { list-style:none; margin:0; padding:0; }
+.trash-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px 0; border-bottom:1px solid var(--line); }
+.trash-list h2 { margin:4px 0; overflow-wrap:anywhere; font:var(--type-subtitle); }
+.actions { display:flex; gap:8px; }
+.danger { color:var(--danger); }
+</style>
