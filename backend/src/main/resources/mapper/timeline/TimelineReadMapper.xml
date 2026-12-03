@@ -9,10 +9,13 @@
         </constructor>
     </resultMap>
 
-    <resultMap id="bucketCountResult" type="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper$BucketCount">
+    <resultMap id="summaryBucketResult" type="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper$SummaryBucket">
         <constructor>
+            <arg column="kind" javaType="cn.mengw21.mylife.module.timeline.enums.EntryType"/>
             <arg column="bucket" javaType="_int"/>
             <arg column="record_count" javaType="_long"/>
+            <arg column="first_date" javaType="java.time.LocalDate"/>
+            <arg column="preview_record_id" javaType="_long"/>
         </constructor>
     </resultMap>
 
@@ -27,6 +30,14 @@
             <arg column="cover_media_id" javaType="String"/>
             <arg column="created_at" javaType="java.time.LocalDateTime"/>
             <arg column="updated_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+
+    <resultMap id="periodPreviewResult" type="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper$PeriodPreview">
+        <constructor>
+            <arg column="bucket" javaType="_int"/>
+            <arg column="record_count" javaType="_long"/>
+            <arg resultMap="entryResult" javaType="cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO"/>
         </constructor>
     </resultMap>
 
@@ -76,7 +87,8 @@
 
     <sql id="ownedSummaryDateRange">
             user_id = #{userId}
-          AND record_type = #{type}
+          AND record_type IN
+          <foreach collection="types" item="entryType" open="(" separator="," close=")">#{entryType.code}</foreach>
           AND record_date BETWEEN #{start} AND #{end}
     </sql>
 
@@ -155,7 +167,6 @@
 
     <sql id="entrySummaryColumns">
         #{type} AS kind,
-        <include refid="visibleRecordId"/> AS id,
         <include refid="sourceRecordDate"/> AS record_date,
         source_record.title,
         LEFT(<include refid="sourceRecordBody"/>, 160) AS snippet,
@@ -296,34 +307,59 @@
         ) AS owned_profiles
     </select>
 
-    <select id="sumDailyRecordCountsByBucket" resultMap="bucketCountResult">
+    <select id="selectOwnedSummaryBuckets" resultMap="summaryBucketResult">
         <choose>
-            <when test="templateUserId != null or stageId != null">
-                SELECT <include refid="visibleRecordBucket"/> AS bucket, COUNT(*) AS record_count
-                <include refid="visibleRecordSource"/>
-                <include refid="selectedStage"/>
-                  AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
-                GROUP BY bucket
-            </when>
-            <otherwise>
-                SELECT <include refid="summaryBucket"/> AS bucket, SUM(record_count) AS record_count
+            <when test='bucket.name() == "DAY"'>
+                SELECT UPPER(record_type) AS kind, DAY(record_date) AS bucket, record_count,
+                       record_date AS first_date, preview_record_id
                 FROM timeline_daily_summary
                 WHERE <include refid="ownedSummaryDateRange"/>
-                GROUP BY bucket
+            </when>
+            <otherwise>
+                WITH periods AS (
+                    SELECT record_type, <include refid="summaryBucket"/> AS bucket,
+                           SUM(record_count) AS record_count, MIN(record_date) AS first_date
+                    FROM timeline_daily_summary
+                    WHERE <include refid="ownedSummaryDateRange"/>
+                    GROUP BY record_type, bucket
+                )
+                SELECT UPPER(periods.record_type) AS kind, periods.bucket, periods.record_count,
+                       periods.first_date, daily.preview_record_id
+                FROM periods
+                JOIN timeline_daily_summary AS daily
+                  ON daily.user_id = #{userId}
+                 AND daily.record_type = periods.record_type
+                 AND daily.record_date = periods.first_date
             </otherwise>
         </choose>
     </select>
 
-    <select id="selectEntryPage" resultMap="entryResult">
-        SELECT <include refid="entrySummaryColumns"/>
+    <select id="selectOwnedPreviews" resultMap="entryResult">
+        SELECT source_record.id, <include refid="entrySummaryColumns"/>
+        FROM <include refid="sourceRecordTable"/> AS source_record
+        WHERE source_record.user_id = #{userId}
+          AND source_record.id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="countVisibleRecordsOnDate" resultType="long">
+        SELECT COUNT(*)
         <include refid="visibleRecordSource"/>
         <include refid="selectedStage"/>
-          AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
+          AND <include refid="sourceRecordDate"/> = #{date}
+    </select>
+
+    <select id="selectEntryPage" resultMap="entryResult">
+        SELECT <include refid="visibleRecordId"/> AS id, <include refid="entrySummaryColumns"/>
+        <include refid="visibleRecordSource"/>
+        <include refid="selectedStage"/>
         <choose>
             <when test="byDate">
+                AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
                 ORDER BY <include refid="sourceRecordDate"/>, id
             </when>
             <otherwise>
+                AND <include refid="sourceRecordDate"/> = #{start}
                 ORDER BY source_record.created_at, id
             </otherwise>
         </choose>
@@ -333,7 +369,7 @@
     <!-- 只取当前访客还能阅读的模板原稿，私人副本和已隐藏的记录不参与插图预览。 -->
     <select id="selectVisibleTemplateDiaryPreviews" resultMap="entryResult">
         <bind name="type" value="'diary'"/>
-        SELECT <include refid="entrySummaryColumns"/>
+        SELECT <include refid="visibleRecordId"/> AS id, <include refid="entrySummaryColumns"/>
         <include refid="visibleRecordSource"/>
           AND source_record.user_id = #{templateUserId}
           AND source_record.record_date IN
@@ -343,12 +379,39 @@
         ORDER BY source_record.record_date, source_record.id
     </select>
 
-    <select id="selectPeriodPreviewCandidates" resultMap="entryResult">
+    <select id="selectPeriodPreviewsWithCounts" resultMap="periodPreviewResult">
         <choose>
-            <when test="templateUserId != null or stageId != null">
-                WITH ranked_visible_records AS (
+            <when test="stageId != null and templateUserId == null">
+                <!-- 阶段索引先找每段最早的日期，同日再按创建时间和 ID 选首条。 -->
+                WITH period_totals AS (
+                    SELECT <include refid="visibleRecordBucket"/> AS bucket, COUNT(*) AS record_count,
+                           MIN(<include refid="sourceRecordDate"/>) AS first_date
+                    <include refid="visibleRecordSource"/>
+                    <include refid="selectedStage"/>
+                      AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
+                    GROUP BY bucket
+                )
+                SELECT period_totals.bucket, period_totals.record_count, source_record.id AS id,
+                       <include refid="entrySummaryColumns"/>
+                FROM period_totals
+                JOIN LATERAL (
+                    SELECT source_record.id
+                    <include refid="visibleRecordSource"/>
+                    <include refid="selectedStage"/>
+                      AND <include refid="sourceRecordDate"/> = period_totals.first_date
+                    ORDER BY source_record.created_at, source_record.id
+                    LIMIT 1
+                ) AS first_record ON TRUE
+                JOIN <include refid="sourceRecordTable"/> AS source_record ON source_record.id = first_record.id
+            </when>
+            <otherwise>
+                <!-- 排名只携带排序键和可见 ID，正文和封面只读每个时间段的首条。 -->
+                WITH ranked_records AS (
                     SELECT
-                        <include refid="entrySummaryColumns"/>,
+                        source_record.id AS source_id,
+                        <include refid="visibleRecordId"/> AS visible_id,
+                        <include refid="visibleRecordBucket"/> AS bucket,
+                        COUNT(*) OVER (PARTITION BY <include refid="visibleRecordBucket"/>) AS record_count,
                         ROW_NUMBER() OVER (
                             PARTITION BY <include refid="visibleRecordBucket"/>
                             ORDER BY <include refid="sourceRecordDate"/>, source_record.created_at,
@@ -358,26 +421,12 @@
                     <include refid="selectedStage"/>
                       AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
                 )
-                SELECT kind, id, record_date, title, snippet, stage_id, cover_media_id, created_at, updated_at
-                FROM ranked_visible_records
-                WHERE preview_rank = 1
-            </when>
-            <otherwise>
-                WITH first_record_dates AS (
-                    SELECT MIN(record_date) AS first_date
-                    FROM timeline_daily_summary
-                    WHERE <include refid="ownedSummaryDateRange"/>
-                    GROUP BY <include refid="summaryBucket"/>
-                )
-                SELECT <include refid="entrySummaryColumns"/>
-                FROM first_record_dates
-                JOIN timeline_daily_summary AS daily_summary
-                  ON daily_summary.user_id = #{userId}
-                 AND daily_summary.record_type = #{type}
-                 AND daily_summary.record_date = first_record_dates.first_date
+                SELECT ranked_records.bucket, ranked_records.record_count, ranked_records.visible_id AS id,
+                       <include refid="entrySummaryColumns"/>
+                FROM ranked_records
                 JOIN <include refid="sourceRecordTable"/> AS source_record
-                  ON source_record.id = daily_summary.preview_record_id
-                 AND source_record.user_id = daily_summary.user_id
+                  ON source_record.id = ranked_records.source_id
+                WHERE ranked_records.preview_rank = 1
             </otherwise>
         </choose>
     </select>

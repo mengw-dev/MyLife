@@ -7,7 +7,7 @@ import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.monthprofile.service.MonthProfileService;
 import cn.mengw21.mylife.module.monthprofile.vo.MonthProfileVO;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
-import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.BucketCount;
+import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.SummaryBucket;
 import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper;
 import cn.mengw21.mylife.module.timeline.service.TimelineService;
 import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
@@ -145,7 +145,7 @@ public class TimelineServiceImpl implements TimelineService {
         Set<EntryType> selectedTypes = EntryType.parse(types);
         LocalDate startDate = LocalDate.of(start, 1, 1);
         LocalDate endDate = LocalDate.of(end, 12, 31);
-        var grouped = loadCountsByTypeAndBucket(
+        var buckets = loadPeriodBuckets(
             selectedTypes, TimelineReadMapper.Bucket.YEAR, userId, stageId, startDate, endDate
         );
         var profileMap = profiles.listVisibleTimelineProfiles(start, end).stream()
@@ -156,18 +156,11 @@ public class TimelineServiceImpl implements TimelineService {
         }
         var illustratedPreviews = stageId == null
             ? loadIllustratedPreviews(userId, startDate, endDate) : IllustratedPreviews.EMPTY;
-        var previews = resolvePreviewsByBucket(
-            selectedTypes,
-            TimelineReadMapper.Bucket.YEAR,
-            userId,
-            stageId,
-            startDate,
-            endDate
-        );
-        grouped.values().forEach(buckets -> years.addAll(buckets.keySet()));
+        var previews = buckets.previews();
+        buckets.counts().values().forEach(typeCounts -> years.addAll(typeCounts.keySet()));
         return years.stream()
             .map(year -> {
-                var counts = readBucketCounts(grouped, year);
+                var counts = readBucketCounts(buckets.counts(), year);
                 var profile = profileMap.get(year);
                 return new TimelineYearOverviewVO(
                     year,
@@ -191,10 +184,10 @@ public class TimelineServiceImpl implements TimelineService {
         LocalDate start = LocalDate.of(year, 1, 1);
         LocalDate end = LocalDate.of(year, 12, 31);
         Set<EntryType> selectedTypes = EntryType.parse(types);
-        var grouped = loadCountsByTypeAndBucket(
+        var buckets = loadPeriodBuckets(
             selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, stageId, start, end
         );
-        var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.MONTH, userId, stageId, start, end);
+        var previews = buckets.previews();
         var illustratedPreviews = stageId == null
             ? loadIllustratedPreviews(userId, start, end) : IllustratedPreviews.EMPTY;
         if (selectedTypes.contains(EntryType.DIARY)) {
@@ -204,7 +197,7 @@ public class TimelineServiceImpl implements TimelineService {
         var months = IntStream.rangeClosed(1, 12)
             .mapToObj(month -> {
                 var monthProfile = monthProfileMap.get(month);
-                var count = readBucketCounts(grouped, month);
+                var count = readBucketCounts(buckets.counts(), month);
                 return new TimelineMonthOverviewVO(
                     month,
                     monthTitle(monthProfile),
@@ -246,16 +239,16 @@ public class TimelineServiceImpl implements TimelineService {
         LocalDate end = yearMonth.atEndOfMonth();
         Set<EntryType> selectedTypes = EntryType.parse(types);
         long userId = CurrentUser.requireUserId();
-        var grouped = loadCountsByTypeAndBucket(
+        var buckets = loadPeriodBuckets(
             selectedTypes, TimelineReadMapper.Bucket.DAY, userId, stageId, start, end
         );
-        var previews = resolvePreviewsByBucket(selectedTypes, TimelineReadMapper.Bucket.DAY, userId, stageId, start, end);
+        var previews = buckets.previews();
         if (stageId == null && selectedTypes.contains(EntryType.DIARY)) {
             previews.putAll(loadIllustratedPreviews(userId, start, end).dayPreviews());
         }
         var days = IntStream.rangeClosed(1, yearMonth.lengthOfMonth())
             .mapToObj(day -> {
-                var count = readBucketCounts(grouped, day);
+                var count = readBucketCounts(buckets.counts(), day);
                 return new TimelineDayOverviewVO(
                     yearMonth.atDay(day),
                     count.diaryCount(),
@@ -282,10 +275,7 @@ public class TimelineServiceImpl implements TimelineService {
         int size
     ) {
         long userId = CurrentUser.requireUserId();
-        var count = readBucketCounts(
-            loadCountsByTypeAndBucket(EntryType.parse(types), TimelineReadMapper.Bucket.DAY, userId, stageId, date, date),
-            date.getDayOfMonth()
-        );
+        var count = loadDayCounts(EntryType.parse(types), userId, stageId, date);
         var diary = buildPagination(diaryPage, size, count.diaryCount());
         var study = buildPagination(studyPage, size, count.studyCount());
         var event = buildPagination(eventPage, size, count.eventCount());
@@ -299,23 +289,23 @@ public class TimelineServiceImpl implements TimelineService {
         );
     }
 
-    private Map<EntryType, Map<Integer, Long>> loadCountsByTypeAndBucket(
-        Set<EntryType> selected,
-        TimelineReadMapper.Bucket bucket,
-        long userId,
-        Long stageId,
-        LocalDate start,
-        LocalDate end
-    ) {
-        Map<EntryType, Map<Integer, Long>> result = new EnumMap<>(EntryType.class);
-        for (EntryType type : selected) {
-            var counts = mapper.sumDailyRecordCountsByBucket(
-                type.getCode(), bucket, userId, CurrentUser.getTrialTemplateUserId(), stageId, start, end
-            ).stream()
-                .collect(Collectors.toMap(BucketCount::bucket, BucketCount::count));
-            result.put(type, counts);
+    private TimelineCountsVO loadDayCounts(Set<EntryType> selected, long userId, Long stageId, LocalDate date) {
+        Long templateId = CurrentUser.getTrialTemplateUserId();
+        Map<EntryType, Long> counts = new EnumMap<>(EntryType.class);
+        if (stageId == null && templateId == null) {
+            for (var row : mapper.selectOwnedSummaryBuckets(selected, TimelineReadMapper.Bucket.DAY, userId, date, date)) {
+                counts.put(row.type(), row.count());
+            }
+        } else {
+            for (EntryType type : selected) {
+                counts.put(type, mapper.countVisibleRecordsOnDate(type.getCode(), userId, templateId, stageId, date));
+            }
         }
-        return result;
+        return new TimelineCountsVO(
+            counts.getOrDefault(EntryType.DIARY, 0L),
+            counts.getOrDefault(EntryType.STUDY, 0L),
+            counts.getOrDefault(EntryType.EVENT, 0L)
+        );
     }
 
     private TimelineCountsVO readBucketCounts(Map<EntryType, Map<Integer, Long>> grouped, int bucket) {
@@ -355,7 +345,13 @@ public class TimelineServiceImpl implements TimelineService {
         );
     }
 
-    private Map<Integer, TimelineEntrySummaryVO> resolvePreviewsByBucket(
+    private record PeriodBuckets(
+        Map<EntryType, Map<Integer, Long>> counts,
+        Map<Integer, TimelineEntrySummaryVO> previews
+    ) {
+    }
+
+    private PeriodBuckets loadPeriodBuckets(
         Set<EntryType> selectedTypes,
         TimelineReadMapper.Bucket bucket,
         long userId,
@@ -363,34 +359,69 @@ public class TimelineServiceImpl implements TimelineService {
         LocalDate start,
         LocalDate end
     ) {
-        Map<Integer, TimelineEntrySummaryVO> result = new HashMap<>();
-        var order = java.util.Comparator.comparing((TimelineEntrySummaryVO e) -> !e.type().equals("event"))
-            .thenComparing(TimelineEntrySummaryVO::date)
-            .thenComparingInt(e -> switch (e.type()) {
-                case "diary" -> 0;
-                case "study" -> 1;
-                default -> 2;
-            })
-            .thenComparing(TimelineEntrySummaryVO::createdAt)
-            .thenComparing(e -> new java.math.BigInteger(e.id()));
+        if (stageId == null && CurrentUser.getTrialTemplateUserId() == null) {
+            return loadOwnedPeriodBuckets(selectedTypes, bucket, userId, start, end);
+        }
+        Map<EntryType, Map<Integer, Long>> counts = new EnumMap<>(EntryType.class);
+        Map<Integer, TimelineEntrySummaryVO> previews = new HashMap<>();
         for (EntryType type : selectedTypes) {
-            var previews = mapper.selectPeriodPreviewCandidates(
+            Map<Integer, Long> typeCounts = new HashMap<>();
+            counts.put(type, typeCounts);
+            var rows = mapper.selectPeriodPreviewsWithCounts(
                 type.getCode(), bucket, userId, CurrentUser.getTrialTemplateUserId(), stageId, start, end
             );
-            for (var entry : previews) {
-                int key = switch (bucket) {
-                    case YEAR -> entry.date().getYear();
-                    case MONTH -> entry.date().getMonthValue();
-                    case DAY -> entry.date().getDayOfMonth();
-                };
-                result.merge(
-                    key,
-                    entry,
-                    (current, candidate) -> order.compare(current, candidate) <= 0 ? current : candidate
+            for (var row : rows) {
+                typeCounts.put(row.bucket(), row.count());
+                previews.merge(
+                    row.bucket(),
+                    row.preview(),
+                    (current, candidate) -> preferPreview(
+                        current.type(), current.date(), candidate.type(), candidate.date()
+                    ) ? current : candidate
                 );
             }
         }
-        return result;
+        return new PeriodBuckets(counts, previews);
+    }
+
+    private PeriodBuckets loadOwnedPeriodBuckets(
+        Set<EntryType> types,
+        TimelineReadMapper.Bucket bucket,
+        long userId,
+        LocalDate start,
+        LocalDate end
+    ) {
+        Map<EntryType, Map<Integer, Long>> counts = new EnumMap<>(EntryType.class);
+        Map<Integer, SummaryBucket> winners = new HashMap<>();
+        for (var row : mapper.selectOwnedSummaryBuckets(types, bucket, userId, start, end)) {
+            counts.computeIfAbsent(row.type(), ignored -> new HashMap<>()).put(row.bucket(), row.count());
+            winners.merge(row.bucket(), row, (current, candidate) -> preferPreview(
+                current.type().getCode(), current.firstDate(), candidate.type().getCode(), candidate.firstDate()
+            ) ? current : candidate);
+        }
+
+        // 日汇总已按创建时间和 ID 选好同类首条，只为最终显示的预览读取正文和照片。
+        Map<EntryType, Map<Long, Integer>> bucketsByPreviewId = new EnumMap<>(EntryType.class);
+        for (var winner : winners.values()) {
+            bucketsByPreviewId.computeIfAbsent(winner.type(), ignored -> new HashMap<>())
+                .put(winner.previewId(), winner.bucket());
+        }
+        Map<Integer, TimelineEntrySummaryVO> previews = new HashMap<>();
+        bucketsByPreviewId.forEach((type, ids) -> {
+            for (var entry : mapper.selectOwnedPreviews(type.getCode(), userId, ids.keySet())) {
+                previews.put(ids.get(Long.parseLong(entry.id())), entry);
+            }
+        });
+        return new PeriodBuckets(counts, previews);
+    }
+
+    // 每个时间段、每种类型至多一个候选。事件优先，其他按日期，同日优先日记。
+    private boolean preferPreview(String type, LocalDate date, String otherType, LocalDate otherDate) {
+        if ("event".equals(type) || "event".equals(otherType)) {
+            return "event".equals(type);
+        }
+        int byDate = date.compareTo(otherDate);
+        return byDate != 0 ? byDate < 0 : "diary".equals(type);
     }
 
     private IllustratedPreviews loadIllustratedPreviews(long userId, LocalDate start, LocalDate end) {

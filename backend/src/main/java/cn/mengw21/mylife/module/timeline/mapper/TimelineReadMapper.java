@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.timeline.mapper;
 
+import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO;
@@ -14,9 +15,19 @@ import java.util.Set;
 public interface TimelineReadMapper {
     enum Bucket { YEAR, MONTH, DAY }
 
-    record BucketCount(
+    record SummaryBucket(
+        EntryType type,
         int bucket,
-        long count
+        long count,
+        LocalDate firstDate,
+        long previewId
+    ) {
+    }
+
+    record PeriodPreview(
+        int bucket,
+        long count,
+        TimelineEntrySummaryVO preview
     ) {
     }
 
@@ -52,14 +63,26 @@ public interface TimelineReadMapper {
 
     TimelineBoundsVO selectProfileDateBounds(@Param("userId") long userId);
 
-    List<BucketCount> sumDailyRecordCountsByBucket(
-        @Param("type") String type,
+    List<SummaryBucket> selectOwnedSummaryBuckets(
+        @Param("types") Set<EntryType> types,
         @Param("bucket") Bucket bucket,
+        @Param("userId") long userId,
+        @Param("start") LocalDate start,
+        @Param("end") LocalDate end
+    );
+
+    List<TimelineEntrySummaryVO> selectOwnedPreviews(
+        @Param("type") String type,
+        @Param("userId") long userId,
+        @Param("ids") Set<Long> ids
+    );
+
+    long countVisibleRecordsOnDate(
+        @Param("type") String type,
         @Param("userId") long userId,
         @Param("templateUserId") Long templateUserId,
         @Param("stageId") Long stageId,
-        @Param("start") LocalDate start,
-        @Param("end") LocalDate end
+        @Param("date") LocalDate date
     );
 
     List<TimelineEntrySummaryVO> selectEntryPage(
@@ -80,7 +103,7 @@ public interface TimelineReadMapper {
         @Param("dates") List<LocalDate> dates
     );
 
-    List<TimelineEntrySummaryVO> selectPeriodPreviewCandidates(
+    List<PeriodPreview> selectPeriodPreviewsWithCounts(
         @Param("type") String type,
         @Param("bucket") Bucket bucket,
         @Param("userId") long userId,
