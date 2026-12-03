@@ -13,9 +13,16 @@ const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
 let fontFamily = 'Georgia, "Times New Roman", serif'
 const context = document.createElement('canvas').getContext('2d')!
+const labelWidths = new Map<string, number>()
 function measureViewport(text: string, size: number) {
+  const key = `${size}:${text}`
+  const cached = labelWidths.get(key)
+  if (cached !== undefined) return cached
   context.font = `${size}px ${fontFamily}`
-  return context.measureText(text).width + 2
+  const measured = context.measureText(text).width + 2
+  if (labelWidths.size >= 512) labelWidths.clear()
+  labelWidths.set(key, measured)
+  return measured
 }
 const ticks = computed(() => visibleTicks(props.camera.position.value, width.value).map(tick => {
   const memory = props.memory(tick.day, tick.level)
@@ -124,7 +131,11 @@ let observer: ResizeObserver | undefined
 onMounted(() => {
   const element = viewport.value!
   fontFamily = getComputedStyle(element).getPropertyValue('--font-numeral') || fontFamily
-  void document.fonts.ready.then(() => { metricsRevision.value++ })
+  labelWidths.clear()
+  void document.fonts.ready.then(() => {
+    labelWidths.clear()
+    metricsRevision.value++
+  })
   element.addEventListener('wheel', props.camera.handleWheel, { passive: false })
   observer = new ResizeObserver(([entry]) => {
     width.value = entry.contentRect.width; height.value = entry.contentRect.height; emit('resize', width.value)

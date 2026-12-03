@@ -56,9 +56,15 @@ const context = computed(() => viewportCaption(camera.position.value, width.valu
 function showCurrentMonth() {
   showPeriodPreview({ day: period(camera.position.value.center, 'month').start, level: 'month' })
 }
-watch(camera.position, value => {
-  clearTimeout(loadTimer)
-  loadTimer = setTimeout(() => { settled.value = { ...value }; data.loadVisiblePeriods(value, width.value) }, 180)
+watch(camera.position, () => {
+  // 持续拖动也要读新视口，合并每帧的位置变化。
+  if (loadTimer !== undefined) return
+  loadTimer = setTimeout(() => {
+    loadTimer = undefined
+    const position = camera.position.value
+    settled.value = { ...position }
+    data.loadVisiblePeriods(position, width.value)
+  }, 120)
 })
 watch(scope, () => { selected.value = null; destinationSequence++; destinationBusy.value = false; destinationError.value = ''; events.value = false; pushOnSettle = false })
 watch(() => auth.generation, () => { options.value = false })
