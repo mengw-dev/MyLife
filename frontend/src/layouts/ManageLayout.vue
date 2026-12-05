@@ -50,13 +50,13 @@ function openDay(date: string) {
 </template>
 
 <style scoped>
-.manage-main.secondary { width:100%; max-width:1080px; margin:0 auto; }
-.workspace-nav { display:flex; flex-wrap:wrap; gap:clamp(8px,2vw,24px); border-bottom:1px solid var(--line); margin-bottom:clamp(18px,3vh,32px); }
-.workspace-nav a { display:inline-flex; align-items:center; padding:9px 4px; min-height:42px; color:var(--muted); font:500 14px/1.4 var(--font-sans); border-bottom:2px solid transparent; }
-.workspace-nav a[aria-current] { color:var(--accent-deep); border-color:var(--accent); }
+.manage-main.secondary { width:100%; max-width:1120px; margin:0 auto; }
+.workspace-nav { display:flex; flex-wrap:wrap; gap:4px; width:fit-content; padding:4px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb,var(--bg-soft) 74%,transparent); margin-bottom:clamp(20px,3vh,30px); }
+.workspace-nav a { display:inline-flex; align-items:center; padding:8px 15px; min-height:36px; border-radius:999px; color:var(--muted); font:550 13px/1.4 var(--font-sans); }
+.workspace-nav a[aria-current] { color:var(--accent-deep); background:var(--surface); box-shadow:var(--shadow-panel); }
 .workspace-nav a:hover { color:var(--ink); }
-.secondary :deep(.page-head) { padding-bottom:18px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
-.secondary :deep(.page-head .page-title) { font:600 clamp(26px,3.2vw,36px)/1.35 var(--font-sans); }
+.secondary :deep(.page-head) { padding-bottom:20px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
+.secondary :deep(.page-head .page-title) { font:600 clamp(28px,3.2vw,38px)/1.3 var(--font-serif); letter-spacing:-.035em; }
 .secondary :deep(.page-head .el-button) { min-height:38px; }
 .secondary :deep(.filter-bar) { padding:12px; background:var(--bg-soft); border-radius:var(--radius); }
 .secondary :deep(:is(.diary-list, .record-list, .event-list, .note-list)) {
@@ -86,7 +86,7 @@ function openDay(date: string) {
 .secondary :deep(.card-excerpt) { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .secondary :deep(.stage-card .record-actions) { margin-top:12px; }
 .organizing .workspace-nav { margin-bottom:14px; }
-.manage-main.organize-list { max-width:960px; }
+.manage-main.organize-list { max-width:1000px; }
 .organize-list :deep(:is(.record-list,.event-list,.diary-list)) { margin-top:0; align-content:start; }
 .organize-list :deep(.filter-bar) { margin:0 0 12px; }
 .organize-list :deep(.card-main) { flex:1; min-width:0; }
@@ -95,7 +95,7 @@ function openDay(date: string) {
   .secondary :deep(.record-actions) { align-self:flex-end; }
 }
 
-.manage-layout {max-width:var(--journey-width);margin:auto;padding:12px var(--journey-gutter) 32px;min-width:0}
+.manage-layout {max-width:var(--journey-width);margin:auto;padding:18px var(--journey-gutter) 40px;min-width:0}
 .preview-tools {text-align:right}.manage-main{min-width:0}
 @media (min-width:721px) and (min-height:620px) {
   .manage-shell {

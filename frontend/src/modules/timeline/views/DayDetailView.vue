@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ResourceState from '@/shared/components/ResourceState.vue'
+import AppEmpty from '@/shared/components/AppEmpty.vue'
 import { parseDateKey, toDateKey, todayKey } from '@/shared/utils/date'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
@@ -82,6 +83,7 @@ function changeRecordPage(type: EntryType, page: number) {
       <button type="button" :disabled="date === '9999-12-31'" @click="navigateByDays(1)">后一天 ›</button>
     </ReadingNavigation>
     <div class="day-spread"><header class="day-heading">
+      <span class="day-kicker">DAILY CHAPTER</span>
       <p>{{ dayHeading.year }} 年 · {{ dayHeading.weekday }}<span v-if="date > todayKey()"> · 未来日期</span></p>
       <h1><time :datetime="date">{{ dayHeading.monthDay }}</time></h1>
       <AppPopover title="添加记录" :width="220">
@@ -100,7 +102,7 @@ function changeRecordPage(type: EntryType, page: number) {
     <ResourceState :loading="loading" :error="error" label="正在打开这一天…" @retry="retry">
       <template v-if="data">
         <section v-if="isEmpty" class="empty-day">
-          <h2>{{ timeline.types.value || timeline.stageId.value ? '当前筛选下没有记录' : '这一天还没有记录' }}</h2>
+          <AppEmpty :text="timeline.types.value || timeline.stageId.value ? '当前筛选下没有记录' : '这一天还没有记录'" />
           <button v-if="timeline.types.value" type="button" class="quiet-button" @click="timeline.filter()">查看全部类型</button>
           <button v-if="timeline.stageId.value" type="button" class="quiet-button" @click="timeline.filterStage('')">查看全部阶段</button>
         </section>
@@ -149,9 +151,10 @@ function changeRecordPage(type: EntryType, page: number) {
 }
 .edit-entry { margin-top:10px; }
 .day-page { width: 100%; max-width: 1040px; }
-.day-spread { display:grid; grid-template-columns:minmax(145px, .7fr) minmax(0,2.5fr); align-items:start; gap:clamp(18px,3vw,36px); padding:clamp(18px,3vw,40px); border:1px solid var(--line); background:var(--surface); border-radius:16px; }
+.day-spread { display:grid; grid-template-columns:minmax(165px,.7fr) minmax(0,2.5fr); align-items:start; gap:clamp(20px,3vw,38px); padding:clamp(22px,3.4vw,46px); border:1px solid var(--line); background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--accent-soft) 16%,var(--surface))); border-radius:24px; }
+.day-kicker { display:block; margin-bottom:14px; color:var(--warm); font:600 9px/1.5 var(--font-sans); letter-spacing:.17em; }
 .day-heading p { font:var(--type-meta); color:var(--muted); }
-.day-heading h1 { margin:6px 0 22px; color:var(--ink); font:500 clamp(30px,3.5vw,43px)/1.3 var(--font-numeral); }
+.day-heading h1 { margin:8px 0 24px; color:var(--ink); font:550 clamp(36px,4vw,52px)/1.2 var(--font-serif); letter-spacing:-.055em; }
 .day-content { min-width:0; border-inline-start:1px solid var(--line); padding-inline-start:clamp(18px,3vw,34px); }
 .record-groups { display:grid; gap:28px; }
 .day-content :deep(.timeline-filter) { margin-bottom:24px; }
@@ -163,7 +166,8 @@ function changeRecordPage(type: EntryType, page: number) {
 .record-group :deep(.summary-row:hover h3) { text-decoration:underline; text-underline-offset:4px; }
 .record-group :deep(h3) { font:var(--type-subtitle); }
 .record-group :deep(.summary-snippet) { margin-top:6px; font:var(--type-body); color:var(--ink-2); }
-.empty-day h2 { font:var(--type-subtitle); margin-bottom:12px; }
+.empty-day { display:grid; justify-items:center; padding-block:24px; }
+.empty-day :deep(.app-empty) { padding-block:26px 20px; }
 @media (min-width:681px) and (min-height:620px) {
   .day-page {
     display:flex;

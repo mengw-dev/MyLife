@@ -109,13 +109,16 @@ function submitDiary() {
 </template>
 
 <style scoped>
-.diary-form { padding: clamp(16px, 3vw, 26px); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.diary-form { padding:clamp(22px,3.5vw,38px); border:1px solid var(--line); border-radius:24px; background:var(--surface); }
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
-.diary-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, auto); gap: 14px; }
-label { display: grid; gap: 6px; color: var(--ink-2); font-size: 14px; font-weight: 600; min-width: 0; }
-input, textarea { width: 100%; padding: 10px 11px; border: 1px solid var(--line-strong); background: var(--bg); border-radius: var(--radius); font: 16px/1.6 var(--font-sans); color: var(--ink); }
-textarea { resize: vertical; line-height: 1.85; }
-.writing-field, .photo-field, .stage-field { margin-top: 18px; }
+.diary-heading { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,auto); align-items:end; gap:18px; }
+label { display:grid; gap:7px; color:var(--muted); font-size:12px; font-weight:550; letter-spacing:.04em; min-width:0; }
+input, textarea { width:100%; padding:12px 13px; border:1px solid var(--line); background:var(--bg); border-radius:var(--radius); font:16px/1.7 var(--font-sans); color:var(--ink); }
+.diary-heading label:first-child input { padding:10px 0 13px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; font:600 clamp(22px,3vw,30px)/1.45 var(--font-serif); letter-spacing:-.025em; }
+.diary-heading label:first-child input:focus { border-color:var(--accent); outline:0; box-shadow:0 3px 0 -1px var(--accent-soft); }
+textarea { resize:vertical; line-height:1.95; }
+.writing-field, .photo-field, .stage-field { margin-top:24px; }
+.writing-field textarea { min-height:clamp(280px,40vh,440px); padding:20px; background:color-mix(in srgb,var(--bg) 65%,var(--surface)); }
 .kept-note { margin-top: 10px; color: var(--muted); font-size: 12px; }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 21px; }
 .validation { margin-top: 10px; color: var(--danger); }
@@ -123,5 +126,5 @@ textarea { resize: vertical; line-height: 1.85; }
 .photo-field { padding:0 12px; background:var(--bg); border-radius:var(--radius); }
 .photo-field summary span { color:var(--muted); font:var(--type-meta); }
 .photo-field[open] { padding-bottom:12px; }
-.form-actions { position:sticky; bottom:0; background:var(--surface); padding-block:10px; z-index:1; }
+.form-actions { position:sticky; bottom:0; margin:22px -8px -8px; padding:12px 8px 8px; z-index:1; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(10px); }
 </style>

@@ -1,4 +1,121 @@
 /* 全局通用样式 */
+
+/* 环境氛围：两层极淡的彩色光晕，给大面积留白提供纵深（纯背景绘制，不遮挡内容） */
+body {
+  background-image:
+    radial-gradient(58rem 34rem at 12% -8%, var(--ambient-1), transparent 62%),
+    radial-gradient(52rem 30rem at 96% 4%, var(--ambient-2), transparent 60%),
+    radial-gradient(46rem 32rem at 50% 108%, var(--ambient-3), transparent 64%),
+    radial-gradient(circle at 1px 1px, var(--paper-grain) .6px, transparent .75px);
+  background-attachment: fixed;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-size: auto, auto, auto, 5px 5px;
+}
+
+/* ---- 微交互：按钮的抬升与按压 ---- */
+.el-button,
+.quiet-button,
+.primary-link,
+.workspace-action,
+.popover-trigger {
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+:root:not(.reduce-motion) .el-button:not(.is-disabled):not(:disabled):hover,
+:root:not(.reduce-motion) .quiet-button:not(:disabled):hover,
+:root:not(.reduce-motion) .primary-link:not(:disabled):hover,
+:root:not(.reduce-motion) .workspace-action:hover,
+:root:not(.reduce-motion) .popover-trigger[aria-expanded='true'] {
+  transform: translateY(-1px);
+}
+:root:not(.reduce-motion) .el-button:not(.is-disabled):not(:disabled):active,
+:root:not(.reduce-motion) .quiet-button:not(:disabled):active,
+:root:not(.reduce-motion) .primary-link:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+}
+.el-button--primary:not(.is-disabled):hover {
+  box-shadow: var(--shadow-panel);
+}
+
+/* ---- 微交互：可点击卡片的悬浮反馈 ---- */
+.soft-card,
+.result-hit,
+.day-entry,
+.diary-card,
+.record-card,
+.event-card,
+.note-item,
+.stage-card,
+.media-card,
+.catalog .row {
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
+    border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+:root:not(.reduce-motion) .soft-card:hover,
+:root:not(.reduce-motion) .result-hit:hover,
+:root:not(.reduce-motion) .day-entry:hover,
+:root:not(.reduce-motion) .diary-card:hover,
+:root:not(.reduce-motion) .record-card:hover,
+:root:not(.reduce-motion) .event-card:hover,
+:root:not(.reduce-motion) .note-item:hover,
+:root:not(.reduce-motion) .stage-card:hover,
+:root:not(.reduce-motion) .media-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-float);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+:root:not(.reduce-motion) .catalog .row:hover { transform: translateX(3px); }
+
+/* ---- 输入框聚焦过渡 ---- */
+.el-input__wrapper,
+.el-textarea__inner,
+.editor-fields :is(input, textarea) {
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft) !important;
+}
+
+/* ---- 页面标题与列表的入场节奏 ---- */
+:root:not(.reduce-motion) .page-title,
+:root:not(.reduce-motion) .folio-title {
+  animation: ml-rise-in 0.5s var(--ease-out) both;
+}
+:root:not(.reduce-motion) .result-list > li,
+:root:not(.reduce-motion) .record-groups > .record-group,
+:root:not(.reduce-motion) .diary-list > *,
+:root:not(.reduce-motion) .record-list > *,
+:root:not(.reduce-motion) .event-list > *,
+:root:not(.reduce-motion) .note-list > *,
+:root:not(.reduce-motion) .catalog-records > .month {
+  animation: ml-rise-in 0.46s var(--ease-out) both;
+}
+:root:not(.reduce-motion) .result-list > li:nth-child(1), :root:not(.reduce-motion) .record-groups > .record-group:nth-child(1),
+:root:not(.reduce-motion) .diary-list > :nth-child(1), :root:not(.reduce-motion) .record-list > :nth-child(1), :root:not(.reduce-motion) .event-list > :nth-child(1),
+:root:not(.reduce-motion) .note-list > :nth-child(1), :root:not(.reduce-motion) .catalog-records > .month:nth-child(1) { animation-delay: 0ms; }
+:root:not(.reduce-motion) .result-list > li:nth-child(2), :root:not(.reduce-motion) .record-groups > .record-group:nth-child(2),
+:root:not(.reduce-motion) .diary-list > :nth-child(2), :root:not(.reduce-motion) .record-list > :nth-child(2), :root:not(.reduce-motion) .event-list > :nth-child(2),
+:root:not(.reduce-motion) .note-list > :nth-child(2), :root:not(.reduce-motion) .catalog-records > .month:nth-child(2) { animation-delay: 45ms; }
+:root:not(.reduce-motion) .result-list > li:nth-child(3), :root:not(.reduce-motion) .record-groups > .record-group:nth-child(3),
+:root:not(.reduce-motion) .diary-list > :nth-child(3), :root:not(.reduce-motion) .record-list > :nth-child(3), :root:not(.reduce-motion) .event-list > :nth-child(3),
+:root:not(.reduce-motion) .note-list > :nth-child(3), :root:not(.reduce-motion) .catalog-records > .month:nth-child(3) { animation-delay: 90ms; }
+:root:not(.reduce-motion) .result-list > li:nth-child(4), :root:not(.reduce-motion) .record-groups > .record-group:nth-child(4),
+:root:not(.reduce-motion) .diary-list > :nth-child(4), :root:not(.reduce-motion) .record-list > :nth-child(4), :root:not(.reduce-motion) .event-list > :nth-child(4),
+:root:not(.reduce-motion) .note-list > :nth-child(4), :root:not(.reduce-motion) .catalog-records > .month:nth-child(4) { animation-delay: 135ms; }
+:root:not(.reduce-motion) .result-list > li:nth-child(5), :root:not(.reduce-motion) .record-groups > .record-group:nth-child(5),
+:root:not(.reduce-motion) .diary-list > :nth-child(5), :root:not(.reduce-motion) .record-list > :nth-child(5), :root:not(.reduce-motion) .event-list > :nth-child(5),
+:root:not(.reduce-motion) .note-list > :nth-child(5), :root:not(.reduce-motion) .catalog-records > .month:nth-child(5) { animation-delay: 180ms; }
+:root:not(.reduce-motion) .result-list > li:nth-child(n+6), :root:not(.reduce-motion) .record-groups > .record-group:nth-child(n+6),
+:root:not(.reduce-motion) .diary-list > :nth-child(n+6), :root:not(.reduce-motion) .record-list > :nth-child(n+6), :root:not(.reduce-motion) .event-list > :nth-child(n+6),
+:root:not(.reduce-motion) .note-list > :nth-child(n+6), :root:not(.reduce-motion) .catalog-records > .month:nth-child(n+6) { animation-delay: 225ms; }
+
+/* 滚动条轻量化 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--accent) 55%, var(--line-strong)); }
+::-webkit-scrollbar-track { background: transparent; }
+
 @media (min-width:721px) and (min-height:620px) {
   .scroll-page {
     display:flex;
@@ -20,9 +137,10 @@
   .scroll-page.editor-page { margin-block:0; }
 }
 .app-page {
-  max-width: 1080px;
+  width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 28px clamp(12px, 4vw, 32px) 64px;
+  padding: 32px clamp(16px, 4vw, 40px) 72px;
 }
 
 .app-page--wide {
@@ -34,13 +152,14 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: 16px 24px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: 26px;
 }
 
 .page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
+  font: 600 clamp(28px, 3vw, 38px)/1.3 var(--font-serif);
+  letter-spacing: -.035em;
 }
 
 .page-sub {
@@ -55,7 +174,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  padding: 18px 20px;
+  padding: clamp(18px, 2.4vw, 26px);
 }
 
 /* 文本工具 */
@@ -104,29 +223,24 @@ details[open] > .disclosure-row::after { transform:rotate(45deg); }
   gap: 14px;
 }
 
-/* 滚动条轻量化 */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .el-select__wrapper:has(input:focus-visible),
 .el-input__wrapper:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
 .el-select__wrapper input:focus-visible,
 .el-input__wrapper input:focus-visible { outline:0; }
 .quiet-button, .primary-link {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 38px; padding: 6px 13px; border: 1px solid var(--line-strong);
-  border-radius: 7px; color: var(--accent-deep); background: var(--surface);
-  font: 13px/1.4 var(--font-sans); text-align: center;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 40px; padding: 8px 15px; border: 1px solid var(--line);
+  border-radius: 999px; color: var(--ink-2); background: var(--surface);
+  font: 550 13px/1.4 var(--font-sans); text-align: center;
 }
-.quiet-button:hover:not(:disabled) { background: var(--accent-soft); }
-.primary-link { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.quiet-button:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-deep); border-color: color-mix(in srgb, var(--accent) 36%, var(--line)); }
+.primary-link { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 20%, transparent); }
 .primary-link:hover:not(:disabled) { background: var(--accent-deep); color: var(--on-accent); }
 .quiet-button:disabled, .primary-link:disabled { opacity: .55; cursor: not-allowed; }
 .folio-page { max-width: 1050px; }
 .folio-kicker { color: var(--warm); font-size: 11px; font-weight: 600; letter-spacing: .16em; }
-.folio-title { font: 600 clamp(27px, 5vw, 46px)/1.3 var(--font-serif); margin: 7px 0 19px; overflow-wrap: anywhere; }
+.folio-title { font: 600 clamp(30px, 5vw, 50px)/1.25 var(--font-serif); letter-spacing: -.04em; margin: 7px 0 22px; overflow-wrap: anywhere; text-wrap: balance; }
 .folio-description { color: var(--ink-2); line-height: 1.8; margin-top: 9px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .timeline-crumbs { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; color: var(--muted); margin-bottom: 22px; font-size: 13px; }
 .timeline-crumbs a { color: var(--accent-deep); }
@@ -137,7 +251,7 @@ details[open] > .disclosure-row::after { transform:rotate(45deg); }
 .folio-section > h2 { font: 600 23px var(--font-serif); margin-bottom: 10px; }
 .editor-fields fieldset { display: grid; gap: 13px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .editor-fields fieldset label { display: grid; gap: 5px; color: var(--ink-2); font-weight: 600; }
-.editor-fields fieldset :is(input, textarea) { width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 8px 10px; color: var(--ink); background: var(--bg); font: 16px/1.6 var(--font-sans); }
+.editor-fields fieldset :is(input, textarea) { width: 100%; border: 1px solid var(--line); border-radius: var(--radius); padding: 11px 13px; color: var(--ink); background: var(--bg); font: 16px/1.6 var(--font-sans); }
 .editor-fields fieldset textarea { resize: vertical; }
 .editor-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .editor-error { color: var(--danger); margin-top: 8px; }
@@ -148,4 +262,64 @@ details[open] > .disclosure-row::after { transform:rotate(45deg); }
 
 .timeline-crumbs { flex-wrap: wrap; }.reading-page,.reading-sheet {min-width:0}
 
-@media(max-width:500px){.reading-page.app-page,.folio-page.app-page{width:100%;min-width:0}.timeline-crumbs{gap:5px}}
+/* 统一的控件语言：轻盈、克制，主要操作保持清晰优先级。 */
+::selection { color: var(--ink); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.el-button {
+  min-height: 40px;
+  padding: 9px 17px;
+  border-radius: 999px;
+  border-color: var(--line);
+  font-weight: 550;
+  letter-spacing: .01em;
+}
+.el-button:not(.is-disabled):hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.el-button--primary:not(.is-disabled):hover { box-shadow: 0 7px 20px color-mix(in srgb, var(--accent) 26%, transparent); }
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line) inset;
+}
+.el-input__wrapper:hover,
+.el-select__wrapper:hover,
+.el-textarea__inner:hover { box-shadow: 0 0 0 1px var(--line-strong) inset; }
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus { box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft) !important; }
+.el-input__inner,
+.el-textarea__inner { color: var(--ink); }
+.el-form-item__label { color: var(--ink-2); font-weight: 550; }
+.el-radio-button__inner,
+.el-checkbox__inner { transition: all var(--dur) var(--ease); }
+.el-message-box,
+.el-popper.is-light { border-color: var(--line); border-radius: 16px; box-shadow: var(--shadow-pop); }
+.el-message { border-radius: 999px; box-shadow: var(--shadow-float); }
+.filter-bar {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-soft) 72%, transparent);
+}
+.editor-page { width: 100%; padding-block: 8px 32px; }
+.editor-form,
+.diary-form,
+.workspace-panel,
+.settings-panel,
+.reading-sheet,
+.library-reading,
+.day-spread { box-shadow: var(--shadow-card); }
+.reading-text h2,
+.prose h2 { margin: 1.6em 0 .65em; font: 600 1.45em/1.45 var(--font-serif); }
+.reading-text h3,
+.prose h3 { margin: 1.4em 0 .55em; font: 600 1.18em/1.5 var(--font-serif); }
+
+@media(max-width:500px){
+  .reading-page.app-page,.folio-page.app-page{width:100%;min-width:0}
+  .timeline-crumbs{gap:5px}
+  .app-page { padding-inline: 14px; }
+  .el-button { padding-inline: 14px; }
+}

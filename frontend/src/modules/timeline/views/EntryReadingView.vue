@@ -72,6 +72,7 @@ watch(loading, async busy => {
     <p v-if="saved" class="save-notice" role="status">修改已保存。</p>
     <ResourceState :loading="loading" :error="error" label="正在读取这一页…" @retry="retry">
       <article v-if="data" class="reading-sheet">
+        <span class="reading-folio" aria-hidden="true">MYLIFE · DAILY ARCHIVE</span>
         <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time></p>
           <button type="button" class="quiet-button" @click="editing = true">
             编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
@@ -112,9 +113,11 @@ watch(loading, async busy => {
     padding-block:6px;
   }
 }
-.reading-page { width: 100%; max-width: 790px; }
-.reading-sheet { border: 1px solid var(--line); border-radius:16px; background:var(--surface); padding:clamp(18px,4vw,46px); overflow-wrap: anywhere; }
-.reading-text { font:var(--type-reading); max-width:40em; }
+.reading-page { width:100%; max-width:860px; }
+.reading-sheet { position:relative; border:1px solid var(--line); border-radius:24px; background:var(--surface); padding:clamp(24px,5vw,58px); overflow-wrap:anywhere; }
+.reading-sheet::before { content:''; position:absolute; top:0; left:clamp(24px,5vw,58px); width:46px; height:3px; border-radius:0 0 3px 3px; background:var(--accent); }
+.reading-folio { display:block; margin-bottom:18px; color:var(--warm); font:600 9px/1.5 var(--font-sans); letter-spacing:.17em; }
+.reading-text { font:var(--type-reading); max-width:38em; }
 .reading-text :deep(p), .reading-text :deep(ul), .reading-text :deep(ol), .reading-text :deep(blockquote) { margin: 0 0 1em; }
 .reading-text :deep(ul) { list-style: disc; padding-inline-start: 1.4em; }
 .reading-text :deep(ol) { list-style: decimal; padding-inline-start: 1.4em; }
@@ -141,7 +144,8 @@ watch(loading, async busy => {
 .reading-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
 .save-notice { color:var(--accent-deep); margin-bottom:10px; }
 .entry-kind { display:flex; align-items:center; gap:10px; font:13px/1.5 var(--font-sans); color:var(--muted); }
-.reading-note { padding-inline-start:16px; border-inline-start:2px solid var(--line); }
+.reading-note { margin-top:26px; padding:18px 20px; border:1px solid var(--line); border-inline-start:3px solid var(--accent); border-radius:0 12px 12px 0; background:color-mix(in srgb,var(--accent-soft) 28%,var(--surface)); }
 .reading-photo:only-child { width:min(100%,480px); }
-.reading-sheet .folio-title { margin:18px 0 22px; font-weight:500; font-size:clamp(28px,4vw,40px); }
+.reading-sheet .folio-title { max-width:19em; margin:22px 0 28px; font-weight:600; font-size:clamp(32px,4.5vw,46px); }
+@media (max-width:560px) { .reading-sheet { padding:28px 22px; border-radius:20px; } .reading-sheet::before { left:22px; } }
 </style>

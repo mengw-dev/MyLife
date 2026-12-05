@@ -126,6 +126,7 @@ function retryCreation() {
   <section class="editor-page scroll-page">
     <button type="button" class="back-link quiet-button" :disabled="state === 'saving'" @click="cancel">{{ back || savedId || route.query.item ? "← 返回阅读" : "← 返回记录目录" }}</button>
 
+    <p class="folio-kicker">WRITE IT DOWN</p>
     <h1 class="folio-title">{{ isEdit ? '编辑日记' : '写下一天' }}</h1>
     <ResourceState :loading="loading" :error="error" label="正在读取日记…" @retry="retry">
       <div v-if="message" class="save-notice" :data-state="state" role="status">

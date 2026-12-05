@@ -25,7 +25,7 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
 </template>
 
 <style scoped>
-.main-body { min-height: calc(100dvh - 66px); }
+.main-body { min-height: calc(100dvh - var(--header-height)); }
 .main-shell.immersive { display:grid; grid-template-rows:auto minmax(0,1fr); min-height:100dvh; }
 .immersive .main-body { display:flex; min-height:0; }
 @media (min-width:681px) and (min-height:620px) {

@@ -12,6 +12,7 @@ import { ENTRY_LABELS, ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
+import AppEmpty from '@/shared/components/AppEmpty.vue'
 
 const route = useRoute(), router = useRouter(), auth = useAuthStore(), timeline = useTimelineStore()
 const keyword = computed(() => String(route.query.q || ''))
@@ -25,6 +26,9 @@ const organizeLinks = [
   { name: 'manage-diaries', label: '日记高级筛选', kind:'diary' },
   { name: 'manage-study', label: '整理学习记录', kind:'study' },
   { name: 'manage-events', label: '整理重要事件', kind:'event' },
+  { name: 'manage-notes', label: '知识笔记', paths: ['M5 3.5h7L16.5 8V16.5H5z', 'M11.5 3.5V8H16.5'] },
+  { name: 'manage-albums', label: '相册', paths: ['M3 4.5h14v11H3z', 'M7.6 9.1a1.2 1.2 0 1 0 0-.02', 'M4.5 15.5l4-4 3 2.5 2.5-2 2 2'] },
+  { name: 'manage-stages', label: '人生阶段', paths: ['M5 17V4', 'M5 4.5h9l-2 3 2 3H5'] },
 ] as const
 const visibleOrganizeLinks = computed(() => organizeLinks.filter(link => link.name !== 'manage-trash' || !auth.user?.trial))
 watch(keyword, value => { term.value = value })
@@ -126,7 +130,7 @@ onMounted(() => {
 <template>
   <section class="library" :class="{collapsed,detail:!!route.query.item || editor}">
     <aside class="catalog" id="record-catalog" aria-label="记录目录">
-      <div class="catalog-heading"><h1>我的记录</h1>
+      <div class="catalog-heading"><div><span class="catalog-eyebrow">RECORD LIBRARY</span><h1>我的记录</h1></div>
         <button ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14m6-10-3 3 3 3"/></svg>
         </button><RouterLink v-if="!editor" class="primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink></div>
@@ -145,6 +149,7 @@ onMounted(() => {
             :to="{name:link.name, query:{fromCatalog:route.fullPath}}" @click="leaveForOrganize">
             <span aria-hidden="true" class="option-symbol">
               <RecordKind v-if="'kind' in link" :type="link.kind" icon-only />
+              <svg v-else-if="'paths' in link" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path v-for="(d, i) in link.paths" :key="i" :d="d" /></svg>
               <svg v-else width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
             </span>{{ link.label }}</RouterLink></nav>
         </AppPopover>
@@ -164,8 +169,8 @@ onMounted(() => {
               </button>
             </div>
           </section>
-          <div v-if="!rows.length" class="empty"><p>{{ filterActive ? '没有符合条件的记录' : page > 1 ? '这一页已没有记录' : '还没有记录' }}</p>
-            <button v-if="filterActive || page>1" @click="applyCatalogFilters('','')">{{ filterActive ? '清除筛选' : '回到首页' }}</button>
+          <div v-if="!rows.length" class="empty"><AppEmpty :text="filterActive ? '没有符合条件的记录' : page > 1 ? '这一页已没有记录' : '还没有记录'" />
+            <button v-if="filterActive || page>1" class="quiet-button" @click="applyCatalogFilters('','')">{{ filterActive ? '清除筛选' : '回到首页' }}</button>
             <RouterLink v-else :to="{name:'library-new'}">写下第一篇日记</RouterLink></div>
         </div>
         <nav v-if="data && data.pages>1" class="pages"><button :disabled="page<=1" @click="changePage(page-1)">上一页</button><span>{{ page }} / {{ data.pages }}</span><button :disabled="page>=data.pages" @click="changePage(page+1)">下一页</button></nav>
@@ -176,20 +181,31 @@ onMounted(() => {
         <button class="mobile-back" @click="returnToCatalog">← 目录</button>
         <RouterLink v-if="!editor && collapsed" class="desktop-only primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink>
       </div>
-      <RouterView v-slot="{Component}"><component :is="Component" :key="editor ? route.path : 'reader'" v-bind="editor ? {} : { item:selected }" @removed="retry" /></RouterView>
+      <section v-if="!editor && !loading && data && !selected" class="library-welcome">
+        <svg viewBox="0 0 120 100" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 22c16-5 30-1 42 10 12-11 26-15 42-10v56c-16-5-30-1-42 10-12-11-26-15-42-10V22Z" />
+          <path d="M60 32v56M30 38c8-1 14 1 20 5M30 49c8-1 14 1 20 5M70 43c6-4 12-6 20-5M70 54c6-4 12-6 20-5" />
+        </svg>
+        <span>THE FIRST PAGE</span>
+        <h2>从第一页开始</h2>
+        <p>不必是盛大的时刻。一顿晚餐、一段路、一个新的想法，都值得留下。</p>
+        <RouterLink class="primary-link" :to="{name:'library-new'}">写下第一篇日记</RouterLink>
+      </section>
+      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path : 'reader'" v-bind="editor ? {} : { item:selected }" @removed="retry" /></RouterView>
     </div>
   </section>
 </template>
 <style scoped>
-.library { display:grid; grid-template-columns:clamp(280px,29%,370px) minmax(0,1fr); align-items:start; gap:clamp(16px,2.2vw,32px); }
+.library { display:grid; grid-template-columns:clamp(290px,29%,380px) minmax(0,1fr); align-items:start; gap:clamp(18px,2.2vw,34px); }
 .library.collapsed { grid-template-columns:minmax(0,1fr); }
 .collapsed .catalog { display:none; }
-.catalog { min-width:0; position:sticky; top:78px; max-height:max(320px,calc(100dvh - 180px)); overflow:auto; scrollbar-width:thin; border:1px solid var(--line); border-radius:14px; background:var(--surface); padding:18px; }
+.catalog { min-width:0; position:sticky; top:calc(var(--header-height) + 16px); max-height:max(320px,calc(100dvh - var(--header-height) - 116px)); overflow:auto; scrollbar-width:thin; border:1px solid var(--line); border-radius:20px; background:var(--surface); box-shadow:var(--shadow-card); padding:20px; }
 .catalog-heading,.lookup,.tools,.pages,.sheet-nav { display:flex; align-items:center; gap:10px; }
 .catalog-heading,.tools,.pages,.sheet-nav { justify-content:space-between; }
-.catalog-heading { margin-bottom:16px; }
-h1 { font:500 24px/1.3 var(--font-serif); }
-.lookup { background:var(--bg); border:1px solid var(--line-strong); padding:0 6px 0 10px; border-radius:8px; }
+.catalog-heading { align-items:flex-end; margin-bottom:18px; }
+.catalog-eyebrow { display:block; margin-bottom:5px; color:var(--warm); font:600 9px/1.4 var(--font-sans); letter-spacing:.16em; }
+h1 { font:600 29px/1.25 var(--font-serif); letter-spacing:-.04em; }
+.lookup { background:var(--bg); border:1px solid var(--line); padding:0 6px 0 12px; border-radius:11px; }
 .lookup input { flex:1; min-width:0; border:0; background:transparent; color:var(--ink); font:inherit; padding:10px 0; }
 .lookup:has(input:focus-visible) { border-color:var(--accent); outline:2px solid var(--accent); outline-offset:2px; }
 .lookup input:focus-visible { outline:0; }
@@ -210,12 +226,13 @@ button:disabled { opacity:.5; }
 .tools nav a:first-child::after { content:''; position:absolute; inset:auto 6px -4px; height:1px; background:var(--line); }
 .option-symbol { display:grid; place-items:center; width:25px; height:25px; border-radius:6px; background:var(--bg-soft); color:var(--accent-deep); }
 .tools nav a:is(:hover,:focus-visible) { background:var(--bg-soft); color:var(--accent-deep); }
-.month { border-top:1px solid var(--line); padding:5px 0; }
+.month { border-top:1px solid var(--line); padding:8px 0; }
+.month:first-child { border-top:0; }
 .month h2 { margin:0; }
 .month-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:40px; color:var(--ink-2); font:600 13px var(--font-sans); }
 .chevron { font:20px/1 var(--font-sans); }
 [aria-expanded=true] .chevron { transform:rotate(90deg); }
-.row { display:grid; width:100%; grid-template-columns:24px minmax(0,1fr); gap:8px; align-items:baseline; padding:10px 8px; border:1px solid transparent; border-radius:7px; text-align:left; color:var(--ink); }
+.row { display:grid; width:100%; grid-template-columns:32px minmax(0,1fr); gap:10px; align-items:baseline; padding:11px 9px; border:1px solid transparent; border-radius:10px; text-align:left; color:var(--ink); }
 .month-toggle:hover { background:var(--bg-soft); }
 .catalog .month .row[aria-pressed]:is(:hover, :focus-visible) {
   border-color: var(--line-strong);
@@ -229,10 +246,17 @@ button:disabled { opacity:.5; }
 .row > span { min-width:0; }
 .row b,.row small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .row b { margin-bottom:4px; font:580 15px/1.6 var(--font-sans); }
-.row time,.row small { color:var(--muted); font-size:13px; }
+.row time { color:var(--warm); font:500 19px/1.3 var(--font-numeral); }
+.row small { color:var(--muted); font-size:12px; }
 .row em { color:var(--accent-deep); font:12px var(--font-sans); }
-.empty { padding:16px 0; }
+.empty { display:grid; justify-items:center; padding:16px 0; }
+.empty :deep(.app-empty) { padding-block:30px 18px; }
 .sheet { width:100%; min-width:0; max-width:940px; margin:0 auto; }
+.library-welcome { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:480px; padding:clamp(30px,6vw,72px); border:1px solid var(--line); border-radius:24px; background:var(--surface); box-shadow:var(--shadow-card); text-align:center; }
+.library-welcome svg { width:104px; margin-bottom:24px; color:var(--accent); opacity:.72; }
+.library-welcome > span { color:var(--warm); font:600 9px/1.5 var(--font-sans); letter-spacing:.18em; }
+.library-welcome h2 { margin:10px 0 14px; font:600 clamp(30px,4vw,42px)/1.25 var(--font-serif); letter-spacing:-.04em; }
+.library-welcome p { max-width:32em; margin-bottom:26px; color:var(--muted); font:400 15px/1.9 var(--font-sans); text-wrap:balance; }
 .sheet-nav { padding-bottom:12px; margin-bottom:18px; border-bottom:1px solid var(--line); font-size:13px; }
 .catalog-fold { display:grid; place-items:center; width:36px; height:36px; border-radius:6px; color:var(--muted); margin-left:auto; }
 .catalog-fold:hover { background:var(--bg-soft); }

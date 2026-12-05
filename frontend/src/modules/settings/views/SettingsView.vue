@@ -124,14 +124,6 @@ async function deleteAccount() {
 <template>
   <section class="app-page account-page scroll-page">
     <header class="workspace-heading"><h1>设置</h1></header>
-    <div class="identity">
-      <AccountAvatar class="profile-avatar" />
-      <div><strong>{{ auth.displayName }}</strong>
-        <p v-if="auth.user?.trial">昵称仅用于本次体验。</p>
-        <p v-else><span>用户名 {{ auth.user?.username }}</span><span v-if="createdAt">注册于 {{ createdAt }}</span></p>
-      </div>
-      <button type="button" class="workspace-action edit-name" @click="openNicknameEditor">修改昵称</button>
-    </div>
     <AppDialog :visible="editingName" :busy="savingName" title="修改昵称" width="380px" @close="editingName = false">
       <form @submit.prevent="saveNickname">
         <label>昵称<ElInput v-model="nickname" maxlength="64" autofocus :disabled="savingName" /></label>
@@ -139,13 +131,26 @@ async function deleteAccount() {
           <ElButton type="primary" native-type="submit" :loading="savingName" :disabled="!nickname.trim()">保存昵称</ElButton></div>
       </form>
     </AppDialog>
-    <div class="workspace-columns scroll-content" tabindex="0" aria-label="外观与账号安全">
-      <section class="workspace-panel"><h2>外观与阅读</h2><AppearanceFields preview />
-        <h3 class="scene-heading">时间线场景</h3><TimelineScenePicker />
+    <div class="settings-sections scroll-content" role="region" tabindex="0" aria-label="设置内容">
+      <section class="settings-panel">
+        <h2>外观与阅读</h2>
+        <AppearanceFields preview />
+        <div class="scene-section">
+          <h3>时间线场景</h3>
+          <TimelineScenePicker />
+        </div>
         <ReadingPreferences class="reading-controls" />
       </section>
-      <section class="workspace-panel">
+      <section class="settings-panel">
         <h2>{{ auth.user?.trial ? '体验账号' : '账号与安全' }}</h2>
+        <div class="identity">
+          <AccountAvatar class="profile-avatar" />
+          <div><strong>{{ auth.displayName }}</strong>
+            <p v-if="auth.user?.trial">昵称仅用于本次体验。</p>
+            <p v-else><span>用户名 {{ auth.user?.username }}</span><span v-if="createdAt">注册于 {{ createdAt }}</span></p>
+          </div>
+          <button type="button" class="workspace-action edit-name" @click="openNicknameEditor">修改昵称</button>
+        </div>
         <div v-if="!auth.user?.trial" class="security-row"><div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
           <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
         </div>
@@ -180,13 +185,21 @@ async function deleteAccount() {
 
 <style scoped>
 .reading-controls { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-.account-page { width:100%; }
-.scene-heading { margin:18px 0 10px; padding-top:16px; border-top:1px solid var(--line); font:600 15px/1.5 var(--font-sans); }
-.identity { display:flex; align-items:center; gap:16px; margin-bottom:22px; padding-bottom:22px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.account-page { width:100%; max-width:900px; }
+.workspace-heading { margin-bottom:18px; }
+.workspace-heading h1 { font:600 clamp(27px,3vw,34px)/1.35 var(--font-serif); }
+.settings-sections { display:flex; flex-direction:column; gap:18px; scrollbar-gutter:auto; }
+.settings-panel { padding:clamp(18px,2.3vw,28px); border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.settings-panel h2 { margin:0 0 22px; font:600 22px/1.4 var(--font-serif); letter-spacing:-.02em; }
+.scene-section { margin-top:18px; border-top:1px solid var(--line); padding-top:16px; }
+.scene-section h3 { margin:0 0 10px; font:500 15px/1.5 var(--font-sans); }
+@media (min-width:600px) { .scene-section :deep(.scene-picker) { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (min-width:722px) { .settings-sections { padding-right:6px; } }
+.identity { display:flex; align-items:center; gap:16px; margin:0 -8px 12px; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--bg-soft); overflow-wrap:anywhere; }
 .profile-avatar { --account-avatar-size: 44px; }
 .identity strong { font:600 19px/1.4 var(--font-sans); }
 .identity p,.security-row p { margin:4px 0 0; font:14px/1.5 var(--font-sans); color:var(--muted); }
-.identity > div { flex:1 1 12rem; min-width:0; }
+.identity > div { flex:1 1 9rem; min-width:0; }
 .identity p { display:flex; flex-wrap:wrap; gap:2px 14px; }
 .security-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-block:10px; }
 .security-row + .security-row { border-top:1px solid var(--line); margin-top:8px; padding-top:18px; }

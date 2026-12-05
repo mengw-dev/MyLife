@@ -93,13 +93,13 @@ export function visibleTicks(camera: CameraPosition, width: number): TimeTick[] 
 export interface TickLabel extends TimeTick { x: number; y: number; width: number; height: number; fontSize: number }
 /** Label lanes never depend on the active interaction level. Fade into available space. */
 export function layoutLabels(ticks: TimeTick[], camera: CameraPosition, width: number, height: number,
-  measure: (text: string, fontSize: number) => number): TickLabel[] {
+  measure: (text: string, fontSize: number) => number, verticalOffset = 0): TickLabel[] {
   const placed: TickLabel[] = []
   for (const tick of [...ticks].sort((a, b) => b.priority - a.priority || a.day - b.day)) {
     if (tick.labelOpacity <= .001) continue
     const fontSize = tick.level === 'year' ? 28 : tick.level === 'month' ? 20 : 17
     const lane = tick.level === 'year' ? -62 : tick.level === 'month' ? 46 : -38
-    const label: TickLabel = { ...tick, x: screenX(tick.day, camera, width), y: pathY(tick.day, camera.scale, height) + lane,
+    const label: TickLabel = { ...tick, x: screenX(tick.day, camera, width), y: pathY(tick.day, camera.scale, height) + verticalOffset + lane,
       width: measure(tick.label, fontSize), height: fontSize * 1.3, fontSize }
     if (label.x - label.width / 2 < 8 || label.x + label.width / 2 > width - 8) continue
     for (const other of placed) {

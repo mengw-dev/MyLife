@@ -38,3 +38,78 @@
   opacity: 0;
   transform: translateX(28px) scale(0.985);
 }
+
+/* ---- 动效库：所有动画默认受“减少动效”开关与系统偏好双重约束 ---- */
+@keyframes ml-rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ml-pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.965); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ml-panel-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ml-route-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes ml-breathe {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+@keyframes ml-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
+}
+@keyframes ml-ken-burns {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.08) translate(-1.5%, -1.5%); }
+}
+@keyframes ml-empty-breathe {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+/* 列表错峰入场：最多 8 项，超出的项立即显示，避免长列表拖沓 */
+:root:not(.reduce-motion) .stagger-rise > * {
+  animation: ml-rise-in 0.46s var(--ease-out) both;
+}
+.stagger-rise > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-rise > *:nth-child(2) { animation-delay: 45ms; }
+.stagger-rise > *:nth-child(3) { animation-delay: 90ms; }
+.stagger-rise > *:nth-child(4) { animation-delay: 135ms; }
+.stagger-rise > *:nth-child(5) { animation-delay: 180ms; }
+.stagger-rise > *:nth-child(6) { animation-delay: 225ms; }
+.stagger-rise > *:nth-child(7) { animation-delay: 270ms; }
+.stagger-rise > *:nth-child(n + 8) { animation-delay: 315ms; }
+
+/* Element Plus 弹窗 / 消息盒 / 抽屉入场增强 */
+:root:not(.reduce-motion) .dialog-fade-enter-active .el-dialog {
+  animation: ml-pop-in 0.28s var(--ease-out) both;
+}
+:root:not(.reduce-motion) .dialog-fade-leave-active .el-dialog {
+  animation: ml-pop-in 0.18s var(--ease) reverse both;
+}
+:root:not(.reduce-motion) .el-message-box {
+  animation: ml-pop-in 0.26s var(--ease-out) both;
+}
+:root:not(.reduce-motion) .el-message {
+  animation: ml-panel-in 0.24s var(--ease-out) both;
+}
+:root:not(.reduce-motion) .el-drawer {
+  transition: transform 0.32s var(--ease-out), opacity 0.32s var(--ease-out) !important;
+}
+
+/* 尊重系统减少动效设置（与开关互为兜底） */
+@media (prefers-reduced-motion: reduce) {
+  .stagger-rise > *,
+  .dialog-fade-enter-active .el-dialog,
+  .el-message-box,
+  .el-message {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}

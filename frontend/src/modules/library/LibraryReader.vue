@@ -81,7 +81,7 @@ async function confirmRecordDeletion() {
   min-width: 0;
   padding: clamp(20px, 3.2vw, 44px);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 24px;
   background: var(--surface);
 }
 .reading-header {
@@ -136,9 +136,12 @@ async function confirmRecordDeletion() {
 .prose :deep(pre), .prose :deep(table) { display: block; max-width: 100%; overflow: auto; }
 .prose :deep(img) { max-width: 100%; height: auto; }
 .reading-note {
-  margin-top: 18px;
-  padding-inline-start: 14px;
-  border-inline-start: 2px solid var(--line);
+  margin-top:24px;
+  padding:16px 18px;
+  border:1px solid var(--line);
+  border-inline-start:3px solid var(--accent);
+  border-radius:0 12px 12px 0;
+  background:color-mix(in srgb,var(--accent-soft) 24%,var(--surface));
 }
 .reading-note h3 { font: var(--type-subtitle); }
 .reading-note p { margin-top: 6px; white-space: pre-wrap; }

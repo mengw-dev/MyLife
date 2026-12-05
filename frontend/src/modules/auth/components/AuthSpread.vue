@@ -1,28 +1,50 @@
 <script setup lang="ts">
-import journalIllustration from '../assets/riverside-journal.webp'
-import nightIllustration from '../assets/riverside-journal-night.webp'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import journalIllustration from '../assets/riverside-journal-v2.webp'
+import nightIllustration from '../assets/riverside-journal-v2-night.webp'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
+import AppBackButton from '@/shared/components/AppBackButton.vue'
 import { useTheme } from '@/shared/composables/useTheme'
 
-defineProps<{ title: string; layout?: 'login' }>()
+const props = defineProps<{ title: string; layout?: 'login' }>()
+const route = useRoute()
 const { isDark } = useTheme()
+const subtitle = computed(() => {
+  if (props.title === '登录') return '继续书写，也继续回看。'
+  if (props.title === '创建账号') return '为每一个值得记住的日子，留一页。'
+  return '找回通往那些日子的钥匙。'
+})
 </script>
 
 <template>
   <main class="auth-page">
     <header class="masthead">
-      <RouterLink to="/" class="wordmark">MyLife</RouterLink>
+      <div class="masthead-leading">
+        <AppBackButton v-if="route.name !== 'login'" fallback="/login" label="返回登录" />
+        <RouterLink to="/" class="wordmark" aria-label="MyLife 首页">
+          <span class="wordmark-symbol" aria-hidden="true">M</span>
+          <span>MyLife</span>
+        </RouterLink>
+      </div>
       <ThemeSelect />
     </header>
     <div class="auth-spread" :class="{ 'auth-spread--login': layout === 'login' }">
       <section class="introduction" aria-labelledby="product-title">
-        <img :src="isDark ? nightIllustration : journalIllustration" width="1536" height="1024" alt="河边的柳树下，一位骑行者停好自行车，坐在岸边写日记。">
+        <img :src="isDark ? nightIllustration : journalIllustration" width="1600" height="1600" alt="河边的柳树下，一位骑行者停好自行车，坐在岸边写日记。">
+        <div class="introduction-topline" aria-hidden="true"><span>MY PRIVATE ALMANAC</span><i /></div>
         <div class="illustration-caption">
+          <span class="volume-label">VOL. 01 · 每一个平凡的日子</span>
           <h2 id="product-title">你的私人年鉴</h2>
-          <p>记下日常、所学和重要时刻，沿着时间线慢慢回看。</p>
+          <p>把日常、所学与重要时刻，写成可以慢慢回看的人生。</p>
         </div>
       </section>
-      <section class="auth-card"><h1>{{ title }}</h1><slot /></section>
+      <section class="auth-card">
+        <p class="auth-eyebrow">{{ title === '登录' ? '欢迎回来' : title === '创建账号' ? '新的篇章' : '账号帮助' }}</p>
+        <h1>{{ title }}</h1>
+        <p class="auth-subtitle">{{ subtitle }}</p>
+        <slot />
+      </section>
     </div>
   </main>
 </template>
@@ -37,27 +59,43 @@ const { isDark } = useTheme()
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-block: 18px;
+  min-height: var(--header-height);
   border-bottom: 1px solid var(--line);
 }
-.wordmark { color: var(--ink); font: italic 600 30px/1.2 Georgia, serif; }
+.masthead-leading { display: flex; align-items: center; gap: 12px; }
+.wordmark { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font: italic 650 29px/1.2 Georgia, serif; letter-spacing: -.8px; }
+.wordmark-symbol { display: none; }
 .masthead :deep(.popover-trigger) { background: transparent; border-color: var(--line); font-size: 13px; }
 .auth-spread {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(310px, 420px);
-  gap: clamp(48px, 8.5vw, 156px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: clamp(40px, 7vw, 120px);
   align-items: center;
-  min-height: calc(100svh - 124px);
+  min-height: calc(100svh - var(--header-height) - 40px);
   padding-block: clamp(28px, 5vh, 64px);
 }
 .introduction {
+  position: relative;
   display: grid;
+  height: clamp(440px, 72svh, 660px);
   overflow: hidden;
   isolation: isolate;
-  border-radius: var(--radius-card);
+  border-radius: 28px 28px 84px 28px;
   background: #203739;
+  box-shadow: var(--shadow-float);
 }
-.introduction > * { grid-area: 1 / 1; }
+.introduction::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  z-index: 1;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 19px 19px 72px 19px;
+  pointer-events: none;
+}
+.introduction > img,
+.introduction-topline,
+.illustration-caption { grid-area: 1 / 1; }
 .introduction img {
   display: block;
   width: 100%;
@@ -66,55 +104,78 @@ const { isDark } = useTheme()
   aspect-ratio: 3 / 2;
   object-fit: cover;
 }
+:root:not(.reduce-motion) .introduction img { animation: ml-ken-burns 26s ease-in-out infinite alternate; }
+.introduction-topline {
+  z-index: 2;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 30px 34px;
+  color: rgb(255 255 255 / 86%);
+  font: 550 10px/1.4 var(--font-sans);
+  letter-spacing: .2em;
+}
+.introduction-topline i { width: 38px; height: 1px; background: currentColor; opacity: .55; }
 .illustration-caption {
   align-self: end;
-  z-index: 1;
-  padding: 72px clamp(20px, 3vw, 42px) clamp(22px, 3vw, 36px);
+  z-index: 2;
+  padding: 110px clamp(26px, 3.4vw, 48px) clamp(30px, 4vw, 48px);
   color: white;
-  background: linear-gradient(transparent, rgb(11 27 37 / 78%));
+  background: linear-gradient(transparent, rgb(11 27 37 / 36%) 35%, rgb(11 27 37 / 88%));
 }
-.illustration-caption h2 { margin: 0 0 8px; color: inherit; font: 500 clamp(30px, 3vw, 46px)/1.25 var(--font-serif); }
-.illustration-caption p { margin: 0; font: 400 15px/1.7 var(--font-sans); }
-.auth-card { padding: 32px clamp(20px, 3vw, 36px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
-h1 { font: 600 26px/1.4 var(--font-sans); margin: 0 0 26px; }
-.auth-card :deep(.submit-btn) { width: 100%; min-height: 44px; }
-.auth-card :deep(.el-input__wrapper) { min-height: 44px; background:var(--bg); }
-.auth-card :deep(.el-form-item__label) { margin-bottom:6px; font-weight:500; }
-.auth-card :deep(.auth-links) { text-align:center; margin-top:18px; color:var(--muted); font-size:14px; }
-.auth-card :deep(.auth-links a:hover) { text-decoration:underline; text-underline-offset:3px; }
-.auth-spread--login .auth-card {
-  padding: clamp(20px, 3vw, 36px);
-  border-radius: 22px;
-  box-shadow: var(--shadow-float);
+.volume-label { display: block; margin-bottom: 13px; color: rgb(255 255 255 / 72%); font: 500 10px/1.5 var(--font-sans); letter-spacing: .12em; }
+.illustration-caption h2 { margin: 0 0 12px; color: inherit; font: 550 clamp(34px, 3.5vw, 52px)/1.22 var(--font-serif); letter-spacing: -.045em; }
+.illustration-caption p { max-width: 31em; margin: 0; color: rgb(255 255 255 / 88%); font: 400 15px/1.85 var(--font-sans); }
+.auth-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(30px, 3.4vw, 44px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
-.auth-spread--login h1 {
-  margin-bottom: 22px;
-  font: 650 clamp(30px, 3vw, 38px)/1.2 var(--font-sans);
+.auth-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: clamp(30px, 3.4vw, 44px);
+  width: 42px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--accent);
 }
-.auth-spread--login .auth-card :deep(.submit-btn) {
-  min-height: 46px;
-  border-radius: 10px;
-  font-weight: 650;
-}
-.auth-spread--login .auth-card :deep(.el-input__wrapper) {
-  min-height: 46px;
-  border-radius: 10px;
-}
+.auth-eyebrow { margin-bottom: 12px; color: var(--warm); font: 600 11px/1.5 var(--font-sans); letter-spacing: .18em; }
+h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-spacing: -.04em; }
+.auth-subtitle { margin: 10px 0 28px; color: var(--muted); font: 400 14px/1.75 var(--font-sans); }
+.auth-card :deep(.submit-btn) { width: 100%; min-height: 46px; margin-top: 6px; }
+.auth-card :deep(.el-input__wrapper) { min-height: 46px; background: var(--bg); }
+.auth-card :deep(.el-form-item__label) { margin-bottom: 7px; font-weight: 550; }
+.auth-card :deep(.auth-links) { text-align: center; margin-top: 22px; color: var(--muted); font-size: 14px; }
+.auth-card :deep(.auth-links a:hover) { text-decoration: underline; text-underline-offset: 4px; }
+:root:not(.reduce-motion) .introduction { animation: ml-rise-in .55s var(--ease-out) both; }
+:root:not(.reduce-motion) .auth-card { animation: ml-rise-in .55s var(--ease-out) .12s both; }
 @media (min-width: 781px) {
-  .auth-spread--login {
-    grid-template-columns: minmax(0, 1fr) minmax(350px, 440px);
-    gap: clamp(28px, 5vw, 82px);
-    align-items: center;
-  }
-  .auth-spread--login .introduction {
-    height: clamp(420px, 72svh, 640px);
-  }
+  .auth-spread--login { grid-template-columns: minmax(0, 1fr) minmax(350px, 430px); }
 }
 @media (max-width: 780px) {
-  .auth-spread { display: flex; flex-direction: column; align-items: stretch; gap: 28px; min-height: auto; padding-block: 24px 0; }
+  .auth-spread { display: flex; flex-direction: column; align-items: stretch; gap: 26px; min-height: auto; padding-block: 24px 0; }
   .auth-card { order: -1; }
-  .illustration-caption { padding: 48px 18px 16px; }
-  .illustration-caption h2 { font-size: 26px; }
+  .introduction { height: auto; min-height: 310px; aspect-ratio: 4 / 3; border-radius: 24px 24px 56px 24px; }
+  .illustration-caption { padding: 80px 24px 26px; }
+  .illustration-caption h2 { font-size: 30px; }
   .illustration-caption p { font-size: 14px; }
+  .introduction-topline { padding: 25px; }
+}
+@media (max-width: 480px) {
+  .auth-page { width: calc(100% - 28px); padding-bottom: 24px; }
+  .masthead-leading { gap: 4px; }
+  .wordmark { font-size: 24px; }
+  .auth-card { padding: 28px 22px; border-radius: 20px; }
+  .introduction { min-height: 260px; }
+  .volume-label { font-size: 9px; }
 }
 </style>

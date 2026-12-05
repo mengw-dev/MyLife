@@ -19,6 +19,6 @@ const destination = computed(() => {
   </RouterLink>
 </template>
 <style scoped>
-.catalog-back { display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:6px 10px; border:1px solid var(--line); border-radius:8px; color:var(--accent-deep); background:var(--accent-soft); font:600 13px/1.4 var(--font-sans); white-space:nowrap; }
-.catalog-back:is(:hover,:focus-visible) { border-color:var(--accent); }
+.catalog-back { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink-2); background:var(--surface); font:550 13px/1.4 var(--font-sans); white-space:nowrap; transition:all var(--dur) var(--ease); }
+.catalog-back:is(:hover,:focus-visible) { color:var(--accent-deep); border-color:var(--accent); transform:translateX(-2px); }
 </style>

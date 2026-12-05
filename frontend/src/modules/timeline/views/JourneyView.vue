@@ -131,7 +131,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
   <div class="journey-page">
     <CurvedJourney :camera="camera" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview" />
     <footer class="journey-footer">
-      <p class="journey-context">{{ context }}
+      <p class="journey-context"><strong>{{ context }}</strong><span class="journey-gesture">拖动穿行 · 滚轮缩放</span>
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="showCurrentMonth">本月概况</button>
       </p>
@@ -168,12 +168,14 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
   grid-template-rows: minmax(320px, 1fr) auto;
   min-width: 0;
 }
-.journey-footer, .journey-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.journey-footer { justify-content: space-between; padding: 8px 0 20px; color: var(--muted); font-size: 12px; }
-.parent-view { margin-inline-start:8px; border:1px solid var(--line); color:var(--ink-2); background:var(--surface); border-radius:7px; padding:5px 9px; font:inherit; }
-.parent-view:hover { background:var(--accent-soft); }
-.journey-context { margin: 0; font-variant-numeric: tabular-nums; }
-.journey-actions :deep(.popover-trigger) { color: var(--ink-2); font-size: 12px; border: 0; padding: 6px; background: transparent; }
-.journey-actions :deep(.popover-trigger:hover) { background: var(--accent-soft); }
-@media (max-width: 600px) { .journey-footer, .journey-actions { gap: 4px; } }
+.journey-footer, .journey-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.journey-footer { justify-content:space-between; padding:12px 2px 22px; color:var(--muted); font-size:12px; }
+.parent-view { margin-inline-start:8px; border:1px solid var(--line); color:var(--ink-2); background:var(--surface); border-radius:999px; padding:7px 11px; font:550 12px/1.4 var(--font-sans); }
+.parent-view:hover { background:var(--accent-soft); color:var(--accent-deep); }
+.journey-context { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:0; font-variant-numeric:tabular-nums; }
+.journey-context strong { color:var(--ink-2); font:550 13px/1.5 var(--font-sans); }
+.journey-gesture { padding-inline-start:9px; border-inline-start:1px solid var(--line); letter-spacing:.04em; }
+.journey-actions :deep(.popover-trigger) { min-height:38px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink-2); background:var(--surface); font:550 12px/1.4 var(--font-sans); }
+.journey-actions :deep(.popover-trigger:hover) { color:var(--accent-deep); background:var(--accent-soft); }
+@media (max-width:600px) { .journey-footer,.journey-actions { gap:5px; } .journey-gesture { display:none; } .journey-footer { padding-bottom:14px; } }
 </style>

@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSessionExit } from '@/modules/auth/composables/useSessionExit'
 import AppPopover from './AppPopover.vue'
 import AccountAvatar from './AccountAvatar.vue'
+import AppBackButton from './AppBackButton.vue'
 import { PATHS } from '@/shared/constants/paths'
 
 defineProps<{ managing?: boolean }>()
@@ -14,6 +15,12 @@ const { exitSession, exiting } = useSessionExit()
 const route = useRoute()
 const router = useRouter()
 const home = computed(() => auth.isLoggedIn ? PATHS.timeline : PATHS.login)
+const localBackRoutes = new Set([
+  'timeline-day', 'timeline-entry', 'search',
+  'library-new', 'library-edit', 'manage-diary-new', 'manage-diary-edit',
+  'manage-diaries', 'manage-events', 'manage-study',
+])
+const showBack = computed(() => auth.isLoggedIn && route.name !== 'timeline' && !localBackRoutes.has(String(route.name)))
 
 const ExportDialog = defineAsyncComponent(() => import('@/modules/data-management/ExportDialog.vue'))
 const exportOpen = ref(false)
@@ -29,20 +36,31 @@ function openExport() {
 
 const accountOpen = ref(false)
 watch(() => route.fullPath, () => { accountOpen.value = false })
-
 </script>
 
 <template>
   <header class="app-header">
     <div class="header-inner">
-      <RouterLink class="brand" :to="home">
-        <span>MyLife</span>
-      </RouterLink>
+      <div class="header-leading">
+        <AppBackButton v-if="showBack" class="header-back" />
+        <RouterLink class="brand" :to="home" aria-label="MyLife 私人年鉴">
+          <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+            <rect x="1" y="1" width="34" height="34" rx="11" fill="currentColor" />
+            <path d="M9 10.5c3.5-.7 6.5.2 9 2.4 2.5-2.2 5.5-3.1 9-2.4v15c-3.5-.7-6.5.2-9 2.4-2.5-2.2-5.5-3.1-9-2.4v-15Z" fill="none" stroke="white" stroke-width="1.45" stroke-linejoin="round" />
+            <path d="M18 13v15" stroke="white" stroke-width="1.45" />
+          </svg>
+          <span class="brand-copy"><strong>MyLife</strong><small>私人年鉴</small></span>
+        </RouterLink>
+      </div>
       <nav class="header-actions" aria-label="主导航">
         <template v-if="auth.isLoggedIn">
           <RouterLink class="top-link" :aria-current="route.path.startsWith('/timeline') ? 'page' : undefined" to="/timeline">年鉴</RouterLink>
           <RouterLink class="top-link" :aria-current="managing ? 'page' : undefined" to="/manage">记录库</RouterLink>
-          <RouterLink class="top-link settings-link" :to="PATHS.settings">设置</RouterLink>
+          <RouterLink class="top-link search-link" :aria-current="route.name === 'search' ? 'page' : undefined" to="/search">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.25" /><path d="m12.5 12.5 4 4" /></svg>
+            搜索
+          </RouterLink>
+          <RouterLink class="top-link settings-link" :aria-current="route.name === 'account-settings' ? 'page' : undefined" :to="PATHS.settings">设置</RouterLink>
           <AppPopover v-model="accountOpen" title="账号菜单" :width="248" class="account">
             <template #trigger>
               <span class="account-trigger-label">{{ auth.displayName }}的账号菜单</span>
@@ -73,34 +91,82 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 </template>
 
 <style scoped>
-.app-header { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
-.header-inner { box-sizing: border-box; max-width: var(--journey-width); padding: 0 var(--journey-gutter); min-height: 66px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.brand { display: inline-flex; align-items: center; gap: 9px; font: 600 24px/1 var(--font-numeral); color: var(--ink); }
-.brand-icon { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-deep); }
-.header-actions { display: flex; align-items: center; gap: clamp(8px, 2vw, 20px); font-size: 13px; }
-.account { position: relative; }
-.account :deep(.popover-trigger) { width:38px; padding:0; border:0; border-radius:50%; background:var(--accent-soft); color:var(--accent-deep); }
-.account-menu { display:grid; gap:2px; }
-.menu-identity { display:flex; align-items:center; gap:10px; min-width:0; }
-.menu-identity div { min-width:0; overflow-wrap:anywhere; }
-.menu-identity strong { display:block; font:600 16px/1.5 var(--font-sans); }
-.menu-identity small { color:var(--muted); font:var(--type-meta); }
-.account-trigger-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.account-menu a,.account-menu button { display:flex; align-items:center; min-height:40px; padding:7px 10px; border:0; border-radius:7px; background:none; text-align:left; color:var(--ink-2); font:500 14px/1.5 var(--font-sans); }
-.account-menu :is(a,button):is(:hover,:focus-visible) { background:var(--bg-soft); color:var(--ink); }
-.account-menu::before,.account-menu button:last-child::before { content:''; height:1px; background:var(--line); }
-.account-menu button:last-child { position:relative; margin-top:10px; }
-.account-menu button:last-child::before { position:absolute; inset:-6px 0 auto; }
-@media (max-width: 400px) { .brand { font-size: 20px; gap: 5px; } .brand-icon { width: 28px; height: 28px; } .header-actions { font-size: 12px; } }
-@media (max-width: 420px) {
-  .header-inner:has(.account) { flex-wrap: wrap; padding-block: 8px; gap: 6px; }
-  .header-actions:has(.account) { flex: 1 1 auto; justify-content: flex-end; flex-wrap: wrap; }
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  background: var(--header-bg);
+  backdrop-filter: blur(18px) saturate(1.15);
 }
-.brand {font:italic 600 28px Georgia,serif;letter-spacing:-1px}.header-actions:has(.account){flex:1}.account{margin-left:auto}.header-inner:has(.account){gap:clamp(16px,4vw,48px)}.top-link {padding:10px 2px;color:var(--muted)}.top-link[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:7px}
-.settings-link { margin-inline-start:auto; }
-.settings-link + .account { margin-left:0; }
-@media (max-width:600px) {
-  .settings-link { display:none; }
-  .settings-link + .account { margin-left:auto; }
+.header-inner {
+  box-sizing: border-box;
+  max-width: var(--journey-width);
+  min-height: var(--header-height);
+  margin: auto;
+  padding: 0 var(--journey-gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 3vw, 40px);
+}
+.header-leading,
+.header-actions,
+.brand,
+.top-link { display: flex; align-items: center; }
+.header-leading { min-width: 0; gap: 10px; }
+.header-back { flex: none; margin-inline-start: -9px; }
+.brand { gap: 10px; color: var(--accent); }
+.brand-mark { width: 34px; height: 34px; flex: none; }
+.brand-copy { display: grid; line-height: 1; }
+.brand-copy strong { color: var(--ink); font: italic 650 25px/1 Georgia, serif; letter-spacing: -.8px; }
+.brand-copy small { margin-top: 5px; color: var(--muted); font: 500 9px/1 var(--font-sans); letter-spacing: .28em; }
+.header-actions { gap: clamp(2px, 1vw, 10px); font-size: 13px; }
+.top-link {
+  position: relative;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-weight: 500;
+  transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.top-link:hover { color: var(--ink); background: color-mix(in srgb, var(--surface) 72%, transparent); }
+.top-link[aria-current] { color: var(--accent-deep); background: var(--accent-soft); }
+.settings-link { margin-inline-start: 4px; }
+.account { position: relative; margin-inline-start: 5px; }
+.account :deep(.popover-trigger) { width: 38px; padding: 0; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)); border-radius: 50%; background: var(--accent-soft); color: var(--accent-deep); }
+.account-menu { display: grid; gap: 3px; }
+.menu-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.menu-identity div { min-width: 0; overflow-wrap: anywhere; }
+.menu-identity strong { display: block; font: 600 16px/1.5 var(--font-sans); }
+.menu-identity small { color: var(--muted); font: var(--type-meta); }
+.account-trigger-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.account-menu a,
+.account-menu button { display: flex; align-items: center; min-height: 40px; padding: 8px 11px; border: 0; border-radius: 9px; background: none; text-align: left; color: var(--ink-2); font: 500 14px/1.5 var(--font-sans); }
+.account-menu :is(a, button):is(:hover, :focus-visible) { background: var(--bg-soft); color: var(--ink); }
+.account-menu::before,
+.account-menu button:last-child::before { content: ''; height: 1px; background: var(--line); }
+.account-menu button:last-child { position: relative; margin-top: 10px; }
+.account-menu button:last-child::before { position: absolute; inset: -6px 0 auto; }
+@media (max-width: 680px) {
+  .header-inner { gap: 8px; }
+  .header-leading { gap: 4px; }
+  .header-back { margin-inline-start: -4px; }
+  .brand-copy small { display: none; }
+  .brand-copy strong { font-size: 22px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .top-link { padding-inline: 9px; }
+  .settings-link { display: none; }
+}
+@media (max-width: 520px) {
+  .search-link { display: none; }
+  .header-actions { margin-left: auto; }
+}
+@media (max-width: 390px) {
+  .brand-copy { display: none; }
+  .brand { gap: 0; }
 }
 </style>

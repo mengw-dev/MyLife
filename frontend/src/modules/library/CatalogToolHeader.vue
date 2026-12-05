@@ -6,14 +6,15 @@ defineProps<{ title: string; count?: string }>()
 <template>
   <header class="tool-heading">
     <CatalogReturnLink />
-    <div class="heading-text"><h1>{{ title }}</h1><span v-if="count">{{ count }}</span></div>
+    <div class="heading-text"><div><small>FROM YOUR RECORDS</small><h1>{{ title }}</h1></div><span v-if="count">{{ count }}</span></div>
     <slot />
   </header>
 </template>
 <style scoped>
 .tool-heading { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; margin:0 0 14px; }
 .heading-text { display:flex; flex:1 1 auto; align-items:baseline; flex-wrap:wrap; gap:2px 9px; }
-h1 { margin:0; color:var(--ink); font:600 clamp(19px,1.7vw,24px)/1.35 var(--font-sans); }
+.heading-text small { display:block; margin-bottom:3px; color:var(--warm); font:600 8px/1.4 var(--font-sans); letter-spacing:.16em; }
+h1 { margin:0; color:var(--ink); font:600 clamp(25px,2.4vw,34px)/1.25 var(--font-serif); letter-spacing:-.035em; }
 .heading-text span { color:var(--muted); font:var(--type-meta); }
 .tool-heading :deep(.el-button) { margin:0; min-height:36px; }
 @media (max-width:560px) {
