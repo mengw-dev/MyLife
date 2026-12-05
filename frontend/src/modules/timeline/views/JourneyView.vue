@@ -124,7 +124,7 @@ async function navigateToOverviewOrRecent(kind: 'all' | 'recent') {
     if (request === destinationSequence && requestScope === scope.value) destinationError.value = cause instanceof Error ? cause.message : '暂时无法定位记录，请重试。'
   } finally { if (request === destinationSequence) destinationBusy.value = false }
 }
-onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
+onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.cancelCameraInteraction() })
 </script>
 
 <template>
@@ -169,13 +169,13 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++ })
   min-width: 0;
 }
 .journey-footer, .journey-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-.journey-footer { justify-content:space-between; padding:12px 2px 22px; color:var(--muted); font-size:12px; }
-.parent-view { margin-inline-start:8px; border:1px solid var(--line); color:var(--ink-2); background:var(--surface); border-radius:999px; padding:7px 11px; font:550 12px/1.4 var(--font-sans); }
+.journey-footer { justify-content:space-between; padding:10px 2px 16px; color:var(--muted); font-size:12px; }
+.parent-view { margin-inline-start:8px; min-height:36px; border:1px solid var(--line); color:var(--ink-2); background:var(--surface); border-radius:999px; padding:7px 12px; font:550 12px/1.4 var(--font-sans); }
 .parent-view:hover { background:var(--accent-soft); color:var(--accent-deep); }
 .journey-context { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:0; font-variant-numeric:tabular-nums; }
 .journey-context strong { color:var(--ink-2); font:550 13px/1.5 var(--font-sans); }
 .journey-gesture { padding-inline-start:9px; border-inline-start:1px solid var(--line); letter-spacing:.04em; }
-.journey-actions :deep(.popover-trigger) { min-height:38px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink-2); background:var(--surface); font:550 12px/1.4 var(--font-sans); }
+.journey-actions :deep(.popover-trigger) { min-height:40px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink-2); background:var(--surface); font:550 12px/1.4 var(--font-sans); }
 .journey-actions :deep(.popover-trigger:hover) { color:var(--accent-deep); background:var(--accent-soft); }
 @media (max-width:600px) { .journey-footer,.journey-actions { gap:5px; } .journey-gesture { display:none; } .journey-footer { padding-bottom:14px; } }
 </style>

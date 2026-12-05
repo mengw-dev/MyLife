@@ -151,12 +151,12 @@ function changeRecordPage(type: EntryType, page: number) {
 }
 .edit-entry { margin-top:10px; }
 .day-page { width: 100%; max-width: 1040px; }
-.day-spread { display:grid; grid-template-columns:minmax(165px,.7fr) minmax(0,2.5fr); align-items:start; gap:clamp(20px,3vw,38px); padding:clamp(22px,3.4vw,46px); border:1px solid var(--line); background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--accent-soft) 16%,var(--surface))); border-radius:24px; }
+.day-spread { display:grid; grid-template-columns:minmax(165px,.7fr) minmax(0,2.5fr); align-items:start; gap:clamp(18px,2.6vw,32px); padding:clamp(18px,2.8vw,36px); border:1px solid var(--line); background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--accent-soft) 16%,var(--surface))); border-radius:24px; }
 .day-kicker { display:block; margin-bottom:14px; color:var(--warm); font:600 9px/1.5 var(--font-sans); letter-spacing:.17em; }
 .day-heading p { font:var(--type-meta); color:var(--muted); }
-.day-heading h1 { margin:8px 0 24px; color:var(--ink); font:550 clamp(36px,4vw,52px)/1.2 var(--font-serif); letter-spacing:-.055em; }
+.day-heading h1 { margin:8px 0 20px; color:var(--ink); font:550 clamp(32px,3.4vw,44px)/1.2 var(--font-serif); letter-spacing:-.055em; }
 .day-content { min-width:0; border-inline-start:1px solid var(--line); padding-inline-start:clamp(18px,3vw,34px); }
-.record-groups { display:grid; gap:28px; }
+.record-groups { display:grid; gap:20px; }
 .day-content :deep(.timeline-filter) { margin-bottom:24px; }
 .record-group h2 { display:flex; align-items:center; gap:9px; padding-block:4px 9px; border-bottom:1px solid var(--line); }
 .record-group h2 :deep(.kind) { font-size:15px; gap:6px; }

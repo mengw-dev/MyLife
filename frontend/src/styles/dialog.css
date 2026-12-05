@@ -40,3 +40,12 @@
   background:var(--el-dialog-bg-color);
   padding-block:8px;
 }
+/* 窄屏弹窗贴边留安全距离，避免超出视口或遮挡关闭按钮 */
+@media (max-width:560px) {
+  .el-dialog.app-scroll-dialog {
+    width:calc(100vw - 24px) !important;
+    margin:12px auto !important;
+    max-height:calc(100dvh - 24px);
+  }
+  .app-scroll-dialog .el-dialog__headerbtn { width:38px; height:38px; }
+}

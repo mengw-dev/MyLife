@@ -16,11 +16,21 @@ const route = useRoute()
 const router = useRouter()
 const home = computed(() => auth.isLoggedIn ? PATHS.timeline : PATHS.login)
 const localBackRoutes = new Set([
-  'timeline-day', 'timeline-entry', 'search',
+  'timeline', 'library',
+  'timeline-day', 'timeline-entry',
   'library-new', 'library-edit', 'manage-diary-new', 'manage-diary-edit',
-  'manage-diaries', 'manage-events', 'manage-study',
 ])
-const showBack = computed(() => auth.isLoggedIn && route.name !== 'timeline' && !localBackRoutes.has(String(route.name)))
+const catalogToolRoutes = new Set(['search', 'manage-diaries', 'manage-events', 'manage-study', 'manage-trash'])
+const catalogReturnPath = computed(() => {
+  const from = route.query.fromCatalog
+  if (typeof from !== 'string' || !from.startsWith('/manage/library')) return ''
+  const target = router.resolve(from)
+  return ['library', 'library-new', 'library-edit'].includes(String(target.name)) ? target.fullPath : ''
+})
+const isCatalogTool = computed(() => catalogToolRoutes.has(String(route.name)))
+const showBack = computed(() => auth.isLoggedIn && !localBackRoutes.has(String(route.name)))
+const backLabel = computed(() => isCatalogTool.value && catalogReturnPath.value ? '返回目录' : '返回上一页')
+const backFallback = computed(() => isCatalogTool.value ? '/manage/library' : '/timeline')
 
 const ExportDialog = defineAsyncComponent(() => import('@/modules/data-management/ExportDialog.vue'))
 const exportOpen = ref(false)
@@ -40,9 +50,16 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 
 <template>
   <header class="app-header">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
     <div class="header-inner">
       <div class="header-leading">
-        <AppBackButton v-if="showBack" class="header-back" />
+        <AppBackButton
+          v-if="showBack"
+          class="header-back"
+          :label="backLabel"
+          :to="isCatalogTool ? catalogReturnPath || undefined : undefined"
+          :fallback="backFallback"
+        />
         <RouterLink class="brand" :to="home" aria-label="MyLife 私人年鉴">
           <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
             <rect x="1" y="1" width="34" height="34" rx="11" fill="currentColor" />
@@ -56,7 +73,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
         <template v-if="auth.isLoggedIn">
           <RouterLink class="top-link" :aria-current="route.path.startsWith('/timeline') ? 'page' : undefined" to="/timeline">年鉴</RouterLink>
           <RouterLink class="top-link" :aria-current="managing ? 'page' : undefined" to="/manage">记录库</RouterLink>
-          <RouterLink class="top-link search-link" :aria-current="route.name === 'search' ? 'page' : undefined" to="/search">
+          <RouterLink class="top-link search-link" aria-label="搜索" :aria-current="route.name === 'search' ? 'page' : undefined" to="/search">
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.25" /><path d="m12.5 12.5 4 4" /></svg>
             搜索
           </RouterLink>
@@ -126,7 +143,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
   position: relative;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 8px 12px;
   border-radius: 999px;
   color: var(--muted);
@@ -137,7 +154,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 .top-link[aria-current] { color: var(--accent-deep); background: var(--accent-soft); }
 .settings-link { margin-inline-start: 4px; }
 .account { position: relative; margin-inline-start: 5px; }
-.account :deep(.popover-trigger) { width: 38px; padding: 0; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)); border-radius: 50%; background: var(--accent-soft); color: var(--accent-deep); }
+.account :deep(.popover-trigger) { width: 40px; height: 40px; padding: 0; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)); border-radius: 50%; background: var(--accent-soft); color: var(--accent-deep); }
 .account-menu { display: grid; gap: 3px; }
 .menu-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .menu-identity div { min-width: 0; overflow-wrap: anywhere; }
@@ -162,7 +179,8 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
   .settings-link { display: none; }
 }
 @media (max-width: 520px) {
-  .search-link { display: none; }
+  .search-link { gap: 0; padding-inline: 10px; font-size: 0; }
+  .search-link svg { width: 18px; height: 18px; }
   .header-actions { margin-left: auto; }
 }
 @media (max-width: 390px) {

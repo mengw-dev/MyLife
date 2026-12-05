@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 const props = withDefaults(defineProps<{
   fallback?: string
   label?: string
+  to?: string
 }>(), {
   fallback: '/timeline',
   label: '返回上一页',
@@ -12,7 +13,8 @@ const props = withDefaults(defineProps<{
 const router = useRouter()
 
 function goBack() {
-  if (typeof window.history.state?.back === 'string') router.back()
+  if (props.to) void router.push(props.to)
+  else if (typeof window.history.state?.back === 'string') router.back()
   else void router.push(props.fallback)
 }
 </script>
@@ -32,7 +34,7 @@ function goBack() {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 7px 12px 7px 9px;
   border: 1px solid transparent;
   border-radius: 999px;
@@ -50,7 +52,7 @@ function goBack() {
 .app-back-button svg { transition: transform var(--dur) var(--ease); }
 :root:not(.reduce-motion) .app-back-button:hover svg { transform: translateX(-2px); }
 @media (max-width: 680px) {
-  .app-back-button { width: 38px; padding: 0; }
+  .app-back-button { width: 40px; padding: 0; }
   .app-back-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 </style>

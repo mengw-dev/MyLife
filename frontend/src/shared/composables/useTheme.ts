@@ -13,6 +13,7 @@ try {
 function applyDocumentTheme() {
   isDark.value = preference.value === 'dark' || (preference.value === 'system' && system.matches)
   document.documentElement.classList.toggle('dark', isDark.value)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark.value ? '#1a1613' : '#f5f4f0')
 }
 system.addEventListener('change', applyDocumentTheme)
 applyDocumentTheme()

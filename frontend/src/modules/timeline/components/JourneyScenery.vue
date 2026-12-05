@@ -68,10 +68,10 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
   pointer-events: none;
 }
 :global(:root.dark) .journey-scenery {
-  --scene-sky: #101b30;
-  --scene-horizon: #1a3441;
-  --scene-water-near: #173a47;
-  --scene-water-far: #101c30;
+  --scene-sky: #201a26;
+  --scene-horizon: #332a30;
+  --scene-water-near: #2b2732;
+  --scene-water-far: #1e1a24;
 }
 .paper-orb { position: absolute; border-radius: 50%; filter: blur(2px); opacity: .42; }
 .orb-one { width: 46vw; height: 46vw; max-width: 620px; max-height: 620px; top: -44%; right: -8%; background: radial-gradient(circle, var(--ambient-1), transparent 68%); }
@@ -81,26 +81,26 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
 .animated .quiet-stars { animation: scenery-twinkle 9s ease-in-out infinite alternate; }
 .lake-landscape { width: 100%; height: 100%; opacity: .56; }
 .scene-sun { fill: #f3d9aa; opacity: .62; }
-:global(:root.dark) .scene-sun { fill: #d9e4dc; opacity: .5; }
+:global(:root.dark) .scene-sun { fill: #e8d3ae; opacity: .5; }
 .mountain-far { fill: #a9bfc0; opacity: .38; }
 .mountain-near { fill: #6f9695; opacity: .28; }
-:global(:root.dark) .mountain-far { fill: #284a59; opacity: .58; }
-:global(:root.dark) .mountain-near { fill: #173b46; opacity: .72; }
+:global(:root.dark) .mountain-far { fill: #3a3344; opacity: .58; }
+:global(:root.dark) .mountain-near { fill: #2a2433; opacity: .72; }
 .water-ripples { fill: none; stroke: #f7faf4; stroke-width: 2; opacity: .36; }
-:global(:root.dark) .water-ripples { stroke: #8ac6c1; opacity: .2; }
+:global(:root.dark) .water-ripples { stroke: #cfc0ee; opacity: .18; }
 .near-shore { fill: #809b8e; opacity: .17; }
 .level-month .lake-landscape { opacity: .4; }
 .level-day .lake-landscape { opacity: .2; }
 .aurora { position: absolute; border-radius: 50%; filter: blur(58px); opacity: .18; transform: translate3d(0, 0, 0); }
 .aurora-one { width: 58%; height: 58%; left: -12%; top: -30%; background: #8a78c0; }
-.aurora-two { width: 52%; height: 68%; right: -8%; top: 2%; background: #79b7b0; }
+.aurora-two { width: 52%; height: 68%; right: -8%; top: 2%; background: #8fbf9f; }
 .aurora-three { width: 44%; height: 42%; left: 32%; bottom: -32%; background: #c4a17e; opacity: .1; }
 :global(:root.dark) .aurora { opacity: .2; }
 .animated .aurora-one { animation: aurora-drift-one 16s ease-in-out infinite alternate; }
 .animated .aurora-two { animation: aurora-drift-two 19s ease-in-out infinite alternate; }
-.night-haze { position: absolute; inset: 0; background: radial-gradient(ellipse at 55% 100%, color-mix(in srgb, #65bca4 12%, transparent), transparent 64%); }
-.scenery-firefly { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #8bb99c; box-shadow: 0 0 8px 2px color-mix(in srgb, #8bb99c 45%, transparent); opacity: .45; }
-:global(:root.dark) .scenery-firefly { background: #b9ebd0; box-shadow: 0 0 10px 3px #79c6a766; opacity: .72; }
+.night-haze { position: absolute; inset: 0; background: radial-gradient(ellipse at 55% 100%, color-mix(in srgb, #b9a7e0 12%, transparent), transparent 64%); }
+.scenery-firefly { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #c9a15e; box-shadow: 0 0 8px 2px color-mix(in srgb, #c9a15e 45%, transparent); opacity: .45; }
+:global(:root.dark) .scenery-firefly { background: #e8c98a; box-shadow: 0 0 10px 3px #d9b36a66; opacity: .72; }
 .animated .scenery-firefly { animation: firefly-wander ease-in-out infinite alternate; }
 .level-month .scenery-firefly:nth-of-type(even) { opacity: .18; }
 .level-day .scenery-firefly { opacity: .16; }

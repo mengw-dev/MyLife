@@ -76,6 +76,7 @@ function onSaved(profile: MonthProfile) {
 .monthly-page { max-width: 740px; margin-inline: auto; }
 .monthly-panel { padding: clamp(18px, 3vw, 32px); }
 .timeline-link, .selected-period { color: var(--accent-deep); font: var(--type-meta); }
+.timeline-link { display: inline-flex; align-items: center; min-height: 24px; }
 .timeline-link:hover { text-decoration: underline; }
 .month-selection { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .month-selection label { display: grid; gap: 7px; font: var(--type-meta); }

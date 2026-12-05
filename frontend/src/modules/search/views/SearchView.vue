@@ -221,8 +221,8 @@ function openSearchResult(item: SearchItem) {
 .search-page {
   max-width: 760px;
 }
-.search-page { padding-top:clamp(12px,2vh,18px); }
-.results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:16px 0 0; }
+.search-page { padding-top:clamp(10px,1.6vh,16px); }
+.results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:12px 0 0; }
 .results-heading small { color:var(--muted); font:var(--type-meta); }
 .search-bar {
   display: flex;
@@ -232,7 +232,7 @@ function openSearchResult(item: SearchItem) {
   flex: 1;
 }
 .search-scope { margin-top: 10px; }
-.search-scope summary { width: fit-content; color: var(--accent-deep); cursor: pointer; }
+.search-scope summary { display:flex; align-items:center; width: fit-content; min-height:40px; padding:4px 6px; color: var(--accent-deep); cursor: pointer; }
 .search-scope-fields { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 8px; }
 .search-scope-fields small { grid-column: 1 / -1; color: var(--muted); }
 .filter-error { color: var(--danger); }
@@ -242,7 +242,7 @@ function openSearchResult(item: SearchItem) {
   gap:4px;
 }
 .type-filter :deep(.el-radio-button .el-radio-button__inner) {
-  display:grid; place-items:center; min-height:36px; padding:5px 12px;
+  display:grid; place-items:center; min-height:40px; padding:5px 12px;
   border:1px solid transparent; border-radius:999px; box-shadow:none;
   background:transparent; color:var(--ink-2);
 }
@@ -272,7 +272,7 @@ function openSearchResult(item: SearchItem) {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   box-shadow: none;
-  padding: 14px 16px;
+  padding: 12px 14px;
   cursor: pointer;
   transition: border-color var(--dur) ease;
 }

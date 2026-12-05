@@ -72,16 +72,16 @@ const subtitle = computed(() => {
   gap: clamp(40px, 7vw, 120px);
   align-items: center;
   min-height: calc(100svh - var(--header-height) - 40px);
-  padding-block: clamp(28px, 5vh, 64px);
+  padding-block: clamp(16px, 3vh, 40px);
 }
 .introduction {
   position: relative;
   display: grid;
-  height: clamp(440px, 72svh, 660px);
+  height: clamp(360px, 62svh, 620px);
   overflow: hidden;
   isolation: isolate;
   border-radius: 28px 28px 84px 28px;
-  background: #203739;
+  background: #262032;
   box-shadow: var(--shadow-float);
 }
 .introduction::after {
@@ -122,7 +122,7 @@ const subtitle = computed(() => {
   z-index: 2;
   padding: 110px clamp(26px, 3.4vw, 48px) clamp(30px, 4vw, 48px);
   color: white;
-  background: linear-gradient(transparent, rgb(11 27 37 / 36%) 35%, rgb(11 27 37 / 88%));
+  background: linear-gradient(transparent, rgb(20 16 26 / 36%) 35%, rgb(20 16 26 / 88%));
 }
 .volume-label { display: block; margin-bottom: 13px; color: rgb(255 255 255 / 72%); font: 500 10px/1.5 var(--font-sans); letter-spacing: .12em; }
 .illustration-caption h2 { margin: 0 0 12px; color: inherit; font: 550 clamp(34px, 3.5vw, 52px)/1.22 var(--font-serif); letter-spacing: -.045em; }
@@ -132,7 +132,7 @@ const subtitle = computed(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: clamp(30px, 3.4vw, 44px);
+  padding: clamp(24px, 3vw, 36px);
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--surface);
@@ -150,11 +150,12 @@ const subtitle = computed(() => {
 }
 .auth-eyebrow { margin-bottom: 12px; color: var(--warm); font: 600 11px/1.5 var(--font-sans); letter-spacing: .18em; }
 h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-spacing: -.04em; }
-.auth-subtitle { margin: 10px 0 28px; color: var(--muted); font: 400 14px/1.75 var(--font-sans); }
+.auth-subtitle { margin: 10px 0 20px; color: var(--muted); font: 400 14px/1.75 var(--font-sans); }
 .auth-card :deep(.submit-btn) { width: 100%; min-height: 46px; margin-top: 6px; }
 .auth-card :deep(.el-input__wrapper) { min-height: 46px; background: var(--bg); }
 .auth-card :deep(.el-form-item__label) { margin-bottom: 7px; font-weight: 550; }
-.auth-card :deep(.auth-links) { text-align: center; margin-top: 22px; color: var(--muted); font-size: 14px; }
+.auth-card :deep(.auth-links) { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 24px; margin-top: 18px; color: var(--muted); font-size: 14px; }
+.auth-card :deep(.auth-links a) { display: inline-flex; align-items: center; min-height: 32px; }
 .auth-card :deep(.auth-links a:hover) { text-decoration: underline; text-underline-offset: 4px; }
 :root:not(.reduce-motion) .introduction { animation: ml-rise-in .55s var(--ease-out) both; }
 :root:not(.reduce-motion) .auth-card { animation: ml-rise-in .55s var(--ease-out) .12s both; }
@@ -162,20 +163,25 @@ h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-
   .auth-spread--login { grid-template-columns: minmax(0, 1fr) minmax(350px, 430px); }
 }
 @media (max-width: 780px) {
-  .auth-spread { display: flex; flex-direction: column; align-items: stretch; gap: 26px; min-height: auto; padding-block: 24px 0; }
+  .auth-spread { display: flex; flex-direction: column; align-items: stretch; gap: 20px; min-height: auto; padding-block: 16px 0; }
   .auth-card { order: -1; }
-  .introduction { height: auto; min-height: 310px; aspect-ratio: 4 / 3; border-radius: 24px 24px 56px 24px; }
-  .illustration-caption { padding: 80px 24px 26px; }
-  .illustration-caption h2 { font-size: 30px; }
-  .illustration-caption p { font-size: 14px; }
-  .introduction-topline { padding: 25px; }
+  .introduction { height: auto; min-height: 0; max-height: 26svh; aspect-ratio: 16 / 9; border-radius: 24px 24px 56px 24px; }
+  .illustration-caption { padding: 48px 24px 20px; }
+  .illustration-caption h2 { font-size: 26px; margin-bottom: 6px; }
+  .illustration-caption p { font-size: 13px; }
+  .introduction-topline { padding: 18px 22px; }
+}
+/* 极矮手机：表单优先、隐藏插画，保证登录一屏可达；键盘弹出时仍允许自然滚动 */
+@media (max-width: 780px) and (max-height: 620px) {
+  .introduction { display: none; }
+  .auth-spread { padding-block: 12px 0; }
 }
 @media (max-width: 480px) {
   .auth-page { width: calc(100% - 28px); padding-bottom: 24px; }
   .masthead-leading { gap: 4px; }
   .wordmark { font-size: 24px; }
   .auth-card { padding: 28px 22px; border-radius: 20px; }
-  .introduction { min-height: 260px; }
+  .introduction { min-height: 0; }
   .volume-label { font-size: 9px; }
 }
 </style>

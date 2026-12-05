@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import CatalogReturnLink from './CatalogReturnLink.vue'
-
 defineProps<{ title: string; count?: string }>()
 </script>
 <template>
   <header class="tool-heading">
-    <CatalogReturnLink />
     <div class="heading-text"><div><small>FROM YOUR RECORDS</small><h1>{{ title }}</h1></div><span v-if="count">{{ count }}</span></div>
     <slot />
   </header>

@@ -8,16 +8,16 @@
   --surface-raised: #ffffff;
   --ink: #292a27;
   --ink-2: #4c4d48;
-  --muted: #73756e;
+  --muted: #66685f;
   --line: #dfded6;
-  --line-strong: #99998f;
+  --line-strong: #83837a;
   --accent: #685b9e;
   --accent-deep: #52467f;
   --accent-soft: #efecf7;
   --on-accent: #ffffff;
   --accent-green: var(--accent);
   --accent-blue: #527387;
-  --warm: #986b4c;
+  --warm: #85583c;
   --paper-grain: rgba(76, 66, 45, 0.055);
   --header-bg: rgba(245, 244, 240, 0.86);
   --danger: #9d4037;
@@ -52,36 +52,37 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* 夜晚＝同一本书的夜读灯下：暖炭棕纸面＋同族浅紫，避免与白天割裂成两套产品 */
 :root.dark {
   color-scheme: dark;
-  --bg: #0e1625;
-  --bg-soft: #182337;
-  --surface: #151f31;
-  --surface-raised: #1b283c;
-  --paper-grain: rgba(220, 235, 245, 0.035);
-  --header-bg: rgba(14, 22, 37, 0.86);
-  --ink: #edf1f7;
-  --ink-2: #ced8e6;
-  --muted: #a8b6ca;
-  --line: #2c3b50;
-  --line-strong: #6f849d;
-  --accent: #6bd2b7;
-  --accent-deep: #96e5ce;
-  --accent-soft: #183c39;
-  --on-accent: #0f2925;
+  --bg: #1a1613;
+  --bg-soft: #241e19;
+  --surface: #221d19;
+  --surface-raised: #2b2520;
+  --paper-grain: rgba(235, 225, 210, 0.035);
+  --header-bg: rgba(26, 22, 19, 0.86);
+  --ink: #ede8e0;
+  --ink-2: #cfc8bd;
+  --muted: #a89f93;
+  --line: #3b342c;
+  --line-strong: #8a8177;
+  --accent: #b9a7e0;
+  --accent-deep: #cfc0ee;
+  --accent-soft: #2c2637;
+  --on-accent: #241d33;
   --accent-blue: #a9c7dd;
-  --warm: #d4ae8d;
+  --warm: #d3a988;
   --mark-study: #c5b5ec;
-  --mark-event: #98d3bd;
+  --mark-event: #9dc3ad;
   --danger: #efaaa0;
   --warning: #edc28e;
   --shadow-card: 0 10px 28px #0006, 0 0 0 1px #ffffff08;
   --shadow-float: 0 18px 44px #000a, 0 0 0 1px #ffffff10;
   --shadow-panel: 0 2px 8px #0005;
   --shadow-pop: 0 28px 70px #000c, 0 0 0 1px #ffffff12;
-  --ambient-1: rgba(107, 210, 183, 0.075);
-  --ambient-2: rgba(197, 181, 236, 0.06);
-  --ambient-3: rgba(169, 199, 221, 0.05);
+  --ambient-1: rgba(185, 167, 224, 0.075);
+  --ambient-2: rgba(211, 169, 136, 0.06);
+  --ambient-3: rgba(157, 195, 173, 0.05);
 }
 
 :root, :root.dark {

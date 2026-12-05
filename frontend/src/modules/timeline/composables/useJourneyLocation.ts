@@ -6,6 +6,8 @@ import { calendar, cameraForRoutePeriod, constrain, dateKey, dayNumber, detailLe
 import { readJourneyCamera, readJourneyStartPreference, saveJourneyCamera } from './journeyStartPreference'
 import { todayKey } from '@/shared/utils/date'
 
+const JOURNEY_ROUTES = new Set(['timeline', 'timeline-year', 'timeline-month'])
+
 /** Router and optional session storage speak dates/scales, never old screen pixels. */
 export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPosition) => void) {
   const route = useRoute()
@@ -13,6 +15,9 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
   const auth = useAuthStore()
   const timeline = useTimeline()
   const internal = new Set<string>()
+  // 导航守卫是异步的：跳转尚未完成时相机 settling 仍可能写回 URL 并顶掉本次跳转。
+  let leftJourney = false
+  const removeGuard = router.beforeEach(to => { leftJourney = !JOURNEY_ROUTES.has(String(to.name)) })
   function restoreCameraFromLocation(): CameraPosition {
     const center = typeof route.query.center === 'string' ? dayNumber(route.query.center) : NaN
     const offset = typeof route.query.offset === 'string' ? Number(route.query.offset) : 0
@@ -42,6 +47,8 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
     }
   }, { immediate: true })
   async function saveCameraLocation(camera: CameraPosition, push = false) {
+    // 相机 settling 可能晚于用户离开时间线；此时写回 URL 会把用户拽回时间线。
+    if (leftJourney || !JOURNEY_ROUTES.has(String(route.name))) return
     const c = constrain(camera, width.value)
     const part = calendar(c.center)
     const level = detailLevel(c.scale)
@@ -54,6 +61,6 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
     internal.add(full)
     try { await (push ? router.push(target) : router.replace(target)) } finally { internal.delete(full) }
   }
-  onBeforeUnmount(() => internal.clear())
+  onBeforeUnmount(() => { internal.clear(); removeGuard() })
   return { saveCameraLocation }
 }

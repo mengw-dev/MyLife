@@ -23,7 +23,7 @@ defineProps<{
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 58px 20px;
+  padding: 44px 20px;
   text-align: center;
   color: var(--muted);
 }
@@ -32,9 +32,9 @@ defineProps<{
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 88px;
-  height: 88px;
-  margin-bottom: 20px;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
   border-radius: 50%;
   background: var(--accent-soft);

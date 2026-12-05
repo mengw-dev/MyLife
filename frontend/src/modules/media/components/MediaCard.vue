@@ -50,14 +50,14 @@ const emit = defineEmits<{
   padding: 8px 4px 2px;
 }
 .media-name {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .media-size {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 </style>

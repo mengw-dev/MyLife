@@ -31,7 +31,7 @@ function openDay(date: string) {
         <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
       </nav>
-      <main class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList }">
+      <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList }">
         <div v-if="diaryEditor" class="preview-tools">
           <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
             {{ previewOpen ? '收起时间线预览' : '查看效果' }}
@@ -51,24 +51,24 @@ function openDay(date: string) {
 
 <style scoped>
 .manage-main.secondary { width:100%; max-width:1120px; margin:0 auto; }
-.workspace-nav { display:flex; flex-wrap:wrap; gap:4px; width:fit-content; padding:4px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb,var(--bg-soft) 74%,transparent); margin-bottom:clamp(20px,3vh,30px); }
-.workspace-nav a { display:inline-flex; align-items:center; padding:8px 15px; min-height:36px; border-radius:999px; color:var(--muted); font:550 13px/1.4 var(--font-sans); }
+.workspace-nav { display:flex; flex-wrap:wrap; gap:4px; width:fit-content; padding:4px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb,var(--bg-soft) 74%,transparent); margin-bottom:14px; }
+.workspace-nav a { display:inline-flex; align-items:center; padding:8px 15px; min-height:40px; border-radius:999px; color:var(--muted); font:550 13px/1.4 var(--font-sans); }
 .workspace-nav a[aria-current] { color:var(--accent-deep); background:var(--surface); box-shadow:var(--shadow-panel); }
 .workspace-nav a:hover { color:var(--ink); }
-.secondary :deep(.page-head) { padding-bottom:20px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
+.secondary :deep(.page-head) { padding-bottom:14px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
 .secondary :deep(.page-head .page-title) { font:600 clamp(28px,3.2vw,38px)/1.3 var(--font-serif); letter-spacing:-.035em; }
 .secondary :deep(.page-head .el-button) { min-height:38px; }
 .secondary :deep(.filter-bar) { padding:12px; background:var(--bg-soft); border-radius:var(--radius); }
 .secondary :deep(:is(.diary-list, .record-list, .event-list, .note-list)) {
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 8px;
   padding: 2px;
   overflow-wrap: anywhere;
 }
 .secondary :deep(:is(.diary-card, .record-card, .event-card, .note-item)) {
   align-items: flex-start;
-  padding: 16px clamp(12px, 2vw, 18px);
+  padding: 14px clamp(12px, 2vw, 16px);
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -95,7 +95,7 @@ function openDay(date: string) {
   .secondary :deep(.record-actions) { align-self:flex-end; }
 }
 
-.manage-layout {max-width:var(--journey-width);margin:auto;padding:18px var(--journey-gutter) 40px;min-width:0}
+.manage-layout {max-width:var(--journey-width);margin:auto;padding:14px var(--journey-gutter) 32px;min-width:0}
 .preview-tools {text-align:right}.manage-main{min-width:0}
 @media (min-width:721px) and (min-height:620px) {
   .manage-shell {

@@ -165,7 +165,7 @@ onMounted(() => {
             <div :id="'month-'+key" v-show="!closedMonths.has(key)">
               <button v-for="item in items" :key="itemKey(item)" class="row" :aria-pressed="!!selected && itemKey(selected)===itemKey(item)" @click="selectRecord(item)">
                 <time :datetime="item.date">{{ item.date.slice(8) }}</time>
-                <span><b>{{ item.title || ENTRY_LABELS[item.type] }} <em v-if="item.date > todayKey()">计划</em></b><small><RecordKind :type="item.type" /> {{ item.snippet }}</small></span>
+                <span><b>{{ item.title || ENTRY_LABELS[item.type] }} <em v-if="item.date > todayKey()">计划</em></b><small><RecordKind :type="item.type" /> <span class="row-snippet">{{ item.snippet }}</span></small></span>
               </button>
             </div>
           </section>
@@ -199,21 +199,21 @@ onMounted(() => {
 .library { display:grid; grid-template-columns:clamp(290px,29%,380px) minmax(0,1fr); align-items:start; gap:clamp(18px,2.2vw,34px); }
 .library.collapsed { grid-template-columns:minmax(0,1fr); }
 .collapsed .catalog { display:none; }
-.catalog { min-width:0; position:sticky; top:calc(var(--header-height) + 16px); max-height:max(320px,calc(100dvh - var(--header-height) - 116px)); overflow:auto; scrollbar-width:thin; border:1px solid var(--line); border-radius:20px; background:var(--surface); box-shadow:var(--shadow-card); padding:20px; }
+.catalog { min-width:0; position:sticky; top:calc(var(--header-height) + 16px); max-height:max(320px,calc(100dvh - var(--header-height) - 116px)); overflow:auto; scrollbar-width:thin; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:var(--shadow-card); padding:16px; }
 .catalog-heading,.lookup,.tools,.pages,.sheet-nav { display:flex; align-items:center; gap:10px; }
 .catalog-heading,.tools,.pages,.sheet-nav { justify-content:space-between; }
-.catalog-heading { align-items:flex-end; margin-bottom:18px; }
+.catalog-heading { align-items:flex-end; margin-bottom:12px; }
 .catalog-eyebrow { display:block; margin-bottom:5px; color:var(--warm); font:600 9px/1.4 var(--font-sans); letter-spacing:.16em; }
-h1 { font:600 29px/1.25 var(--font-serif); letter-spacing:-.04em; }
+h1 { font:600 24px/1.25 var(--font-serif); letter-spacing:-.04em; }
 .lookup { background:var(--bg); border:1px solid var(--line); padding:0 6px 0 12px; border-radius:11px; }
-.lookup input { flex:1; min-width:0; border:0; background:transparent; color:var(--ink); font:inherit; padding:10px 0; }
+.lookup input { flex:1; min-width:0; border:0; background:transparent; color:var(--ink); font:inherit; padding:8px 0; }
 .lookup:has(input:focus-visible) { border-color:var(--accent); outline:2px solid var(--accent); outline-offset:2px; }
 .lookup input:focus-visible { outline:0; }
-.lookup button { min-height:36px; padding-inline:10px; border-radius:6px; font-weight:500; }
+.lookup button { min-height:34px; padding-inline:10px; border-radius:6px; font-weight:500; }
 .lookup button:is(:hover,:focus-visible) { background:var(--accent-soft); }
 button,summary { border:0; background:transparent; font:inherit; color:var(--accent-deep); cursor:pointer; padding:6px; }
 button:disabled { opacity:.5; }
-.tools,.pages { flex-wrap:wrap; font-size:13px; color:var(--muted); margin:12px 0; }
+.tools,.pages { flex-wrap:wrap; font-size:13px; color:var(--muted); margin:10px 0; }
 .type-field { display:flex; align-items:center; gap:8px; }
 .type-field .el-select { width:108px; }
 .organize :deep(.popover-trigger) { border:0; background:transparent; color:var(--accent-deep); }
@@ -226,13 +226,13 @@ button:disabled { opacity:.5; }
 .tools nav a:first-child::after { content:''; position:absolute; inset:auto 6px -4px; height:1px; background:var(--line); }
 .option-symbol { display:grid; place-items:center; width:25px; height:25px; border-radius:6px; background:var(--bg-soft); color:var(--accent-deep); }
 .tools nav a:is(:hover,:focus-visible) { background:var(--bg-soft); color:var(--accent-deep); }
-.month { border-top:1px solid var(--line); padding:8px 0; }
+.month { border-top:1px solid var(--line); padding:4px 0; }
 .month:first-child { border-top:0; }
 .month h2 { margin:0; }
-.month-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:40px; color:var(--ink-2); font:600 13px var(--font-sans); }
+.month-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:34px; color:var(--ink-2); font:600 12.5px var(--font-sans); }
 .chevron { font:20px/1 var(--font-sans); }
 [aria-expanded=true] .chevron { transform:rotate(90deg); }
-.row { display:grid; width:100%; grid-template-columns:32px minmax(0,1fr); gap:10px; align-items:baseline; padding:11px 9px; border:1px solid transparent; border-radius:10px; text-align:left; color:var(--ink); }
+.row { display:grid; width:100%; grid-template-columns:28px minmax(0,1fr); gap:8px; align-items:baseline; padding:7px 8px; border:1px solid transparent; border-radius:10px; text-align:left; color:var(--ink); }
 .month-toggle:hover { background:var(--bg-soft); }
 .catalog .month .row[aria-pressed]:is(:hover, :focus-visible) {
   border-color: var(--line-strong);
@@ -245,19 +245,20 @@ button:disabled { opacity:.5; }
 }
 .row > span { min-width:0; }
 .row b,.row small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.row b { margin-bottom:4px; font:580 15px/1.6 var(--font-sans); }
-.row time { color:var(--warm); font:500 19px/1.3 var(--font-numeral); }
-.row small { color:var(--muted); font-size:12px; }
+.row b { margin-bottom:2px; font:580 14px/1.45 var(--font-sans); }
+.row time { color:var(--warm); font:500 17px/1.3 var(--font-numeral); }
+.row small { display:flex; align-items:center; gap:4px; color:var(--muted); font-size:12px; line-height:1.4; }
+.row-snippet { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .row em { color:var(--accent-deep); font:12px var(--font-sans); }
 .empty { display:grid; justify-items:center; padding:16px 0; }
 .empty :deep(.app-empty) { padding-block:30px 18px; }
 .sheet { width:100%; min-width:0; max-width:940px; margin:0 auto; }
-.library-welcome { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:480px; padding:clamp(30px,6vw,72px); border:1px solid var(--line); border-radius:24px; background:var(--surface); box-shadow:var(--shadow-card); text-align:center; }
+.library-welcome { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(320px,52dvh,480px); padding:clamp(30px,6vw,72px); border:1px solid var(--line); border-radius:24px; background:var(--surface); box-shadow:var(--shadow-card); text-align:center; }
 .library-welcome svg { width:104px; margin-bottom:24px; color:var(--accent); opacity:.72; }
 .library-welcome > span { color:var(--warm); font:600 9px/1.5 var(--font-sans); letter-spacing:.18em; }
 .library-welcome h2 { margin:10px 0 14px; font:600 clamp(30px,4vw,42px)/1.25 var(--font-serif); letter-spacing:-.04em; }
 .library-welcome p { max-width:32em; margin-bottom:26px; color:var(--muted); font:400 15px/1.9 var(--font-sans); text-wrap:balance; }
-.sheet-nav { padding-bottom:12px; margin-bottom:18px; border-bottom:1px solid var(--line); font-size:13px; }
+.sheet-nav { padding-bottom:10px; margin-bottom:12px; border-bottom:1px solid var(--line); font-size:13px; }
 .catalog-fold { display:grid; place-items:center; width:36px; height:36px; border-radius:6px; color:var(--muted); margin-left:auto; }
 .catalog-fold:hover { background:var(--bg-soft); }
 .sheet-nav.catalog-open,.mobile-back { display:none; }
@@ -272,12 +273,28 @@ button:disabled { opacity:.5; }
     overscroll-behavior-y:contain;
     scrollbar-gutter:stable;
   }
-  .catalog-records { scroll-padding-block-start:42px; }
+  .catalog-records { scroll-padding-block-start:42px; overflow-x:hidden; }
   .month h2 { position:sticky; top:0; z-index:1; background:var(--surface); }
   .sheet { align-self:stretch; }
 }
 @media (max-height:619px) {
   .catalog { position:static; max-height:none; overflow:visible; }
+}
+/* 矮桌面窗口：压缩目录 chrome 与行高，隐藏次要摘要，保证一屏可见 6 条以上 */
+@media (min-width:721px) and (max-height:760px) {
+  .catalog-eyebrow { display:none; }
+  h1 { font-size:20px; }
+  .catalog-heading { margin-bottom:8px; }
+  .tools,.pages { margin:8px 0; }
+  .row { padding:5px 8px; }
+  .row > span { display:flex; align-items:center; gap:6px; min-width:0; }
+  .row b { flex:1; min-width:0; margin-bottom:0; }
+  .row small { flex:none; }
+  .row small :deep(.kind) { font-size:0; gap:0; }
+  .row small :deep(.kind svg) { width:14px; height:14px; }
+  .row-snippet { display:none; }
+  .month { padding:2px 0; }
+  .month-toggle { min-height:28px; }
 }
 @media(max-width:720px) {
   .library,.library.collapsed { display:block; }
@@ -287,5 +304,7 @@ button:disabled { opacity:.5; }
   .sheet-nav.catalog-open { display:flex; }
   .detail .sheet-nav.editor-nav { display:none; }
   .catalog-fold { display:none; }
+  .row { padding:10px 8px; }
+  .row time { font-size:18px; }
 }
 </style>

@@ -18,7 +18,7 @@ const timeline = useTimeline()
 .back-link { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink-2); font:550 13px/1.5 var(--font-sans); transition:all var(--dur) var(--ease); }
 .back-link:hover { color:var(--accent-deep); border-color:var(--accent); transform:translateX(-2px); }
 .adjacent:has(button + button) { gap:2px; padding:2px; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
-.adjacent :deep(button), .adjacent :deep(a) { min-height: 38px; padding: 6px 10px; border: 0; border-radius:7px; background: transparent; color: var(--ink-2); font: 14px var(--font-sans); }
+.adjacent :deep(button), .adjacent :deep(a) { min-height: 40px; padding: 6px 10px; border: 0; border-radius:7px; background: transparent; color: var(--ink-2); font: 14px var(--font-sans); }
 .adjacent :deep(button:disabled) { opacity: .45; }
 .adjacent :deep(button:is(:hover,:focus-visible):enabled), .adjacent :deep(a:is(:hover,:focus-visible)) { background: var(--accent-soft); color: var(--accent-deep); }
 </style>

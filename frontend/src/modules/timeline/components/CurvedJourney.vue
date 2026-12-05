@@ -279,7 +279,7 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
 .journey-node:hover .node-dot { box-shadow:0 0 0 7px var(--accent-soft); }
 .milestone .node-dot { inset:18px; transform:rotate(45deg); border-radius:2px; background:var(--accent-blue); border-color:var(--accent-blue); }
 .journey-label, .node-memory { position: absolute; z-index:3; padding: 0; border: 0; color: var(--ink); background: transparent; cursor: pointer; }
-.journey-label { transform: translate(-50%, -50%); font-family: var(--font-numeral); font-weight: 400; line-height: 1.3; white-space: nowrap; text-align: center; }
+.journey-label { transform: translate(-50%, -50%); min-height: 26px; padding: 2px 0; font-family: var(--font-numeral); font-weight: 400; line-height: 1.3; white-space: nowrap; text-align: center; }
 .node-memory { transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .node-memory.below { transform: translateX(-50%); flex-direction: column-reverse; }
 .node-cover { width:min(82px,85%); overflow:hidden; border:3px solid var(--surface); border-radius:11px; box-shadow:var(--shadow-panel); pointer-events:none; }
@@ -300,7 +300,7 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
 .node-memory:hover .node-title { color: var(--accent-deep); text-decoration: underline; }
 .journey-label:disabled, .node-memory:disabled, .journey-node:disabled { pointer-events: none; }
 .selected.recorded .node-dot { box-shadow:0 0 0 7px var(--accent-soft); border-color:var(--accent); }
-@media (max-width:680px), (max-height:620px) {
+@media (max-width:680px), (max-height:700px) {
   .journey-viewport { border-radius:20px; }
   .journey-intro { top:24px; left:22px; }
   .journey-intro h1 { font-size:30px; }

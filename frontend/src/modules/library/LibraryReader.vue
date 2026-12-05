@@ -79,14 +79,14 @@ async function confirmRecordDeletion() {
 <style scoped>
 .library-reading {
   min-width: 0;
-  padding: clamp(20px, 3.2vw, 44px);
+  padding: clamp(18px, 2.6vw, 36px);
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--surface);
 }
 .reading-header {
-  padding-bottom: 18px;
-  margin-bottom: 20px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
 .reading-meta,
@@ -99,15 +99,6 @@ async function confirmRecordDeletion() {
 .reading-meta {
   justify-content: space-between;
 }
-@media (min-width: 721px) and (min-height: 620px) {
-  .reading-meta {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding-block: 4px;
-    background: var(--surface);
-  }
-}
 .reading-date {
   margin: 0;
   color: var(--muted);
@@ -116,7 +107,7 @@ async function confirmRecordDeletion() {
 .reading-header h2 {
   margin: 14px 0 0;
   color: var(--ink);
-  font: 600 clamp(30px, 3.2vw, 46px)/1.25 var(--font-serif);
+  font: 600 clamp(26px, 2.6vw, 38px)/1.25 var(--font-serif);
   overflow-wrap: anywhere;
 }
 .prose,
@@ -151,12 +142,14 @@ async function confirmRecordDeletion() {
   border-radius: var(--radius);
 }
 .reading-illustration :deep(.app-image) {
-  max-height: min(43dvh, 360px);
+  max-height: min(36dvh, 300px);
 }
-.photos { display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px; margin-top:18px; }
-.photos a { max-width:100%; }
-.photos img { display:block; max-width:100%; width:260px; height:auto; border-radius:8px; }
-.photos a:only-child img { width:360px; }
-footer { border-top:1px solid var(--line); margin-top:24px; padding-top:14px; font:var(--type-meta); }
-footer a { color:var(--accent-deep); }
+/* 照片作为受控预览：统一比例裁切、限制高度，点击看原图，不抢占正文首屏 */
+.photos { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-top:16px; }
+.photos a { min-width:0; max-width:100%; }
+.photos img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; }
+.photos a:only-child { grid-column:1 / -1; max-width:380px; }
+.photos a:only-child img { max-height:260px; }
+footer { border-top:1px solid var(--line); margin-top:20px; padding-top:14px; font:var(--type-meta); }
+footer a { display:inline-flex; align-items:center; min-height:24px; color:var(--accent-deep); }
 </style>

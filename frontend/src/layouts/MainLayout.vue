@@ -14,7 +14,7 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
 <template>
   <div class="main-shell" :class="{ immersive, 'content-shell': route.meta.dayWorkspace || route.name === 'search' || route.name === 'account-settings' }">
   <AppHeader />
-  <main class="main-body">
+  <main id="main-content" class="main-body">
     <RouterView v-slot="{ Component, route: current }">
       <Transition :name="transition" mode="out-in">
         <component :is="Component" :key="Number(current.meta.depth) <= 3 ? 'timeline-journey' : current.path" />
