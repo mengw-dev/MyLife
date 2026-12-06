@@ -5,11 +5,9 @@ import journalIllustration from '../assets/riverside-journal-v2.webp'
 import nightIllustration from '../assets/riverside-journal-v2-night.webp'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
 import AppBackButton from '@/shared/components/AppBackButton.vue'
-import { useTheme } from '@/shared/composables/useTheme'
 
 const props = defineProps<{ title: string; layout?: 'login' }>()
 const route = useRoute()
-const { isDark } = useTheme()
 const subtitle = computed(() => {
   if (props.title === '登录') return '继续书写，也继续回看。'
   if (props.title === '创建账号') return '为每一个值得记住的日子，留一页。'
@@ -31,7 +29,8 @@ const subtitle = computed(() => {
     </header>
     <div class="auth-spread" :class="{ 'auth-spread--login': layout === 'login', 'auth-spread--form': layout !== 'login' }">
       <section class="introduction" aria-labelledby="product-title">
-        <img :src="isDark ? nightIllustration : journalIllustration" width="1600" height="1600" alt="河边的柳树下，一位骑行者停好自行车，坐在岸边写日记。">
+        <img class="spread-day" :src="journalIllustration" width="1600" height="1600" alt="河边的柳树下，一位骑行者停好自行车，坐在岸边写日记。">
+        <img class="spread-night" :src="nightIllustration" width="1600" height="1600" alt="" aria-hidden="true">
         <div class="introduction-topline" aria-hidden="true"><span>MY PRIVATE ALMANAC</span><i /></div>
         <div class="illustration-caption">
           <span class="volume-label">VOL. 01 · 每一个平凡的日子</span>
@@ -105,6 +104,9 @@ const subtitle = computed(() => {
   object-fit: cover;
 }
 :root:not(.reduce-motion) .introduction img { animation: ml-ken-burns 26s ease-in-out infinite alternate; }
+/* 昼/夜同源同构图：叠放渐隐，切换主题像同一场景入夜，而非换一张画 */
+.spread-night { opacity: 0; transition: opacity .9s var(--ease); }
+:root.dark .spread-night { opacity: 1; }
 .introduction-topline {
   z-index: 2;
   align-self: start;
