@@ -3,12 +3,25 @@ import { readJourneyCamera, readJourneyStartPreference } from '@/modules/timelin
 import { fetchTimelineBounds } from '@/modules/timeline/api/timeline.api'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/modules/auth/api/auth.api'
+import { validDateKey } from '@/shared/utils/date'
+import { ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 
 export function setupGuards(router: Router) {
   router.beforeEach(async (to) => {
+    const date = to.params.date
+    if (typeof date === 'string' && !validDateKey(date)) {
+      return { path: '/timeline', query: to.query, replace: true }
+    }
+    const type = to.params.type
+    const id = to.params.id
+    if (typeof date === 'string' && type !== undefined &&
+        (!ENTRY_TYPES.some(entryType => entryType === type) || typeof id !== 'string' || !/^[1-9]\d*$/.test(id))) {
+      return { path: '/timeline/day/' + date, query: to.query, replace: true }
+    }
     if (to.meta.public) return true
     const auth = useAuthStore()
     await auth.init()
+    if (auth.restoreFailed) return true
     const isAuthPage = to.name === 'login' || to.name === 'register' || to.name === 'recover-password'
     if (auth.isLoggedIn && ['manage-diary-new','library-new'].includes(String(to.name)) && !to.query.draft) {
       return {path:to.path,query:{...to.query,draft:crypto.randomUUID()},replace:true}

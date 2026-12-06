@@ -67,7 +67,7 @@ const { data: initial, loading, error, retry } = useResource<DiaryFormInitialVal
 useUnsavedGuard(() => auth.isLoggedIn && preview.hasDraft)
 onBeforeUnmount(() => preview.discard())
 
-async function verifySavedDiary() {
+async function refreshSavedDiaryDay() {
   if (!submitted.value || checking.value) return
   checking.value = true
   try {
@@ -112,7 +112,7 @@ async function saveDiary(submission: DiaryFormSubmission) {
   forgetDraft(key)
   preview.commit()
   timeline.invalidateTimelineData()
-  await verifySavedDiary()
+  await refreshSavedDiaryDay()
 }
 function retryCreation() {
   const attempt = creation.pending.value
@@ -134,7 +134,7 @@ function retryCreation() {
         <p v-if="state === 'uncertain' && creation.pending.value && !creation.stored.value">本页可重试，关闭前请先核对保存结果。</p>
         <button v-if="state === 'uncertain' && creation.pending.value" type="button" class="quiet-button" @click="retryCreation">重试上次保存</button>
         <div v-if="submitted && locked" class="notice-actions">
-          <button v-if="state === 'saved-stale'" type="button" class="quiet-button" :disabled="checking" @click="verifySavedDiary">刷新时间线</button>
+          <button v-if="state === 'saved-stale'" type="button" class="quiet-button" :disabled="checking" @click="refreshSavedDiaryDay">刷新时间线</button>
           <RouterLink class="quiet-button" :to="'/timeline/day/' + submitted.recordDate">{{ state === 'uncertain' ? '核对当日记录' : '查看这一天' }}</RouterLink>
           <RouterLink v-if="state !== 'uncertain'" class="quiet-button" :to="{path:'/timeline',query:{center:submitted.recordDate,scale:'55'}}">在年鉴中查看</RouterLink>
           <RouterLink v-if="state !== 'uncertain'" class="primary-link" :to="back ? {path:'/timeline/day/'+submitted.recordDate+'/diary/'+savedId,query:router.resolve(back).query} : returnToCatalog()">返回阅读</RouterLink>

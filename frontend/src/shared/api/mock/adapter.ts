@@ -2,7 +2,7 @@
  * Mock Axios 适配器：VITE_USE_MOCK=true 时 http 客户端使用它，不发起真实网络请求。
  */
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
-import { AxiosHeaders } from 'axios'
+import { AxiosError, AxiosHeaders } from 'axios'
 import { matchMock } from './registry'
 import { mockFail } from './registry'
 
@@ -24,6 +24,9 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
     statusText: String(result.status),
     headers: new AxiosHeaders(),
     config,
+  }
+  if (result.status >= 400) {
+    throw new AxiosError(result.body.message, undefined, config, undefined, response)
   }
   return response
 }

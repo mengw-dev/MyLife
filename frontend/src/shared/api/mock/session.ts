@@ -3,23 +3,22 @@
  */
 import type { InternalAxiosRequestConfig } from 'axios'
 import { mockUnauthorized } from './registry'
+import { selectMockRecords } from './db'
 
 let currentUserId: string | null = null
 
 export function mockLogin(userId: string): void {
   currentUserId = userId
+  selectMockRecords(userId)
 }
 
 export function mockLogout(): void {
   currentUserId = null
+  selectMockRecords(null)
 }
 
 export function mockExpireUserSession(userId: string): void {
   if (currentUserId === userId) mockLogout()
-}
-
-export function mockCurrentUserId(): string | null {
-  return currentUserId
 }
 
 /** 要求已登录，否则抛出 401 错误 */

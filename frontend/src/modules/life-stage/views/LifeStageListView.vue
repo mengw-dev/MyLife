@@ -4,7 +4,7 @@ import RecordActions from '@/shared/components/RecordActions.vue'
  * 人生阶段管理：阶段卡片列表 + 新建/编辑弹窗（起止日期/介绍/排序）+ 删除确认。
  * 开始日期晚于结束日期时进行前端校验报错。
  */
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElButton, ElDatePicker, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
@@ -15,9 +15,13 @@ import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { lifeStageApi, type LifeStageSaveRequest } from '../api/life-stage.api'
 import type { LifeStage } from '@/shared/types/entities'
+import { ApiError } from '@/shared/api/http'
+import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
+import { useAuthStore } from '@/stores/auth'
 
 const preview = usePreviewStore()
 const timeline = useTimelineStore()
+const auth = useAuthStore()
 
 const loading = ref(false)
 const error = ref(false)
@@ -28,6 +32,8 @@ const editId = ref<string | null>(null)
 const submitting = ref(false)
 const cover = ref<string[]>([])
 const uploadingCover = ref(false)
+const createUncertain = ref(false)
+const initialSnapshot = ref('')
 const formRef = ref<FormInstance>()
 
 const form = reactive({
@@ -37,6 +43,11 @@ const form = reactive({
   description: '',
   sortOrder: 1,
 })
+
+const snapshot = () => JSON.stringify({ ...form, cover: cover.value })
+const dirty = computed(() => dialogOpen.value && snapshot() !== initialSnapshot.value)
+useUnsavedGuard(() => auth.isLoggedIn && dialogOpen.value && (dirty.value || submitting.value || uploadingCover.value))
+onBeforeUnmount(() => { if (preview.draft?.kind === 'stage') preview.discard() })
 
 const rules: FormRules = {
   name: [{ required: true, message: '请输入阶段名称', trigger: 'blur' }],
@@ -60,6 +71,10 @@ async function loadLifeStages() {
 }
 
 function updateDraft() {
+  if (!dirty.value) {
+    if (preview.draft?.kind === 'stage') preview.discard()
+    return
+  }
   preview.setDraft({
     kind: 'stage',
     mode: editId.value ? 'edit' : 'create',
@@ -70,7 +85,13 @@ function updateDraft() {
   })
 }
 
-watch([() => form.startDate, () => form.endDate, () => form.name], updateDraft)
+watch([dirty, () => form.startDate, () => form.endDate, () => form.name], updateDraft)
+
+function startEditing() {
+  createUncertain.value = false
+  initialSnapshot.value = snapshot()
+  dialogOpen.value = true
+}
 
 function openCreate() {
   editId.value = null
@@ -80,8 +101,7 @@ function openCreate() {
   form.endDate = ''
   form.description = ''
   form.sortOrder = list.value.length + 1
-  dialogOpen.value = true
-  updateDraft()
+  startEditing()
 }
 
 function openEdit(s: LifeStage) {
@@ -92,20 +112,32 @@ function openEdit(s: LifeStage) {
   form.endDate = s.endDate ?? ''
   form.description = s.description ?? ''
   form.sortOrder = s.sortOrder
-  dialogOpen.value = true
-  updateDraft()
+  startEditing()
 }
 
 function closeDialog() {
   if (submitting.value || uploadingCover.value) return
   preview.discard()
   dialogOpen.value = false
+  if (createUncertain.value) void loadLifeStages()
+}
+
+async function confirmCloseDialog(done = closeDialog) {
+  if (submitting.value || uploadingCover.value) return
+  if (dirty.value && !createUncertain.value) {
+    try {
+      await ElMessageBox.confirm('放弃这次尚未保存的阶段修改？', '关闭阶段编辑', {
+        confirmButtonText: '放弃修改', cancelButtonText: '继续编辑', type: 'warning',
+      })
+    } catch { return }
+  }
+  done()
 }
 
 async function saveLifeStage() {
-  if (submitting.value || uploadingCover.value) return
+  if (submitting.value || uploadingCover.value || createUncertain.value) return
   const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid) return
+  if (!valid || submitting.value || !dialogOpen.value) return
   const payload: LifeStageSaveRequest = {
     name: form.name,
     startDate: form.startDate,
@@ -120,11 +152,12 @@ async function saveLifeStage() {
     if (editId.value) await lifeStageApi.update(editId.value, payload)
     else await lifeStageApi.create(payload)
     preview.commit()
-    await timeline.invalidateTimelineData()
+    timeline.invalidateTimelineData()
     ElMessage.success(editId.value ? '已保存' : '已创建')
     dialogOpen.value = false
     loadLifeStages()
-  } catch {
+  } catch (cause) {
+    createUncertain.value = !editId.value && cause instanceof ApiError && cause.writeUncertain
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
     submitting.value = false
@@ -181,8 +214,9 @@ onMounted(loadLifeStages)
       </article>
     </div>
 
-    <AppDialog :visible="dialogOpen" :busy="submitting || uploadingCover" :title="editId ? '编辑阶段' : '新建阶段'" width="520px" @close="closeDialog">
-      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top">
+    <AppDialog :visible="dialogOpen" :busy="submitting || uploadingCover" :before-close="confirmCloseDialog" :title="editId ? '编辑阶段' : '新建阶段'" width="520px" @close="closeDialog">
+      <p v-if="createUncertain" role="alert">保存结果待确认，请先核对阶段列表。</p>
+      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="submitting || createUncertain">
         <ElFormItem label="阶段名称" prop="name">
           <ElInput v-model="form.name" placeholder="给这段时光起个名字" maxlength="40" />
         </ElFormItem>
@@ -195,18 +229,18 @@ onMounted(loadLifeStages)
           </ElFormItem>
         </div>
         <ElFormItem label="介绍">
-          <ElInput v-model="form.description" type="textarea" :rows="3" placeholder="写写这段时间的经历（可选）" />
+          <ElInput v-model="form.description" type="textarea" :rows="3" maxlength="10000" placeholder="写写这段时间的经历（可选）" />
         </ElFormItem>
         <ElFormItem label="阶段封面">
-          <AttachmentPicker v-model="cover" :limit="1" :disabled="submitting" @uploading="uploadingCover = $event" />
+          <AttachmentPicker v-model="cover" :limit="1" :disabled="submitting || createUncertain" @uploading="uploadingCover = $event" />
         </ElFormItem>
         <ElFormItem label="排序">
           <ElInputNumber v-model="form.sortOrder" :min="1" :step="1" />
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton :disabled="submitting || uploadingCover" @click="closeDialog">取消</ElButton>
-        <ElButton type="primary" :loading="submitting" :disabled="uploadingCover" @click="saveLifeStage">保存</ElButton>
+        <ElButton :disabled="submitting || uploadingCover" @click="confirmCloseDialog()">{{ createUncertain ? '返回列表核对' : '取消' }}</ElButton>
+        <ElButton type="primary" :loading="submitting" :disabled="uploadingCover || createUncertain" @click="saveLifeStage">保存</ElButton>
       </template>
     </AppDialog>
   </div>

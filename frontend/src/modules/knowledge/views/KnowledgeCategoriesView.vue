@@ -12,6 +12,7 @@ import AppDialog from '@/shared/components/AppDialog.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import type { KnowledgeCategory } from '@/shared/types/entities'
+import { ApiError } from '@/shared/api/http'
 
 const loading = ref(true)
 const loadFailed = ref(false)
@@ -19,10 +20,11 @@ const tree = ref<KnowledgeCategory[]>([])
 
 const dialogVisible = ref(false)
 const saving = ref(false)
+const createUncertain = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const editingId = ref<string | null>(null)
 const formRef = ref<FormInstance>()
-const form = reactive({ name: '', parentId: '' })
+const form = reactive({ name: '', parentId: '', sortOrder: 0 })
 
 const rules: FormRules = {
   name: [{ required: true, whitespace: true, message: '请输入分类名称', trigger: 'blur' }],
@@ -47,27 +49,32 @@ async function loadCategoryTree() {
 onMounted(loadCategoryTree)
 
 function openCreate(parentId: string | null = null) {
+  createUncertain.value = false
   dialogMode.value = 'create'
   editingId.value = null
   form.name = ''
+  form.sortOrder = 0
   form.parentId = parentId ?? ''
   dialogVisible.value = true
 }
 
 function openEdit(category: KnowledgeCategory) {
+  createUncertain.value = false
   dialogMode.value = 'edit'
   editingId.value = category.id
   form.name = category.name
+  form.sortOrder = category.sortOrder
   form.parentId = category.parentId ?? ''
   dialogVisible.value = true
 }
 
 async function saveCategory() {
+  if (saving.value || createUncertain.value) return
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid || saving.value) return
   saving.value = true
   try {
-    const payload = { name: form.name.trim(), parentId: form.parentId || null }
+    const payload = { name: form.name.trim(), parentId: form.parentId || null, sortOrder: form.sortOrder }
     if (dialogMode.value === 'create') {
       await knowledgeApi.createCategory(payload)
     } else {
@@ -76,11 +83,16 @@ async function saveCategory() {
     ElMessage.success(dialogMode.value === 'create' ? '分类已创建' : '分类已更新')
     dialogVisible.value = false
     await loadCategoryTree()
-  } catch {
-    // 请求层提示错误，保留输入以便重试。
+  } catch (cause) {
+    createUncertain.value = dialogMode.value === 'create' && cause instanceof ApiError && cause.writeUncertain
   } finally {
     saving.value = false
   }
+}
+
+function closeCategoryEditor() {
+  dialogVisible.value = false
+  if (createUncertain.value) void loadCategoryTree()
 }
 
 async function confirmCategoryDeletion(category: KnowledgeCategory) {
@@ -132,9 +144,10 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
       :visible="dialogVisible"
       :busy="saving"
       :title="dialogMode === 'create' ? '新建分类' : '编辑分类'"
-      @close="dialogVisible = false"
+      @close="closeCategoryEditor"
     >
-      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="saving" @submit.prevent="saveCategory">
+      <p v-if="createUncertain" role="alert">保存结果待确认，请先核对分类列表。</p>
+      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="saving || createUncertain" @submit.prevent="saveCategory">
         <ElFormItem label="分类名称" prop="name">
           <ElInput v-model="form.name" maxlength="100" />
         </ElFormItem>
@@ -146,8 +159,8 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
         </ElFormItem>
       </ElForm>
       <template #footer>
-        <ElButton :disabled="saving" @click="dialogVisible = false">取消</ElButton>
-        <ElButton type="primary" :loading="saving" @click="saveCategory">保存</ElButton>
+        <ElButton :disabled="saving" @click="closeCategoryEditor">{{ createUncertain ? '返回列表核对' : '取消' }}</ElButton>
+        <ElButton type="primary" :loading="saving" :disabled="createUncertain" @click="saveCategory">保存</ElButton>
       </template>
     </AppDialog>
   </section>

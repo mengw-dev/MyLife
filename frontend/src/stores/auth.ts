@@ -1,14 +1,14 @@
-import { clearDiaryDrafts } from '@/modules/diary/draft'
+import { clearSessionDraftsAndPositions } from '@/modules/diary/draft'
 import { defineStore } from 'pinia'
 import { authApi } from '@/modules/auth/api/auth.api'
-import { cancelRequestsForPreviousSession } from '@/shared/api/http'
+import { ApiError, cancelRequestsForPreviousSession } from '@/shared/api/http'
 import { usePreviewStore } from './preview'
 import type { User } from '@/shared/types/entities'
 
 let restoring: Promise<void> | undefined
 
 export const useAuthStore = defineStore('auth', {
-  state: () => ({ user: null as User | null, initialized: false, generation: 0 }),
+  state: () => ({ user: null as User | null, initialized: false, restoreFailed: false, generation: 0 }),
   getters: {
     isLoggedIn: (state) => state.user !== null,
     displayName: (state) => state.user?.nickname || (state.user?.trial ? '体验访客' : state.user?.username ?? ''),
@@ -18,21 +18,33 @@ export const useAuthStore = defineStore('auth', {
       if (this.initialized) return
       const generation = this.generation
       restoring ??= authApi.me()
-        .then((user) => { if (this.generation === generation) this.user = user })
-        .catch(() => { if (this.generation === generation) this.user = null })
-        .finally(() => {
-          if (this.generation === generation) this.initialized = true
-          restoring = undefined
+        .then((user) => {
+          if (this.generation !== generation) return
+          this.user = user
+          this.initialized = true
+          this.restoreFailed = false
         })
+        .catch((error: unknown) => {
+          if (this.generation !== generation) return
+          if (error instanceof ApiError && error.status === 401) {
+            this.user = null
+            this.initialized = true
+            this.restoreFailed = false
+          } else {
+            this.restoreFailed = true
+          }
+        })
+        .finally(() => { restoring = undefined })
       await restoring
     },
     setSession(user: User | null) {
-      clearDiaryDrafts()
+      clearSessionDraftsAndPositions()
       cancelRequestsForPreviousSession()
       usePreviewStore().$reset()
       this.generation++
       this.user = user
       this.initialized = true
+      this.restoreFailed = false
     },
     async login(username: string, password: string) {
       const user = await authApi.login({ username, password })

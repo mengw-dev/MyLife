@@ -1,5 +1,5 @@
 import { get, post, put, del } from '@/shared/api/http'
-import type { KnowledgeNote, StudyRecord } from '@/shared/types/entities'
+import type { StudyRecord } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 
 export interface StudyRecordQuery {
@@ -30,9 +30,4 @@ export const studyApi = {
     post<{ id: string }>('/study-records', payload, { headers: { 'Idempotency-Key': requestKey } }),
   update: (id: string, payload: StudyRecordSaveRequest) => put<null>(`/study-records/${id}`, payload),
   remove: (id: string) => del<null>(`/study-records/${id}`),
-}
-
-/** 关联笔记选项：取知识笔记第一页（供学习记录下拉使用） */
-export function fetchNoteOptions(pageSize = 100): Promise<KnowledgeNote[]> {
-  return get<PageResponse<KnowledgeNote>>('/knowledge/notes', { page: 1, pageSize }).then((r) => r.records)
 }

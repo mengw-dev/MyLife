@@ -41,7 +41,8 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', handleOutsid
 </template>
 <style scoped>
 .popover-trigger { min-height:38px; border:1px solid var(--line-strong); border-radius:8px; padding:6px 12px; color:var(--ink-2); background:var(--bg); font:inherit; white-space:nowrap; }.popover-trigger[aria-expanded=true] { background:var(--accent-soft); }
-.popover-panel { position:fixed; z-index:80; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:0 12px 30px color-mix(in srgb,var(--ink) 10%,transparent); color:var(--ink); text-align:left; }
+.popover-panel { position:fixed; z-index:80; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow-pop); color:var(--ink); text-align:left; transform-origin: top right; }
+:root:not(.reduce-motion) .popover-panel { animation: ml-panel-in 0.22s var(--ease-out) both; }
 header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:12px; }h2 { margin:0; font:600 16px/1.5 var(--font-sans); }.popover-close { border:0; background:var(--bg-soft); color:var(--muted); font-size:23px; width:32px; height:32px; border-radius:7px; }.popover-close:hover { background:var(--accent-soft); }
 .popover-panel.compact { padding:6px; border-radius:12px; }
 </style>

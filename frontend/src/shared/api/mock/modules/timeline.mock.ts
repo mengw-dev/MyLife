@@ -1,7 +1,8 @@
 import { registerMock, ok, mockFail, paginate } from '@/shared/api/mock/registry'
 import { listMatchingRecords } from '../recordSearch'
-import { mockDb } from '@/shared/api/mock/db'
+import { mockDb, nextId } from '@/shared/api/mock/db'
 import type { MonthProfile, MonthProfileSaveRequest } from '@/modules/timeline/types/timeline'
+import type { YearProfile } from '@/shared/types/entities'
 import { requireMockUser } from '@/shared/api/mock/session'
 import { snapshotTimeline } from './timelineSnapshot'
 
@@ -66,6 +67,32 @@ export function registerTimelineMock() {
       profile.userId !== userId || profile.year !== year || profile.month !== month)
     if (saved.title || saved.summary || saved.coverMediaId) mockDb.monthProfiles.push({ ...saved, userId })
     return ok(saved)
+  })
+  registerMock('GET', '/year-profiles', (_p, _b, _q, cfg) => {
+    requireMockUser(cfg)
+    return ok([...mockDb.yearProfiles].sort((a, b) => b.year - a.year))
+  })
+  registerMock('PUT', '/year-profiles/:year', (params, body, _q, cfg) => {
+    requireMockUser(cfg)
+    const year = Number(params.year)
+    if (!Number.isInteger(year) || year < 1000 || year > 9999) throw mockFail(cfg, 400, 40001, '年份无效')
+    const values = body as Partial<Pick<YearProfile, 'title' | 'summary' | 'coverMediaId'>> | null
+    const current = mockDb.yearProfiles.find(row => row.year === year)
+    const now = new Date().toISOString()
+    const saved: YearProfile = {
+      id: current?.id ?? nextId(), year,
+      title: values?.title ?? null, summary: values?.summary ?? null, coverMediaId: values?.coverMediaId ?? null,
+      createdAt: current?.createdAt ?? now, updatedAt: now,
+    }
+    mockDb.yearProfiles = [...mockDb.yearProfiles.filter(row => row.year !== year), saved]
+    return ok(saved)
+  })
+  registerMock('DELETE', '/year-profiles/:year', (params, _b, _q, cfg) => {
+    requireMockUser(cfg)
+    const year = Number(params.year)
+    if (!Number.isInteger(year) || year < 1000 || year > 9999) throw mockFail(cfg, 400, 40001, '年份无效')
+    mockDb.yearProfiles = mockDb.yearProfiles.filter(row => row.year !== year)
+    return ok(null)
   })
   registerMock('GET', '/timeline/records', (_p, _b, q, cfg) => {
     requireMockUser(cfg)

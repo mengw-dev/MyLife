@@ -76,7 +76,7 @@ export function registerLifeStageMock(): void {
     if (!stage) throw notFound(cfg)
     stage.mediaIds = ((body as { mediaIds?: string[] })?.mediaIds) ?? []
     stage.updatedAt = new Date().toISOString()
-    return ok(stage)
+    return ok(null)
   })
 
   registerMock('DELETE', '/life-stages/:id', (p, _b, _q, cfg) => {

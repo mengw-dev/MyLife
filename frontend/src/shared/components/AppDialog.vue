@@ -7,6 +7,7 @@ defineProps<{
   title: string
   width?: string
   busy?: boolean
+  beforeClose?: (done: () => void) => void
 }>()
 
 const emit = defineEmits<{
@@ -21,6 +22,7 @@ const emit = defineEmits<{
     :model-value="visible"
     :title="title"
     :width="'min(' + (width || '560px') + ', calc(100vw - 24px))'"
+    :before-close="beforeClose"
     :show-close="!busy"
     :close-on-click-modal="!busy"
     :close-on-press-escape="!busy"

@@ -19,6 +19,7 @@ import AppLoading from '@/shared/components/AppLoading.vue'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { PATHS } from '@/shared/constants/paths'
 import { useSearchReturn } from '@/modules/search/composables/useSearchReturn'
+import { ApiError } from '@/shared/api/http'
 
 const route = useRoute()
 const router = useRouter()
@@ -42,6 +43,7 @@ const mediaIds = ref<string[]>([])
 const savedSnapshot = ref('')
 const saving = ref(false)
 const uploading = ref(false)
+const createUncertain = ref(false)
 
 const rules: FormRules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
@@ -109,7 +111,7 @@ onMounted(loadNoteEditor)
 
 async function saveNote() {
   if (needsVersionReview.value) return
-  if (saving.value || uploading.value) return
+  if (saving.value || uploading.value || createUncertain.value) return
   saving.value = true
   try {
     const valid = await formRef.value?.validate().catch(() => false)
@@ -128,6 +130,7 @@ async function saveNote() {
     if (!dirty.value) await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
   } catch (cause) {
     if (isNoteVersionConflict(cause)) needsVersionReview.value = true
+    createUncertain.value = !isEdit.value && cause instanceof ApiError && cause.writeUncertain
   } finally {
     saving.value = false
   }
@@ -145,17 +148,18 @@ async function cancelNoteEditing() {
     <header class="page-head">
       <h1 class="page-title">{{ isEdit ? '编辑笔记' : '新建笔记' }}</h1>
       <div class="head-actions">
-        <ElButton :disabled="saving || uploading" @click="cancelNoteEditing">{{ searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
-        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading || needsVersionReview" @click="saveNote">保存</ElButton>
+        <ElButton :disabled="saving || uploading" @click="cancelNoteEditing">{{ createUncertain ? '返回列表核对' : searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
+        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading || createUncertain || needsVersionReview" @click="saveNote">保存</ElButton>
       </div>
     </header>
 
+    <p v-if="createUncertain" role="alert">保存结果待确认，请先核对列表，避免重复创建。</p>
     <AppLoading v-if="loading" />
     <div v-else-if="loadFailed" class="state">
       <AppEmpty text="笔记加载失败" />
       <ElButton class="state-btn" @click="loadNoteEditor">重试</ElButton>
     </div>
-    <ElForm v-else ref="formRef" :model="form" :rules="rules" label-position="top" class="editor-form scroll-content" tabindex="0" aria-label="笔记内容">
+    <ElForm v-else ref="formRef" :disabled="saving || createUncertain" :model="form" :rules="rules" label-position="top" class="editor-form scroll-content" tabindex="0" aria-label="笔记内容">
       <KnowledgeNoteVersionReview v-if="needsVersionReview" :id="noteId" :categories="categoryOptions"
         :disabled="saving || uploading"
         @reviewed="reviewNote($event)" @use-saved="reviewNote($event, true)" />
@@ -171,10 +175,10 @@ async function cancelNoteEditing() {
         </ElFormItem>
       </div>
       <ElFormItem label="内容">
-        <MarkdownEditor v-model="form.contentMarkdown" />
+        <MarkdownEditor v-model="form.contentMarkdown" :disabled="saving || createUncertain" />
       </ElFormItem>
       <ElFormItem label="照片附件">
-        <AttachmentPicker v-model="mediaIds" :disabled="saving" @uploading="uploading = $event" />
+        <AttachmentPicker v-model="mediaIds" :disabled="saving || createUncertain" @uploading="uploading = $event" />
       </ElFormItem>
     </ElForm>
   </section>

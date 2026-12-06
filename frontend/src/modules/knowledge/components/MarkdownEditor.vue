@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
 
 const props = defineProps<{
+  disabled?: boolean
   modelValue: string
 }>()
 
@@ -24,7 +25,7 @@ function onInput(event: Event) {
   <div class="md-editor">
     <div class="md-pane">
       <div class="pane-head">编辑</div>
-      <textarea aria-label="笔记正文" class="md-textarea" :value="props.modelValue" placeholder="写下笔记内容" @input="onInput" />
+      <textarea :disabled="props.disabled" aria-label="笔记正文" class="md-textarea" :value="props.modelValue" placeholder="写下笔记内容" @input="onInput" />
     </div>
     <div class="md-pane">
       <div class="pane-head">预览</div>

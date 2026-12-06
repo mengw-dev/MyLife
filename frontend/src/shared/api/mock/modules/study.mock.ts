@@ -76,13 +76,13 @@ export function registerStudyMock(): void {
     }
     if (version !== request.expectedVersion) throw mockFail(cfg, 409, 40905, '记录已更新，请核对已保存的版本')
     record.version = version + 1
-    record.title = request.title ?? record.title
+    record.title = request.title ?? null
     record.content = request.content ?? record.content
     record.understanding = request.understanding ?? null
     record.questions = request.questions ?? null
     record.studyDate = request.studyDate ?? record.studyDate
     record.noteId = request.noteId ?? null
-    record.noteTitleSnapshot = noteSnapshot(request.noteId)
+    if (record.noteId) record.noteTitleSnapshot = noteSnapshot(record.noteId)
     record.stageId = request.stageId ?? null
     record.updatedAt = new Date().toISOString()
     return ok(null)

@@ -8,9 +8,7 @@ import type {
 } from '@/shared/types/entities'
 import type { MonthProfile } from '@/modules/timeline/types/timeline'
 
-export interface MockDb {
-  users: User[]
-  userPasswords: Record<string, string>
+interface MockRecords {
   stages: LifeStage[]
   yearProfiles: YearProfile[]
   monthProfiles: (MonthProfile & { userId: string })[]
@@ -29,17 +27,29 @@ export function nextId(): string {
   return String(seq)
 }
 
-export const mockDb: MockDb = {
-  users: [],
-  userPasswords: {},
-  stages: [],
-  yearProfiles: [],
-  monthProfiles: [],
-  diaryCreationReceipts: new Map(),
-  diaries: [],
-  categories: [],
-  notes: [],
-  records: [],
-  events: [],
-  medias: [],
+/** 全局唯一 Mock 库实例：所有模块的 mock 处理器共享同一份数据 */
+export const mockUsers: User[] = []
+export const mockPasswords = new Map<string, string>()
+
+function emptyRecords(): MockRecords {
+  return {
+    stages: [], yearProfiles: [], monthProfiles: [],
+    diaryCreationReceipts: new Map(),
+    diaries: [], categories: [], notes: [], records: [], events: [], medias: [],
+  }
+}
+
+const accountRecords = new Map<string, MockRecords>()
+export let mockDb = emptyRecords()
+
+export function selectMockRecords(userId: string | null) {
+  mockDb = userId ? accountRecords.get(userId) ?? emptyRecords() : emptyRecords()
+  if (userId) accountRecords.set(userId, mockDb)
+}
+
+export function deleteMockAccount(userId: string) {
+  const index = mockUsers.findIndex(user => user.id === userId)
+  if (index >= 0) mockUsers.splice(index, 1)
+  mockPasswords.delete(userId)
+  accountRecords.delete(userId)
 }

@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import axios from 'axios'
+import { createPinia } from 'pinia'
+import { createServer } from 'vite'
+
+let server, useAuthStore, authApi, ApiError, mockClient
+before(async () => {
+  server = await createServer({ server: { middlewareMode: true, ws: false, watch: null }, appType: 'custom' })
+  ;({ useAuthStore } = await server.ssrLoadModule('/src/stores/auth.ts'))
+  ;({ authApi } = await server.ssrLoadModule('/src/modules/auth/api/auth.api.ts'))
+  ;({ ApiError } = await server.ssrLoadModule('/src/shared/api/http.ts'))
+  const { registerMock } = await server.ssrLoadModule('/src/shared/api/mock/index.ts')
+  const { mockAdapter } = await server.ssrLoadModule('/src/shared/api/mock/adapter.ts')
+  registerMock()
+  mockClient = axios.create({ adapter: mockAdapter })
+})
+
+test('模拟账号各自持有记录，注销账号后凭据失效', async () => {
+  const password = '12345678'
+  const owner = { username: 'sample_owner', password }
+  const account = { username: 'sample_user', password }
+  await mockClient.post('/auth/register', owner)
+  await mockClient.post('/auth/login', owner)
+  await mockClient.post('/diaries', { title: '账号自己的日记', content: '验证隔离', recordDate: '2025-01-02' })
+  const ownerPage = await mockClient.get('/diaries')
+  assert.ok(ownerPage.data.data.total > 0)
+  await mockClient.post('/auth/logout')
+  await mockClient.post('/auth/register', account)
+  await mockClient.post('/auth/login', account)
+  const emptyPage = await mockClient.get('/diaries')
+  assert.equal(emptyPage.data.data.total, 0)
+  await mockClient.delete('/account')
+  await assert.rejects(mockClient.post('/auth/login', account), { status: 401 })
+  await mockClient.post('/auth/login', owner)
+  const restoredPage = await mockClient.get('/diaries')
+  assert.deepEqual(restoredPage.data.data, ownerPage.data.data)
+})
+
+test('开发 Mock 年度回顾返回保存结果，删除后列表同步', async () => {
+  const account = { username: 'year_profile_reader', password: 'archive-test-password' }
+  await mockClient.post('/auth/register', account)
+  await mockClient.post('/auth/login', account)
+  const saved = (await mockClient.put('/year-profiles/2099', { title: '回顾' })).data.data
+  assert.equal(saved.year, 2099)
+  assert.equal(saved.title, '回顾')
+  assert.deepEqual((await mockClient.get('/year-profiles')).data.data.find(row => row.year === 2099), saved)
+  await mockClient.delete('/year-profiles/2099')
+  assert.equal((await mockClient.get('/year-profiles')).data.data.some(row => row.year === 2099), false)
+})
+
+after(() => server?.close())
+
+test('会话查询暂时失败后可以重试，两个同时打开的入口共享恢复请求', async (t) => {
+  const store = useAuthStore(createPinia())
+  const account = { id: '42', username: 'reader' }
+  const me = t.mock.method(authApi, 'me', async () => { throw new ApiError(503, '服务暂不可用', 503) })
+  await Promise.all([store.init(), store.init()])
+  assert.equal(me.mock.callCount(), 1)
+  assert.equal(store.restoreFailed, true)
+  assert.equal(store.initialized, false)
+  me.mock.mockImplementation(async () => account)
+  await store.init()
+  assert.equal(store.user.id, account.id)
+  assert.equal(store.initialized, true)
+  assert.equal(store.restoreFailed, false)
+})
+
+test('明确未登录时结束恢复，后续导航复用匿名状态', async (t) => {
+  const store = useAuthStore(createPinia())
+  const me = t.mock.method(authApi, 'me', async () => { throw new ApiError(40101, '未登录', 401) })
+  await store.init()
+  await store.init()
+  assert.equal(me.mock.callCount(), 1)
+  assert.equal(store.isLoggedIn, false)
+  assert.equal(store.initialized, true)
+  assert.equal(store.restoreFailed, false)
+})
