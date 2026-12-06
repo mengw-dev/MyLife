@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
@@ -44,6 +44,8 @@ function reviewVersion(version: number) {
 }
 const error = ref('')
 const uploading = ref(false)
+const titleInput = ref<HTMLInputElement>()
+onMounted(() => { if (props.mode === 'create') titleInput.value?.focus({ preventScroll: true }) })
 
 function submitEvent() {
   if (needsReview.value || props.submitting || props.locked || uploading.value) return
@@ -69,7 +71,7 @@ function submitEvent() {
     <RecordVersionReview v-if="needsReview && initial?.id" type="event" :id="initial.id" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <label>事件日期<input v-model="form.eventDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
-      <label>事件标题<input v-model="form.title" maxlength="200" required placeholder="一件值得记住的事"></label>
+      <label>事件标题<input ref="titleInput" v-model="form.title" maxlength="200" required placeholder="一件值得记住的事"></label>
       <label>描述<textarea v-model="form.description" maxlength="100000" rows="4" placeholder="补充一些细节"></textarea></label>
       <div><span class="field-label">照片</span><AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked"
         @update:model-value="emit('mediaChanged')" @uploading="busy => { uploading = busy; emit('uploading', busy) }" /></div>

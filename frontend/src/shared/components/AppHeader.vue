@@ -60,6 +60,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
           :to="isCatalogTool ? catalogReturnPath || undefined : undefined"
           :fallback="backFallback"
         />
+        <span v-else class="header-back-slot" aria-hidden="true"></span>
         <RouterLink class="brand" :to="home" aria-label="MyLife 私人年鉴">
           <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
             <rect x="1" y="1" width="34" height="34" rx="11" fill="currentColor" />
@@ -71,13 +72,22 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
       </div>
       <nav class="header-actions" aria-label="主导航">
         <template v-if="auth.isLoggedIn">
-          <RouterLink class="top-link" :aria-current="route.path.startsWith('/timeline') ? 'page' : undefined" to="/timeline">年鉴</RouterLink>
-          <RouterLink class="top-link" :aria-current="managing ? 'page' : undefined" to="/manage">记录库</RouterLink>
+          <RouterLink class="top-link" aria-label="年鉴" :aria-current="route.path.startsWith('/timeline') ? 'page' : undefined" to="/timeline">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 13.5c4-6 8 4 15-3" /><circle cx="6" cy="10.4" r="1.4" fill="currentColor" stroke="none" /><circle cx="14" cy="10.8" r="1.4" fill="currentColor" stroke="none" /></svg>
+            年鉴
+          </RouterLink>
+          <RouterLink class="top-link" aria-label="记录库" :aria-current="managing ? 'page' : undefined" to="/manage">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 4.5h14v11H3z" /><path d="M3 9.5h14M8 4.5v5M12 9.5v6" /></svg>
+            记录库
+          </RouterLink>
           <RouterLink class="top-link search-link" aria-label="搜索" :aria-current="route.name === 'search' ? 'page' : undefined" to="/search">
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.25" /><path d="m12.5 12.5 4 4" /></svg>
             搜索
           </RouterLink>
-          <RouterLink class="top-link settings-link" :aria-current="route.name === 'account-settings' ? 'page' : undefined" :to="PATHS.settings">设置</RouterLink>
+          <RouterLink class="top-link settings-link" aria-label="设置" :aria-current="route.name === 'account-settings' ? 'page' : undefined" :to="PATHS.settings">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6" /><path d="M10 2.8v2M10 15.2v2M2.8 10h2M15.2 10h2M4.9 4.9l1.4 1.4M13.7 13.7l1.4 1.4M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4" /></svg>
+            设置
+          </RouterLink>
           <AppPopover v-model="accountOpen" title="账号菜单" :width="248" class="account">
             <template #trigger>
               <span class="account-trigger-label">{{ auth.displayName }}的账号菜单</span>
@@ -132,7 +142,9 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 .brand,
 .top-link { display: flex; align-items: center; }
 .header-leading { min-width: 0; gap: 10px; }
-.header-back { flex: none; margin-inline-start: -9px; }
+/* 固定返回槽位：有无返回、文案长短都不移动品牌位置 */
+.header-back, .header-back-slot { flex: none; width: 112px; }
+.header-back { justify-content: flex-start; margin-inline-start: -9px; }
 .brand { gap: 10px; color: var(--accent); }
 .brand-mark { width: 34px; height: 34px; flex: none; }
 .brand-copy { display: grid; line-height: 1; }
@@ -171,16 +183,16 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 @media (max-width: 680px) {
   .header-inner { gap: 8px; }
   .header-leading { gap: 4px; }
+  .header-back, .header-back-slot { width: 40px; }
   .header-back { margin-inline-start: -4px; }
   .brand-copy small { display: none; }
   .brand-copy strong { font-size: 22px; }
   .brand-mark { width: 30px; height: 30px; }
   .top-link { padding-inline: 9px; }
-  .settings-link { display: none; }
 }
 @media (max-width: 520px) {
-  .search-link { gap: 0; padding-inline: 10px; font-size: 0; }
-  .search-link svg { width: 18px; height: 18px; }
+  .top-link { gap: 0; padding-inline: 10px; font-size: 0; }
+  .top-link svg { width: 18px; height: 18px; }
   .header-actions { margin-left: auto; }
 }
 @media (max-width: 390px) {

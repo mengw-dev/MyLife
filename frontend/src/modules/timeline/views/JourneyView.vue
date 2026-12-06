@@ -17,7 +17,7 @@ import { useJourneyLocation } from '../composables/useJourneyLocation'
 import { journeyReduced } from '../composables/useJourneyPreferences'
 import { useTimeline } from '../composables/useTimeline'
 import { useTimelineStore } from '../stores/timeline'
-import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, period, viewportCaption, type CameraPosition, type TimeTick } from '../utils/journeyTime'
+import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
 
 const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = useTimelineStore(), timeline = useTimeline()
 const width = ref(900), options = ref(false), events = ref(false)
@@ -52,9 +52,25 @@ function zoomOutPeriod() {
   pushOnSettle = true
   camera.animateCameraTo(level.value === 'day' ? insidePeriod(center, 'year', width.value) : { center, scale: .65 })
 }
-const context = computed(() => viewportCaption(camera.position.value, width.value))
-function showCurrentMonth() {
-  showPeriodPreview({ day: period(camera.position.value.center, 'month').start, level: 'month' })
+const focusedLabel = computed(() => {
+  const at = calendar(settled.value.center)
+  if (level.value === 'year') return `${at.year} 年`
+  if (level.value === 'month') return `${at.year} 年 ${at.month} 月`
+  return `${at.month} 月 ${at.day} 日`
+})
+const focusedSummaryLabel = computed(() => level.value === 'year' ? '查看年度概括' : level.value === 'month' ? '查看月度概括' : '查看当日记录')
+function openFocusedSummary() {
+  const center = camera.position.value.center
+  if (level.value === 'day') { void router.push(timeline.dayLink(dateKey(center))); return }
+  showPeriodPreview({ day: period(center, level.value === 'year' ? 'year' : 'month').start, level: level.value === 'year' ? 'year' : 'month' })
+}
+const gestureSeen = ref(readGestureSeen())
+function readGestureSeen() {
+  try { return localStorage.getItem('mylife.gestureSeen') === '1' } catch { return false }
+}
+function markGestureSeen() {
+  gestureSeen.value = true
+  try { localStorage.setItem('mylife.gestureSeen', '1') } catch { /* Hint stays hidden for this session only. */ }
 }
 watch(camera.position, () => {
   // 持续拖动也要读新视口，合并每帧的位置变化。
@@ -128,12 +144,13 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 </script>
 
 <template>
-  <div class="journey-page">
+  <div class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
     <CurvedJourney :camera="camera" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview" />
     <footer class="journey-footer">
-      <p class="journey-context"><strong>{{ context }}</strong><span class="journey-gesture">拖动穿行 · 滚轮缩放</span>
+      <p class="journey-context"><strong>{{ focusedLabel }}</strong>
+        <span v-if="!gestureSeen" class="journey-gesture">拖动穿行 · 滚轮缩放</span>
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
-        <button v-if="level !== 'year'" type="button" class="parent-view" @click="showCurrentMonth">本月概况</button>
+        <button type="button" class="parent-view" @click="openFocusedSummary">{{ focusedSummaryLabel }}</button>
       </p>
       <div class="journey-actions">
         <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>

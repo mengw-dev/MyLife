@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { StudyRecordFormInitialValues } from '../types/study-record-form'
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
@@ -30,6 +30,8 @@ function reviewVersion(version: number) {
   emit('reviewed')
 }
 const error = ref('')
+const contentInput = ref<HTMLTextAreaElement>()
+onMounted(() => { if (props.mode === 'create') contentInput.value?.focus({ preventScroll: true }) })
 
 function submitStudyRecord() {
   if (needsReview.value || props.submitting || props.locked) return
@@ -53,7 +55,7 @@ function submitStudyRecord() {
     <fieldset :disabled="submitting || locked">
       <label>学习日期<input v-model="form.studyDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
       <label>标题<input v-model="form.title" maxlength="200" placeholder="可选，一句话概括"></label>
-      <label>学习内容<textarea v-model="form.content" maxlength="100000" rows="4" required placeholder="今天学到了什么？"></textarea></label>
+      <label>学习内容<textarea ref="contentInput" v-model="form.content" maxlength="100000" rows="4" required placeholder="今天学到了什么？"></textarea></label>
       <label>我的理解<textarea v-model="form.understanding" maxlength="100000" rows="2" placeholder="用自己的话写下来"></textarea></label>
       <label>还想弄明白<textarea v-model="form.questions" maxlength="100000" rows="2"></textarea></label>
       <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />

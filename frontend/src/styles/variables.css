@@ -52,20 +52,21 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 夜晚＝同一本书的夜读灯下：暖炭棕纸面＋同族浅紫，避免与白天割裂成两套产品 */
+/* 夜晚＝同一本书的夜读灯下。默认墨紫灰（低饱和深紫＋同族浅紫），
+   另提供暖炭棕与中性灰两组预设，由 data-night 切换；强调色与标记色全预设一致。 */
 :root.dark {
   color-scheme: dark;
-  --bg: #1a1613;
-  --bg-soft: #241e19;
-  --surface: #221d19;
-  --surface-raised: #2b2520;
-  --paper-grain: rgba(235, 225, 210, 0.035);
-  --header-bg: rgba(26, 22, 19, 0.86);
-  --ink: #ede8e0;
-  --ink-2: #cfc8bd;
-  --muted: #a89f93;
-  --line: #3b342c;
-  --line-strong: #8a8177;
+  --bg: #16131f;
+  --bg-soft: #201c2b;
+  --surface: #1e1a29;
+  --surface-raised: #262133;
+  --paper-grain: rgba(230, 225, 245, 0.035);
+  --header-bg: rgba(22, 19, 31, 0.86);
+  --ink: #eceaf4;
+  --ink-2: #cfc9dd;
+  --muted: #a49fb3;
+  --line: #322c40;
+  --line-strong: #8a849c;
   --accent: #b9a7e0;
   --accent-deep: #cfc0ee;
   --accent-soft: #2c2637;
@@ -83,6 +84,32 @@
   --ambient-1: rgba(185, 167, 224, 0.075);
   --ambient-2: rgba(211, 169, 136, 0.06);
   --ambient-3: rgba(157, 195, 173, 0.05);
+}
+:root.dark[data-night="warm"] {
+  --bg: #1a1613;
+  --bg-soft: #241e19;
+  --surface: #221d19;
+  --surface-raised: #2b2520;
+  --paper-grain: rgba(235, 225, 210, 0.035);
+  --header-bg: rgba(26, 22, 19, 0.86);
+  --ink: #ede8e0;
+  --ink-2: #cfc8bd;
+  --muted: #a89f93;
+  --line: #3b342c;
+  --line-strong: #8a8177;
+}
+:root.dark[data-night="neutral"] {
+  --bg: #121212;
+  --bg-soft: #1c1c1e;
+  --surface: #1a1a1c;
+  --surface-raised: #232326;
+  --paper-grain: rgba(235, 235, 240, 0.035);
+  --header-bg: rgba(18, 18, 18, 0.86);
+  --ink: #ececee;
+  --ink-2: #c9c9cd;
+  --muted: #a3a3a8;
+  --line: #333336;
+  --line-strong: #8b8b90;
 }
 
 :root, :root.dark {

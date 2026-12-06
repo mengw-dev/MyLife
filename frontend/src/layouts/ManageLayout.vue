@@ -31,6 +31,7 @@ function openDay(date: string) {
         <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
       </nav>
+      <div class="manage-columns">
       <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList }">
         <div v-if="diaryEditor" class="preview-tools">
           <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
@@ -41,6 +42,11 @@ function openDay(date: string) {
           <component :is="Component" :key="current.path.startsWith('/manage/library') ? 'library' : current.path"  />
         </RouterView>
       </main>
+      <aside v-if="diaryEditor" class="preview-rail" aria-label="年鉴预览">
+        <p class="preview-rail-title">年鉴预览</p>
+        <TimelinePreview @open-full="openDay" />
+      </aside>
+      </div>
 
       <ElDrawer v-if="diaryEditor" v-model="previewOpen" size="min(350px, 100vw)" title="时间线预览" destroy-on-close>
         <TimelinePreview @open-full="openDay" />
@@ -97,6 +103,15 @@ function openDay(date: string) {
 
 .manage-layout {max-width:var(--journey-width);margin:auto;padding:14px var(--journey-gutter) 32px;min-width:0}
 .preview-tools {text-align:right}.manage-main{min-width:0}
+.manage-columns { display:flex; flex-direction:column; min-height:0; flex:1; gap:20px; }
+.preview-rail { display:none; }
+@media (min-width:1200px) {
+  .manage-columns:has(.preview-rail) { flex-direction:row; align-items:stretch; }
+  .manage-columns:has(.preview-rail) .manage-main { flex:1; min-width:0; }
+  .preview-rail { display:flex; flex-direction:column; gap:10px; flex:none; width:320px; min-height:0; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+  .preview-rail-title { margin:0; color:var(--muted); font:600 12px/1.5 var(--font-sans); letter-spacing:.08em; }
+  .manage-columns:has(.preview-rail) .preview-tools { display:none; }
+}
 @media (min-width:721px) and (min-height:620px) {
   .manage-shell {
     height:100dvh;

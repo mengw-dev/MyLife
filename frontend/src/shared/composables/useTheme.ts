@@ -1,19 +1,29 @@
 import { readonly, ref } from 'vue'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
+export type NightTint = 'plum' | 'warm' | 'neutral'
 const key = 'mylife.theme'
+const nightKey = 'mylife.night'
 const system = matchMedia('(prefers-color-scheme: dark)')
 const preference = ref<ThemePreference>('system')
 const isDark = ref(false)
+const night = ref<NightTint>('plum')
 try {
   const saved = localStorage.getItem(key)
   if (saved === 'light' || saved === 'dark') preference.value = saved
+  const savedNight = localStorage.getItem(nightKey)
+  if (savedNight === 'warm' || savedNight === 'neutral') night.value = savedNight
 } catch { /* Use the system preference. */ }
+
+const nightBackground: Record<NightTint, string> = { plum: '#16131f', warm: '#1a1613', neutral: '#121212' }
 
 function applyDocumentTheme() {
   isDark.value = preference.value === 'dark' || (preference.value === 'system' && system.matches)
-  document.documentElement.classList.toggle('dark', isDark.value)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark.value ? '#1a1613' : '#f5f4f0')
+  const root = document.documentElement
+  root.classList.toggle('dark', isDark.value)
+  root.dataset.night = night.value
+  root.style.background = isDark.value ? nightBackground[night.value] : '#f5f4f0'
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark.value ? nightBackground[night.value] : '#f5f4f0')
 }
 system.addEventListener('change', applyDocumentTheme)
 applyDocumentTheme()
@@ -22,10 +32,16 @@ export function useTheme() {
   return {
     preference: readonly(preference),
     isDark: readonly(isDark),
+    night: readonly(night),
     setTheme(value: ThemePreference) {
       preference.value = value
       applyDocumentTheme()
       try { localStorage.setItem(key, value) } catch { /* Keep the setting for this session. */ }
+    },
+    setNight(value: NightTint) {
+      night.value = value
+      applyDocumentTheme()
+      try { localStorage.setItem(nightKey, value) } catch { /* Keep the setting for this session. */ }
     },
   }
 }
