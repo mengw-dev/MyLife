@@ -72,7 +72,7 @@ public class TimelineServiceImpl implements TimelineService {
         int size
     ) {
         RecordDates.validateRange(from, to);
-        Set<String> supported = Set.of("diary", "note", "study", "event");
+        Set<String> supported = Set.of("diary", "note", "study", "event", "media");
         Set<String> selected = types == null ? supported : new HashSet<>(List.of(types.split(",", -1)));
         if (!supported.containsAll(selected)) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "请选择有效的内容类型");

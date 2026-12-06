@@ -30,6 +30,7 @@ export function listMatchingRecords(types: readonly string[], keyword: string, s
   for (const n of mockDb.notes) collect('note', n.id, n.createdAt.slice(0, 10), n.title, n.contentMarkdown)
   for (const r of mockDb.records) collect('study', r.id, r.studyDate, r.title ?? null, r.content, r.stageId, r.understanding, r.questions)
   for (const e of mockDb.events) collect('event', e.id, e.eventDate, e.title, e.description ?? '', e.stageId)
+  for (const m of mockDb.medias) collect('media', m.id, m.takenDate || m.createdAt.slice(0, 10), m.originalName, m.description ?? '')
   return items.sort((a, b) => b.date.localeCompare(a.date) || a.type.localeCompare(b.type)
     || b.id.localeCompare(a.id, undefined, { numeric: true }))
 }
