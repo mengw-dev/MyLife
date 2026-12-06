@@ -3,11 +3,10 @@
  * 知识分类管理：树形展示 + 新建/重命名/删除。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
+import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTree } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import { flatCategories } from '@/modules/knowledge/utils/category'
-import CategoryTree from '@/modules/knowledge/components/CategoryTree.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
@@ -29,6 +28,8 @@ const form = reactive({ name: '', parentId: '', sortOrder: 0 })
 const rules: FormRules = {
   name: [{ required: true, whitespace: true, message: '请输入分类名称', trigger: 'blur' }],
 }
+
+const treeProps = { label: 'name', children: 'children' }
 
 const parentOptions = computed(() => {
   const exclude = dialogMode.value === 'edit' ? editingId.value : null
@@ -130,14 +131,71 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
     <div v-else-if="tree.length === 0" class="state">
       <AppEmpty text="还没有分类，先新建一个根分类吧" />
     </div>
-    <div v-else class="tree-card scroll-content" tabindex="0" aria-label="知识分类树">
-      <CategoryTree
-        :categories="tree"
-        @select="openEdit"
-        @new="openCreate($event.id)"
-        @edit="openEdit"
-        @delete="confirmCategoryDeletion"
-      />
+    <div v-else class="tree-scroll scroll-content" tabindex="0" aria-label="知识分类树">
+      <ElTree
+        class="category-tree"
+        :data="tree"
+        node-key="id"
+        :props="treeProps"
+        :indent="0"
+        :expand-on-click-node="false"
+        default-expand-all
+      >
+        <template #default="{ data }">
+          <div class="tree-node">
+            <button type="button" class="node-label" :title="data.name" @click="openEdit(data)">{{ data.name }}</button>
+            <span v-if="data.children.length" class="node-meta">{{ data.children.length }} 个子分类</span>
+            <span class="node-actions">
+              <button
+                type="button"
+                class="node-action"
+                :aria-label="`新建「${data.name}」的子分类`"
+                title="新建子分类"
+                @click="openCreate(data.id)"
+              >
+                <svg
+                  width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="node-action"
+                :aria-label="`编辑分类「${data.name}」`"
+                title="编辑"
+                @click="openEdit(data)"
+              >
+                <svg
+                  width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                >
+                  <path d="M12 20h9" />
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="node-action danger"
+                :aria-label="`删除分类「${data.name}」`"
+                title="删除"
+                @click="confirmCategoryDeletion(data)"
+              >
+                <svg
+                  width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                >
+                  <path d="M3 6h18" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                  <path d="M10 11v6M14 11v6" />
+                </svg>
+              </button>
+            </span>
+          </div>
+        </template>
+      </ElTree>
     </div>
 
     <AppDialog
@@ -178,15 +236,112 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
   justify-content: space-between;
 }
 .page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-serif);
   color: var(--ink);
 }
-.tree-card {
+.tree-scroll {
+  padding: 4px 2px 8px;
+}
+.category-tree {
+  --el-tree-node-hover-bg-color: transparent;
+  --el-tree-expand-icon-color: var(--muted);
+  background: transparent;
+}
+.category-tree :deep(.el-tree-node__content) {
+  height: auto;
+  min-height: 48px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  padding: 16px 18px;
+  border-radius: 14px;
+  padding: 4px 8px 4px 2px;
+  margin-bottom: 8px;
+  transition: border-color var(--dur) ease;
+}
+.category-tree :deep(.el-tree-node__content:hover) {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+.category-tree :deep(.el-tree-node:focus > .el-tree-node__content) {
+  border-color: var(--accent);
+}
+.category-tree :deep(.el-tree-node__children) {
+  margin-left: 14px;
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+.tree-node {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.node-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: var(--ink);
+  font: 600 18px/1.5 var(--font-serif);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--dur) ease;
+}
+.node-label:hover {
+  color: var(--accent-deep);
+}
+.node-meta {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.node-actions {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--dur) ease;
+}
+.category-tree :deep(.el-tree-node__content:hover) .node-actions,
+.category-tree :deep(.el-tree-node__content:focus-within) .node-actions {
+  opacity: 1;
+}
+.node-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--dur) ease, background-color var(--dur) ease;
+}
+.node-action:hover {
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+}
+.node-action.danger {
+  color: var(--danger);
+}
+.node-action.danger:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+@media (hover: none), (pointer: coarse) {
+  .node-actions {
+    opacity: 1;
+  }
+  .node-action {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 .state {
   display: flex;

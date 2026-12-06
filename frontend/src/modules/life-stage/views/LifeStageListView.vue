@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 人生阶段管理：阶段卡片列表 + 新建/编辑弹窗（起止日期/介绍/排序）+ 删除确认。
  * 开始日期晚于结束日期时进行前端校验报错。
@@ -10,7 +9,9 @@ import type { FormInstance, FormRules } from 'element-plus'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
+import AppImage from '@/shared/components/AppImage.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
+import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { lifeStageApi, type LifeStageSaveRequest } from '../api/life-stage.api'
@@ -204,13 +205,55 @@ onMounted(loadLifeStages)
     <AppEmpty v-else-if="!list.length" text="还没有人生阶段，先划分一段光阴吧" />
     <div v-else class="stage-grid scroll-content" tabindex="0" aria-label="人生阶段">
       <article v-for="s in list" :key="s.id" class="stage-card">
+        <AppImage
+          v-if="s.coverMediaId"
+          class="card-cover"
+          :src="mediaThumbnailUrl(s.coverMediaId, 'small')"
+          :alt="`${s.name}的封面`"
+          ratio="16 / 9"
+        />
         <div class="card-head">
           <h2 class="card-title">{{ s.name }}</h2>
-          <span class="card-order">#{{ s.sortOrder }}</span>
+          <span class="card-actions">
+            <button
+              type="button"
+              class="card-action"
+              :aria-label="`编辑阶段「${s.name}」`"
+              title="编辑"
+              @click="openEdit(s)"
+            >
+              <svg
+                width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="card-action danger"
+              :aria-label="`删除阶段「${s.name}」`"
+              title="删除"
+              @click="removeStage(s)"
+            >
+              <svg
+                width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+              >
+                <path d="M3 6h18" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <path d="M10 11v6M14 11v6" />
+              </svg>
+            </button>
+          </span>
         </div>
-        <p class="card-range">{{ formatStageDateRange(s) }}</p>
+        <p class="card-meta">
+          <span class="card-order">#{{ s.sortOrder }}</span>
+          <span class="card-range">{{ formatStageDateRange(s) }}</span>
+        </p>
         <p v-if="s.description" class="card-desc">{{ s.description }}</p>
-        <RecordActions @edit="openEdit(s)" @remove="removeStage(s)" />
       </article>
     </div>
 
@@ -255,7 +298,7 @@ onMounted(loadLifeStages)
   flex-wrap: wrap;
 }
 .page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-serif);
 }
 .page-sub {
   margin-top: 4px;
@@ -280,41 +323,92 @@ onMounted(loadLifeStages)
 .stage-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  border-radius: 15px;
   box-shadow: var(--shadow-card);
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+.card-cover {
+  margin-bottom: 4px;
+}
 .card-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 8px;
 }
 .card-title {
-  overflow-wrap:anywhere;
-  font: var(--type-subtitle);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 19px/1.5 var(--font-serif);
+  color: var(--ink);
+}
+.card-actions {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--dur) ease;
+}
+.stage-card:hover .card-actions,
+.stage-card:focus-within .card-actions {
+  opacity: 1;
+}
+.card-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--dur) ease, background-color var(--dur) ease;
+}
+.card-action:hover {
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+}
+.card-action.danger {
+  color: var(--danger);
+}
+.card-action.danger:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.card-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--muted);
 }
 .card-order {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .card-range {
   font-size: 12.5px;
-  color: var(--accent-deep);
+  color: var(--muted);
 }
 .card-desc {
-  overflow-wrap:anywhere;
+  overflow-wrap: anywhere;
   font-size: 13px;
   color: var(--ink-2);
   flex: 1;
 }
-.card-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 4px;
+@media (hover: none), (pointer: coarse) {
+  .card-actions {
+    opacity: 1;
+  }
+  .card-action {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 .date-range-row {
   display:grid;
