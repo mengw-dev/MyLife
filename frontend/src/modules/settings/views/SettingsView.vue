@@ -208,12 +208,12 @@ async function deleteAccount() {
 
 <style scoped>
 .reading-controls { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-.account-page { width:100%; max-width:900px; }
+.account-page { width:100%; max-width:820px; margin-inline:auto; }
 .workspace-heading { margin-bottom:18px; }
 .workspace-heading h1 { font:600 clamp(27px,3vw,34px)/1.35 var(--font-serif); }
-.settings-sections { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:18px; align-items:start; scrollbar-gutter:auto; }
+.settings-sections { display:flex; flex-direction:column; gap:16px; scrollbar-gutter:auto; }
 .settings-panel { padding:clamp(18px,2.3vw,28px); border:1px solid var(--line); border-radius:16px; background:var(--surface); }
-.settings-panel h2 { margin:0 0 6px; font:600 22px/1.4 var(--font-serif); letter-spacing:-.02em; }
+.settings-panel h2 { margin:0 0 10px; padding-bottom:10px; border-bottom:1px solid var(--line); font:600 22px/1.4 var(--font-serif); letter-spacing:-.02em; }
 .panel-hint { margin:0 0 16px; color:var(--muted); font:400 13px/1.6 var(--font-sans); }
 .pref-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; padding-block:12px; border-top:1px solid var(--line); margin-top:12px; }
 .pref-row h3 { margin:0; font:500 15px/1.4 var(--font-sans); }

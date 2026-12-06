@@ -7,6 +7,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* 根节点永不半透明：避免任何入场/主题动画把整页压暗 */
+  opacity: 1 !important;
 }
 
 body {

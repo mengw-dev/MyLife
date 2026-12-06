@@ -56,17 +56,17 @@
    另提供暖炭棕与中性灰两组预设，由 data-night 切换；强调色与标记色全预设一致。 */
 :root.dark {
   color-scheme: dark;
-  --bg: #2e2839;
-  --bg-soft: #383145;
-  --surface: #383145;
-  --surface-raised: #423a51;
+  --bg: #3a3348;
+  --bg-soft: #443c54;
+  --surface: #443c54;
+  --surface-raised: #4e4560;
   --paper-grain: rgba(230, 225, 245, 0.05);
-  --header-bg: rgba(46, 40, 57, 0.9);
-  --ink: #f6f3fb;
-  --ink-2: #e2dcec;
-  --muted: #c2bad4;
-  --line: #524a63;
-  --line-strong: #a89fc0;
+  --header-bg: rgba(58, 51, 72, 0.92);
+  --ink: #f8f5fc;
+  --ink-2: #e6e0f0;
+  --muted: #cbc3dc;
+  --line: #5d5470;
+  --line-strong: #b0a7c6;
   --accent: #b9a7e0;
   --accent-deep: #cfc0ee;
   --accent-soft: #2c2637;
@@ -86,30 +86,30 @@
   --ambient-3: rgba(157, 195, 173, 0.05);
 }
 :root.dark[data-night="warm"] {
-  --bg: #322b23;
-  --bg-soft: #3c342b;
-  --surface: #3c342b;
-  --surface-raised: #463d33;
+  --bg: #3e362c;
+  --bg-soft: #484034;
+  --surface: #484034;
+  --surface-raised: #52483c;
   --paper-grain: rgba(235, 225, 210, 0.05);
-  --header-bg: rgba(50, 43, 35, 0.9);
-  --ink: #f7f2ea;
-  --ink-2: #e5dccf;
-  --muted: #c8bdae;
-  --line: #574c3f;
-  --line-strong: #a89c8c;
+  --header-bg: rgba(62, 54, 44, 0.92);
+  --ink: #f9f4ec;
+  --ink-2: #e9e0d3;
+  --muted: #d0c5b6;
+  --line: #635747;
+  --line-strong: #b2a695;
 }
 :root.dark[data-night="neutral"] {
-  --bg: #2a2a2d;
-  --bg-soft: #343438;
-  --surface: #343438;
-  --surface-raised: #3e3e43;
+  --bg: #343438;
+  --bg-soft: #3e3e43;
+  --surface: #3e3e43;
+  --surface-raised: #48484e;
   --paper-grain: rgba(235, 235, 240, 0.05);
-  --header-bg: rgba(42, 42, 45, 0.9);
-  --ink: #f5f5f7;
-  --ink-2: #e0e0e4;
-  --muted: #bfbfc5;
-  --line: #4c4c52;
-  --line-strong: #a2a2a9;
+  --header-bg: rgba(52, 52, 56, 0.92);
+  --ink: #f7f7f9;
+  --ink-2: #e4e4e8;
+  --muted: #c6c6cc;
+  --line: #56565c;
+  --line-strong: #acacb2;
 }
 
 :root, :root.dark {

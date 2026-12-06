@@ -68,10 +68,10 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
   pointer-events: none;
 }
 :global(:root.dark) .journey-scenery {
-  --scene-sky: #37304a;
-  --scene-horizon: #4c4156;
-  --scene-water-near: #443d52;
-  --scene-water-far: #363044;
+  --scene-sky: #443c54;
+  --scene-horizon: #584c64;
+  --scene-water-near: #504862;
+  --scene-water-far: #423b52;
 }
 .paper-orb { position: absolute; border-radius: 50%; filter: blur(2px); opacity: .42; }
 .orb-one { width: 46vw; height: 46vw; max-width: 620px; max-height: 620px; top: -44%; right: -8%; background: radial-gradient(circle, var(--ambient-1), transparent 68%); }
