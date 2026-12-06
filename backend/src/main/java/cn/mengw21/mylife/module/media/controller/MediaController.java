@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -70,8 +71,14 @@ public class MediaController {
     @GetMapping
     public ApiResponse<PageResponse<MediaVO>> page(
         @Parameter(description = "页码（从 1 开始）") @RequestParam(defaultValue = "1") @Min(1) long page,
-        @Parameter(description = "每页条数（1-100）") @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) long pageSize) {
-        return ApiResponse.success(mediaService.page(page, pageSize));
+        @Parameter(description = "每页条数（1-100）")
+        @RequestParam(defaultValue = "20")
+        @Min(1)
+        @Max(MAX_PAGE_SIZE)
+        long pageSize,
+        @Parameter(description = "按文件名或描述关键词过滤") @RequestParam(required = false) @Size(max = 100) String q
+    ) {
+        return ApiResponse.success(mediaService.page(page, pageSize, q));
     }
 
     /** 照片详情 */

@@ -16,7 +16,8 @@ public interface MediaFileMapper extends BaseMapper<MediaFile> {
     IPage<MediaFile> selectTrialAlbumPage(
         Page<MediaFile> page,
         @Param("userId") long userId,
-        @Param("templateUserId") long templateUserId
+        @Param("templateUserId") long templateUserId,
+        @Param("keyword") String keyword
     );
 
     MediaFile selectTrialAlbumMedia(

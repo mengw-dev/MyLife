@@ -19,6 +19,7 @@ const emit = defineEmits<{
     <AppImage :src="mediaThumbnailUrl(props.media.id)" :alt="props.media.originalName" />
     <div class="media-meta">
       <span class="media-name">{{ props.media.originalName }}</span>
+      <span v-if="props.media.description" class="media-desc">{{ props.media.description }}</span>
       <span class="media-size">
         <template v-if="props.media.takenDate">{{ props.media.takenDate }} · </template>
         {{ props.media.templatePhoto ? '模板配图 · ' : '' }}{{ formatFileSize(props.media.sizeBytes) }}
@@ -51,6 +52,13 @@ const emit = defineEmits<{
 }
 .media-name {
   font-size: 13px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.media-desc {
+  font-size: 12px;
   color: var(--ink-2);
   overflow: hidden;
   text-overflow: ellipsis;

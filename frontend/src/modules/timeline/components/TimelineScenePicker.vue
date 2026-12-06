@@ -30,6 +30,7 @@ label:hover { border-color:var(--line-strong); transform:translateY(-2px); box-s
 label:has(:checked) { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
 label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
 .sample { display:block; position:relative; isolation:isolate; height:84px; overflow:hidden; background:var(--bg); }
+:global(:root.dark) .sample :deep(.lake-landscape) { opacity:.34; }
 .sample-route { position:absolute; width:120%; height:70%; left:-10%; top:8%; border-bottom:1.5px solid color-mix(in srgb,var(--accent) 65%,var(--line-strong)); border-radius:50%; transform:rotate(-5deg); box-shadow:0 4px 10px var(--accent-soft); }
 .sample-route::before,.sample-route::after { content:''; position:absolute; bottom:-4px; width:7px; height:7px; border:2px solid var(--surface); border-radius:50%; background:var(--accent); box-shadow:0 0 0 1px var(--accent); }
 .sample-route::before { left:29%; }.sample-route::after { right:25%; }

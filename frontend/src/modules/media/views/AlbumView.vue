@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElButton, ElInput, ElMessage } from 'element-plus'
 import { mediaApi } from '../api/media.api'
 import type { MediaFile } from '@/shared/types/entities'
@@ -12,10 +13,13 @@ import AppDialog from '@/shared/components/AppDialog.vue'
 import AlbumPhotoDetail from '../components/AlbumPhotoDetail.vue'
 import MediaCard from '../components/MediaCard.vue'
 import { validDateKey } from '@/shared/utils/date'
+import { ApiError } from '@/shared/api/http'
 
+const route = useRoute()
 const { records, total, loading, failed: error, loadPage } = useLatestPage<MediaFile>()
 const page = ref(1)
 const pageSize = ref(12)
+const keyword = ref('')
 
 const uploadOpen = ref(false)
 const uploadFile = ref<File | null>(null)
@@ -25,11 +29,23 @@ const uploadError = ref('')
 const uploadDescription = ref('')
 const uploadTakenDate = ref('')
 const uploading = ref(false)
+const uploadUncertain = ref(false)
 
 const detail = ref<MediaFile | null>(null)
 
 function loadMediaPage() {
-  return loadPage(() => mediaApi.list(page.value, pageSize.value))
+  return loadPage(() => mediaApi.list(page.value, pageSize.value, keyword.value.trim() || undefined))
+}
+
+function searchAlbum() {
+  page.value = 1
+  void loadMediaPage()
+}
+
+async function openLinkedPhoto() {
+  const id = route.query.photo
+  if (typeof id !== 'string' || !id) return
+  try { detail.value = await mediaApi.detail(id) } catch { /* 链接照片不可见时停留在相册列表。 */ }
 }
 
 function onPageChange(payload: { page: number; pageSize: number }) {
@@ -39,6 +55,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 function openUpload() {
+  uploadUncertain.value = false
   uploadError.value = ''
   uploadDescription.value = ''
   uploadTakenDate.value = ''
@@ -57,6 +74,10 @@ function closeUpload() {
   if (uploading.value) return
   clearSelectedUpload()
   uploadOpen.value = false
+  if (uploadUncertain.value) {
+    page.value = 1
+    void loadMediaPage()
+  }
 }
 
 function selectPhoto(event: Event) {
@@ -72,7 +93,7 @@ function selectPhoto(event: Event) {
 }
 
 async function submitUpload() {
-  if (!uploadFile.value || uploading.value) return
+  if (!uploadFile.value || uploading.value || uploadUncertain.value) return
   uploadError.value = ''
   if (uploadTakenDate.value && !validDateKey(uploadTakenDate.value)) {
     uploadError.value = '请填写有效的拍摄日期。'
@@ -87,7 +108,9 @@ async function submitUpload() {
     page.value = 1
     loadMediaPage()
   } catch (cause) {
-    uploadError.value = cause instanceof Error ? cause.message : '上传失败，请重试。'
+    uploadUncertain.value = cause instanceof ApiError && cause.writeUncertain
+    uploadError.value = uploadUncertain.value ? '上传结果待确认，请先核对相册。'
+      : cause instanceof Error ? cause.message : '上传失败，请重试。'
   } finally {
     uploading.value = false
   }
@@ -104,7 +127,7 @@ function onPhotoRemoved() {
   void loadMediaPage()
 }
 
-onMounted(loadMediaPage)
+onMounted(() => { void loadMediaPage(); void openLinkedPhoto() })
 onBeforeUnmount(clearSelectedUpload)
 </script>
 
@@ -114,6 +137,10 @@ onBeforeUnmount(clearSelectedUpload)
       <div>
         <h1 class="page-title">相册</h1>
       </div>
+      <form class="album-search" @submit.prevent="searchAlbum">
+        <ElInput v-model="keyword" clearable maxlength="100" placeholder="按文件名或描述找照片" aria-label="搜索照片" @clear="searchAlbum" />
+        <ElButton native-type="submit">搜索</ElButton>
+      </form>
       <ElButton type="primary" @click="openUpload">上传照片</ElButton>
     </header>
 
@@ -142,7 +169,7 @@ onBeforeUnmount(clearSelectedUpload)
       <div class="upload-body">
         <div>
           <input ref="fileInput" type="file" hidden :accept="photoAccept" @change="selectPhoto">
-          <ElButton :disabled="uploading" @click="fileInput?.click()">{{ uploadFile ? '重新选择照片' : '选择照片' }}</ElButton>
+          <ElButton :disabled="uploading || uploadUncertain" @click="fileInput?.click()">{{ uploadFile ? '重新选择照片' : '选择照片' }}</ElButton>
           <p class="field-hint">{{ photoHint }}</p>
           <p v-if="uploadError" class="upload-error" role="alert">{{ uploadError }}</p>
         </div>
@@ -150,7 +177,7 @@ onBeforeUnmount(clearSelectedUpload)
           <img :src="uploadPreviewUrl" :alt="uploadFile?.name ?? ''" />
         </div>
         <label for="photo-description">照片描述（可选）</label>
-        <ElInput id="photo-description" :disabled="uploading"
+        <ElInput id="photo-description" :disabled="uploading || uploadUncertain"
           v-model="uploadDescription"
           type="textarea"
           :rows="2"
@@ -159,11 +186,11 @@ onBeforeUnmount(clearSelectedUpload)
         />
         <label for="photo-taken-date">拍摄日期（可选）</label>
         <input id="photo-taken-date" v-model="uploadTakenDate" type="date" min="1000-01-01" max="9999-12-31"
-          :disabled="uploading">
+          :disabled="uploading || uploadUncertain">
       </div>
       <template #footer>
-        <ElButton :disabled="uploading" @click="closeUpload">取消</ElButton>
-        <ElButton type="primary" :disabled="!uploadFile" :loading="uploading" @click="submitUpload">上传</ElButton>
+        <ElButton :disabled="uploading" @click="closeUpload">{{ uploadUncertain ? '返回相册核对' : '取消' }}</ElButton>
+        <ElButton type="primary" :disabled="!uploadFile || uploadUncertain" :loading="uploading" @click="submitUpload">上传</ElButton>
       </template>
     </AppDialog>
   </div>
@@ -173,6 +200,14 @@ onBeforeUnmount(clearSelectedUpload)
 .album-page {
   max-width: 1080px;
 }
+.album-search {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 420px;
+}
+.album-search .el-input { flex: 1; min-width: 0; }
 .album-message {
   display: flex;
   flex-direction: column;

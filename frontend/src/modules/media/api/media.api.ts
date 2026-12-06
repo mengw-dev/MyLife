@@ -20,8 +20,8 @@ export interface MediaMetadataUpdateRequest {
 }
 
 export const mediaApi = {
-  list: (page: number, pageSize: number) =>
-    get<PageResponse<MediaFile>>(BASE, { page, pageSize }, { quiet: true }),
+  list: (page: number, pageSize: number, q?: string) =>
+    get<PageResponse<MediaFile>>(BASE, { page, pageSize, q: q || undefined }, { quiet: true }),
 
   detail: (id: string) => get<MediaFile>(`${BASE}/${id}`),
 

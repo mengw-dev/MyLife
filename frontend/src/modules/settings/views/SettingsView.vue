@@ -14,6 +14,7 @@ import { authApi } from '@/modules/auth/api/auth.api'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AccountAvatar from '@/shared/components/AccountAvatar.vue'
 import AppearanceFields from '@/shared/components/AppearanceFields.vue'
+import { useTheme } from '@/shared/composables/useTheme'
 import TimelineScenePicker from '@/modules/timeline/components/TimelineScenePicker.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { toDateKey } from '@/shared/utils/date'
@@ -23,6 +24,12 @@ import RecoveryCodeSetting from '../components/RecoveryCodeSetting.vue'
 const auth = useAuthStore()
 const router = useRouter()
 const { exitSession, exiting } = useSessionExit()
+const { night, setNight } = useTheme()
+const nightOptions = [
+  { value: 'plum', label: '墨紫' },
+  { value: 'warm', label: '暖棕' },
+  { value: 'neutral', label: '中性' },
+] as const
 
 const createdAt = computed(() => (auth.user ? toDateKey(new Date(auth.user.createdAt)) : ''))
 
@@ -134,9 +141,20 @@ async function deleteAccount() {
     <div class="settings-sections scroll-content" role="region" tabindex="0" aria-label="设置内容">
       <section class="settings-panel">
         <h2>外观与阅读</h2>
+        <p class="panel-hint">决定这本书的纸色、夜色与阅读节奏。</p>
         <AppearanceFields preview />
+        <div class="pref-row">
+          <div><h3>夜色底纹</h3><p>仅深色模式生效；强调色保持不变。</p></div>
+          <fieldset class="night-options" aria-label="夜色底纹">
+            <label v-for="option in nightOptions" :key="option.value">
+              <input type="radio" name="night-tint" :value="option.value" :checked="night === option.value" @change="setNight(option.value)">
+              <span>{{ option.label }}</span>
+            </label>
+          </fieldset>
+        </div>
         <div class="scene-section">
           <h3>时间线场景</h3>
+          <p class="panel-hint">只改变时间线的氛围背景，不影响记录内容。</p>
           <TimelineScenePicker />
         </div>
         <ReadingPreferences class="reading-controls" />
@@ -155,12 +173,17 @@ async function deleteAccount() {
           <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
         </div>
         <RecoveryCodeSetting v-if="!auth.user?.trial" class="security-row" />
-        <div v-if="auth.user?.trial" class="security-row">
-          <div><h3>本次体验</h3><p>退出或长时间无操作后，系统会清除本次体验数据。</p></div>
-          <ElButton :loading="exiting" @click="exitSession">退出体验</ElButton>
-        </div>
-        <div v-else class="security-row"><div><h3>注销账号</h3><p>永久删除账号和全部记录。</p></div>
+        <div v-if="!auth.user?.trial" class="security-row"><div><h3>注销账号</h3><p>永久删除账号和全部记录。</p></div>
           <button type="button" class="delete-action" aria-label="注销账号" @click="deleteAccount">注销</button>
+        </div>
+      </section>
+      <section class="settings-panel">
+        <h2>会话</h2>
+        <p class="panel-hint">{{ auth.user?.trial ? '体验数据只属于本次会话。' : '离开这台设备前，记得退出登录。' }}</p>
+        <div class="security-row">
+          <div><h3>{{ auth.user?.trial ? '本次体验' : '当前登录' }}</h3>
+            <p>{{ auth.user?.trial ? '退出或长时间无操作后，系统会清除本次体验数据。' : '退出后需重新输入密码才能进入。' }}</p></div>
+          <ElButton :loading="exiting" class="exit-action" @click="exitSession">{{ auth.user?.trial ? '退出体验' : '退出登录' }}</ElButton>
         </div>
       </section>
     </div>
@@ -190,12 +213,23 @@ async function deleteAccount() {
 .workspace-heading h1 { font:600 clamp(27px,3vw,34px)/1.35 var(--font-serif); }
 .settings-sections { display:flex; flex-direction:column; gap:18px; scrollbar-gutter:auto; }
 .settings-panel { padding:clamp(18px,2.3vw,28px); border:1px solid var(--line); border-radius:16px; background:var(--surface); }
-.settings-panel h2 { margin:0 0 22px; font:600 22px/1.4 var(--font-serif); letter-spacing:-.02em; }
+.settings-panel h2 { margin:0 0 6px; font:600 22px/1.4 var(--font-serif); letter-spacing:-.02em; }
+.panel-hint { margin:0 0 16px; color:var(--muted); font:400 13px/1.6 var(--font-sans); }
+.pref-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; padding-block:12px; border-top:1px solid var(--line); margin-top:12px; }
+.pref-row h3 { margin:0; font:500 15px/1.4 var(--font-sans); }
+.pref-row p { margin:4px 0 0; color:var(--muted); font:400 13px/1.5 var(--font-sans); }
+.night-options { display:flex; gap:3px; padding:3px; margin:0; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+.night-options label { position:relative; }
+.night-options input { position:absolute; inset:0; opacity:0; margin:0; width:100%; height:100%; cursor:pointer; }
+.night-options span { display:flex; min-height:36px; align-items:center; padding:0 14px; border-radius:7px; color:var(--ink-2); font:500 13px/1.4 var(--font-sans); white-space:nowrap; }
+.night-options :checked + span { color:var(--accent-deep); background:var(--accent-soft); font-weight:600; }
+.night-options :focus-visible + span { outline:2px solid var(--accent); }
+.exit-action { color:var(--danger); border-color:color-mix(in srgb,var(--danger) 45%,var(--line)); }
 .scene-section { margin-top:18px; border-top:1px solid var(--line); padding-top:16px; }
 .scene-section h3 { margin:0 0 10px; font:500 15px/1.5 var(--font-sans); }
 @media (min-width:600px) { .scene-section :deep(.scene-picker) { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 @media (min-width:722px) { .settings-sections { padding-right:6px; } }
-.identity { display:flex; align-items:center; gap:16px; margin:0 -8px 12px; padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--bg-soft); overflow-wrap:anywhere; }
+.identity { display:flex; align-items:center; gap:16px; margin:0 0 12px; padding:4px 0; overflow-wrap:anywhere; }
 .profile-avatar { --account-avatar-size: 44px; }
 .identity strong { font:600 19px/1.4 var(--font-sans); }
 .identity p,.security-row p { margin:4px 0 0; font:14px/1.5 var(--font-sans); color:var(--muted); }

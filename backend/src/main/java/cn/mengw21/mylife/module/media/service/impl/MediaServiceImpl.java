@@ -33,6 +33,7 @@ import cn.mengw21.mylife.module.trial.illustration.CollegeLifeIllustrations;
 import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
 import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
 import cn.mengw21.mylife.security.CurrentUser;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -99,21 +100,25 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public PageResponse<MediaVO> page(long pageNo, long pageSize) {
+    public PageResponse<MediaVO> page(long pageNo, long pageSize, String keyword) {
         long userId = CurrentUser.requireUserId();
+        String term = keyword == null ? "" : keyword.strip();
         Long templateUserId = findTrialAlbumTemplateId();
         if (templateUserId != null) {
             Page<MediaFile> page = new Page<>(pageNo, pageSize);
             page.setOptimizeJoinOfCountSql(false);
-            return PageResponse.of(mediaFileMapper.selectTrialAlbumPage(page, userId, templateUserId), MediaVO::from);
+            return PageResponse.of(mediaFileMapper.selectTrialAlbumPage(page, userId, templateUserId, term), MediaVO::from);
         }
-        IPage<MediaFile> result = mediaFileMapper.selectPage(
-            new Page<>(pageNo, pageSize),
-            Wrappers.<MediaFile>lambdaQuery()
-                .eq(MediaFile::getUserId, userId)
-                .orderByDesc(MediaFile::getCreatedAt)
-                .orderByDesc(MediaFile::getId)
-        );
+        LambdaQueryWrapper<MediaFile> query = Wrappers.<MediaFile>lambdaQuery()
+            .eq(MediaFile::getUserId, userId);
+        if (!term.isEmpty()) {
+            query.and(wrapper -> wrapper
+                .like(MediaFile::getOriginalName, term)
+                .or()
+                .like(MediaFile::getDescription, term));
+        }
+        query.orderByDesc(MediaFile::getCreatedAt).orderByDesc(MediaFile::getId);
+        IPage<MediaFile> result = mediaFileMapper.selectPage(new Page<>(pageNo, pageSize), query);
         return PageResponse.of(result, MediaVO::from);
     }
 

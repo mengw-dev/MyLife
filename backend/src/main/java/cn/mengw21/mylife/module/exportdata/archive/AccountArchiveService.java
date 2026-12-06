@@ -65,7 +65,7 @@ public class AccountArchiveService {
         // 持有账号行锁直到归档完成，避免照片被删除，或关系与原图来自不同的写入时点。
         accountWriteLock.lockCurrentUser();
         var photos = new ArrayList<MediaVO>();
-        readPages(page -> media.page(page, PAGE_SIZE), photos::add);
+        readPages(page -> media.page(page, PAGE_SIZE, null), photos::add);
         if (photos.stream().mapToLong(MediaVO::sizeBytes).sum() > MAX_PHOTO_BYTES) {
             throw archiveLimitExceeded();
         }

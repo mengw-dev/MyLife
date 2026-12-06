@@ -10,7 +10,12 @@ export function registerMediaMock(): void {
     requireMockUser(cfg)
     const page = Number(q.page ?? 1)
     const pageSize = Number(q.pageSize ?? 20)
-    const sorted = [...mockDb.medias].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const term = String(q.q ?? '').trim().toLowerCase()
+    const sorted = [...mockDb.medias]
+      .filter(media => !term
+        || media.originalName.toLowerCase().includes(term)
+        || (media.description ?? '').toLowerCase().includes(term))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     return ok(paginate(sorted.map(media => ({ ...media, takenDate: media.takenDate ?? null })), page, pageSize))
   })
 
@@ -73,7 +78,7 @@ export function registerMediaMock(): void {
       mockDb.diaries.some((d) => d.mediaIds.includes(id)) ||
       mockDb.notes.some((n) => n.mediaIds.includes(id)) ||
       mockDb.events.some((e) => e.mediaIds.includes(id)) ||
-      mockDb.stages.some((s) => s.coverMediaId === id) ||
+      mockDb.stages.some((s) => s.coverMediaId === id || s.mediaIds?.includes(id)) ||
       mockDb.yearProfiles.some((y) => y.coverMediaId === id) ||
       mockDb.monthProfiles.some(profile => profile.coverMediaId === id)
     if (referenced) {

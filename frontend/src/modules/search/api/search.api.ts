@@ -2,7 +2,7 @@ import { get } from '@/shared/api/http'
 import type { PageResponse } from '@/shared/types/http'
 import type { TimelineRecordListItem } from '@/modules/timeline/types/timeline'
 
-export type SearchType = 'diary' | 'note' | 'study' | 'event'
+export type SearchType = 'diary' | 'note' | 'study' | 'event' | 'media'
 
 export type SearchItem = TimelineRecordListItem<SearchType>
 

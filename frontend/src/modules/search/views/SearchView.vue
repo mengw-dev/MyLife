@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput, ElRadioButton, ElRadioGroup } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
+import { mediaApi } from '@/modules/media/api/media.api'
 import DateRangeFields from '@/shared/components/DateRangeFields.vue'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import { validDateKey } from '@/shared/utils/date'
@@ -57,6 +58,7 @@ const typeOptions: Array<{ label: string; value: '' | SearchType }> = [
   { label: '笔记', value: 'note' },
   { label: '学习', value: 'study' },
   { label: '事件', value: 'event' },
+  { label: '照片', value: 'media' },
 ]
 
 const typeLabel: Record<SearchType, string> = {
@@ -64,6 +66,7 @@ const typeLabel: Record<SearchType, string> = {
   note: '笔记',
   study: '学习',
   event: '事件',
+  media: '照片',
 }
 
 async function runSearch(p: number) {
@@ -72,7 +75,16 @@ async function runSearch(p: number) {
   loading.value = true
   error.value = false
   try {
-    const res = await search({ q: keyword, types: appliedType.value || undefined, ...appliedScope.value, page: p, pageSize: pageSize.value })
+    const res = appliedType.value === 'media'
+      ? await mediaApi.list(p, pageSize.value, keyword).then(pageResult => ({
+        ...pageResult,
+        records: pageResult.records.map(media => ({
+          type: 'media' as const, id: media.id,
+          date: media.takenDate || media.createdAt.slice(0, 10),
+          title: media.originalName.replace(/\.[a-z0-9]+$/i, ''), snippet: media.description || '',
+        })),
+      }))
+      : await search({ q: keyword, types: appliedType.value || undefined, ...appliedScope.value, page: p, pageSize: pageSize.value })
     if (version !== requestVersion) return
     const lastPage = Math.max(1, res.pages)
     if (p > lastPage) {
@@ -144,6 +156,10 @@ function splitTextAtKeyword(text: string, keyword: string): string[] {
 }
 
 function openSearchResult(item: SearchItem) {
+  if (item.type === 'media') {
+    void router.push({ name: 'manage-albums', query: { photo: item.id } })
+    return
+  }
   const target = item.type === 'note'
     ? PATHS.noteEdit(item.id)
     : `/timeline/day/${item.date}/${item.type}/${encodeURIComponent(item.id)}`
@@ -200,6 +216,7 @@ function openSearchResult(item: SearchItem) {
         <button type="button" class="result-hit" @click="openSearchResult(item)">
           <div class="result-line">
             <span v-if="item.type === 'note'" class="note-kind">知识笔记</span>
+            <span v-else-if="item.type === 'media'" class="note-kind">照片</span>
             <RecordKind v-else :type="item.type" />
             <span class="result-title"><template v-for="(part, index) in splitTextAtKeyword(item.title || typeLabel[item.type], appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
             <span class="result-date">{{ item.type === 'note' ? '创建于 ' : '' }}{{ item.date }}</span>
