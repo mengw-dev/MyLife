@@ -32,7 +32,7 @@ function openDay(date: string) {
           :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
       </nav>
       <div class="manage-columns">
-      <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList }">
+      <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList, 'editor-scroll': diaryEditor }">
         <div v-if="diaryEditor" class="preview-tools">
           <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
             {{ previewOpen ? '收起时间线预览' : '查看效果' }}
@@ -108,7 +108,8 @@ function openDay(date: string) {
 @media (min-width:1200px) {
   .manage-columns:has(.preview-rail) { flex-direction:row; align-items:stretch; }
   .manage-columns:has(.preview-rail) .manage-main { flex:1; min-width:0; }
-  .preview-rail { display:flex; flex-direction:column; gap:10px; flex:none; align-self:start; width:320px; max-height:100%; min-height:0; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+  .preview-rail { display:flex; flex-direction:column; gap:10px; flex:none; align-self:start; width:360px; max-height:100%; min-height:0; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+  .manage-main.editor-scroll { overflow:auto; overscroll-behavior-y:contain; scrollbar-gutter:stable; }
   .preview-rail-title { margin:0; color:var(--muted); font:600 12px/1.5 var(--font-sans); letter-spacing:.08em; }
   .manage-columns:has(.preview-rail) .preview-tools { display:none; }
 }

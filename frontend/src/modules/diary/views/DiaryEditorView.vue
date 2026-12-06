@@ -148,7 +148,7 @@ function retryCreation() {
 </template>
 
 <style scoped>
-.editor-page { max-width: 800px; margin: auto; }
+.editor-page { max-width: 860px; margin: auto; }
 .back-link { align-self:flex-start; margin-bottom:12px; color:var(--accent-deep); }
 .save-notice { padding: 12px 15px; margin-bottom: 12px; background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: var(--radius); }
 .save-notice[data-state="uncertain"], .save-notice[data-state="idle"] { color: var(--warning); background: var(--surface); }

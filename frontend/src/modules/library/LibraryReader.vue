@@ -17,13 +17,16 @@ import { renderMarkdown } from '@/shared/utils/markdown'
 import { mediaThumbnailUrl, mediaUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import { todayKey } from '@/shared/utils/date'
 import { itemKey, type LibraryItem } from './library'
-const props = defineProps<{item?: LibraryItem}>()
+const props = defineProps<{item?: LibraryItem, prev?: LibraryItem, next?: LibraryItem}>()
 const emit = defineEmits<{removed:[]}>()
 const route=useRoute(), router=useRouter(), timeline=useTimelineStore()
 const {data,loading,error,retry} = useResource(async () => props.item ? fetchEntry(props.item.type,props.item.id) : null)
 const body = computed(() => renderMarkdown(data.value?.content || ''))
 const illustration = computed(() => trialIllustrationUrl(data.value?.illustrationId))
 const busy = ref(false)
+function goRecord(row: LibraryItem) {
+  void router.push({name:'library', query:{...route.query, item:itemKey(row)}})
+}
 function openRecordEditor() {
   const row=props.item
   if (!row) return
@@ -72,18 +75,32 @@ async function confirmRecordDeletion() {
         <AppImage :src="illustration" :alt="data.title + '插图'" ratio="16 / 9" />
       </a>
       <div v-if="data.mediaIds.length" class="photos"><a v-for="id in data.mediaIds" :key="id" :href="mediaUrl(id)" target="_blank" rel="noopener"><img :src="mediaThumbnailUrl(id, 'medium')" alt="查看记录原图" loading="lazy"></a></div>
-      <footer><RouterLink :to="{path:'/timeline',query:{center:data.date,scale:'55'}}">在年鉴中查看 ↗</RouterLink></footer>
+      <nav v-if="prev || next" class="reading-next" aria-label="继续读">
+        <button v-if="prev" type="button" class="quiet-button" @click="goRecord(prev)">← {{ prev.title || prev.date }}</button>
+        <RouterLink class="quiet-button" :to="{path:'/timeline/year/' + data.date.slice(0,4) + '/month/' + Number(data.date.slice(5,7))}">本月在年鉴中 ↗</RouterLink>
+        <button v-if="next" type="button" class="quiet-button" @click="goRecord(next)">{{ next.title || next.date }} →</button>
+      </nav>
+      <footer class="reading-folio">
+        <span class="folio-mark">{{ data.date }} · <RecordKind :type="item.type" /></span>
+        <RouterLink :to="{path:'/timeline',query:{center:data.date,scale:'55'}}">在年鉴中查看 ↗</RouterLink>
+      </footer>
     </article>
   </ResourceState>
 </template>
 <style scoped>
+/* 书页：撑满阅读区，正文与 folio 之间的留白即书页地脚 */
 .library-reading {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   min-width: 0;
   padding: clamp(18px, 2.6vw, 36px);
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--surface);
 }
+.reading-next { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:28px; margin-bottom:20px; }
+.reading-next button { max-width:46%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .reading-header {
   padding-bottom: 14px;
   margin-bottom: 16px;
@@ -150,6 +167,7 @@ async function confirmRecordDeletion() {
 .photos img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; }
 .photos a:only-child { grid-column:1 / -1; max-width:380px; }
 .photos a:only-child img { max-height:260px; }
-footer { border-top:1px solid var(--line); margin-top:20px; padding-top:14px; font:var(--type-meta); }
-footer a { display:inline-flex; align-items:center; min-height:24px; color:var(--accent-deep); }
+.reading-folio { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:auto; padding-top:14px; font:var(--type-meta); }
+.folio-mark { display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
+.reading-folio a { display:inline-flex; align-items:center; min-height:24px; color:var(--accent-deep); }
 </style>

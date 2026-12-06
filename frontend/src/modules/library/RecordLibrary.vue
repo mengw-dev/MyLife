@@ -85,6 +85,14 @@ const selected = computed(() => {
   }
   return rows.value.find(r => r.date <= todayKey()) || rows.value[0]
 })
+const currentIndex = computed(() => {
+  const key = typeof route.query.item === 'string' ? route.query.item : selected.value ? itemKey(selected.value) : ''
+  return rows.value.findIndex(r => itemKey(r) === key)
+})
+const prevItem = computed(() => currentIndex.value > 0 ? rows.value[currentIndex.value - 1] : undefined)
+const nextItem = computed(() => currentIndex.value >= 0 && currentIndex.value < rows.value.length - 1 ? rows.value[currentIndex.value + 1] : undefined)
+// 编辑即跨页：进入编辑收起目录让出手稿空间，回到目录恢复展开。
+watch(editor, value => { collapsed.value = value }, { immediate: true })
 const storageKey = 'mylife.library.' + auth.user?.id
 const catalogRecords = ref<HTMLElement>()
 const positionKey = storageKey + '.position'
@@ -128,7 +136,7 @@ onMounted(() => {
 })
 </script>
 <template>
-  <section class="library" :class="{collapsed,detail:!!route.query.item || editor}">
+  <section class="library" :class="{collapsed,detail:!!route.query.item || editor,editing:editor}">
     <aside class="catalog" id="record-catalog" aria-label="记录目录">
       <div class="catalog-heading"><div><span class="catalog-eyebrow">RECORD LIBRARY</span><h1>我的记录</h1></div>
         <button ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">
@@ -191,7 +199,7 @@ onMounted(() => {
         <p>不必是盛大的时刻。一顿晚餐、一段路、一个新的想法，都值得留下。</p>
         <RouterLink class="primary-link" :to="{name:'library-new'}">写下第一篇日记</RouterLink>
       </section>
-      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path : 'reader'" v-bind="editor ? {} : { item:selected }" @removed="retry" /></RouterView>
+      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path : 'reader'" v-bind="editor ? {} : { item:selected, prev:prevItem, next:nextItem }" @removed="retry" /></RouterView>
     </div>
   </section>
 </template>
@@ -276,6 +284,10 @@ button:disabled { opacity:.5; }
   .catalog-records { scroll-padding-block-start:42px; overflow-x:hidden; }
   .month h2 { position:sticky; top:0; z-index:1; background:var(--surface); }
   .sheet { align-self:stretch; }
+  /* 编辑跨页：取消限高内滚，改工作区自然滚动，手稿＋校样有完整宽度 */
+  .library.editing { flex:none; grid-template-rows:auto; }
+  .editing .sheet { align-self:start; max-height:none; max-width:1000px; }
+  .editing .sheet :deep(.scroll-page), .editing .sheet :deep(.scroll-content) { flex:none; max-height:none; overflow:visible; }
 }
 @media (max-height:619px) {
   .catalog { position:static; max-height:none; overflow:visible; }
