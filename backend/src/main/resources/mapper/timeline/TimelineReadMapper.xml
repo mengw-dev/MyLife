@@ -138,14 +138,24 @@
             <when test='type == "media"'>
                 FROM (
                     SELECT media.id, media.user_id, media.original_name AS title,
-                           CASE WHEN personal.template_media_id IS NOT NULL THEN personal.description
-                                ELSE media.description END AS description,
+                           <choose>
+                               <when test="templateUserId != null">
+                                   CASE WHEN personal.template_media_id IS NOT NULL THEN personal.description
+                                        ELSE media.description END
+                               </when>
+                               <otherwise>media.description</otherwise>
+                           </choose> AS description,
                            COALESCE(
-                               CASE WHEN personal.taken_date_overridden THEN personal.taken_date
-                                    ELSE media.taken_date END,
+                               <choose>
+                                   <when test="templateUserId != null">
+                                       CASE WHEN personal.taken_date_overridden THEN personal.taken_date
+                                            ELSE media.taken_date END
+                                   </when>
+                                   <otherwise>media.taken_date</otherwise>
+                               </choose>,
                                DATE(media.created_at)
                            ) AS record_date,
-                           NULL AS stage_id, media.created_at, media.updated_at
+                           NULL AS stage_id, media.created_at, media.created_at AS updated_at
                     FROM media_file AS media
                     <choose>
                         <when test="templateUserId != null">

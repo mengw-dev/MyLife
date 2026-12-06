@@ -23,7 +23,7 @@
                 AND (personal.hidden IS NULL OR personal.hidden = FALSE)
             )
         )
-        <if test="keyword != null and keyword != ''">
+        <if test="_parameter.containsKey('keyword') and keyword != null and keyword != ''">
             AND (
                 media.original_name LIKE CONCAT('%', #{keyword}, '%')
                 OR CASE WHEN personal.template_media_id IS NOT NULL THEN personal.description
