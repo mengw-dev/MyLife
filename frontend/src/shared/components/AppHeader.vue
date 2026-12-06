@@ -53,14 +53,6 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
     <a class="skip-link" href="#main-content">跳到主要内容</a>
     <div class="header-inner">
       <div class="header-leading">
-        <AppBackButton
-          v-if="showBack"
-          class="header-back"
-          :label="backLabel"
-          :to="isCatalogTool ? catalogReturnPath || undefined : undefined"
-          :fallback="backFallback"
-        />
-        <span v-else class="header-back-slot" aria-hidden="true"></span>
         <RouterLink class="brand" :to="home" aria-label="MyLife 私人年鉴">
           <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
             <rect x="1" y="1" width="34" height="34" rx="11" fill="currentColor" />
@@ -69,11 +61,19 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
           </svg>
           <span class="brand-copy"><strong>MyLife</strong><small>私人年鉴</small></span>
         </RouterLink>
+        <AppBackButton
+          v-if="showBack"
+          class="header-back"
+          :label="backLabel"
+          :to="isCatalogTool ? catalogReturnPath || undefined : undefined"
+          :fallback="backFallback"
+        />
+        <span v-else class="header-back-slot" aria-hidden="true"></span>
       </div>
       <nav class="header-actions" aria-label="主导航">
         <template v-if="auth.isLoggedIn">
           <RouterLink class="top-link" aria-label="年鉴" :aria-current="route.path.startsWith('/timeline') ? 'page' : undefined" to="/timeline">
-            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 13.5c4-6 8 4 15-3" /><circle cx="6" cy="10.4" r="1.4" fill="currentColor" stroke="none" /><circle cx="14" cy="10.8" r="1.4" fill="currentColor" stroke="none" /></svg>
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5c2.6-.6 4.9.2 7 2 2.1-1.8 4.4-2.6 7-2v9.5c-2.6-.6-4.9.2-7 2-2.1-1.8-4.4-2.6-7-2V5.5Z" /><path d="M10 7.5v9.5" /></svg>
             年鉴
           </RouterLink>
           <RouterLink class="top-link" aria-label="记录库" :aria-current="managing ? 'page' : undefined" to="/manage">
@@ -142,9 +142,9 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 .brand,
 .top-link { display: flex; align-items: center; }
 .header-leading { min-width: 0; gap: 10px; }
-/* 固定返回槽位：有无返回、文案长短都不移动品牌位置 */
+/* 品牌恒定最左；返回槽位在品牌右侧固定宽度，有无返回都不产生视觉空洞或位移 */
 .header-back, .header-back-slot { flex: none; width: 112px; }
-.header-back { justify-content: flex-start; margin-inline-start: -9px; }
+.header-back { justify-content: flex-start; margin-inline-start: 2px; }
 .brand { gap: 10px; color: var(--accent); }
 .brand-mark { width: 34px; height: 34px; flex: none; }
 .brand-copy { display: grid; line-height: 1; }
@@ -184,7 +184,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
   .header-inner { gap: 8px; }
   .header-leading { gap: 4px; }
   .header-back, .header-back-slot { width: 40px; }
-  .header-back { margin-inline-start: -4px; }
+  .header-back { margin-inline-start: 0; }
   .brand-copy small { display: none; }
   .brand-copy strong { font-size: 22px; }
   .brand-mark { width: 30px; height: 30px; }

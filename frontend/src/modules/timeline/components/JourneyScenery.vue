@@ -68,10 +68,10 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
   pointer-events: none;
 }
 :global(:root.dark) .journey-scenery {
-  --scene-sky: #201a26;
-  --scene-horizon: #332a30;
-  --scene-water-near: #2b2732;
-  --scene-water-far: #1e1a24;
+  --scene-sky: #37304a;
+  --scene-horizon: #4c4156;
+  --scene-water-near: #443d52;
+  --scene-water-far: #363044;
 }
 .paper-orb { position: absolute; border-radius: 50%; filter: blur(2px); opacity: .42; }
 .orb-one { width: 46vw; height: 46vw; max-width: 620px; max-height: 620px; top: -44%; right: -8%; background: radial-gradient(circle, var(--ambient-1), transparent 68%); }
@@ -84,10 +84,10 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
 :global(:root.dark) .scene-sun { fill: #e8d3ae; opacity: .5; }
 .mountain-far { fill: #a9bfc0; opacity: .38; }
 .mountain-near { fill: #6f9695; opacity: .28; }
-:global(:root.dark) .mountain-far { fill: #3a3344; opacity: .58; }
-:global(:root.dark) .mountain-near { fill: #2a2433; opacity: .72; }
+:global(:root.dark) .mountain-far { fill: #5a5170; opacity: .58; }
+:global(:root.dark) .mountain-near { fill: #4a425c; opacity: .72; }
 .water-ripples { fill: none; stroke: #f7faf4; stroke-width: 2; opacity: .36; }
-:global(:root.dark) .water-ripples { stroke: #cfc0ee; opacity: .18; }
+:global(:root.dark) .water-ripples { stroke: #d9cdf0; opacity: .22; }
 .near-shore { fill: #809b8e; opacity: .17; }
 .level-month .lake-landscape { opacity: .4; }
 .level-day .lake-landscape { opacity: .2; }

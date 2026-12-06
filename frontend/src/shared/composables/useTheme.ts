@@ -15,7 +15,7 @@ try {
   if (savedNight === 'warm' || savedNight === 'neutral') night.value = savedNight
 } catch { /* Use the system preference. */ }
 
-const nightBackground: Record<NightTint, string> = { plum: '#16131f', warm: '#1a1613', neutral: '#121212' }
+const nightBackground: Record<NightTint, string> = { plum: '#2e2839', warm: '#322b23', neutral: '#2a2a2d' }
 
 function applyDocumentTheme() {
   isDark.value = preference.value === 'dark' || (preference.value === 'system' && system.matches)

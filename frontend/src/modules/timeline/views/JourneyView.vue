@@ -58,7 +58,7 @@ const focusedLabel = computed(() => {
   if (level.value === 'month') return `${at.year} 年 ${at.month} 月`
   return `${at.month} 月 ${at.day} 日`
 })
-const focusedSummaryLabel = computed(() => level.value === 'year' ? '查看年度概括' : level.value === 'month' ? '查看月度概括' : '查看当日记录')
+const focusedSummaryLabel = computed(() => level.value === 'year' ? '查看年度概括' : level.value === 'month' ? '查看月度概括' : '阅读当日概括')
 function openFocusedSummary() {
   const center = camera.position.value.center
   if (level.value === 'day') { void router.push(timeline.dayLink(dateKey(center))); return }

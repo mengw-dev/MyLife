@@ -250,7 +250,8 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
 .journey-intro { position:absolute; z-index:2; top:clamp(28px,5vh,52px); left:clamp(24px,4vw,52px); pointer-events:none; }
 .journey-intro > span { display:block; margin-bottom:10px; color:var(--warm); font:600 10px/1.5 var(--font-sans); letter-spacing:.17em; }
 .journey-intro h1 { font:550 clamp(30px,4vw,50px)/1.18 var(--font-serif); letter-spacing:-.055em; }
-.journey-intro p { margin-top:10px; color:var(--muted); font:400 13px/1.7 var(--font-sans); letter-spacing:.04em; }
+/* 装饰标语隐藏：年份封面沿曲线起伏时会压住它，看起来像渲染 bug */
+.journey-intro p { display:none; }
 .journey-watermark { position:absolute; z-index:2; top:clamp(20px,3vh,36px); right:clamp(22px,3vw,44px); color:transparent; -webkit-text-stroke:1px color-mix(in srgb, var(--accent) 13%, transparent); font:400 clamp(64px,10vw,132px)/1 var(--font-numeral); letter-spacing:-.07em; pointer-events:none; }
 .journey-compass { position:absolute; z-index:2; left:50%; bottom:clamp(20px,4vh,38px); transform:translateX(-50%); display:flex; align-items:center; gap:12px; color:var(--muted); opacity:.52; pointer-events:none; }
 .journey-compass i { width:34px; height:1px; background:var(--line-strong); }

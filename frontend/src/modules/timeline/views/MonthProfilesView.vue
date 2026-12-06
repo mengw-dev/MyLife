@@ -116,8 +116,8 @@ function onSaved(profile: MonthProfile) {
 .monthly-panel { padding: clamp(18px, 3vw, 32px); }
 .timeline-link { display: inline-flex; align-items: center; min-height: 24px; color: var(--accent-deep); font: var(--type-meta); }
 .timeline-link:hover { text-decoration: underline; }
-.month-switcher { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.month-chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
+.month-switcher { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.month-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; flex: 0 1 auto; min-width: 0; }
 .month-chips button {
   min-height: 32px; padding: 4px 10px; border: 1px solid transparent; border-radius: 999px;
   background: transparent; color: var(--muted); font: 550 12px/1.4 var(--font-sans); cursor: pointer;

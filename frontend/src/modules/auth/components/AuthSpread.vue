@@ -81,7 +81,7 @@ const subtitle = computed(() => {
   overflow: hidden;
   isolation: isolate;
   border-radius: 28px 28px 84px 28px;
-  background: #262032;
+  background: #3e3650;
   box-shadow: var(--shadow-float);
 }
 .introduction::after {
@@ -122,7 +122,7 @@ const subtitle = computed(() => {
   z-index: 2;
   padding: 110px clamp(26px, 3.4vw, 48px) clamp(30px, 4vw, 48px);
   color: white;
-  background: linear-gradient(transparent, rgb(20 16 26 / 36%) 35%, rgb(20 16 26 / 88%));
+  background: linear-gradient(transparent, rgb(30 26 40 / 36%) 35%, rgb(30 26 40 / 88%));
 }
 .volume-label { display: block; margin-bottom: 13px; color: rgb(255 255 255 / 72%); font: 500 10px/1.5 var(--font-sans); letter-spacing: .12em; }
 .illustration-caption h2 { margin: 0 0 12px; color: inherit; font: 550 clamp(34px, 3.5vw, 52px)/1.22 var(--font-serif); letter-spacing: -.045em; }
