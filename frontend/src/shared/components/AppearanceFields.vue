@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { useTheme } from '@/shared/composables/useTheme'
-import { reducedMotion } from '@/shared/composables/useMotionPreference'
+import { reducedMotion, systemReducedMotion } from '@/shared/composables/useMotionPreference'
 
-defineProps<{ preview?: boolean }>()
+defineProps<{ showThemeLabel?: boolean }>()
 const { preference, setTheme } = useTheme()
 const group = useId()
 const themes = [
@@ -14,40 +14,31 @@ const themes = [
 </script>
 
 <template>
-  <fieldset v-if="preview" class="swatches" aria-label="外观主题">
-    <label v-for="theme in themes" :key="theme.value" class="swatch">
-      <span :class="['sample', theme.value]" aria-hidden="true"><i/><b/></span>
-      <span class="caption"><input type="radio" :name="group" :value="theme.value"
-        :checked="preference === theme.value" @change="setTheme(theme.value)">{{ theme.label }}</span>
-    </label>
-  </fieldset>
-  <fieldset v-else class="theme-options">
-    <legend>外观主题</legend>
-    <label v-for="theme in themes" :key="theme.value">
-      <input type="radio" :name="group" :value="theme.value" :checked="preference === theme.value" @change="setTheme(theme.value)">
-      <span>{{ theme.label }}</span>
-    </label>
-  </fieldset>
-  <label class="motion-field"><span>减少动效</span><input v-model="reducedMotion" type="checkbox" role="switch"></label>
+  <div class="theme-row">
+    <h3 v-if="showThemeLabel">外观主题</h3>
+    <fieldset class="theme-options" aria-label="外观主题">
+      <label v-for="theme in themes" :key="theme.value">
+        <input type="radio" :name="group" :value="theme.value" :checked="preference === theme.value" @change="setTheme(theme.value)">
+        <span><i v-if="showThemeLabel" :class="theme.value" aria-hidden="true" />{{ theme.label }}</span>
+      </label>
+    </fieldset>
+  </div>
+  <slot />
+  <label class="motion-field"><span>减少动效 <small v-if="systemReducedMotion">由系统开启</small></span><input v-model="reducedMotion" :disabled="systemReducedMotion" type="checkbox" role="switch"></label>
 </template>
 
 <style scoped>
-.swatches { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; border:0; padding:0; margin:0; }
-.swatch { display:grid; gap:10px; min-width:0; padding:6px 6px 9px; border:1px solid var(--line); border-radius:10px; cursor:pointer; }
-.swatch:has(:checked) { border-color:var(--accent); background:var(--accent-soft); }
-.swatch:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
-.sample { position:relative; height:clamp(46px,6vw,72px); overflow:hidden; background:#f4f3fa; border-radius:6px; color:#7569ad; }
-.sample.dark { background:#162338; color:#78cdb4; }
-.sample.system { background:linear-gradient(110deg,#f4f3fa 50%,#162338 50%); }
-.sample i { position:absolute; width:150%; height:55%; top:17%; left:-25%; border-bottom:1px solid currentColor; border-radius:50%; transform:rotate(-7deg); }
-.sample b { position:absolute; width:7px; height:7px; top:60%; left:59%; border-radius:50%; background:currentColor; }
-.caption { display:flex; gap:5px; align-items:center; justify-content:center; font-size:13px; }
-.caption input { margin:0; accent-color:var(--accent-deep); }
-.theme-options { min-width:0; display:flex; gap:3px; padding:3px; margin:0; border:0; border-radius:8px; background:var(--bg); }
-.theme-options legend { float:left; position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.theme-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 16px; }
+.theme-row h3 { margin:0; font:500 15px/1.5 var(--font-sans); }
+.theme-options { min-width:0; display:flex; flex:1; gap:3px; padding:3px; margin:0; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+.theme-row h3 + fieldset { max-width:320px; flex-basis:260px; }
+.theme-options i { display:block; width:13px; height:13px; border-radius:50%; border:1px solid var(--line-strong); }
+.theme-options i.light { background:#f5f4f0; }
+.theme-options i.dark { background:#1a1613; }
+.theme-options i.system { background:linear-gradient(100deg,#f5f4f0 50%,#1a1613 50%); }
 .theme-options label { position:relative; flex:1; }
 .theme-options input { position:absolute; inset:0; opacity:0; margin:0; width:100%; height:100%; cursor:pointer; }
-.theme-options span { display:grid; min-height:36px; place-items:center; border-radius:6px; color:var(--ink-2); font-size:13px; }
+.theme-options span { display:flex; min-height:34px; align-items:center; justify-content:center; gap:6px; white-space:nowrap; border-radius:6px; color:var(--ink-2); font-size:13px; }
 .theme-options :checked + span { color:var(--accent-deep); background:var(--accent-soft); font-weight:600; }
 .theme-options :focus-visible + span { outline:2px solid var(--accent); }
 @media(forced-colors:active) { .theme-options :checked + span { border:2px solid Highlight; } }

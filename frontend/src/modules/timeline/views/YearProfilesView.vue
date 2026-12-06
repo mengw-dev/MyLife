@@ -8,6 +8,7 @@ import ResourceState from '@/shared/components/ResourceState.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { useTimelineStore } from '../stores/timeline'
+import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessageBox, ElSelect, ElOption } from 'element-plus'
 
 const { data, error, loading, retry } = useResource(() => get<YearProfile[]>('/year-profiles', undefined, { quiet: true }))
@@ -32,6 +33,7 @@ async function chooseYear(next: number) {
     } catch { return }
   }
   year.value = next
+  editing.value = false
 }
 const title = ref('')
 const summary = ref('')
@@ -39,6 +41,15 @@ const cover = ref<string[]>([])
 const busy = ref(false)
 const uploading = ref(false)
 const notice = ref('')
+const editing = ref(false)
+const currentProfile = computed(() => data.value?.find(row => row.year === year.value))
+const hasReview = computed(() => !!(currentProfile.value?.title || currentProfile.value?.summary))
+const coverUrl = computed(() => currentProfile.value?.coverMediaId ? mediaThumbnailUrl(currentProfile.value.coverMediaId, 'medium') : '')
+function shiftYear(delta: number) {
+  const next = year.value + delta
+  if (next < 1000 || next > 9999) return
+  void chooseYear(next)
+}
 function hasUnsavedChanges() {
   const original = data.value?.find(row => row.year === year.value)
   return title.value !== (original?.title ?? '') || summary.value !== (original?.summary ?? '')
@@ -55,14 +66,17 @@ watch([year, data], ([selected, rows]) => {
 }, { immediate: true })
 
 async function saveYearProfile() {
-  if (!isSelectedYearValid() || busy.value || uploading.value) return
+  if (!data.value || !isSelectedYearValid() || busy.value || uploading.value) return
   busy.value = true
   notice.value = ''
   try {
-    await put('/year-profiles/' + year.value, { title: title.value.trim() || null, summary: summary.value.trim() || null, coverMediaId: cover.value[0] ?? null })
+    const saved = await put<YearProfile>('/year-profiles/' + year.value, {
+      title: title.value.trim() || null, summary: summary.value.trim() || null, coverMediaId: cover.value[0] ?? null,
+    })
+    data.value = [...data.value.filter(row => row.year !== saved.year), saved]
     notice.value = '年度回顾已保存。'
+    editing.value = false
     timeline.invalidateTimelineData()
-    retry()
   } catch { /* The request layer displays the error. */ }
   finally { busy.value = false }
 }
@@ -79,7 +93,7 @@ async function confirmYearProfileDeletion() {
     await del('/year-profiles/' + selected)
     notice.value = '年度回顾已删除。'
     timeline.invalidateTimelineData()
-    retry()
+    data.value = data.value?.filter(row => row.year !== selected)
   } catch { /* The request layer displays the error. */ }
   finally { busy.value = false }
 }
@@ -92,21 +106,39 @@ async function confirmYearProfileDeletion() {
       <RouterLink class="timeline-link" :to="{ path: '/timeline', query: { center: year + '-01-01', scale: '.65' } }">在时间线上查看 →</RouterLink>
     </header>
     <ReviewNavigation active="year" />
+    <div class="year-switcher">
+      <button type="button" class="quiet-button" :disabled="busy || uploading" @click="shiftYear(-1)">‹ 上年</button>
+      <ElSelect id="review-year" filterable :model-value="year" :disabled="busy || uploading"
+        placeholder="选择或输入年份" :filter-method="(term: string) => yearSearch = term"
+        @visible-change="yearSearch = ''" @change="chooseYear">
+        <ElOption v-for="item in availableYears" :key="item" :value="item" :label="item + ' 年'">
+          <span>{{ item }} 年</span><small class="year-status">{{ savedYears.has(item) ? '✓ 已写' : '未写' }}</small>
+        </ElOption>
+      </ElSelect>
+      <button type="button" class="quiet-button" :disabled="busy || uploading" @click="shiftYear(1)">下年 ›</button>
+    </div>
     <ResourceState :loading="loading" :error="error" @retry="retry">
-      <form class="annual-form workspace-panel" @submit.prevent="saveYearProfile">
-        <div class="year-title">
-          <div class="field">
-            <label for="review-year">年份</label>
-            <ElSelect id="review-year" filterable :model-value="year" :disabled="busy || uploading"
-              placeholder="选择或输入年份" :filter-method="(term: string) => yearSearch = term"
-              @visible-change="yearSearch = ''" @change="chooseYear">
-              <ElOption v-for="item in availableYears" :key="item" :value="item" :label="item + ' 年'">
-                <span>{{ item }} 年</span><small class="year-status">{{ savedYears.has(item) ? '✓ 已写' : '未写' }}</small>
-              </ElOption>
-            </ElSelect>
+      <article v-if="!editing" class="review-spread workspace-panel">
+        <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年封面`"></div>
+        <div class="review-body">
+          <p class="review-kicker">ANNUAL REVIEW</p>
+          <h2 class="review-period">{{ year }} 年</h2>
+          <h3 v-if="currentProfile?.title" class="review-title">{{ currentProfile.title }}</h3>
+          <p v-if="currentProfile?.summary" class="review-summary">{{ currentProfile.summary }}</p>
+          <p v-if="!hasReview" class="review-empty">这一年还没有写下回顾。</p>
+          <div class="review-actions">
+            <button v-if="!hasReview" type="button" class="primary-link" @click="editing = true">写下本年回顾</button>
+            <button v-else type="button" class="quiet-button" @click="editing = true">编辑回顾</button>
+            <ElDropdown v-if="savedYears.has(year)" trigger="click" @command="confirmYearProfileDeletion">
+              <button type="button" class="workspace-action" :disabled="busy || uploading" aria-label="更多操作">···</button>
+              <template #dropdown><ElDropdownMenu><ElDropdownItem>删除这篇回顾</ElDropdownItem></ElDropdownMenu></template>
+            </ElDropdown>
+            <span role="status" class="review-notice">{{ notice }}</span>
           </div>
-          <label class="field">年度标题<input v-model="title" maxlength="120" :disabled="busy" placeholder="这一年的章节名"></label>
         </div>
+      </article>
+      <form v-else class="annual-form workspace-panel" @submit.prevent="saveYearProfile">
+        <label class="field">年度标题<input v-model="title" maxlength="120" :disabled="busy" placeholder="这一年的章节名"></label>
         <label class="field">回顾正文<textarea v-model="summary" maxlength="10000" rows="4" :disabled="busy" placeholder="这一年，有哪些事想留下？"></textarea></label>
         <section class="cover-panel" aria-labelledby="cover-heading">
           <h2 id="cover-heading">年度封面</h2>
@@ -114,10 +146,7 @@ async function confirmYearProfileDeletion() {
         </section>
         <footer class="annual-actions">
           <span role="status">{{ notice }}</span>
-          <ElDropdown v-if="savedYears.has(year)" trigger="click" @command="confirmYearProfileDeletion">
-            <button type="button" class="workspace-action" :disabled="busy || uploading" aria-label="更多操作">···</button>
-            <template #dropdown><ElDropdownMenu><ElDropdownItem>删除这篇回顾</ElDropdownItem></ElDropdownMenu></template>
-          </ElDropdown>
+          <button type="button" class="quiet-button" :disabled="busy || uploading" @click="editing = false">取消</button>
           <button type="submit" class="primary-link" :disabled="!data || !!error || loading || busy || uploading || !isSelectedYearValid()">{{ busy ? '处理中…' : '保存回顾' }}</button>
         </footer>
       </form>
@@ -126,7 +155,21 @@ async function confirmYearProfileDeletion() {
 </template>
 
 <style scoped>
-.annual-page { max-width:740px; margin-inline:auto; }
+.annual-page { max-width:860px; margin-inline:auto; }
+.year-switcher { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.year-switcher .el-select { width:150px; }
+.review-spread { display:grid; grid-template-columns:minmax(0,220px) minmax(0,1fr); gap:clamp(16px,2.6vw,28px); align-items:start; padding:clamp(18px,3vw,32px); }
+.review-spread:not(:has(.review-cover)) { grid-template-columns:minmax(0,1fr); }
+.review-cover img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:14px; border:1px solid var(--line); }
+.review-body { min-width:0; }
+.review-kicker { margin:0 0 6px; color:var(--warm); font:600 9px/1.5 var(--font-sans); letter-spacing:.17em; }
+.review-period { margin:0 0 10px; color:var(--ink); font:600 clamp(28px,3vw,40px)/1.25 var(--font-serif); letter-spacing:-.04em; }
+.review-title { margin:0 0 10px; color:var(--ink); font:600 21px/1.5 var(--font-serif); }
+.review-summary { margin:0; max-width:40em; color:var(--ink-2); font:400 var(--reading-font-size)/1.9 var(--font-sans); white-space:pre-wrap; overflow-wrap:anywhere; }
+.review-empty { margin:0; color:var(--muted); font:400 15px/1.8 var(--font-sans); }
+.review-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px; }
+.review-notice { color:var(--accent-deep); font:var(--type-meta); }
+@media (max-width:640px) { .review-spread { grid-template-columns:minmax(0,1fr); } .review-cover img { aspect-ratio:16/9; } }
 .timeline-link { color:var(--accent-deep); font:var(--type-meta); padding-block:8px; }
 .timeline-link:hover { text-decoration:underline; }
 .annual-form { display:grid; gap:20px; padding:clamp(18px,3vw,32px); }
