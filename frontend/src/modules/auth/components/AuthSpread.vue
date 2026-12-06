@@ -29,7 +29,7 @@ const subtitle = computed(() => {
       </div>
       <ThemeSelect />
     </header>
-    <div class="auth-spread" :class="{ 'auth-spread--login': layout === 'login' }">
+    <div class="auth-spread" :class="{ 'auth-spread--login': layout === 'login', 'auth-spread--form': layout !== 'login' }">
       <section class="introduction" aria-labelledby="product-title">
         <img :src="isDark ? nightIllustration : journalIllustration" width="1600" height="1600" alt="河边的柳树下，一位骑行者停好自行车，坐在岸边写日记。">
         <div class="introduction-topline" aria-hidden="true"><span>MY PRIVATE ALMANAC</span><i /></div>
@@ -175,6 +175,10 @@ h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-
 @media (max-width: 780px) and (max-height: 620px) {
   .introduction { display: none; }
   .auth-spread { padding-block: 12px 0; }
+}
+/* 注册/找回表单更长：手机隐藏插画保证一屏，桌面保留品牌插画 */
+@media (max-width: 780px) {
+  .auth-spread--form .introduction { display: none; }
 }
 @media (max-width: 480px) {
   .auth-page { width: calc(100% - 28px); padding-bottom: 24px; }

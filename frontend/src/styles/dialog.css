@@ -5,6 +5,8 @@
   border:1px solid var(--line);
   display:flex;
   flex-direction:column;
+  /* 内容短时贴合内容，不被居中容器拉伸到最大高度 */
+  height:fit-content;
   max-height:calc(100dvh - 32px);
   box-shadow: var(--shadow-pop);
 }
@@ -28,6 +30,7 @@
 .app-scroll-dialog > .el-dialog__header,
 .app-scroll-dialog > .el-dialog__footer { flex:none; }
 .app-scroll-dialog > .el-dialog__body {
+  flex:0 1 auto;
   min-height:0;
   overflow:auto;
   overscroll-behavior-y:contain;

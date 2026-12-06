@@ -10,7 +10,7 @@ const route = useRoute()
 const router = useRouter()
 const previewOpen = ref(false)
 const library = computed(() => route.path.startsWith('/manage/library'))
-const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit'].includes(String(route.name)))
+const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit','library-new','library-edit'].includes(String(route.name)))
 const organizeList = computed(() => ['manage-diaries','manage-events','manage-study'].includes(String(route.name)))
 const destinations = [
   { name: 'library', label: '记录目录' },
@@ -108,7 +108,7 @@ function openDay(date: string) {
 @media (min-width:1200px) {
   .manage-columns:has(.preview-rail) { flex-direction:row; align-items:stretch; }
   .manage-columns:has(.preview-rail) .manage-main { flex:1; min-width:0; }
-  .preview-rail { display:flex; flex-direction:column; gap:10px; flex:none; width:320px; min-height:0; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+  .preview-rail { display:flex; flex-direction:column; gap:10px; flex:none; align-self:start; width:320px; max-height:100%; min-height:0; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
   .preview-rail-title { margin:0; color:var(--muted); font:600 12px/1.5 var(--font-sans); letter-spacing:.08em; }
   .manage-columns:has(.preview-rail) .preview-tools { display:none; }
 }
