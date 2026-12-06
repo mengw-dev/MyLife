@@ -199,4 +199,12 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
   .brand-copy { display: none; }
   .brand { gap: 0; }
 }
+@media (max-width: 360px) {
+  .header-back, .header-back-slot { width: 36px; }
+  .brand-mark { width: 26px; height: 26px; }
+  .header-actions { gap: 2px; }
+  .top-link { padding-inline: 8px; }
+  .account { margin-inline-start: 2px; }
+  .account :deep(.popover-trigger) { width: 36px; height: 36px; }
+}
 </style>
