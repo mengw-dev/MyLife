@@ -2,17 +2,21 @@ import { readonly, ref } from 'vue'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type NightTint = 'plum' | 'warm' | 'neutral'
+export type PaperFeel = 'grain' | 'plain'
 const key = 'mylife.theme'
 const nightKey = 'mylife.night'
+const paperKey = 'mylife.paper'
 const system = matchMedia('(prefers-color-scheme: dark)')
 const preference = ref<ThemePreference>('system')
 const isDark = ref(false)
 const night = ref<NightTint>('plum')
+const paper = ref<PaperFeel>('grain')
 try {
   const saved = localStorage.getItem(key)
   if (saved === 'light' || saved === 'dark') preference.value = saved
   const savedNight = localStorage.getItem(nightKey)
   if (savedNight === 'warm' || savedNight === 'neutral') night.value = savedNight
+  if (localStorage.getItem(paperKey) === 'plain') paper.value = 'plain'
 } catch { /* Use the system preference. */ }
 
 const nightBackground: Record<NightTint, string> = { plum: '#3a3348', warm: '#3e362c', neutral: '#343438' }
@@ -21,6 +25,7 @@ function applyDocumentTheme() {
   isDark.value = preference.value === 'dark' || (preference.value === 'system' && system.matches)
   const root = document.documentElement
   root.classList.toggle('dark', isDark.value)
+  root.classList.toggle('plain-paper', paper.value === 'plain')
   root.dataset.night = night.value
   root.style.background = isDark.value ? nightBackground[night.value] : '#f5f4f0'
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark.value ? nightBackground[night.value] : '#f5f4f0')
@@ -33,6 +38,12 @@ export function useTheme() {
     preference: readonly(preference),
     isDark: readonly(isDark),
     night: readonly(night),
+    paper: readonly(paper),
+    setPaper(value: PaperFeel) {
+      paper.value = value
+      applyDocumentTheme()
+      try { localStorage.setItem(paperKey, value) } catch { /* Keep the setting for this session. */ }
+    },
     setTheme(value: ThemePreference) {
       preference.value = value
       applyDocumentTheme()

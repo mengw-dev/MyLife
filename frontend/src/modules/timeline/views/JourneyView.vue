@@ -179,7 +179,8 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   width: 100%;
   max-width: var(--journey-width);
   margin: 0 auto;
-  padding: 0 var(--journey-gutter);
+  /* 与导航栏留出呼吸距离，避免画布贴顶显得局促 */
+  padding: 18px var(--journey-gutter) 0;
   flex: 1;
   display: grid;
   grid-template-rows: minmax(320px, 1fr) auto;

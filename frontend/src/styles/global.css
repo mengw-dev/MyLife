@@ -11,6 +11,15 @@ body {
   background-repeat: no-repeat, no-repeat, no-repeat, repeat;
   background-size: auto, auto, auto, 5px 5px;
 }
+/* 平滑纸面：保留氛围光晕，去掉纸纹颗粒 */
+:root.plain-paper body {
+  background-image:
+    radial-gradient(58rem 34rem at 12% -8%, var(--ambient-1), transparent 62%),
+    radial-gradient(52rem 30rem at 96% 4%, var(--ambient-2), transparent 60%),
+    radial-gradient(46rem 32rem at 50% 108%, var(--ambient-3), transparent 64%);
+  background-repeat: no-repeat;
+  background-size: auto;
+}
 
 /* ---- 微交互：按钮的抬升与按压 ---- */
 .el-button,

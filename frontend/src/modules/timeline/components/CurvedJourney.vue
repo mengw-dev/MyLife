@@ -70,7 +70,18 @@ const showSceneMotion = computed(() => activeLevel.value !== 'day' && !journeyRe
 const selectedKey = computed(() => period(props.camera.position.value.center, activeLevel.value).key)
 const labels = computed(() => {
   void metricsRevision.value
-  return layoutLabels(ticks.value, props.camera.position.value, width.value, height.value, measureViewport, yearLayoutOffset.value)
+  // layoutLabels 已按中心坐标排除越界标签，这里不再二次夹住，避免与 translate(-50%) 语义冲突。
+  const laid = layoutLabels(ticks.value, props.camera.position.value, width.value, height.value, measureViewport, yearLayoutOffset.value)
+  // 同带重叠的次要标签让位，避免日标签与注记文字互相压字
+  const kept: { x: number; y: number; w: number; h: number }[] = []
+  const dropped = new Set<string>()
+  for (const label of [...laid].sort((a, b) => b.priority - a.priority)) {
+    const rect = { x: label.x, y: label.y, w: label.width, h: label.fontSize * 1.3 }
+    const hit = kept.some(k => Math.abs(k.y - rect.y) < (k.h + rect.h) / 2 && rect.x < k.x + k.w && k.x < rect.x + rect.w)
+    if (hit) dropped.add(label.level + label.key)
+    else kept.push(rect)
+  }
+  return laid.map(label => dropped.has(label.level + label.key) ? { ...label, labelOpacity: 0 } : label)
 })
 // Label each visible run once. Drilling, panning and direct links share the same calendar context.
 const headings = computed(() => {
@@ -175,16 +186,15 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
 </script>
 
 <template>
-  <section ref="viewport" class="journey-viewport" :class="{ dragging: camera.dragging.value }" tabindex="0"
+  <div class="journey-shell">
+    <header class="journey-intro">
+      <div><span>{{ chapter.eyebrow }}</span><h1>{{ chapter.title }}</h1></div>
+      <span class="journey-watermark" aria-hidden="true">{{ chapter.watermark }}</span>
+    </header>
+    <section ref="viewport" class="journey-viewport" :class="{ dragging: camera.dragging.value }" tabindex="0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
     :data-scale="camera.position.value.scale" :data-center="camera.position.value.center" :data-level="activeLevel"
     @pointerdown="camera.handlePointerDown" @pointermove="camera.handlePointerMove" @pointerup="camera.handlePointerEnd" @pointercancel="camera.handlePointerEnd" @lostpointercapture="camera.handlePointerEnd" @keydown="handleTimelineKeydown">
-    <header class="journey-intro">
-      <span>{{ chapter.eyebrow }}</span>
-      <h1>{{ chapter.title }}</h1>
-      <p>{{ chapter.description }}</p>
-    </header>
-    <span class="journey-watermark" aria-hidden="true">{{ chapter.watermark }}</span>
     <div class="journey-compass" aria-hidden="true"><i /><span>TIME FLOWS BOTH WAYS</span><i /></div>
     <JourneyScenery :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion" />
     <svg class="journey-route" aria-hidden="true"><path :d="path" class="route-glow" pathLength="1" />
@@ -201,7 +211,7 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
       <span>{{ group.text }}</span>
     </button>
     <template v-for="tick in ticks" :key="tick.level + tick.key">
-      <button v-if="tick.x >= 22 && tick.x <= width - 22" class="journey-node"
+      <button v-if="tick.x >= (tick.level === 'day' ? 22 : 70) && tick.x <= width - (tick.level === 'day' ? 22 : 70)" class="journey-node"
         :class="[tick.level, { recorded: tick.memory.count > 0 || tick.memory.source === 'profile', milestone: tick.level !== 'year' && tick.memory.eventCount > 0, selected: tick.key === selectedKey }]"
         :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity }"
         :disabled="tick.level !== activeLevel || !hittable.has(tick.level + tick.key)" :tabindex="tick.level === activeLevel && hittable.has(tick.level + tick.key) ? 0 : -1"
@@ -225,15 +235,17 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
       @click="handleMemoryClick(note.label, $event)">
       <AppImage v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{opacity:note.photoAlpha}"
         :src="note.memory.cover" alt="" ratio="4 / 3" />
-      <span v-if="note.label.level !== 'month' || note.memory.source === 'profile'" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
+      <span v-if="(note.label.level !== 'month' && note.label.level !== 'day') || note.memory.source === 'profile'" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
     </button>
-  </section>
+    </section>
+  </div>
 </template>
 
 <style scoped>
 .journey-viewport {
   position:relative;
   isolation:isolate;
+  flex:1;
   min-width:0;
   min-height:220px;
   overflow:hidden;
@@ -247,12 +259,12 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
     linear-gradient(145deg, color-mix(in srgb, var(--accent-soft) 26%, transparent), transparent 48%);
   box-shadow:inset 0 0 140px color-mix(in srgb, var(--ink) 5%, transparent);
 }
-.journey-intro { position:absolute; z-index:2; top:clamp(28px,5vh,52px); left:clamp(24px,4vw,52px); pointer-events:none; }
-.journey-intro > span { display:block; margin-bottom:10px; color:var(--warm); font:600 10px/1.5 var(--font-sans); letter-spacing:.17em; }
-.journey-intro h1 { font:550 clamp(30px,4vw,50px)/1.18 var(--font-serif); letter-spacing:-.055em; }
-/* 装饰标语隐藏：年份封面沿曲线起伏时会压住它，看起来像渲染 bug */
-.journey-intro p { display:none; }
-.journey-watermark { position:absolute; z-index:2; top:clamp(20px,3vh,36px); right:clamp(22px,3vw,44px); color:transparent; -webkit-text-stroke:1px color-mix(in srgb, var(--accent) 13%, transparent); font:400 clamp(64px,10vw,132px)/1 var(--font-numeral); letter-spacing:-.07em; pointer-events:none; }
+/* 标题区移出画布改为流式头部：曲线与封面不再可能压住标题 */
+.journey-shell { display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; }
+.journey-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-inline:6px; pointer-events:none; }
+.journey-intro > div > span { display:block; margin-bottom:8px; color:var(--warm); font:600 10px/1.5 var(--font-sans); letter-spacing:.17em; }
+.journey-intro h1 { font:550 clamp(26px,3vw,40px)/1.2 var(--font-serif); letter-spacing:-.055em; }
+.journey-watermark { color:transparent; -webkit-text-stroke:1px color-mix(in srgb, var(--accent) 13%, transparent); font:400 clamp(40px,6vw,72px)/1 var(--font-numeral); letter-spacing:-.07em; pointer-events:none; }
 .journey-compass { position:absolute; z-index:2; left:50%; bottom:clamp(20px,4vh,38px); transform:translateX(-50%); display:flex; align-items:center; gap:12px; color:var(--muted); opacity:.52; pointer-events:none; }
 .journey-compass i { width:34px; height:1px; background:var(--line-strong); }
 .journey-compass span { font:500 8px/1 var(--font-sans); letter-spacing:.19em; white-space:nowrap; }

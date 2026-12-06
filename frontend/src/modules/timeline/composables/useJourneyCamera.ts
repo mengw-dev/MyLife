@@ -23,7 +23,7 @@ export function useJourneyCamera(
   const moving = ref(false)
   let frame = 0
   let settleTimer: ReturnType<typeof setTimeout> | undefined
-  let suppressClickUntil = 0
+  let suppressClickAfterDrag = false
   let targetScale = .65
   let zooming = false
   let pointer: PointerDrag | undefined
@@ -150,6 +150,7 @@ export function useJourneyCamera(
   function handlePointerDown(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0) return
     cancelCameraInteraction()
+    suppressClickAfterDrag = false
     pointer = {
       id: e.pointerId,
       startX: e.clientX,
@@ -194,7 +195,8 @@ export function useJourneyCamera(
     dragging.value = false
     if (drag.element.hasPointerCapture(drag.id)) drag.element.releasePointerCapture(drag.id)
     if (!drag.moved) return
-    suppressClickUntil = performance.now() + 400
+    // 只吞掉拖动自身合成的那次 click；下一次 pointerdown 会清除标记，拖完立刻点选不受影响。
+    suppressClickAfterDrag = true
     if (e.type !== 'pointerup' || reduced.value || performance.now() - drag.lastTime > 90) {
       notifyCameraSettled()
       return
@@ -235,6 +237,10 @@ export function useJourneyCamera(
     position, dragging, moving, restoreCameraPosition, cancelCameraInteraction, animateCameraTo,
     zoomByFactor, handleWheel, handlePointerDown, handlePointerMove, handlePointerEnd,
     panByPixels: (pixels: number) => animateCameraTo({ ...position.value, center: position.value.center + pixels / position.value.scale }),
-    shouldSuppressClick: (e: MouseEvent) => e.detail !== 0 && performance.now() < suppressClickUntil,
+    shouldSuppressClick: (e: MouseEvent) => {
+      if (e.detail === 0 || !suppressClickAfterDrag) return false
+      suppressClickAfterDrag = false
+      return true
+    },
   }
 }
