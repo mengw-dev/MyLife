@@ -45,7 +45,10 @@ public class KnowledgeCategoryController {
 
     @Operation(summary = "修改分类", description = "父分类不能是自身或自己的子分类（防环）")
     @PutMapping("/{id}")
-    public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody KnowledgeCategorySaveRequest request) {
+    public ApiResponse<Void> update(
+        @PathVariable Long id,
+        @Valid @RequestBody KnowledgeCategorySaveRequest request
+    ) {
         categoryService.update(id, request);
         return ApiResponse.success("分类已更新", null);
     }

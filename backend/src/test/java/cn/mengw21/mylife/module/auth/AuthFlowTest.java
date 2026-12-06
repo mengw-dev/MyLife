@@ -12,7 +12,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,6 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -47,6 +52,47 @@ class AuthFlowTest extends BaseIntegrationTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactionManager;
+    @MockitoSpyBean AuthenticationManager authenticationManager;
+
+    @Test
+    void loginCannotEstablishSessionFromAnOutdatedPasswordSnapshot() throws Exception {
+        String username = randomUsername();
+        var session = registerAndLogin(username, "pass12345");
+        var csrf = fetchCsrfToken();
+        var authenticated = new CountDownLatch(1);
+        var allowSessionCreation = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            Object result = invocation.callRealMethod();
+            authenticated.countDown();
+            assertTrue(allowSessionCreation.await(10, SECONDS));
+            return result;
+        }).when(authenticationManager).authenticate(any(Authentication.class));
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var login = executor.submit(() -> mockMvc.perform(withCsrf(post("/api/v1/auth/login"), csrf)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsBytes(new LoginRequest(username, "pass12345"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(result -> assertTrue(result.getRequest().getSession(false) == null))
+                .andReturn());
+            try {
+                assertTrue(authenticated.await(10, SECONDS));
+                mockMvc.perform(withCsrf(put("/api/v1/auth/password"), csrf).session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"oldPassword":"pass12345","newPassword":"newpass12345"}
+                            """))
+                    .andExpect(status().isOk());
+            } finally {
+                allowSessionCreation.countDown();
+            }
+            login.get(10, SECONDS);
+        }
+        mockMvc.perform(withCsrf(post("/api/v1/auth/login"), csrf)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(new LoginRequest(username, "newpass12345"))))
+            .andExpect(status().isOk());
+    }
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})

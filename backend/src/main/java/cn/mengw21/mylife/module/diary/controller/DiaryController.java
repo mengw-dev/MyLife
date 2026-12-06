@@ -44,11 +44,22 @@ public class DiaryController {
     @GetMapping
     public ApiResponse<PageResponse<DiaryVO>> page(
         @Parameter(description = "页码（从 1 开始）") @RequestParam(defaultValue = "1") @Min(1) long page,
-        @Parameter(description = "每页条数（1-100）") @RequestParam(defaultValue = "20") @Min(1) @Max(100) long pageSize,
+        @Parameter(description = "每页条数（1-100）")
+        @RequestParam(defaultValue = "20")
+        @Min(1)
+        @Max(100)
+        long pageSize,
         @Parameter(description = "标题/正文关键词") @RequestParam(required = false) String keyword,
-        @Parameter(description = "记录日期下限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-        @Parameter(description = "记录日期上限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-        @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId) {
+        @Parameter(description = "记录日期下限")
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        LocalDate from,
+        @Parameter(description = "记录日期上限")
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        LocalDate to,
+        @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId
+    ) {
         return ApiResponse.success(diaryService.page(page, pageSize, keyword, from, to, stageId));
     }
 

@@ -39,7 +39,11 @@ public class TextExportController {
             return ResponseEntity.ok()
                 .contentType(markdown ? new MediaType("text", "markdown", StandardCharsets.UTF_8) : MediaType.APPLICATION_JSON)
                 .cacheControl(CacheControl.noStore())
-                .headers(headers -> headers.setContentDisposition(ContentDisposition.attachment().filename(filename).build()))
+                .headers(headers -> headers.setContentDisposition(
+                    ContentDisposition.attachment()
+                        .filename(filename)
+                        .build()
+                ))
                 .body(file);
         } finally {
             exportSlot.release();

@@ -58,8 +58,13 @@ public class ImportantEventServiceImpl implements ImportantEventService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ImportantEventVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
-                                               Long stageId) {
+    public PageResponse<ImportantEventVO> page(
+        long pageNo,
+        long pageSize,
+        LocalDate from,
+        LocalDate to,
+        Long stageId
+    ) {
         RecordDates.validateRange(from, to);
         Long userId = CurrentUser.requireUserId();
 

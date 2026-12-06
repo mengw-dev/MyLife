@@ -74,20 +74,26 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnsupportedRequestMethod(HttpRequestMethodNotSupportedException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleUnsupportedRequestMethod(
+        HttpRequestMethodNotSupportedException exception
+    ) {
         return ResponseEntity.status(exception.getStatusCode())
             .headers(exception.getHeaders())
             .body(ApiResponse.fail(ApiResponse.METHOD_NOT_ALLOWED, "不支持该请求方法"));
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)
-    public ResponseEntity<ApiResponse<ParamErrorData>> handleMissingRequestPart(MissingServletRequestPartException exception) {
+    public ResponseEntity<ApiResponse<ParamErrorData>> handleMissingRequestPart(
+        MissingServletRequestPartException exception
+    ) {
         var fieldError = new FieldErrorVO(exception.getRequestPartName(), "缺少必填表单字段");
         return buildErrorResponse(ApiResponse.PARAM_ERROR, "缺少必填表单字段", new ParamErrorData(List.of(fieldError)));
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(
+        HttpMediaTypeNotSupportedException exception
+    ) {
         return ResponseEntity.status(exception.getStatusCode())
             .headers(exception.getHeaders())
             .body(ApiResponse.fail(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "不支持该请求内容类型"));

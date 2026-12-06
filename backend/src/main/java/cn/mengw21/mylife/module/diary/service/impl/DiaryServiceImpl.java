@@ -57,8 +57,14 @@ public class DiaryServiceImpl implements DiaryService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<DiaryVO> page(long pageNo, long pageSize, String keyword, LocalDate from,
-                                      LocalDate to, Long stageId) {
+    public PageResponse<DiaryVO> page(
+        long pageNo,
+        long pageSize,
+        String keyword,
+        LocalDate from,
+        LocalDate to,
+        Long stageId
+    ) {
         RecordDates.validateRange(from, to);
         Long userId = CurrentUser.requireUserId();
 
@@ -84,7 +90,10 @@ public class DiaryServiceImpl implements DiaryService {
         }
         query.orderByDesc(Diary::getRecordDate).orderByDesc(Diary::getId);
 
-        IPage<Diary> result = diaryMapper.selectPage(new Page<>(pageNo, pageSize == 0 ? DEFAULT_PAGE_SIZE : pageSize), query);
+        IPage<Diary> result = diaryMapper.selectPage(
+            new Page<>(pageNo, pageSize == 0 ? DEFAULT_PAGE_SIZE : pageSize),
+            query
+        );
         // 先批量装配照片，再逐条转 VO（避免 N+1）
         Map<Long, List<Long>> mediaIdsByDiaryId = findMediaIdsByDiaryId(result.getRecords());
         return PageResponse.of(

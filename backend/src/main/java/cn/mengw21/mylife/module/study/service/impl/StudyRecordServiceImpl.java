@@ -53,8 +53,15 @@ public class StudyRecordServiceImpl implements StudyRecordService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<StudyRecordVO> page(long pageNo, long pageSize, LocalDate from, LocalDate to,
-                                            Long noteId, Long stageId, String keyword) {
+    public PageResponse<StudyRecordVO> page(
+        long pageNo,
+        long pageSize,
+        LocalDate from,
+        LocalDate to,
+        Long noteId,
+        Long stageId,
+        String keyword
+    ) {
         RecordDates.validateRange(from, to);
         Long userId = CurrentUser.requireUserId();
 
@@ -227,7 +234,11 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         return note.getTitle();
     }
 
-    private void applyStudyRecordFields(StudyRecord record, StudyRecordSaveRequest request, String noteTitleSnapshot) {
+    private void applyStudyRecordFields(
+        StudyRecord record,
+        StudyRecordSaveRequest request,
+        String noteTitleSnapshot
+    ) {
         record.setTitle(request.title());
         record.setContent(request.content());
         record.setUnderstanding(request.understanding());

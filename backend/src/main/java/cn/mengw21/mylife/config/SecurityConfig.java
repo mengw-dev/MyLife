@@ -107,7 +107,12 @@ public class SecurityConfig {
             // 异常：401 / 403 统一 JSON
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((request, response, authException) ->
-                    writeSecurityErrorResponse(response, HttpStatus.UNAUTHORIZED.value(), ApiResponse.UNAUTHORIZED, "未登录或登录已过期"))
+                    writeSecurityErrorResponse(
+                        response,
+                        HttpStatus.UNAUTHORIZED.value(),
+                        ApiResponse.UNAUTHORIZED,
+                        "未登录或登录已过期"
+                    ))
                 .accessDeniedHandler((request, response, exception) -> {
                     if (exception instanceof CsrfException) {
                         writeSecurityErrorResponse(response, 403, ApiResponse.CSRF_INVALID, "安全令牌已失效，请重试");
@@ -126,8 +131,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SessionAuthenticationStrategy sessionAuthenticationStrategy(SessionRegistry registry,
-                                                                         CookieCsrfTokenRepository csrfTokens) {
+    public SessionAuthenticationStrategy sessionAuthenticationStrategy(
+        SessionRegistry registry,
+        CookieCsrfTokenRepository csrfTokens
+    ) {
         var concurrency = new ConcurrentSessionControlAuthenticationStrategy(registry);
         concurrency.setMaximumSessions(1);
         var csrf = new CsrfAuthenticationStrategy(csrfTokens);
@@ -141,8 +148,10 @@ public class SecurityConfig {
      * 认证管理器：DaoAuthenticationProvider 组合我们的 UserDetailsService 与 BCrypt
      */
     @Bean
-    public AuthenticationManager authenticationManager(UserDetailsService userDetailsService,
-                                                       PasswordEncoder passwordEncoder) {
+    public AuthenticationManager authenticationManager(
+        UserDetailsService userDetailsService,
+        PasswordEncoder passwordEncoder
+    ) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
@@ -183,8 +192,12 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    private static void writeSecurityErrorResponse(HttpServletResponse response, int httpStatus, int code, String message)
-        throws java.io.IOException {
+    private static void writeSecurityErrorResponse(
+        HttpServletResponse response,
+        int httpStatus,
+        int code,
+        String message
+    ) throws java.io.IOException {
         response.setStatus(httpStatus);
         response.setContentType("application/json;charset=UTF-8");
         response.getWriter().write("{\"code\":" + code + ",\"message\":\"" + message + "\",\"data\":null}");

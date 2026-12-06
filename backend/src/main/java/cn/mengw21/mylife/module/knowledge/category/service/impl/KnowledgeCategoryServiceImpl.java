@@ -123,7 +123,10 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
 
     private Map<Long, List<KnowledgeCategory>> groupCategoriesByParentId(List<KnowledgeCategory> categories) {
         return categories.stream()
-            .collect(Collectors.groupingBy(category -> category.getParentId() == null ? ROOT_ID : category.getParentId()));
+
+            .collect(Collectors.groupingBy(
+                category -> category.getParentId() == null ? ROOT_ID : category.getParentId()
+            ));
     }
 
     private int validateParentAndResolveDepth(List<KnowledgeCategory> categories, Long parentId, Long movingId) {
@@ -173,14 +176,24 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     /**
      * 递归组装树节点（限制深度防止脏数据导致栈溢出）
      */
-    private List<KnowledgeCategoryVO> buildCategoryChildren(Long parentId, Map<Long, List<KnowledgeCategory>> byParent, int depth) {
+    private List<KnowledgeCategoryVO> buildCategoryChildren(
+        Long parentId,
+        Map<Long, List<KnowledgeCategory>> byParent,
+        int depth
+    ) {
         List<KnowledgeCategory> children = byParent.getOrDefault(parentId, List.of());
         List<KnowledgeCategoryVO> result = new ArrayList<>(children.size());
         for (KnowledgeCategory child : children) {
             List<KnowledgeCategoryVO> childNodes = depth >= MAX_DEPTH
                 ? List.of()
                 : buildCategoryChildren(child.getId(), byParent, depth + 1);
-            result.add(new KnowledgeCategoryVO(child.getId(), child.getName(), child.getParentId(), child.getSortOrder(), childNodes));
+            result.add(new KnowledgeCategoryVO(
+                child.getId(),
+                child.getName(),
+                child.getParentId(),
+                child.getSortOrder(),
+                childNodes
+            ));
         }
         return result;
     }

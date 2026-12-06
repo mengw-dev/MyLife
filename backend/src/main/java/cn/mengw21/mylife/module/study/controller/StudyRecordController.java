@@ -44,12 +44,23 @@ public class StudyRecordController {
     @GetMapping
     public ApiResponse<PageResponse<StudyRecordVO>> page(
         @Parameter(description = "页码（从 1 开始）") @RequestParam(defaultValue = "1") @Min(1) long page,
-        @Parameter(description = "每页条数（1-100）") @RequestParam(defaultValue = "20") @Min(1) @Max(100) long pageSize,
-        @Parameter(description = "学习日期下限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-        @Parameter(description = "学习日期上限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @Parameter(description = "每页条数（1-100）")
+        @RequestParam(defaultValue = "20")
+        @Min(1)
+        @Max(100)
+        long pageSize,
+        @Parameter(description = "学习日期下限")
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        LocalDate from,
+        @Parameter(description = "学习日期上限")
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        LocalDate to,
         @Parameter(description = "关联笔记筛选") @RequestParam(required = false) Long noteId,
         @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId,
-        @Parameter(description = "内容关键词") @RequestParam(required = false) String keyword) {
+        @Parameter(description = "内容关键词") @RequestParam(required = false) String keyword
+    ) {
         return ApiResponse.success(studyRecordService.page(page, pageSize, from, to, noteId, stageId, keyword));
     }
 

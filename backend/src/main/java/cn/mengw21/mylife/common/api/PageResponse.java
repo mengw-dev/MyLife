@@ -6,7 +6,13 @@ import java.util.List;
 import java.util.function.Function;
 
 /** 统一分页响应。页码从 1 开始，total 为筛选后的总记录数。 */
-public record PageResponse<T>(List<T> records, long page, long pageSize, long total, long pages) {
+public record PageResponse<T>(
+    List<T> records,
+    long page,
+    long pageSize,
+    long total,
+    long pages
+) {
 
     /**
      * 直接把 MyBatis-Plus 的分页对象转成统一结构

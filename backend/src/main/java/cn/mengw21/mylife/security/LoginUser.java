@@ -20,8 +20,12 @@ public class LoginUser implements UserDetails {
 
     private final Collection<? extends GrantedAuthority> authorities;
 
-    public LoginUser(Long id, String username, String password,
-                     Collection<? extends GrantedAuthority> authorities) {
+    public LoginUser(
+        Long id,
+        String username,
+        String password,
+        Collection<? extends GrantedAuthority> authorities
+    ) {
         this.id = id;
         this.username = username;
         this.password = password;

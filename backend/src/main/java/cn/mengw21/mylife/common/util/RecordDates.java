@@ -9,7 +9,9 @@ public final class RecordDates {
     private RecordDates() {}
 
     public static void validateRange(LocalDate from, LocalDate to) {
-        if (isOutsideSupportedYears(from) || isOutsideSupportedYears(to) || (from != null && to != null && from.isAfter(to))) {
+        if (isOutsideSupportedYears(from)
+            || isOutsideSupportedYears(to)
+            || (from != null && to != null && from.isAfter(to))) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "日期范围无效");
         }
     }

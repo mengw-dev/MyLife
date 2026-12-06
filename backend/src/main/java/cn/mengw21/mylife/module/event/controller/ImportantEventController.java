@@ -44,10 +44,21 @@ public class ImportantEventController {
     @GetMapping
     public ApiResponse<PageResponse<ImportantEventVO>> page(
         @Parameter(description = "页码（从 1 开始）") @RequestParam(defaultValue = "1") @Min(1) long page,
-        @Parameter(description = "每页条数（1-100）") @RequestParam(defaultValue = "20") @Min(1) @Max(100) long pageSize,
-        @Parameter(description = "事件日期下限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-        @Parameter(description = "事件日期上限") @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-        @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId) {
+        @Parameter(description = "每页条数（1-100）")
+        @RequestParam(defaultValue = "20")
+        @Min(1)
+        @Max(100)
+        long pageSize,
+        @Parameter(description = "事件日期下限")
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        LocalDate from,
+        @Parameter(description = "事件日期上限")
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+        LocalDate to,
+        @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId
+    ) {
         return ApiResponse.success(eventService.page(page, pageSize, from, to, stageId));
     }
 

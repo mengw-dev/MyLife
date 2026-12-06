@@ -56,7 +56,10 @@ public class MediaUploadValidator {
         }
         String extension = resolveExtension(originalName);
         if (!ALLOWED_EXTENSIONS.contains(extension)) {
-            throw new BusinessException(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "不支持的文件类型（仅支持 JPEG / PNG / WebP / GIF）");
+            throw new BusinessException(
+                ApiResponse.UNSUPPORTED_MEDIA_TYPE,
+                "不支持的文件类型（仅支持 JPEG / PNG / WebP / GIF）"
+            );
         }
 
         byte[] bytes;
