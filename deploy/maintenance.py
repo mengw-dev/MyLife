@@ -29,9 +29,9 @@ MYSQL_DUMP = (
 )
 
 
-def compose(env_file, project=None):
+def compose(env_file, project=None, *, compose_file=DEPLOY / "compose.yaml"):
     command = [
-        "docker", "compose", "--env-file", str(env_file), "-f", str(DEPLOY / "compose.yaml"),
+        "docker", "compose", "--env-file", str(env_file), "-f", str(compose_file),
     ]
     return [*command, "--project-name", project] if project else command
 
@@ -180,22 +180,47 @@ def read_media_file_times(command):
     return modified
 
 
-def audit_media(command, grace_hours):
+def read_s3_object_times(bucket, endpoint, path_style):
+    try:
+        import boto3
+        from botocore.config import Config
+        from botocore.exceptions import BotoCoreError, ClientError
+    except ImportError:
+        raise RuntimeError("S3 照片对账需要在运维 Python 环境安装 boto3") from None
+
+    config = Config(s3={"addressing_style": "path"}) if path_style else None
+    try:
+        client = boto3.client("s3", endpoint_url=endpoint, config=config)
+        inventory = client.get_paginator("list_objects_v2")
+        return {
+            entry["Key"]: entry["LastModified"].timestamp()
+            for page in inventory.paginate(Bucket=bucket)
+            for entry in page.get("Contents", [])
+            if not entry["Key"].startswith("_exports/")
+        }
+    except (BotoCoreError, ClientError) as error:
+        error_code = error.response["Error"]["Code"] if isinstance(error, ClientError) else type(error).__name__
+        raise RuntimeError(f"未能读取 S3 对象清单（{error_code}）") from None
+
+
+def audit_media(command, grace_hours, *, bucket=None, endpoint=None, path_style=False):
     if grace_hours < 1:
         raise ValueError("照片对账宽限期至少为 1 小时")
     cutoff = time.time() - grace_hours * 3600
     registered_before, pending_before = read_media_storage_keys(command)
-    modified = read_media_file_times(command)
+    modified = read_s3_object_times(bucket, endpoint, path_style) if bucket else read_media_file_times(command)
     registered_after, pending_after = read_media_storage_keys(command)
 
     # 只报告扫描前后都存在的缺失记录；跨过扫描时刻的正常上传和删除留给下次检查。
     missing = (registered_before & registered_after) - modified.keys()
     candidates = modified.keys() - registered_before - registered_after - pending_before - pending_after
     unregistered = sorted(key for key in candidates if modified[key] <= cutoff)
+    pending_conflicts = registered_before & registered_after & pending_before & pending_after
     return {
         "missingOriginals": sorted(missing),
         "unregisteredFiles": unregistered,
         "filesWithinGracePeriod": len(candidates) - len(unregistered),
+        "pendingDeletionConflicts": sorted(pending_conflicts),
         "graceHours": grace_hours,
     }
 
@@ -231,6 +256,10 @@ def main():
     monitor_args.add_argument("--maximum-age-hours", type=int, default=30)
     audit_args = subcommands.add_parser("audit-media", help="只读核对私有照片文件与数据库登记")
     audit_args.add_argument("--grace-hours", type=int, default=24, help="列出未登记文件前等待的小时数，默认 24")
+    audit_args.add_argument("--compose-file", type=Path, default=DEPLOY / "compose.yaml")
+    audit_args.add_argument("--s3-bucket", help="启用对象清单对账，使用运维环境的 S3 凭据")
+    audit_args.add_argument("--s3-endpoint", help="兼容 S3 的服务地址")
+    audit_args.add_argument("--s3-path-style", action="store_true", help="使用路径式桶地址")
     alert_args = subcommands.add_parser("notify-failure")
     alert_args.add_argument("unit")
     args = parser.parse_args()
@@ -240,9 +269,17 @@ def main():
         elif args.command == "monitor":
             monitor(args.health_url, args.backup_directory, args.maximum_age_hours)
         elif args.command == "audit-media":
-            report = audit_media(compose(args.env_file), args.grace_hours)
+            if not args.s3_bucket and (args.s3_endpoint or args.s3_path_style):
+                raise ValueError("设置 S3 地址或寻址方式时需要指定 S3 桶")
+            report = audit_media(
+                compose(args.env_file, compose_file=args.compose_file),
+                args.grace_hours,
+                bucket=args.s3_bucket,
+                endpoint=args.s3_endpoint,
+                path_style=args.s3_path_style,
+            )
             print(json.dumps(report, indent=2))
-            if report["missingOriginals"] or report["unregisteredFiles"]:
+            if report["missingOriginals"] or report["unregisteredFiles"] or report["pendingDeletionConflicts"]:
                 parser.exit(2)
         elif args.command == "notify-failure":
             notify_failure(args.unit)

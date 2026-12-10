@@ -61,7 +61,28 @@ journalctl -u mylife-backup.service -u mylife-monitor.service
 
 在运行中的 Compose 实例上，从 `deploy` 目录执行 `python3 maintenance.py audit-media`。命令只查询数据库和扫描照片卷中的普通文件，可以在线运行。默认宽限期为 24 小时，可用 `--grace-hours 48` 调整。它会完整遍历照片目录，适合上传异常、恢复演练后或低峰期运行。
 
-JSON 报告中，`missingOriginals` 列出数据库仍登记、磁盘却缺失的原图存储键，优先从可信备份核对。`unregisteredFiles` 列出超过宽限期且未登记的文件，包括上传中断遗留的临时文件。`filesWithinGracePeriod` 是暂缓判断的文件数。已登记的待删除项交给现有重试任务处理，应用自带的体验插图随应用发布。报告仅供维护者使用，复核期间保留原文件。
+JSON 报告中，`missingOriginals` 列出数据库仍登记、存储中却缺失的原图。`unregisteredFiles` 列出超过宽限期且未登记的文件。`filesWithinGracePeriod` 是暂缓判断的文件数。`pendingDeletionConflicts` 列出扫描前后都同时登记为原图和待删除的键，需要优先复核。正常待删除项交给现有任务处理。报告仅供维护者使用，复核期间保留原文件。
+
+使用兼容 S3 的私有桶时，在运维 Python 环境安装 `boto3`，用凭证链配置该桶的只读清单权限。从 `deploy` 执行下列命令，并选用对应部署的 Compose 文件和环境文件。提供商需要自定义地址或路径式寻址时，分别指定 `--s3-endpoint` 和 `--s3-path-style`。
+
+```bash
+python3 maintenance.py --env-file .env audit-media --compose-file compose.cluster.yaml --s3-bucket mylife-private
+```
+
+S3 对账遍历对象清单，排除专用于 ZIP 的 `_exports/`。扫描前后各读取一次原图与待删除队列，用于识别扫描期间并行完成的上传或删除。发现差异返回 2，数据库或存储清单无法完整读取时返回 1。恢复后另从应用下载已知原图，按备份前的 SHA-256 校验内容。
+
+## 请求与归档任务排查
+
+API 响应的 `X-Request-Id` 对应一条 `api_request` 日志，含实例标识、请求方法、路由模板、HTTP 状态和毫秒耗时。`MYLIFE_INSTANCE_ID` 用于标识当前实例。日志记录路由模板，保留日记正文、查询参数和凭据在业务处理范围内。用响应中的请求 ID 在 `docker compose logs` 查找对应行。后台归档使用共享 MySQL 时，用以下只读查询查看积压数和最早更新时间。
+
+```sql
+SELECT status, COUNT(*) AS job_count, MIN(updated_at) AS oldest_updated_at
+FROM account_archive_job
+WHERE status IN ('queued', 'running')
+GROUP BY status;
+```
+
+最近成功备份时间从 `maintenance.py monitor` 的校验通过记录取得。使用本地卷时查看卷所在文件系统的可用空间，使用托管对象存储时查看提供商容量和配额指标。
 
 退出码 0 表示本次未发现差异，2 表示有差异需复核，1 表示执行失败、未取得完整报告。
 

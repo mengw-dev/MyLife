@@ -7,7 +7,7 @@ x-backend: &backend
     dockerfile: deploy/backend.Dockerfile
     args:
       MYLIFE_MAVEN_PROFILE: cluster
-  environment:
+  environment: &backend-environment
     SPRING_PROFILES_ACTIVE: prod
     DB_HOST: mysql
     DB_NAME: mylife_cluster_test
@@ -46,8 +46,14 @@ x-backend: &backend
 services:
   backend-a:
     <<: *backend
+    environment:
+      <<: *backend-environment
+      MYLIFE_INSTANCE_ID: backend-a
   backend-b:
     <<: *backend
+    environment:
+      <<: *backend-environment
+      MYLIFE_INSTANCE_ID: backend-b
 
   mysql:
     image: mysql:8.4

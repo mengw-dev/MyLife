@@ -55,6 +55,25 @@ class MediaAuditTest(unittest.TestCase):
         self.assertEqual(report["unregisteredFiles"], ["1/old"])
         self.assertEqual(report["filesWithinGracePeriod"], 1)
 
+    def test_reports_original_queued_for_deletion_if_both_snapshots_agree(self):
+        keys = [("registered", "1/live.png"), ("pending", "1/live.png")]
+        code, report = self.audit(keys, [("1/live.png", 1)], keys)
+        self.assertEqual(code, 2)
+        self.assertEqual(report["pendingDeletionConflicts"], ["1/live.png"])
+
+    def test_s3_inventory_reuses_database_and_pending_deletion_checks(self):
+        snapshots = [({"1/registered", "1/missing"}, {"1/pending"})] * 2
+        inventory = {"1/registered": 1, "1/pending": 1, "1/unregistered": 1}
+        with patch.object(maintenance, "read_media_storage_keys", side_effect=snapshots), \
+                patch.object(maintenance, "read_s3_object_times", return_value=inventory) as read_s3, \
+                patch.object(maintenance, "read_media_file_times") as read_local, \
+                patch("time.time", return_value=100000):
+            report = maintenance.audit_media([], 24, bucket="private", endpoint="http://127.0.0.1:8333", path_style=True)
+        read_s3.assert_called_once_with("private", "http://127.0.0.1:8333", True)
+        read_local.assert_not_called()
+        self.assertEqual(report["missingOriginals"], ["1/missing"])
+        self.assertEqual(report["unregisteredFiles"], ["1/unregistered"])
+
     def test_incomplete_inventory_exits_with_error_without_a_report(self):
         failure = subprocess.CalledProcessError(1, ["find"])
         with patch.object(maintenance, "read_media_storage_keys", return_value=(set(), set())), \
