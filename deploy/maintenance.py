@@ -22,6 +22,7 @@ DEPLOY = Path(__file__).resolve().parent
 BACKUP_FILES = ("database.sql.gz", "media.tar.gz")
 BACKUP_STAMP_FORMAT = "%Y%m%dT%H%M%S%fZ"
 BACKUP_STAMP = re.compile(r"[0-9]{8}T[0-9]{12}Z")
+DEFAULT_MAXIMUM_BACKUP_AGE_HOURS = 18
 MYSQL_CLIENT = 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$MYSQL_USER" "$MYSQL_DATABASE"'
 MYSQL_DUMP = (
     'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -h 127.0.0.1 -u "$MYSQL_USER" '
@@ -131,6 +132,8 @@ def restore(env_file, folder):
 
 
 def monitor(health_url, backup_directory, maximum_age_hours):
+    if maximum_age_hours < 1:
+        raise ValueError("备份告警时限至少为 1 小时")
     with urlopen(health_url, timeout=8) as response:
         if json.load(response).get("status") != "UP":
             raise RuntimeError("生产健康检查未通过")
@@ -253,7 +256,10 @@ def main():
     monitor_args = subcommands.add_parser("monitor")
     monitor_args.add_argument("health_url")
     monitor_args.add_argument("backup_directory", type=Path)
-    monitor_args.add_argument("--maximum-age-hours", type=int, default=30)
+    monitor_args.add_argument(
+        "--maximum-age-hours", type=int,
+        default=os.getenv("MYLIFE_MAXIMUM_BACKUP_AGE_HOURS") or DEFAULT_MAXIMUM_BACKUP_AGE_HOURS,
+    )
     audit_args = subcommands.add_parser("audit-media", help="只读核对私有照片文件与数据库登记")
     audit_args.add_argument("--grace-hours", type=int, default=24, help="列出未登记文件前等待的小时数，默认 24")
     audit_args.add_argument("--compose-file", type=Path, default=DEPLOY / "compose.yaml")

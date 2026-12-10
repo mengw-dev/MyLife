@@ -57,3 +57,19 @@ class BackupMonitorTest(unittest.TestCase):
         os.utime(folder, None)
         with self.assertRaisesRegex(RuntimeError, "时间"):
             self.monitor()
+
+    def test_monitor_command_uses_the_early_alert_threshold(self):
+        self.publish(19)
+        argv = ["maintenance.py", "monitor", "http://localhost/health", str(self.root)]
+        with patch("sys.argv", argv), patch.dict(os.environ, {}, clear=True), \
+                patch.object(maintenance, "urlopen", return_value=BytesIO(b'{"status":"UP"}')), \
+                self.assertRaises(SystemExit) as result:
+            maintenance.main()
+        self.assertEqual(result.exception.code, 1)
+
+    def test_monitor_can_take_the_maximum_age_from_the_environment(self):
+        argv = ["maintenance.py", "monitor", "http://localhost/health", str(self.root)]
+        with patch("sys.argv", argv), patch.dict(os.environ, {"MYLIFE_MAXIMUM_BACKUP_AGE_HOURS": "20"}), \
+                patch.object(maintenance, "monitor") as monitor:
+            maintenance.main()
+        monitor.assert_called_once_with("http://localhost/health", self.root, 20)

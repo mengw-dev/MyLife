@@ -1,8 +1,9 @@
 [Unit]
-Description=Daily MyLife backup
+Description=Twice-daily MyLife backup
 
 [Timer]
 OnCalendar=*-*-* 03:30:00
+OnCalendar=*-*-* 15:30:00
 Persistent=true
 
 [Install]
