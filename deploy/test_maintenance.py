@@ -1,10 +1,13 @@
 """Regression tests for the published snapshots selected by the monitor."""
 
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
+from subprocess import CalledProcessError, CompletedProcess
 from tempfile import TemporaryDirectory
 import os
+import tarfile
 import unittest
 from unittest.mock import patch
 
@@ -73,3 +76,68 @@ class BackupMonitorTest(unittest.TestCase):
                 patch.object(maintenance, "monitor") as monitor:
             maintenance.main()
         monitor.assert_called_once_with("http://localhost/health", self.root, 20)
+
+    def test_retention_only_removes_expired_complete_backup_directories(self):
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+        expired_backup = self.publish(31 * 24)
+        recent_backup = self.publish(29 * 24)
+        incomplete_backup = self.publish(32 * 24)
+        (incomplete_backup / "SHA256SUMS").unlink()
+        custom_backup = self.publish(33 * 24)
+        (custom_backup / "notes.txt").touch()
+        other_directory = self.root / "manual-copy"
+        other_directory.mkdir()
+        invalid_stamp = self.root / "20261301T000000000000Z"
+        invalid_stamp.mkdir()
+
+        maintenance.remove_expired_backups(self.root, cutoff)
+
+        self.assertFalse(expired_backup.exists())
+        for retained in (recent_backup, incomplete_backup, custom_backup, other_directory, invalid_stamp):
+            self.assertTrue(retained.exists())
+
+    def test_replica_failure_leaves_older_backups_in_place(self):
+        old_backup = self.publish(31 * 24)
+        with (
+            patch.object(maintenance, "pause_backend"),
+            patch.object(maintenance, "save_database"),
+            patch.object(maintenance, "run"),
+            patch.object(maintenance, "checksums", return_value=""),
+            self.assertRaisesRegex(ValueError, "异地加密存储"),
+        ):
+            maintenance.backup(["docker"], self.root, self.root / "unavailable", 30)
+        self.assertTrue(old_backup.exists())
+
+    def test_backend_restart_waits_for_health_after_a_failed_dump(self):
+        command = ["docker", "compose"]
+        with patch.object(maintenance, "run", return_value=CompletedProcess([], 0, stdout=b"backend-id")) as run:
+            with self.assertRaisesRegex(RuntimeError, "test dump failure"):
+                with maintenance.pause_backend(command):
+                    raise RuntimeError("test dump failure")
+            run.assert_called_with(command, "start", "--wait", "--wait-timeout", "120", "backend")
+
+    def test_backend_restart_failure_keeps_both_published_copies(self):
+        old_backup = self.publish(31 * 24)
+        replica = self.root / "replica"
+        replica.mkdir()
+
+        @contextmanager
+        def fail_restart(command):
+            yield
+            raise CalledProcessError(1, command)
+
+        def write_media(command, *args, stdout):
+            with tarfile.open(fileobj=stdout, mode="w:gz"):
+                pass
+
+        with (
+            patch.object(maintenance, "pause_backend", fail_restart),
+            patch.object(maintenance, "save_database", side_effect=lambda command, output: output.touch()),
+            patch.object(maintenance, "run", write_media),
+            self.assertRaisesRegex(RuntimeError, "备份已发布，后端未恢复健康"),
+        ):
+            maintenance.backup(["docker"], self.root, replica, 30)
+        (published,) = replica.iterdir()
+        maintenance.validate_backup(published)
+        maintenance.validate_backup(self.root / published.name)
+        self.assertTrue(old_backup.exists())

@@ -10,6 +10,7 @@ import os
 import re
 from pathlib import Path, PurePosixPath
 import shutil
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -59,7 +60,7 @@ def pause_backend(command):
         yield
     finally:
         if running.strip():
-            run(command, "start", "backend")
+            run(command, "start", "--wait", "--wait-timeout", "120", "backend")
 
 
 def save_database(command, output):
@@ -71,17 +72,27 @@ def save_database(command, output):
             raise RuntimeError("mysqldump 失败")
 
 
-def backup(command, destination, offsite):
+def backup(command, destination, offsite, retention_days=None):
+    if retention_days is not None and retention_days < 1:
+        raise ValueError("备份保留期至少为 1 天")
     destination.mkdir(parents=True, exist_ok=True, mode=0o700)
     stamp = datetime.now(timezone.utc).strftime(BACKUP_STAMP_FORMAT)
+    restart_failure = None
     with tempfile.TemporaryDirectory(prefix=".mylife-", dir=destination) as temporary:
         folder = Path(temporary) / stamp
         folder.mkdir(mode=0o700)
-        with pause_backend(command):
-            save_database(command, folder / BACKUP_FILES[0])
-            with (folder / BACKUP_FILES[1]).open("wb") as media:
-                run(command, "run", "--pull", "never", "-T", "--rm", "--no-deps", "--entrypoint", "tar",
-                    "backend", "-C", "/var/lib/mylife/media", "-czf", "-", ".", stdout=media)
+        snapshot_saved = False
+        try:
+            with pause_backend(command):
+                save_database(command, folder / BACKUP_FILES[0])
+                with (folder / BACKUP_FILES[1]).open("wb") as media:
+                    run(command, "run", "--pull", "never", "-T", "--rm", "--no-deps", "--entrypoint", "tar",
+                        "backend", "-C", "/var/lib/mylife/media", "-czf", "-", ".", stdout=media)
+                snapshot_saved = True
+        except (OSError, subprocess.CalledProcessError) as error:
+            if not snapshot_saved:
+                raise
+            restart_failure = error
         (folder / "SHA256SUMS").write_text(checksums(folder), encoding="ascii", newline="\n")
         published = folder.rename(destination / stamp)
     print(published, flush=True)
@@ -93,6 +104,40 @@ def backup(command, destination, offsite):
             shutil.copytree(published, staged)
             validate_backup(staged)
             staged.rename(offsite / stamp)
+    if restart_failure:
+        raise RuntimeError("备份已发布，后端未恢复健康") from restart_failure
+    if retention_days is not None:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
+        remove_expired_backups(destination, cutoff)
+        if offsite:
+            remove_expired_backups(offsite, cutoff)
+
+
+def is_regular_backup_path(path, expected_type):
+    info = path.lstat()
+    return (expected_type(info.st_mode)
+            and not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def remove_expired_backups(root, cutoff):
+    expected_files = {*BACKUP_FILES, "SHA256SUMS"}
+    for folder in root.iterdir():
+        if not BACKUP_STAMP.fullmatch(folder.name) or not is_regular_backup_path(folder, stat.S_ISDIR):
+            continue
+        try:
+            published_at = datetime.strptime(folder.name, BACKUP_STAMP_FORMAT).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        if published_at >= cutoff:
+            continue
+        files = list(folder.iterdir())
+        if {file.name for file in files} != expected_files:
+            continue
+        if all(is_regular_backup_path(file, stat.S_ISREG) for file in files):
+            for file in files:
+                file.unlink()
+            folder.rmdir()
+            print(f"已清理超过保留期的备份：{folder.name}", flush=True)
 
 
 def verify_backup_checksums(folder):
@@ -251,6 +296,7 @@ def main():
     backup_args = subcommands.add_parser("backup")
     backup_args.add_argument("destination", type=Path)
     backup_args.add_argument("--offsite", type=Path)
+    backup_args.add_argument("--retention-days", type=int, help="成功发布备份后清理超过指定天数的旧备份")
     restore_args = subcommands.add_parser("restore")
     restore_args.add_argument("backup_folder", type=Path)
     monitor_args = subcommands.add_parser("monitor")
@@ -290,7 +336,7 @@ def main():
         elif args.command == "notify-failure":
             notify_failure(args.unit)
         else:
-            backup(compose(args.env_file), args.destination, args.offsite)
+            backup(compose(args.env_file), args.destination, args.offsite, args.retention_days)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"维护失败：{error}\n")
 

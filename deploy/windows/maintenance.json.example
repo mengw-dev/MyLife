@@ -1,0 +1,11 @@
+{
+  "composeEnvFile": "C:/MyLife/deploy/.env",
+  "backupDirectory": "C:/MyLifeBackups",
+  "replicaDirectory": "E:/MyLifeBackups",
+  "logDirectory": "C:/MyLifeLogs",
+  "healthUrl": "https://localhost/actuator/health",
+  "caCertificate": "",
+  "maximumBackupAgeHours": 18,
+  "retentionDays": null,
+  "alertWebhook": ""
+}

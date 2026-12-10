@@ -59,6 +59,22 @@ journalctl -u mylife-backup.service -u mylife-monitor.service
 
 有现成监控时也可直接调度监测命令，按非零退出码通知值守人员。建议从服务器之外检查域名可达性。健康检查覆盖数据库和照片卷剩余空间，照片卷低于 512 MiB 时报告不可用。照图库清理失败可在 `docker compose logs backend` 中按「媒体文件待清理」追踪，数据库继续持有待处理任务。后台备份恢复适合实例故障，用户可通过完整 ZIP 带走数据，也可保留已有文字 JSON。
 
+### Windows 本机
+
+使用 Docker Desktop 部署并确认单实例可用后，将 [配置示例](windows/maintenance.json.example) 复制到仓库外的位置。填入实际的 Compose 环境文件、备份目录、日志目录和健康地址。副本目录须预先存在，日常使用时将它放在另一块磁盘或加密外接介质。使用 Caddy 本机证书时，可在 `caCertificate` 填入该部署的根证书路径，监测会验证证书。
+
+安装脚本在当前 Windows 用户下注册任务。Docker Desktop 和该 Windows 会话可用时，备份每天 03:30、15:30 执行，监测每 10 分钟执行。备份期间监测暂缓，备份结束前等待原本运行的后端恢复健康。可在任务计划程序查看最近结果及下次运行时间。日志写入配置指定目录的 `backup.log` 和 `monitor.log`。[Windows 任务主体](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtaskprincipal?view=win10-ps)
+
+```powershell
+.\deploy\windows\Register-MaintenanceTasks.ps1 -ConfigPath 'C:\MyLifeConfig\maintenance.json'
+Start-ScheduledTask -TaskName 'MyLife Local backup'
+Get-ScheduledTaskInfo -TaskName 'MyLife Local backup'
+```
+
+`retentionDays` 填 `30` 可在新备份成功发布且副本校验通过后清理超过 30 天的完整备份目录。保持 `null` 时由使用者管理保留期。失败会记入任务退出状态和本机日志。可选的 `alertWebhook` 使用已有的 HTTPS 告警投递，配置文件可能含私密访问地址，应保存在仓库外。
+
+移除定时任务时，可在任务计划程序删除 `MyLife Local backup` 和 `MyLife Local monitor`。任务名称可通过安装脚本的 `TaskPrefix` 参数指定，便于区分不同部署。
+
 ## 私有照片对账
 
 在运行中的 Compose 实例上，从 `deploy` 目录执行 `python3 maintenance.py audit-media`。命令只查询数据库和扫描照片卷中的普通文件，可以在线运行。默认宽限期为 24 小时，可用 `--grace-hours 48` 调整。它会完整遍历照片目录，适合上传异常、恢复演练后或低峰期运行。
