@@ -21,6 +21,11 @@ export interface KnowledgeNoteUpdateRequest extends KnowledgeNoteSaveRequest {
   expectedVersion: number
 }
 
+function noteDraftHeaders(revision?: number, key?: string) {
+  if (revision === undefined) return undefined
+  return { headers: { 'X-Note-Draft-Revision': String(revision), ...(key ? { 'X-Note-Draft-Key': key } : {}) } }
+}
+
 export function isNoteVersionConflict(cause: unknown): boolean {
   return cause instanceof ApiError && cause.code === 40903
 }
@@ -48,11 +53,13 @@ export const knowledgeApi = {
   /** 笔记分页列表 */
   listNotes: (params: NoteQuery) => get<PageResponse<KnowledgeNote>>(`${BASE}/notes`, params, { quiet: true }),
   /** 新建笔记 → {id} */
-  createNote: (payload: KnowledgeNoteSaveRequest) => post<{ id: string }>(`${BASE}/notes`, payload),
+  createNote: (payload: KnowledgeNoteSaveRequest, revision?: number, key?: string) =>
+    post<{ id: string }>(`${BASE}/notes`, payload, noteDraftHeaders(revision, key)),
   /** 笔记详情 */
   getNote: (id: string) => get<KnowledgeNote>(`${BASE}/notes/${id}`),
   /** 修改笔记 */
-  updateNote: (id: string, payload: KnowledgeNoteUpdateRequest) => put<null>(`${BASE}/notes/${id}`, payload),
+  updateNote: (id: string, payload: KnowledgeNoteUpdateRequest, revision?: number) =>
+    put<null>(`${BASE}/notes/${id}`, payload, noteDraftHeaders(revision)),
   /** 删除笔记 */
   deleteNote: (id: string) => del<null>(`${BASE}/notes/${id}`),
   /** 笔记关联的学习记录 */

@@ -101,10 +101,16 @@ class AccountArchiveFlowTest extends BaseIntegrationTest {
             "categoryId", Long.toString(category), "title", "索引", "contentMarkdown", "查询计划",
             "mediaIds", List.of(oldPhotoId)
         ));
-        createRecord(source, "/api/v1/diaries", Map.of("title", "期末回顾", "content", "复习",
+        long diary = createRecord(source, "/api/v1/diaries", Map.of("title", "期末回顾", "content", "复习",
             "recordDate", "2026-11-30", "stageId", Long.toString(stage), "mediaIds", List.of(oldPhotoId)));
         createRecord(source, "/api/v1/study-records", Map.of("title", "索引练习", "content", "做练习",
             "studyDate", "2026-11-30", "stageId", Long.toString(stage), "noteId", Long.toString(note)));
+        long event = createRecord(source, "/api/v1/events", Map.of("title", "交作业", "eventDate", "2026-11-30"));
+        var highlights = List.of(Map.of("type", "photo", "id", oldPhotoId),
+            Map.of("type", "event", "id", Long.toString(event)), Map.of("type", "diary", "id", Long.toString(diary)));
+        mockMvc.perform(jsonRequest(put("/api/v1/year-profiles/2026"), source,
+                objectMapper.valueToTree(Map.of("title", "本年精选", "expectedVersion", 0, "highlights", highlights))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.highlights.length()").value(3));
         saveMonthReview(source, "源回顾");
         saveMonthReview(target, "目标账号原回顾");
         byte[] archive = export(source);
@@ -138,6 +144,9 @@ class AccountArchiveFlowTest extends BaseIntegrationTest {
         assertEquals(restored.at("/knowledgeNotes/0/id"), restored.at("/studyRecords/0/noteId"));
         assertEquals(archiveEntries(archive).at("/photos/0/sha256"), restored.at("/photos/0/sha256"));
         assertEquals("目标账号原回顾", restored.at("/monthProfiles/0/title").asText());
+        assertEquals(newPhotoId, restored.at("/yearProfiles/0/highlights/0/id").asText());
+        assertEquals(restored.at("/events/0/id"), restored.at("/yearProfiles/0/highlights/1/id"));
+        assertEquals(restored.at("/diaries/0/id"), restored.at("/yearProfiles/0/highlights/2/id"));
     }
 
     private void saveMonthReview(MockHttpSession session, String title) throws Exception {

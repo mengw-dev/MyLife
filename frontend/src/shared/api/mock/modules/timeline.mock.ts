@@ -2,7 +2,7 @@ import { registerMock, ok, mockFail, paginate } from '@/shared/api/mock/registry
 import { listMatchingRecords } from '../recordSearch'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import type { MonthProfile, MonthProfileSaveRequest } from '@/modules/timeline/types/timeline'
-import type { YearProfile } from '@/shared/types/entities'
+import type { YearHighlight, YearProfile } from '@/shared/types/entities'
 import { requireMockUser } from '@/shared/api/mock/session'
 import { snapshotTimeline } from './timelineSnapshot'
 
@@ -16,6 +16,25 @@ function parseReviewPeriod(params: Record<string, string>, cfg: Parameters<typeo
 
 function findMonthReview(userId: string, year: number, month: number) {
   return mockDb.monthProfiles.find(profile => profile.userId === userId && profile.year === year && profile.month === month)
+}
+
+function findYearHighlight({ type, id }: Pick<YearHighlight, 'type' | 'id'>): YearHighlight | undefined {
+  if (type === 'diary') {
+    const row = mockDb.diaries.find(item => item.id === id)
+    return row && { type, id, title: row.title, date: row.recordDate }
+  }
+  if (type === 'event') {
+    const row = mockDb.events.find(item => item.id === id)
+    return row && { type, id, title: row.title, date: row.eventDate }
+  }
+  if (type === 'photo') {
+    const row = mockDb.medias.find(item => item.id === id)
+    return row && { type, id, title: row.description || row.originalName, date: row.takenDate }
+  }
+}
+
+function readYearHighlights(profile: YearProfile) {
+  return { ...profile, highlights: (profile.highlights ?? []).flatMap(item => findYearHighlight(item) ?? []) }
 }
 
 function buildTimelineSnapshot(userId: string, stageId?: string, includeProfiles = true) {
@@ -81,32 +100,47 @@ export function registerTimelineMock() {
   })
   registerMock('GET', '/year-profiles', (_p, _b, _q, cfg) => {
     requireMockUser(cfg)
-    return ok([...mockDb.yearProfiles].sort((a, b) => b.year - a.year))
+    return ok([...mockDb.yearProfiles].sort((a, b) => b.year - a.year).map(readYearHighlights))
   })
   registerMock('GET', '/year-profiles/:year', (params, _body, _q, cfg) => {
     requireMockUser(cfg)
     const year = Number(params.year)
     if (!Number.isInteger(year) || year < 1000 || year > 9999) throw mockFail(cfg, 400, 40001, '年份无效')
     const row = mockDb.yearProfiles.find(profile => profile.year === year)
-    return ok(row ?? { year, title: null, summary: null, coverMediaId: null,
-      version: mockDb.reviewVersions.get(String(year)) ?? 0 })
+    return ok(row ? readYearHighlights(row) : { year, title: null, summary: null, coverMediaId: null,
+      version: mockDb.reviewVersions.get(String(year)) ?? 0, highlights: [] })
   })
   registerMock('PUT', '/year-profiles/:year', (params, body, _q, cfg) => {
     requireMockUser(cfg)
     const year = Number(params.year)
     if (!Number.isInteger(year) || year < 1000 || year > 9999) throw mockFail(cfg, 400, 40001, '年份无效')
-    const values = body as (Partial<Pick<YearProfile, 'title' | 'summary' | 'coverMediaId'>> & { expectedVersion?: number }) | null
+    const values = body as (Partial<Pick<YearProfile, 'title' | 'summary' | 'coverMediaId'>> &
+      { expectedVersion?: number; highlights?: Pick<YearHighlight, 'type' | 'id'>[] | null }) | null
     const version = checkVersion(cfg, String(year), values?.expectedVersion)
     const current = mockDb.yearProfiles.find(row => row.year === year)
+    const refs = values?.highlights
+    let selected = current?.highlights ?? []
+    if (refs != null) {
+      if (!Array.isArray(refs) || refs.length > 20 || refs.some(item =>
+        !item || !['diary', 'event', 'photo'].includes(item.type) || !/^[1-9]\d*$/.test(item.id))
+        || new Set(refs.map(item => `${item.type}:${item.id}`)).size !== refs.length) {
+        throw mockFail(cfg, 400, 40001, '年度精选无效')
+      }
+      selected = refs.map(item => {
+        const found = findYearHighlight(item)
+        if (!found) throw mockFail(cfg, 404, 40401, '年度精选中的记录不存在')
+        return found
+      })
+    }
     const now = new Date().toISOString()
     const saved: YearProfile = {
       id: current?.id ?? nextId(), year,
       title: values?.title ?? null, summary: values?.summary ?? null, coverMediaId: values?.coverMediaId ?? null,
-      createdAt: current?.createdAt ?? now, updatedAt: now, version,
+      createdAt: current?.createdAt ?? now, updatedAt: now, version, highlights: selected,
     }
     mockDb.yearProfiles = [...mockDb.yearProfiles.filter(row => row.year !== year), saved]
     mockDb.reviewVersions.set(String(year), version)
-    return ok(saved)
+    return ok(readYearHighlights(saved))
   })
   registerMock('DELETE', '/year-profiles/:year', (params, _b, q, cfg) => {
     requireMockUser(cfg)

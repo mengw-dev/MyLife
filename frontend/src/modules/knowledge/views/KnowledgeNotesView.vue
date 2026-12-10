@@ -8,6 +8,8 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
+import { cloudNoteAvailable } from '@/modules/knowledge/api/noteDraft.api'
+import { useAuthStore } from '@/stores/auth'
 import { flatCategories, type FlatCategory } from '@/modules/knowledge/utils/category'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
@@ -18,6 +20,7 @@ import { PATHS } from '@/shared/constants/paths'
 import { toDateKey } from '@/shared/utils/date'
 
 const router = useRouter()
+const auth = useAuthStore()
 
 const { loading, failed, records: notes, total, loadPage } = useLatestPage<KnowledgeNote>()
 const categoryOptions = ref<FlatCategory[]>([])
@@ -100,7 +103,10 @@ function formatNoteDate(iso: string): string {
   <section class="page scroll-page">
     <header class="page-head">
       <h1 class="page-title">知识笔记</h1>
-      <ElButton type="primary" @click="addNote">新建笔记</ElButton>
+      <div>
+        <ElButton v-if="cloudNoteAvailable && auth.user && !auth.user.trial" @click="router.push({ name: 'note-drafts' })">云草稿</ElButton>
+        <ElButton type="primary" @click="addNote">新建笔记</ElButton>
+      </div>
     </header>
 
     <div class="filter-bar">

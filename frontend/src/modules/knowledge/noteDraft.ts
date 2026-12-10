@@ -1,7 +1,7 @@
 import type { KnowledgeNoteUpdateRequest } from './api/knowledge.api'
 
 export const noteDraftPrefix = 'mylife.noteDraft.'
-export type NoteEditDraft = Required<KnowledgeNoteUpdateRequest>
+export type NoteEditDraft = Omit<Required<KnowledgeNoteUpdateRequest>, 'expectedVersion'> & { expectedVersion: number | null }
 
 export function readNoteDraft(key: string): NoteEditDraft | undefined {
   try {
@@ -9,7 +9,7 @@ export function readNoteDraft(key: string): NoteEditDraft | undefined {
     if (draft && typeof draft.title === 'string' && typeof draft.categoryId === 'string'
       && typeof draft.contentMarkdown === 'string' && Array.isArray(draft.mediaIds)
       && draft.mediaIds.every((id: unknown) => typeof id === 'string')
-      && Number.isSafeInteger(draft.expectedVersion) && draft.expectedVersion >= 0) {
+      && (draft.expectedVersion === null || (Number.isSafeInteger(draft.expectedVersion) && draft.expectedVersion >= 0))) {
       return draft
     }
   } catch { /* 存储不可用或草稿损坏时仍可打开编辑器。 */ }

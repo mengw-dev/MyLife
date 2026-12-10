@@ -4,13 +4,15 @@
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElOption, ElSelect } from 'element-plus'
+import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { isNoteVersionConflict, knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
+import { isNoteVersionConflict, knowledgeApi, type KnowledgeNoteSaveRequest } from '@/modules/knowledge/api/knowledge.api'
 import { flatCategories, type FlatCategory } from '@/modules/knowledge/utils/category'
 import { useAuthStore } from '@/stores/auth'
 import type { KnowledgeNote } from '@/shared/types/entities'
 import { noteDraftPrefix, readNoteDraft, storeNoteDraft, type NoteEditDraft } from '../noteDraft'
+import { isNoteDraftConflict, type NoteDraftFields } from '../api/noteDraft.api'
+import { useCloudNoteDraft } from '../useCloudNoteDraft'
 import KnowledgeNoteVersionReview from '../components/KnowledgeNoteVersionReview.vue'
 import MarkdownEditor from '@/modules/knowledge/components/MarkdownEditor.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
@@ -28,7 +30,9 @@ const searchReturn = useSearchReturn()
 const noteId = typeof route.params.id === 'string' ? route.params.id : ''
 const auth = useAuthStore()
 const sessionGeneration = auth.generation
-const draftKey = noteId && auth.user ? noteDraftPrefix + auth.user.id + '.' + noteId : ''
+const cloudKey = noteId ? 'edit.' + noteId : 'new.' + String(route.query.draft ?? '')
+const draftKey = auth.user ? noteDraftPrefix + auth.user.id + '.' + (noteId || cloudKey) : ''
+const cloud = useCloudNoteDraft(cloudKey, draftKey)
 const expectedVersion = ref<number | null>(null)
 const needsVersionReview = ref(false)
 const draftStorageFailed = ref(false)
@@ -44,6 +48,10 @@ const savedSnapshot = ref('')
 const saving = ref(false)
 const uploading = ref(false)
 const createUncertain = ref(false)
+const pendingCreation = ref<{ payload: KnowledgeNoteSaveRequest; revision: number }>()
+const leaving = ref(false)
+const draftAction = ref(false)
+const draftMessage = ref('')
 
 const rules: FormRules = {
   title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
@@ -57,7 +65,13 @@ function serializeNoteDraft(note: NoteFields = { ...form, mediaIds: mediaIds.val
 }
 
 const dirty = computed(() => !loading.value && !loadFailed.value && serializeNoteDraft() !== savedSnapshot.value)
-useUnsavedGuard(() => dirty.value)
+const draftConflict = computed(() => cloud.status.value === 'conflict')
+const cloudStatus = computed(() => ({
+  idle: '', waiting: '正在同步笔记草稿…', syncing: '正在同步笔记草稿…',
+  saved: '笔记草稿已同步，可换设备继续。', local: '云端暂未同步，当前输入仍然保留。',
+  conflict: '另一处已修改笔记草稿。请核对云端内容，或另存当前输入。',
+})[cloud.status.value])
+useUnsavedGuard(() => !leaving.value && (saving.value || (dirty.value && !cloud.safelySynced.value)))
 
 function applyNote(note: NoteFields) {
   form.title = note.title
@@ -73,11 +87,22 @@ function reviewNote(note: KnowledgeNote, useSaved = false) {
   needsVersionReview.value = false
 }
 
+function toCloudFields(draft: NoteEditDraft): NoteDraftFields {
+  return { title: draft.title, contentMarkdown: draft.contentMarkdown, categoryId: draft.categoryId || null,
+    mediaIds: [...draft.mediaIds], baseVersion: draft.expectedVersion }
+}
+
+function restoreFields(fields: NoteDraftFields | null) {
+  if (fields) applyNote({ ...fields, categoryId: fields.categoryId ?? '' })
+  expectedVersion.value = fields?.baseVersion ?? null
+}
+
 watch([() => serializeNoteDraft(), dirty, expectedVersion, needsVersionReview], () => {
-  if (!draftKey || loading.value || loadFailed.value || auth.generation !== sessionGeneration || expectedVersion.value === null) return
+  if (!draftKey || loading.value || loadFailed.value || auth.generation !== sessionGeneration) return
   const draft = dirty.value || needsVersionReview.value
     ? { ...form, mediaIds: mediaIds.value, expectedVersion: expectedVersion.value } : null
   draftStorageFailed.value = !storeNoteDraft(draftKey, draft)
+  cloud.setFields(draft ? toCloudFields(draft) : null)
 })
 
 
@@ -90,16 +115,18 @@ async function loadNoteEditor() {
       isEdit.value ? knowledgeApi.getNote(noteId) : Promise.resolve(null),
     ])
     categoryOptions.value = categories
+    const local = readNoteDraft(draftKey)
+    const cloudFields = await cloud.initialize(local ? toCloudFields(local) : undefined)
+    if (auth.generation !== sessionGeneration) return
     if (note) {
       reviewNote(note, true)
-      const draft = readNoteDraft(draftKey)
-      if (draft) {
-        applyNote(draft)
-        expectedVersion.value = draft.expectedVersion
-        needsVersionReview.value = draft.expectedVersion !== note.version
-      }
     } else {
       savedSnapshot.value = serializeNoteDraft()
+    }
+    const recovered = local ? toCloudFields(local) : cloudFields
+    if (recovered) {
+      restoreFields(recovered)
+      needsVersionReview.value = !!note && expectedVersion.value !== note.version
     }
   } catch {
     loadFailed.value = true
@@ -110,36 +137,114 @@ async function loadNoteEditor() {
 onMounted(loadNoteEditor)
 
 async function saveNote() {
-  if (needsVersionReview.value) return
+  if (needsVersionReview.value || draftConflict.value) return
   if (saving.value || uploading.value || createUncertain.value) return
   saving.value = true
   try {
     const valid = await formRef.value?.validate().catch(() => false)
     if (!valid) return
+    await cloud.pause()
+    if (draftConflict.value) return
     const snapshotAtSave = serializeNoteDraft()
     const payload = { ...form, mediaIds: [...mediaIds.value] }
+    const revision = cloud.publishRevision.value
     if (isEdit.value) {
       if (expectedVersion.value === null) return
-      await knowledgeApi.updateNote(noteId, { ...payload, expectedVersion: expectedVersion.value })
+      await knowledgeApi.updateNote(noteId, { ...payload, expectedVersion: expectedVersion.value }, revision)
       expectedVersion.value++
     } else {
-      await knowledgeApi.createNote(payload)
+      if (revision !== undefined) pendingCreation.value = { payload, revision }
+      await knowledgeApi.createNote(payload, revision, revision === undefined ? undefined : cloudKey)
+      pendingCreation.value = undefined
     }
     savedSnapshot.value = snapshotAtSave
+    cloud.setFields(null)
     ElMessage.success(isEdit.value ? '笔记已更新' : '笔记已创建')
-    if (!dirty.value) await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+    if (!dirty.value) {
+      leaving.value = true
+      await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+    }
   } catch (cause) {
     if (isNoteVersionConflict(cause)) needsVersionReview.value = true
+    if (isNoteDraftConflict(cause)) await cloud.publishConflict()
     createUncertain.value = !isEdit.value && cause instanceof ApiError && cause.writeUncertain
+    if (!createUncertain.value) pendingCreation.value = undefined
   } finally {
     saving.value = false
+    leaving.value = false
+    if (!createUncertain.value) cloud.resume()
+  }
+}
+
+async function retryCreation() {
+  const pending = pendingCreation.value
+  if (!pending || saving.value) return
+  saving.value = true
+  try {
+    await knowledgeApi.createNote(pending.payload, pending.revision, cloudKey)
+    pendingCreation.value = undefined
+    createUncertain.value = false
+    savedSnapshot.value = serializeNoteDraft()
+    storeNoteDraft(draftKey, null)
+    cloud.setFields(null)
+    ElMessage.success('笔记已创建')
+    leaving.value = true
+    await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+  } catch (cause) {
+    if (isNoteDraftConflict(cause)) {
+      pendingCreation.value = undefined
+      createUncertain.value = false
+      await cloud.publishConflict()
+    }
+  } finally {
+    saving.value = false
+    leaving.value = false
+    if (!createUncertain.value) cloud.resume()
   }
 }
 
 async function cancelNoteEditing() {
   if (saving.value || uploading.value) return
-  const failure = await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
-  if (!failure && draftKey) storeNoteDraft(draftKey, null)
+  if (dirty.value && !createUncertain.value) {
+    try { await ElMessageBox.confirm('放弃这次未保存的笔记草稿？', '取消编辑') }
+    catch { return }
+  }
+  try {
+    if (!createUncertain.value) await cloud.discard()
+  } catch (cause) {
+    draftMessage.value = cause instanceof Error ? cause.message : '暂时无法删除云草稿，请重试。'
+    return
+  }
+  leaving.value = true
+  try {
+    const failure = await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+    if (!failure && draftKey && !createUncertain.value) storeNoteDraft(draftKey, null)
+    if (failure) cloud.resume()
+  } finally {
+    leaving.value = false
+  }
+}
+
+async function resolveDraft(useRemote: boolean) {
+  draftAction.value = true
+  draftMessage.value = ''
+  try {
+    if (!useRemote) {
+      if (await cloud.saveCopy()) draftMessage.value = '已另存为新草稿，可以从笔记云草稿列表打开。'
+      return
+    }
+    await ElMessageBox.confirm('使用云端草稿会替换当前输入。', '使用云端草稿')
+    const latest = isEdit.value ? await knowledgeApi.getNote(noteId) : null
+    const fields = await cloud.chooseRemote()
+    if (latest) reviewNote(latest, true)
+    else applyNote({ title: '', categoryId: '', contentMarkdown: '', mediaIds: [] })
+    if (fields) restoreFields(fields)
+    needsVersionReview.value = !!latest && expectedVersion.value !== latest.version
+  } catch (cause) {
+    if (cause !== 'cancel' && cause !== 'close') draftMessage.value = '草稿操作失败，请重试。'
+  } finally {
+    draftAction.value = false
+  }
 }
 </script>
 
@@ -149,11 +254,14 @@ async function cancelNoteEditing() {
       <h1 class="page-title">{{ isEdit ? '编辑笔记' : '新建笔记' }}</h1>
       <div class="head-actions">
         <ElButton :disabled="saving || uploading" @click="cancelNoteEditing">{{ createUncertain ? '返回列表核对' : searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
-        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading || createUncertain || needsVersionReview" @click="saveNote">保存</ElButton>
+        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading || createUncertain || needsVersionReview || draftConflict" @click="saveNote">保存</ElButton>
       </div>
     </header>
 
-    <p v-if="createUncertain" role="alert">保存结果待确认，请先核对列表，避免重复创建。</p>
+    <div v-if="createUncertain" role="alert">
+      <p>保存结果待确认，可以重试原请求或返回列表核对。</p>
+      <ElButton v-if="pendingCreation" :disabled="saving" @click="retryCreation">重试原请求</ElButton>
+    </div>
     <AppLoading v-if="loading" />
     <div v-else-if="loadFailed" class="state">
       <AppEmpty text="笔记加载失败" />
@@ -164,6 +272,18 @@ async function cancelNoteEditing() {
         :disabled="saving || uploading"
         @reviewed="reviewNote($event)" @use-saved="reviewNote($event, true)" />
       <p v-if="draftStorageFailed" role="status">草稿仅保留在当前页面，关闭或刷新前请先复制内容。</p>
+      <p v-if="cloudStatus" role="status">{{ cloudStatus }}</p>
+      <p v-if="draftMessage" role="status">{{ draftMessage }}</p>
+      <div v-if="draftConflict" class="draft-actions">
+        <details v-if="cloud.remote.value">
+          <summary>核对云端内容</summary>
+          <p>{{ cloud.remote.value.title || '未命名笔记' }}</p>
+          <pre>{{ cloud.remote.value.contentMarkdown }}</pre>
+        </details>
+        <ElButton :disabled="draftAction" @click="resolveDraft(true)">使用云端内容</ElButton>
+        <ElButton :disabled="draftAction || !dirty" @click="resolveDraft(false)">另存当前输入</ElButton>
+      </div>
+      <ElButton v-else-if="cloud.status.value === 'local'" @click="cloud.retry">重试同步</ElButton>
       <ElFormItem label="标题" prop="title">
         <ElInput v-model="form.title" placeholder="笔记标题" />
       </ElFormItem>
@@ -216,6 +336,15 @@ async function cancelNoteEditing() {
 }
 .form-cat {
   flex: 1;
+}
+.draft-actions {
+  margin-block: 12px;
+}
+.draft-actions pre {
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .state {
   display: flex;

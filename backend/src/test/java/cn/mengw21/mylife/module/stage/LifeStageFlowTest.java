@@ -17,6 +17,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeoutException;
@@ -60,11 +61,16 @@ class LifeStageFlowTest extends BaseIntegrationTest {
         var finishSaving = new CountDownLatch(1);
         var deletionStarted = new CountDownLatch(1);
         MediaOwnershipGuard guardSpy = AopTestUtils.getUltimateTargetObject(mediaOwnershipGuard);
-        doAnswer(invocation -> {
+        var pauseBeforeLock = doAnswer(invocation -> {
             beforePhotoLock.countDown();
             assertTrue(finishSaving.await(10, SECONDS));
             return invocation.callRealMethod();
-        }).when(guardSpy).lockOwnedMediaFileIfPresent(userId, mediaId);
+        });
+        if (annualCover) {
+            pauseBeforeLock.when(guardSpy).lockOwnedMediaFiles(userId, List.of(mediaId));
+        } else {
+            pauseBeforeLock.when(guardSpy).lockOwnedMediaFileIfPresent(userId, mediaId);
+        }
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var save = executor.submit(() -> mockMvc.perform(withCsrf(coverWrite, csrf).session(session)

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, ref, watch } from 'vue'
-import { del, get, put } from '@/shared/api/http'
-import type { YearProfile } from '@/shared/types/entities'
+import { useAuthStore } from '@/stores/auth'
+import type { YearHighlight, YearProfile } from '@/shared/types/entities'
 import ReviewNavigation from '../components/ReviewNavigation.vue'
+import YearHighlightEditor from '../components/YearHighlightEditor.vue'
+import YearHighlightList from '../components/YearHighlightList.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
@@ -11,10 +13,13 @@ import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { useTimelineStore } from '../stores/timeline'
 import { isReviewVersionConflict } from '../api/timeline.api'
+import { yearProfileApi } from '../api/yearProfile.api'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessageBox, ElSelect, ElOption } from 'element-plus'
 
-const { data, error, loading, retry } = useResource(() => get<YearProfile[]>('/year-profiles', undefined, { quiet: true }))
+const { data, error, loading, retry } = useResource(yearProfileApi.list)
+const auth = useAuthStore()
+const highlightsAvailable = computed(() => auth.user != null && !auth.user.trial)
 const timeline = useTimelineStore()
 const year = ref(new Date().getFullYear())
 const yearSearch = ref('')
@@ -41,6 +46,7 @@ async function chooseYear(next: number) {
 const title = ref('')
 const summary = ref('')
 const cover = ref<string[]>([])
+const highlights = ref<YearHighlight[]>([])
 const busy = ref(false)
 const uploading = ref(false)
 const notice = ref('')
@@ -51,8 +57,9 @@ const latest = ref<YearProfile>()
 const needsReview = ref(false)
 const saveError = ref('')
 const currentProfile = computed(() => data.value?.find(row => row.year === year.value))
-const hasReview = computed(() => !!(currentProfile.value?.title || currentProfile.value?.summary))
+const hasReview = computed(() => !!(currentProfile.value?.title || currentProfile.value?.summary || currentProfile.value?.highlights?.length))
 const coverUrl = computed(() => currentProfile.value?.coverMediaId ? mediaThumbnailUrl(currentProfile.value.coverMediaId, 'medium') : '')
+const highlightKeys = (items: YearHighlight[] = []) => items.map(({ type, id }) => `${type}:${id}`).join(',')
 function shiftYear(delta: number) {
   const next = year.value + delta
   if (next < 1000 || next > 9999) return
@@ -61,7 +68,8 @@ function shiftYear(delta: number) {
 function hasUnsavedChanges() {
   const original = editingBaseline.value
   return editing.value && (title.value !== (original?.title ?? '') || summary.value !== (original?.summary ?? '')
-    || cover.value[0] !== (original?.coverMediaId ?? undefined))
+    || cover.value[0] !== (original?.coverMediaId ?? undefined)
+    || highlightKeys(highlights.value) !== highlightKeys(original?.highlights))
 }
 useUnsavedGuard(() => uploading.value || busy.value || hasUnsavedChanges())
 const isSelectedYearValid = () => Number.isInteger(year.value) && year.value >= 1000 && year.value <= 9999
@@ -74,12 +82,13 @@ async function beginEditing() {
   needsReview.value = false
   latest.value = undefined
   try {
-    const profile = await get<YearProfile>('/year-profiles/' + year.value, undefined, { quiet: true })
+    const profile = await yearProfileApi.read(year.value)
     editingBaseline.value = profile
     expectedVersion.value = profile.version ?? 0
     title.value = profile.title ?? ''
     summary.value = profile.summary ?? ''
     cover.value = profile.coverMediaId ? [profile.coverMediaId] : []
+    highlights.value = [...(profile.highlights ?? [])]
     editing.value = true
   } catch (cause) {
     notice.value = cause instanceof Error ? cause.message : '暂时无法读取年度回顾。'
@@ -90,7 +99,7 @@ async function beginEditing() {
 
 async function readLatest() {
   try {
-    latest.value = await get<YearProfile>('/year-profiles/' + year.value, undefined, { quiet: true })
+    latest.value = await yearProfileApi.read(year.value)
   } catch {
     saveError.value = '暂时无法读取最新年度回顾，当前输入仍保留。'
   }
@@ -110,10 +119,11 @@ async function saveYearProfile() {
   notice.value = ''
   saveError.value = ''
   try {
-    const saved = await put<YearProfile>('/year-profiles/' + year.value, {
+    const saved = await yearProfileApi.save(year.value, {
       title: title.value.trim() || null, summary: summary.value.trim() || null, coverMediaId: cover.value[0] ?? null,
       expectedVersion: expectedVersion.value,
-    }, { quiet: true })
+      highlights: highlightsAvailable.value ? highlights.value.map(({ type, id }) => ({ type, id })) : undefined,
+    })
     data.value = [...data.value.filter(row => row.year !== saved.year), saved]
     notice.value = '年度回顾已保存。'
     editing.value = false
@@ -131,12 +141,12 @@ async function confirmYearProfileDeletion() {
   const selected = year.value
   const version = currentProfile.value?.version ?? 0
   try {
-    await ElMessageBox.confirm(`删除 ${selected} 年的标题、回顾和封面关联？当年的各类记录会保留。`, '删除年度回顾',
+    await ElMessageBox.confirm(`删除 ${selected} 年的回顾、封面和精选？当年的各类记录会保留。`, '删除年度回顾',
       { type: 'warning', confirmButtonText: '删除回顾', cancelButtonText: '取消' })
   } catch { return }
   busy.value = true
   try {
-    await del('/year-profiles/' + selected + '?expectedVersion=' + version)
+    await yearProfileApi.remove(selected, version)
     notice.value = '年度回顾已删除。'
     timeline.invalidateTimelineData()
     data.value = data.value?.filter(row => row.year !== selected)
@@ -173,6 +183,10 @@ async function confirmYearProfileDeletion() {
           <h2 class="review-period">{{ year }} 年</h2>
           <h3 v-if="currentProfile?.title" class="review-title">{{ currentProfile.title }}</h3>
           <p v-if="currentProfile?.summary" class="review-summary">{{ currentProfile.summary }}</p>
+          <section v-if="currentProfile?.highlights?.length" class="review-highlights" aria-label="年度精选">
+            <h3>年度精选</h3>
+            <YearHighlightList :items="currentProfile.highlights" />
+          </section>
           <p v-if="!hasReview" class="review-empty">这一年还没有写下回顾。</p>
           <div class="review-actions">
             <button v-if="!hasReview" type="button" class="primary-link" :disabled="busy" @click="beginEditing">写下本年回顾</button>
@@ -196,6 +210,7 @@ async function confirmYearProfileDeletion() {
           <h2 id="cover-heading">年度封面</h2>
           <AttachmentPicker v-model="cover" :limit="1" ratio="4 / 3" :disabled="busy" @uploading="uploading = $event" />
         </section>
+        <YearHighlightEditor v-if="highlightsAvailable" v-model="highlights" :year="year" :disabled="busy" />
         <p v-if="saveError" role="alert">{{ saveError }}</p>
         <section v-if="needsReview" class="review-conflict">
           <template v-if="latest">
@@ -203,6 +218,7 @@ async function confirmYearProfileDeletion() {
             <strong>{{ latest.title }}</strong>
             <p>{{ latest.summary }}</p>
             <AppImage v-if="latest.coverMediaId" class="conflict-cover" :src="mediaThumbnailUrl(latest.coverMediaId)" alt="最新年度封面" />
+            <YearHighlightList v-if="latest.highlights?.length" :items="latest.highlights" />
             <button type="button" class="quiet-button" @click="acceptLatestVersion">已核对，保留我的编辑</button>
           </template>
           <button v-else class="quiet-button" type="button" @click="readLatest">重新读取最新回顾</button>
@@ -229,6 +245,7 @@ async function confirmYearProfileDeletion() {
 .review-period { margin:0 0 10px; color:var(--ink); font:600 clamp(28px,3vw,40px)/1.25 var(--font-serif); letter-spacing:-.04em; }
 .review-title { margin:0 0 10px; color:var(--ink); font:600 21px/1.5 var(--font-serif); }
 .review-summary { margin:0; max-width:40em; color:var(--ink-2); font:400 var(--reading-font-size)/1.9 var(--font-sans); white-space:pre-wrap; overflow-wrap:anywhere; }
+.review-highlights { margin-top:20px; }
 .review-empty { margin:0; color:var(--muted); font:400 15px/1.8 var(--font-sans); }
 .review-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px; }
 .review-notice { color:var(--accent-deep); font:var(--type-meta); }

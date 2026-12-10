@@ -26,6 +26,10 @@ export function setupGuards(router: Router) {
     if (auth.isLoggedIn && ['manage-diary-new','library-new'].includes(String(to.name)) && !to.query.draft) {
       return {path:to.path,query:{...to.query,draft:crypto.randomUUID()},replace:true}
     }
+    if (auth.isLoggedIn && to.name === 'manage-note-new'
+      && (typeof to.query.draft !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(to.query.draft))) {
+      return { path: to.path, query: { ...to.query, draft: crypto.randomUUID() }, replace: true }
+    }
     if (auth.user && to.name === 'timeline' && !Object.keys(to.query).length) {
       const preference = readJourneyStartPreference(auth.user.id, auth.user.trial)
       if (preference.mode === 'year') {

@@ -395,6 +395,16 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 笔记列表和详情返回数字字段 `version`，初始为 0。PUT 须附带打开笔记时的 `expectedVersion`，成功后版本加一。缺少版本返回 400，版本过期返回 409（业务码 40903）。冲突时正文、分类和附件均保留上次成功保存的值。
 
+### 6.1 知识笔记云草稿
+
+普通账号通过 `/knowledge/note-drafts` 列出自己的草稿。条目含 `key`、`revision`、`title` 和 `updatedAt`。`GET /knowledge/note-drafts/{key}` 读取版号和可空的 `fields`。新笔记以 `new.<uuid>` 为键，已有笔记以 `edit.<id>` 为键。
+
+- `PUT /knowledge/note-drafts/{key}` 接收 `{expectedRevision,fields}`。字段为 `title`、`contentMarkdown`、`categoryId`、`mediaIds`、`baseVersion`。草稿允许未填标题、正文和分类，已有笔记草稿须包含正式笔记版本，新笔记草稿的该字段可空。正文上限 100,000 字，照片最多 50 张。
+- `DELETE /knowledge/note-drafts/{key}?expectedRevision=...` 清空当时版本的草稿。旧版保存、删除或发布返回 HTTP 409，业务码 `40907`。草稿单独保存，正式笔记列表和个人 ZIP 仍读取已确认保存的正文。
+- 创建笔记时可附加 `X-Note-Draft-Key` 和 `X-Note-Draft-Revision`；修改已有笔记时只附草稿版号，并继续发送正式记录 `expectedVersion`。发布及清除草稿在同一事务完成。新建请求使用同键同内容重试返回原 ID。
+
+### 6.2 笔记删除
+
 删除笔记时：
 
 - 保留学习记录。
@@ -548,6 +558,10 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 年度资料通过 `user_id + year` 唯一确定。
 
 年份范围为 1000 至 9999。重复 PUT 更新同一年度资料，省略封面或显式传 null 清除封面。删除年度资料保留当年的业务记录。
+
+年度资料列表及编辑详情的 `highlights` 按选择顺序返回精选。每项含 `type`、字符串 `id`、`title` 和可空的 `date`。`type` 为 `diary`、`event` 或 `photo`。照片时间取拍摄日期。已删除或失去归属的源记录会从结果中略过。
+
+PUT 可携带 `highlights`，将 `{type,id}` 数组按传入顺序整体替换，最多 20 项。空数组清空，省略或显式传 null 保留当前精选。重复项返回 400，引用不存在或其他账号的记录返回 404。版号与年度回顾共用，旧版提交返回 409。删除回顾同时清空其精选关系，原日记、事件和照片保留。
 
 编辑端提交已读取的 `expectedVersion`，年度删除通过查询参数携带该版本。版本不符返回 409 与 `40908`。年月回顾清空后保留版本，供后续编辑和重建使用。旧客户端省略版本时沿用原接口行为。
 
@@ -740,6 +754,8 @@ JSON 保留原 `schemaVersion`、`exportedAt`、`scope`、`limitations` 和各�
 ### 13.1.1 完整资料 ZIP
 
 `POST /exports/archive` 需要有效普通账号会话与 CSRF，成功返回 `application/zip`、附件下载和 `Cache-Control: no-store`。ZIP 的 `records.json` 包含 `schemaVersion`、`exportedAt`、日记、学习记录、重要事件、年度资料、月度资料（`monthProfiles`，含标题、正文和封面 ID）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 `photos/<id>.<格式>`，通过照片清单中的路径和记录 ID 关联。当前导出格式为 2，每个照片清单条目包含原图的十六进制 SHA-256。
+
+年度资料可含有序 `highlights`。导入时按新日记、事件和照片 ID 重建引用。旧资料包可省略这个字段；目标账号已经存在同年回顾时，保留目标回顾及其精选。
 
 账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。
 

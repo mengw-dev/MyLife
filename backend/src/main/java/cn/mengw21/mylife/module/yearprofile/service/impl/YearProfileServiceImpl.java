@@ -7,6 +7,8 @@ import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.review.ReviewRevisions;
 import cn.mengw21.mylife.module.yearprofile.dto.YearProfileSaveRequest;
 import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
+import cn.mengw21.mylife.module.yearprofile.highlight.YearHighlightSaveRequest;
+import cn.mengw21.mylife.module.yearprofile.highlight.YearHighlights;
 import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
 import cn.mengw21.mylife.module.yearprofile.service.YearProfileService;
 import cn.mengw21.mylife.module.yearprofile.vo.YearProfileVO;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Comparator;
 import java.util.List;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 /** 按账号和年份的唯一键保存年度资料。 */
 @Service
@@ -29,14 +32,17 @@ public class YearProfileServiceImpl implements YearProfileService {
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final AccountWriteLock accountWriteLock;
     private final ReviewRevisions revisions;
+    private final YearHighlights highlights;
 
     @Override
     @Transactional(readOnly = true)
     public List<YearProfileVO> list() {
         long userId = CurrentUser.requireUserId();
         var versions = revisions.listAnnual(userId);
+        var selected = highlights.findVisible(userId, 1000, 9999);
         return findOwnedYearProfiles(userId, 1000, 9999).stream()
-            .map(profile -> toYearProfileVO(profile).withVersion(versions.getOrDefault(profile.getYear(), 0L)))
+            .map(profile -> toYearProfileVO(profile).withVersionAndHighlights(
+                versions.getOrDefault(profile.getYear(), 0L), selected.getOrDefault(profile.getYear(), List.of())))
             .toList();
     }
 
@@ -45,8 +51,9 @@ public class YearProfileServiceImpl implements YearProfileService {
     public YearProfileVO readForEditing(int year) {
         long userId = CurrentUser.requireUserId();
         var profile = findOwnedYearProfiles(userId, year, year).stream().findFirst()
-            .map(this::toYearProfileVO).orElseGet(() -> new YearProfileVO(null, year, null, null, null, null, null, null));
-        return profile.withVersion(revisions.get(userId, year, ReviewRevisions.ANNUAL));
+            .map(this::toYearProfileVO).orElseGet(() -> new YearProfileVO(null, year, null, null, null, null, null, null, null));
+        return profile.withVersionAndHighlights(revisions.get(userId, year, ReviewRevisions.ANNUAL),
+            highlights.findVisible(userId, year, year).getOrDefault(year, List.of()));
     }
 
     @Override
@@ -75,8 +82,12 @@ public class YearProfileServiceImpl implements YearProfileService {
     public YearProfileVO upsert(Integer year, YearProfileSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
         long version = revisions.advance(userId, year, ReviewRevisions.ANNUAL, request.expectedVersion());
-        // 封面照片归属校验（可选引用）
-        mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
+        var items = request.highlights();
+        if (items != null) highlights.verifyOwnedRecords(userId, items);
+        Stream<Long> selectedPhotos = items == null ? Stream.empty() : items.stream()
+            .filter(item -> "photo".equals(item.type())).map(YearHighlightSaveRequest::id);
+        mediaOwnershipGuard.lockOwnedMediaFiles(userId,
+            Stream.concat(Stream.ofNullable(request.coverMediaId()), selectedPhotos).toList());
 
         YearProfile profile = new YearProfile();
         profile.setUserId(userId);
@@ -90,7 +101,9 @@ public class YearProfileServiceImpl implements YearProfileService {
                 .eq(YearProfile::getUserId, userId)
                 .eq(YearProfile::getYear, year)
         );
-        return toYearProfileVO(savedProfile).withVersion(version);
+        if (items != null) highlights.replace(savedProfile.getId(), items);
+        return toYearProfileVO(savedProfile).withVersionAndHighlights(version,
+            highlights.findVisible(userId, year, year).getOrDefault(year, List.of()));
     }
 
     @Override
@@ -120,6 +133,7 @@ public class YearProfileServiceImpl implements YearProfileService {
             profile.getCoverMediaId(),
             profile.getCreatedAt(),
             profile.getUpdatedAt(),
+            null,
             null
         );
     }

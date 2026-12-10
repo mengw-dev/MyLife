@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.knowledge.note.controller;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.IdVO;
 import cn.mengw21.mylife.common.api.PageResponse;
+import cn.mengw21.mylife.module.knowledge.note.draft.KnowledgeNoteDraftService;
 import cn.mengw21.mylife.module.knowledge.note.dto.KnowledgeNoteSaveRequest;
 import cn.mengw21.mylife.module.knowledge.note.service.KnowledgeNoteService;
 import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteVO;
@@ -13,6 +14,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -37,6 +41,7 @@ import java.util.List;
 public class KnowledgeNoteController {
 
     private final KnowledgeNoteService noteService;
+    private final KnowledgeNoteDraftService drafts;
 
     @Operation(summary = "笔记分页查询", description = "支持关键词、分类筛选")
     @GetMapping
@@ -51,8 +56,13 @@ public class KnowledgeNoteController {
     @Operation(summary = "创建笔记")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<IdVO> create(@Valid @RequestBody KnowledgeNoteSaveRequest request) {
-        return ApiResponse.success(new IdVO(noteService.create(request)));
+    public ApiResponse<IdVO> create(
+        @Valid @RequestBody KnowledgeNoteSaveRequest request,
+        @RequestHeader(value = "X-Note-Draft-Key", required = false)
+        @Pattern(regexp = KnowledgeNoteDraftService.KEY_PATTERN) String key,
+        @RequestHeader(value = "X-Note-Draft-Revision", required = false) @PositiveOrZero Long revision
+    ) {
+        return ApiResponse.success(new IdVO(drafts.publishNew(request, key, revision)));
     }
 
     @Operation(summary = "笔记详情")
@@ -63,8 +73,12 @@ public class KnowledgeNoteController {
 
     @Operation(summary = "修改笔记", description = "expectedVersion 必填；版本冲突返回 409。mediaIds 完整替换照片关联")
     @PutMapping("/{id}")
-    public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody KnowledgeNoteSaveRequest request) {
-        noteService.update(id, request);
+    public ApiResponse<Void> update(
+        @PathVariable Long id,
+        @Valid @RequestBody KnowledgeNoteSaveRequest request,
+        @RequestHeader(value = "X-Note-Draft-Revision", required = false) @PositiveOrZero Long revision
+    ) {
+        drafts.publishEdit(id, request, revision);
         return ApiResponse.success("笔记已更新", null);
     }
 

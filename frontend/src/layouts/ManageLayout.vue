@@ -56,7 +56,8 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
           </button>
         </div>
         <RouterView v-slot="{ Component, route: current }">
-          <component :is="Component" :key="current.path.startsWith('/manage/library') ? 'library' : current.path"  />
+          <component v-if="current.name === 'manage-note-new'" :is="Component" :key="current.fullPath" />
+          <component v-else :is="Component" :key="current.path.startsWith('/manage/library') ? 'library' : current.path" />
         </RouterView>
       </main>
       <aside v-if="edit && wide" class="preview-rail" aria-label="年鉴预览">

@@ -33,6 +33,14 @@ export interface YearProfile {
   createdAt: string
   updatedAt: string
   version?: number
+  highlights?: YearHighlight[]
+}
+
+export interface YearHighlight {
+  type: 'diary' | 'event' | 'photo'
+  id: string
+  title?: string | null
+  date?: string | null
 }
 
 export interface Diary {

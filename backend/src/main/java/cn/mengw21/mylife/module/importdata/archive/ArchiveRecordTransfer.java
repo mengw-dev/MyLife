@@ -23,6 +23,7 @@ import cn.mengw21.mylife.module.study.service.StudyRecordService;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.service.TimelineDailySummaryService;
 import cn.mengw21.mylife.module.yearprofile.dto.YearProfileSaveRequest;
+import cn.mengw21.mylife.module.yearprofile.highlight.YearHighlightSaveRequest;
 import cn.mengw21.mylife.module.yearprofile.service.YearProfileService;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
@@ -139,7 +140,7 @@ class ArchiveRecordTransfer {
             eventIds.add(row.id(), id);
             if (apply) restoreTimes(Table.EVENT, userId, id, row.createdAt(), row.updatedAt());
         }
-        transferProfiles(archive, userId, photoIds, apply, skip);
+        transferProfiles(archive, userId, photoIds, diaryIds, eventIds, apply, skip);
 
         if (apply) {
             // 记录服务已更新计数，恢复历史创建时间后重新选出每日代表记录。
@@ -174,13 +175,30 @@ class ArchiveRecordTransfer {
         }
     }
 
-    private void transferProfiles(ArchiveManifest archive, long userId, IdMap photoIds, boolean apply, Set<String> skip) {
+    private void transferProfiles(
+        ArchiveManifest archive, long userId, IdMap photoIds, IdMap diaryIds, IdMap eventIds,
+        boolean apply, Set<String> skip
+    ) {
         Set<String> periods = new HashSet<>();
         for (var row : archive.yearProfiles()) {
             validatePeriod(row.year(), null);
             String key = row.year().toString();
             if (!periods.add(key)) throw invalid("资料包含有重复的年度回顾");
-            var request = check(new YearProfileSaveRequest(row.title(), row.summary(), photoIds.find(row.coverMediaId())));
+            var highlights = row.highlights() == null ? null : row.highlights().stream().map(item -> {
+                if (item == null || item.type() == null || item.id() == null) throw invalid("年度精选缺少记录标识");
+                IdMap ids = switch (item.type()) {
+                    case "diary" -> diaryIds;
+                    case "event" -> eventIds;
+                    case "photo" -> photoIds;
+                    default -> throw invalid("年度精选的记录类型无效");
+                };
+                return new YearHighlightSaveRequest(item.type(), ids.find(item.id()));
+            }).toList();
+            var request = check(new YearProfileSaveRequest(
+                row.title(), row.summary(), photoIds.find(row.coverMediaId()), null, highlights));
+            if (highlights != null && new HashSet<>(highlights).size() != highlights.size()) {
+                throw invalid("年度精选包含重复记录");
+            }
             if (apply && !skip.contains(key)) {
                 var result = years.upsert(row.year(), request);
                 restoreTimes(Table.YEAR, userId, result.id(), row.createdAt(), row.updatedAt());

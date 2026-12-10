@@ -49,7 +49,8 @@
 <a class="toc-link toc-h3" href="#93-数据库事务与磁盘文件">9.3 数据库事务与磁盘文件</a>
 <a class="toc-link toc-h3" href="#94-暂不实施的结构变化">9.4 暂不实施的结构变化</a>
 <a class="toc-link toc-h3" href="#95-第一版实现约束">9.5 第一版实现约束</a>
-<a class="toc-link toc-h2" href="#10-v13-年度心路存储待实施">10. V1.3 年度心路存储（待实施）</a></nav></details>
+<a class="toc-link toc-h2" href="#10-v13-年度心路存储待实施">10. V1.3 年度心路存储（待实施）</a>
+<a class="toc-link toc-h2" href="#11-私人草稿与年度精选补充">11. 私人草稿与年度精选补充</a></nav></details>
 <div class="layout"><aside class="toc"><p class="toc-title">本页目录</p><nav id="toc-desktop" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-数据库设计原则">1. 数据库设计原则</a>
 <a class="toc-link toc-h2" href="#2-数据表总览">2. 数据表总览</a>
 <a class="toc-link toc-h2" href="#3-数据表详细设计">3. 数据表详细设计</a>
@@ -80,7 +81,8 @@
 <a class="toc-link toc-h3" href="#93-数据库事务与磁盘文件">9.3 数据库事务与磁盘文件</a>
 <a class="toc-link toc-h3" href="#94-暂不实施的结构变化">9.4 暂不实施的结构变化</a>
 <a class="toc-link toc-h3" href="#95-第一版实现约束">9.5 第一版实现约束</a>
-<a class="toc-link toc-h2" href="#10-v13-年度心路存储待实施">10. V1.3 年度心路存储（待实施）</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-数据库设计文档">MyLife 数据库设计文档</h1>
+<a class="toc-link toc-h2" href="#10-v13-年度心路存储待实施">10. V1.3 年度心路存储（待实施）</a>
+<a class="toc-link toc-h2" href="#11-私人草稿与年度精选补充">11. 私人草稿与年度精选补充</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-数据库设计文档">MyLife 数据库设计文档</h1>
 <blockquote>
 <p><strong>V1.3进度（2026-11-11）</strong>：S1连续缩放与一屏回顾已改造并完成部分本机验证，结果及限制见<a href="16-immersive-delivery.html">S1连续时间线交付记录</a>；S2年度心路仍待实施。目标细则见<a href="14-immersive-journey.html">14实现方案</a>。旧V1.2证据保留原含义，不代替新验收。</p>
 </blockquote>
@@ -1145,5 +1147,8 @@ life_stage:
 <p>恢复未设置只将 position/note 置null并增加版本，保留行；不物理删除，避免“删后重建版本1”让旧草稿通过版本检查。清除行保留的是并发元数据，不保留旧感受正文。读取返回其当前版本，导出省略清除行。</p>
 <p>删除日记/年度资料不级联此表；真正删除用户账户时纳入已有的用户数据清理事务/外键策略，不为本功能新建注销流程。不增加心路媒体关系、不复制业务正文、不把曲线像素或镜头状态写进该表。</p>
 <p>使用新的 Flyway 版本，不改已应用迁移；迁移文件名须实施时依据目录确定，本文不猜测下一个编号。旧用户不回填0，不从记录自动推断心路；新表初始为空。S2 验证空库和含旧数据的隔离库迁移、唯一约束、null与0、同版本并发保存、原子回滚、跨用户访问与导出。实际迁移/测试未执行前保持待实施状态。</p>
+<h2 id="11-私人草稿与年度精选补充">11. 私人草稿与年度精选补充</h2>
+<p>V31 的 <code>knowledge_note_cloud_draft</code> 以 <code>(user_id, draft_key)</code> 为主键。<code>revision</code> 是递增版号，<code>payload</code> 保存尚未发布的草稿，<code>updated_at</code> 用于草稿列表排序。新草稿发布后清空正文并保留 <code>published_id</code>、<code>publication_sha</code>，用以识别同一创建请求的重试。账号删除时级联清除其草稿。已删除笔记的创建回执仍可阻止旧请求另建笔记。</p>
+<p>V32 的 <code>year_profile_highlight</code> 以 <code>(year_profile_id, position_no)</code> 保存顺序，同一年度资料中的 <code>(record_type, record_id)</code> 唯一。<code>year_profile_id</code> 引用年度资料，删除年度资料时级联清除选择。源记录按 <code>record_type</code> 匹配日记、事件或照片，写入时校验当前账号归属，读取时剔除已不可见的条目。精选仅保存引用，正文与图片留在原表及私有存储。</p>
 <!-- content:end --></main></div>
 <footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

@@ -186,7 +186,7 @@ public class DiaryDraftService {
     }
 
     private BusinessException conflict() {
-        return new BusinessException(ApiResponse.DIARY_DRAFT_CONFLICT, "另一处已修改云草稿，请先核对或保留这份为副本");
+        return new BusinessException(ApiResponse.CLOUD_DRAFT_CONFLICT, "另一处已修改云草稿，请先核对或保留这份为副本");
     }
 
     public record DraftSnapshot(long revision, DiaryDraftFields fields) {

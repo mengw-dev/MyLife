@@ -1,10 +1,12 @@
 package cn.mengw21.mylife.module.yearprofile.vo;
 
+import cn.mengw21.mylife.module.yearprofile.highlight.YearHighlightVO;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 年度资料视图
@@ -42,9 +44,10 @@ public record YearProfileVO(
 
     @Schema(description = "修改时间", example = "2026-11-06T10:00:00Z")
     LocalDateTime updatedAt,
-    Long version
+    Long version,
+    List<YearHighlightVO> highlights
 ) {
-    public YearProfileVO withVersion(long next) {
-        return new YearProfileVO(id, year, title, summary, coverMediaId, createdAt, updatedAt, next);
+    public YearProfileVO withVersionAndHighlights(long next, List<YearHighlightVO> items) {
+        return new YearProfileVO(id, year, title, summary, coverMediaId, createdAt, updatedAt, next, items);
     }
 }
