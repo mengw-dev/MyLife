@@ -1,0 +1,10 @@
+[Unit]
+Description=Renew MyLife HTTPS certificate
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mylife/deploy
+ExecStart=/usr/bin/docker compose run --rm certbot renew --quiet
+ExecStart=/usr/bin/docker compose exec -T web nginx -s reload

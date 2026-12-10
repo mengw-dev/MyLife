@@ -1,5 +1,5 @@
 ARG NODE_IMAGE=node:22-bookworm-slim
-ARG CADDY_IMAGE=caddy:2-alpine
+ARG NGINX_IMAGE=nginx:1.30.9-alpine
 
 FROM ${NODE_IMAGE} AS build
 WORKDIR /src
@@ -9,6 +9,17 @@ COPY frontend/ ./
 ARG VITE_SUPPORT_EMAIL
 RUN npm run build
 
-FROM ${CADDY_IMAGE}
-COPY deploy/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /src/dist/ /srv/
+FROM ${NGINX_IMAGE} AS web
+USER root
+RUN rm /etc/nginx/conf.d/default.conf
+COPY deploy/nginx/site.conf deploy/nginx/proxy.conf /etc/nginx/snippets/
+COPY deploy/nginx/static-cache.conf /etc/nginx/conf.d/
+COPY --from=build /src/dist/ /usr/share/nginx/html/
+
+FROM web AS cluster
+COPY deploy/nginx/cluster.conf /etc/nginx/conf.d/cluster.conf
+
+FROM web AS production
+COPY deploy/nginx/http.conf.template /etc/nginx/templates/
+COPY deploy/nginx/https.conf.template /etc/nginx/
+COPY --chmod=755 deploy/nginx/configure-https.sh /docker-entrypoint.d/30-configure-https.sh

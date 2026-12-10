@@ -96,6 +96,7 @@ jobs:
           MYSQL_ROOT_PASSWORD: ci-only-root
           DB_PASSWORD: ci-only-app
         run: |
-          docker compose -f deploy/compose.yaml config --quiet
+          docker compose -f deploy/compose.yaml --profile certificates config --quiet
+          docker compose -f deploy/compose.cluster.yaml config --quiet
           python3 -m py_compile deploy/maintenance.py
           python3 -m unittest discover -s deploy

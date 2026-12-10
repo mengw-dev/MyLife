@@ -9,11 +9,11 @@ python deploy/smoke_cluster.py
 
 | 入口 | 用途 |
 | --- | --- |
-| http://127.0.0.1:18080 | Caddy 主入口，轮询健康的后端 |
+| http://127.0.0.1:18080 | Nginx 主入口，轮询 A/B，避开连接失败的实例 |
 | http://127.0.0.1:18081 | 强制请求后端 A |
 | http://127.0.0.1:18082 | 强制请求后端 B |
 
-脚本使用新建的测试账号和图片，核对登录、原图隔离、日记创建幂等和共享登录限流。随后撤销一个会话、提交 ZIP 任务并停止 A，在 B 下载同一个任务的 ZIP，逐项核对日记、照片关联、原图和 SHA-256，最后恢复 A 并等待健康检查通过。
+脚本核对 Nginx 主入口向 A/B 分发流量，再用新建的测试账号和图片核对登录、原图隔离、日记创建幂等和共享登录限流。随后撤销一个会话、提交 ZIP 任务并停止 A，在 B 下载同一个任务的 ZIP，逐项核对日记、照片关联、原图和 SHA-256，最后恢复 A 并等待健康检查通过。
 
 ```powershell
 docker compose -f deploy/compose.cluster.yaml logs --tail 80 backend-a backend-b web
@@ -23,14 +23,15 @@ docker compose -f deploy/compose.cluster.yaml stop
 ### 已领取任务和滚动替换
 
 1. 在独立测试栈创建带原图的日记。短暂暂停 B 和对象存储，从 A 提交 ZIP 任务，此时只有 A 能领取任务。看到 `running` 后，记录任务 ID 与数据库中的 `run_token`，强制终止 A，然后恢复对象存储和 B。确认同一任务 ID 在 B 就绪、`run_token` 已更换，并从 B 下载并核对 ZIP。完成后恢复 A、B 和对象存储的正常状态。
-2. 开始循环请求主入口，读取日记详情并反复使用同一个 `Idempotency-Key` 提交原始日记请求。记录请求错误、返回 ID 和 `X-MyLife-Upstream`。如果连接中断，使用同一个请求体和幂等键重试。
-3. 通过 `caddy reload` 将待替换实例从主入口摘除，保留另一实例。逐台运行 `docker compose -f deploy/compose.cluster.yaml up -d --no-deps --no-build --force-recreate --wait backend-a`，替换 B 时把末尾服务名换为 `backend-b`。每台健康检查通过后恢复双上游，核对两台机器都重新收到请求。最后确认只保存了一条日记。
+2. 开始循环请求主入口，读取日记详情并反复使用同一个 `Idempotency-Key` 提交原始日记请求。记录请求错误、返回 ID 和 `X-MyLife-Upstream`。该响应头记录实际访问的上游地址，可用定向入口标识 A/B。连接中断时用同一个请求体和幂等键重试。
+3. 摘除待替换实例时，在 `deploy/nginx/cluster.conf` 的临时副本中将 `upstream mylife_backend` 下对应的 `server` 行加上 `down`。将临时副本通过 `docker compose -f deploy/compose.cluster.yaml cp <临时配置> web:/etc/nginx/conf.d/cluster.conf` 写入验收容器。运行 `docker compose -f deploy/compose.cluster.yaml exec -T web nginx -t` 后，再将末尾命令替换为 `nginx -s reload`。
+4. 逐台运行 `docker compose -f deploy/compose.cluster.yaml up -d --no-deps --no-build --force-recreate --wait backend-a`。该实例健康后，复制仓库原配置到容器，校验并重载。替换 B 时按相同步骤摘除 B。最后核对 A/B 均重新收到请求且只保存了一条日记。
 
 ## 部署参数
 
 后端构建使用 Maven 的 `cluster` 配置。两个实例均启用 `MYLIFE_CLUSTER_ENABLED`，连接同一个 MySQL、Redis 和私有 S3 桶。Redis 环境需要启用会话过期事件。实例共用 `SPRING_SESSION_REDIS_NAMESPACE` 和 `MYLIFE_REDIS_PREFIX`，测试与生产应各用自己的命名空间。对象存储使用 AWS SDK 凭据链，验收环境以本地容器凭据配置；正式部署用私有桶、受限凭据及 TLS。
 
-Caddy 验收配置含两个强制上游端口，便于确认每条记录由哪一个实例处理。普通生产入口只需配置负载均衡地址。登录 Cookie 在验收栈允许 HTTP，生产入口应保留 HTTPS 和 Secure Cookie。
+Nginx 验收配置含两个定向上游端口，利用 Docker DNS 跟踪容器重建后的地址。运行期根据连接和代理请求失败避开故障实例，启动及滚动替换使用 Compose 健康检查。登录 Cookie 在验收栈允许 HTTP，生产入口使用 HTTPS 和 Secure Cookie。
 
 ## 照片切换和回退
 

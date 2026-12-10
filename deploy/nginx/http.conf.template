@@ -1,0 +1,19 @@
+map "${MYLIFE_HTTPS_PORT}" $mylife_https_port_suffix {
+    443 "";
+    default ":${MYLIFE_HTTPS_PORT}";
+}
+
+server {
+    listen 80;
+    server_name ${MYLIFE_SITE_ADDRESS};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 308 https://${MYLIFE_SITE_ADDRESS}$mylife_https_port_suffix$request_uri;
+    }
+}

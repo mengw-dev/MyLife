@@ -72,7 +72,7 @@ services:
       dockerfile: deploy/web.Dockerfile
       args:
         NODE_IMAGE: ${MYLIFE_NODE_IMAGE:-node:22-bookworm-slim}
-        CADDY_IMAGE: ${MYLIFE_CADDY_IMAGE:-caddy:2-alpine}
+        NGINX_IMAGE: ${MYLIFE_NGINX_IMAGE:-nginx:1.30.9-alpine}
         VITE_SUPPORT_EMAIL: ${MYLIFE_SUPPORT_EMAIL:-}
     restart: unless-stopped
     depends_on:
@@ -80,16 +80,24 @@ services:
         condition: service_healthy
     environment:
       MYLIFE_SITE_ADDRESS: ${MYLIFE_SITE_ADDRESS:-localhost}
+      MYLIFE_HTTPS_PORT: ${MYLIFE_HTTPS_PORT:-443}
     ports:
       - "${MYLIFE_BIND_ADDRESS:-127.0.0.1}:${MYLIFE_HTTP_PORT:-80}:80"
       - "${MYLIFE_BIND_ADDRESS:-127.0.0.1}:${MYLIFE_HTTPS_PORT:-443}:443"
     volumes:
-      - caddy-data:/data
-      - caddy-config:/config
+      - certificates:/etc/letsencrypt:ro
+      - acme-challenges:/var/www/acme:ro
+
+  certbot:
+    image: ${MYLIFE_CERTBOT_IMAGE:-certbot/certbot:v5.11.0}
+    profiles: [certificates]
+    volumes:
+      - certificates:/etc/letsencrypt
+      - acme-challenges:/var/www/acme
 
 volumes:
   database:
   media:
   backend-logs:
-  caddy-data:
-  caddy-config:
+  certificates:
+  acme-challenges:

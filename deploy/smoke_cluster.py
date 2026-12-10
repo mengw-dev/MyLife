@@ -60,6 +60,11 @@ def api(opener, site, path, **options):
     return request(opener, site, "/api/v1" + path, **options)[0]
 
 
+def health_upstream(opener, site):
+    _, headers = request(opener, site, "/actuator/health")
+    return headers["X-MyLife-Upstream"].split(",")[-1].strip()
+
+
 def register(opener, site, username, password):
     api(opener, site, "/auth/register", method="POST", expected=201,
         body={"username": username, "nickname": username, "password": password, "inviteCode": INVITE_CODE})
@@ -105,8 +110,12 @@ def assert_archive_contents(content, diary_id, photo_id):
 
 def run():
     subprocess.run([*COMPOSE, "ps", "--status", "running"], check=True)
-    request(client(), A, "/actuator/health")
-    request(client(), B, "/actuator/health")
+    probe = client()
+    upstream_a, upstream_b = (health_upstream(probe, site) for site in (A, B))
+    assert upstream_a != upstream_b
+    observed = {health_upstream(probe, PROXY) for _ in range(6)}
+    assert observed == {upstream_a, upstream_b}, observed
+    print("PASS Nginx 主入口向 A/B 分发请求。", flush=True)
     name = "cluster_" + uuid.uuid4().hex[:10]
     password = "cluster-fixture-pass-123"
     owner, phone, other = client(), client(), client()
@@ -140,6 +149,7 @@ def run():
     try:
         subprocess.run([*COMPOSE, "stop", "backend-a"], check=True)
         assert api(phone, PROXY, "/auth/me")["username"] == name
+        assert health_upstream(probe, PROXY) == upstream_b
         wait_archive(phone, job)
         content = api(phone, B, f"/exports/archive/jobs/{job}/file")
         assert_archive_contents(content, created["id"], media["id"])

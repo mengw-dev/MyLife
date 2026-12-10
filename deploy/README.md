@@ -1,25 +1,42 @@
 # Linux 服务器部署与运维
 
-云服务器部署使用 Linux 上的 Docker Compose。默认运行一个 Spring Boot 实例，由 Caddy 提供 HTTPS 和前端静态页面，并转发同源 API。Java 服务和 MySQL 仅在 Compose 网络中访问。数据库、私有照片和证书各自使用持久卷。Windows 本机开发参见 [项目 README](../README.md#在本机打开)。
+云服务器部署使用 Linux 上的 Docker Compose。Nginx 提供 Vue 页面和 HTTPS，并将同源 API 转发给单个 Spring Boot 实例。Java 服务和 MySQL 仅在 Compose 网络中访问。数据库、私有照片和证书各自使用持久卷。Windows 本机开发参见 [项目 README](../README.md#在本机打开)。
 
 ## 第一次发布
 
-1. 准备已提交的 Git 版本、Docker Compose v2、Python 3.11 及以上和一个域名。将域名指向服务器，防火墙只对访客开放 TCP 80 和 443。本地可保留示例中的回环监听与 localhost，自签证书仅用于本地验收。
-2. 在此目录从 `.env.example` 复制出 `.env`，限制为只有部署用户可读。用提交号作为 `MYLIFE_RELEASE_TAG`，生成独立的 MySQL 管理员密码和应用密码。设置域名、监听地址和对外反馈邮箱。有域名和服务器接入后，将监听地址设为 `0.0.0.0`。
+1. 准备已提交的 Git 版本、支持 `--wait` 的 Docker Compose、Python 3.11 及以上和一个域名。将域名指向服务器，对外开放 TCP 80 和 443。
+2. 在此目录从 `.env.example` 复制出 `.env`，限制为只有部署用户可读。用提交号作为 `MYLIFE_RELEASE_TAG`，生成独立的 MySQL 管理员密码和应用密码。将 `MYLIFE_SITE_ADDRESS` 设为域名，将 `MYLIFE_BIND_ADDRESS` 设为 `0.0.0.0`，公网部署使用 80 和 443。
 3. 注册和体验初始关闭。受控注册需要显式开启并配置 24–128 字符的随机邀请码，维护者通过私下渠道发给内测者。收口注册时关闭开关或轮换码并重启后端。开放「大学四年」体验时同时设置 `MYLIFE_TRIAL_ENABLED=true` 和 `MYLIFE_TRIAL_COLLEGE_LIFE_ENABLED=true`。该开关会在库内安装独立虚构资料。
-4. 执行以下命令，再用正式域名检查 HTTPS 和前端。保留每次发布的镜像和对应 Git 提交，便于复现。
+4. 在 `deploy` 下执行以下命令。首次启动的 Nginx 先通过 HTTP 接收证书验证，签发后重启 `web` 加载 HTTPS。将示例域名和邮箱换成实际值。
 
 ```bash
 docker compose config --quiet
-docker compose build
+docker compose build --pull
 docker compose up -d --wait
+docker compose run --rm certbot certonly --webroot -w /var/www/acme \
+  --cert-name mylife -d mylife.example.org --email admin@example.org --agree-tos --non-interactive
+docker compose restart web
 docker compose ps
-curl --fail --silent https://你的域名/actuator/health
+curl --retry 8 --retry-connrefused --fail --silent --show-error https://mylife.example.org/actuator/health
 ```
 
-MySQL 默认使用 8.4。已有 MySQL 8.0 数据先在与源相同的大版本恢复和演练，再安排服务端版本升级。镜像源不可达时，可以通过 Compose 中的 `MYLIFE_*_IMAGE` 环境变量切换到可信镜像源。连接 Compose 之外的数据库时保留生产配置的证书和主机名验证，并使用相应 CA。
+MySQL 默认使用 8.4。已有 MySQL 8.0 数据先在与源相同的大版本恢复和演练，再安排服务端版本升级。镜像源不可达时，可以通过 Compose 中的 `MYLIFE_*_IMAGE` 环境变量切换到可信镜像源。连接 Compose 之外的数据库时保留生产配置的证书和主机名验证，并使用相应 CA。保留每次发布的镜像和对应 Git 提交，便于回退。
 
 验收时使用合成账号和照片，在手机宽度下走一遍邀请注册、登录、写日记、上传、查找、完整 ZIP 下载、恢复码重设密码和注销。检查匿名及第二个账号不能读第一账号的记录或照片。确认关闭注册时首页仍可读公开年鉴。
+
+## HTTPS 续期
+
+Certbot 和 Nginx 共用 ACME 验证目录与证书卷。Nginx 只读证书。续期后向 Nginx 发送重载信号，已有连接可继续处理。项目放在 `/opt/mylife` 时，可使用仓库中的 systemd 定时器。其他部署目录同步调整服务文件的工作路径。
+
+```bash
+docker compose run --rm certbot renew --dry-run
+sudo install -m 0644 systemd/mylife-certificate-renewal.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now mylife-certificate-renewal.timer
+journalctl -u mylife-certificate-renewal.service
+```
+
+升级已有 Caddy 部署时，沿用原 Compose 项目名和数据库、照片卷。为 Nginx 新签发证书，校验 HTTPS 后保留原入口镜像及其证书卷备查。
 
 ## 从已有数据库升级
 
@@ -90,7 +107,7 @@ GROUP BY status;
 
 退出码 0 表示本次未发现差异，2 表示有差异需复核，1 表示执行失败、未取得完整报告。
 
-参考 [Compose 服务启动顺序](https://docs.docker.com/compose/how-tos/startup-order)、[Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https) 和 [MySQL 备份选项](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html)。
+参考 [Compose 服务启动顺序](https://docs.docker.com/compose/how-tos/startup-order)、[Certbot Webroot 与证书续期](https://eff-certbot.readthedocs.io/en/stable/using.html) 和 [MySQL 备份选项](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html)。
 
 ## 双实例验收入口
 
