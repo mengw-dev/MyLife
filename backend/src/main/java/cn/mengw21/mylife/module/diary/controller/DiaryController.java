@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.IdVO;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.module.diary.dto.DiarySaveRequest;
+import cn.mengw21.mylife.module.diary.draft.DiaryDraftService;
 import cn.mengw21.mylife.module.diary.service.DiaryService;
 import cn.mengw21.mylife.module.diary.vo.DiaryVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +14,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -39,6 +41,7 @@ import java.time.LocalDate;
 public class DiaryController {
 
     private final DiaryService diaryService;
+    private final DiaryDraftService diaryDrafts;
 
     @Operation(summary = "日记分页查询", description = "分页默认 20 条、最大 100 条；支持关键词、日期范围、阶段筛选")
     @GetMapping
@@ -71,9 +74,10 @@ public class DiaryController {
         @RequestHeader(name = "Idempotency-Key", required = false)
         @Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
             message = "创建请求标识须为小写 UUID")
-        String requestKey
+        String requestKey,
+        @RequestHeader(name = "X-Diary-Draft-Revision", required = false) @PositiveOrZero Long draftRevision
     ) {
-        return ApiResponse.success(new IdVO(diaryService.create(request, requestKey)));
+        return ApiResponse.success(new IdVO(diaryDrafts.publishNew(request, requestKey, draftRevision)));
     }
 
     @Operation(summary = "日记详情")
@@ -84,8 +88,11 @@ public class DiaryController {
 
     @Operation(summary = "修改日记", description = "expectedVersion 必填，版本冲突返回 409；mediaIds 完整替换照片关联，修改日期后调整时间线归属")
     @PutMapping("/{id}")
-    public ApiResponse<Void> update(@PathVariable Long id, @Valid @RequestBody DiarySaveRequest request) {
-        diaryService.update(id, request);
+    public ApiResponse<Void> update(
+        @PathVariable Long id, @Valid @RequestBody DiarySaveRequest request,
+        @RequestHeader(name = "X-Diary-Draft-Revision", required = false) @PositiveOrZero Long draftRevision
+    ) {
+        diaryDrafts.publishEdit(id, request, draftRevision);
         return ApiResponse.success("日记已更新", null);
     }
 

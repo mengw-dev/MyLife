@@ -7,6 +7,8 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 
 import java.io.ByteArrayInputStream;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AccountArchiveFlowTest extends BaseIntegrationTest {
@@ -71,7 +74,7 @@ class AccountArchiveFlowTest extends BaseIntegrationTest {
         assertArrayEquals(pngBytes(), entries.get(photoPath));
         assertFalse(entries.containsKey("photos/" + otherPhotoId + ".png"));
         JsonNode records = objectMapper.readTree(entries.get("records.json"));
-        assertEquals(1, records.path("schemaVersion").asInt());
+        assertEquals(2, records.path("schemaVersion").asInt());
         assertEquals(1, records.path("diaries").size());
         assertEquals(1, records.path("monthProfiles").size());
         assertEquals("十一月的回顾", records.at("/monthProfiles/0/title").asText());
@@ -81,7 +84,80 @@ class AccountArchiveFlowTest extends BaseIntegrationTest {
         assertEquals(Long.toString(photoId), records.at("/lifeStages/0/mediaIds/0").asText());
         assertEquals(Long.toString(photoId), records.at("/knowledgeNotes/0/mediaIds/0").asText());
         assertEquals(photoPath, records.at("/photos/0/path").asText());
+        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pngBytes())),
+            records.at("/photos/0/sha256").asText());
         assertEquals("知识分类", records.at("/knowledgeCategories/0/name").asText());
+    }
+
+    @Test
+    void restoresContentAndLinksOnceWithoutOverwritingExistingReviews() throws Exception {
+        var source = registerAndLogin(randomUsername(), "password123");
+        var target = registerAndLogin(randomUsername(), "password123");
+        long photo = uploadPng(source);
+        String oldPhotoId = Long.toString(photo);
+        long stage = createRecord(source, "/api/v1/life-stages", Map.of("name", "大学", "startDate", "2023-09-01"));
+        long category = createRecord(source, "/api/v1/knowledge/categories", Map.of("name", "数据库"));
+        long note = createRecord(source, "/api/v1/knowledge/notes", Map.of(
+            "categoryId", Long.toString(category), "title", "索引", "contentMarkdown", "查询计划",
+            "mediaIds", List.of(oldPhotoId)
+        ));
+        createRecord(source, "/api/v1/diaries", Map.of("title", "期末回顾", "content", "复习",
+            "recordDate", "2026-11-30", "stageId", Long.toString(stage), "mediaIds", List.of(oldPhotoId)));
+        createRecord(source, "/api/v1/study-records", Map.of("title", "索引练习", "content", "做练习",
+            "studyDate", "2026-11-30", "stageId", Long.toString(stage), "noteId", Long.toString(note)));
+        saveMonthReview(source, "源回顾");
+        saveMonthReview(target, "目标账号原回顾");
+        byte[] archive = export(source);
+        String importPath = "/api/v1/imports/archive";
+
+        var inspected = mockMvc.perform(withCsrf(post(importPath + "/inspect"), fetchCsrfToken()).session(target)
+                .contentType("application/zip").content(archive))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.imported").value(false))
+            .andExpect(jsonPath("$.data.counts.diaries").value(1))
+            .andExpect(jsonPath("$.data.existingPeriods[0]").value("2026-11"))
+            .andReturn();
+        assertEquals(0, archiveEntries(export(target)).path("diaries").size());
+        String confirmation = objectMapper.readTree(inspected.getResponse().getContentAsByteArray())
+            .at("/data/confirmation").asText();
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(withCsrf(post(importPath), fetchCsrfToken()).session(target)
+                    .contentType("application/zip").content(archive).header("X-Archive-Confirmation", confirmation))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.imported").value(true));
+        }
+        JsonNode restored = archiveEntries(export(target));
+        assertEquals(1, restored.path("diaries").size());
+        assertEquals(1, restored.path("photos").size());
+        assertEquals("期末回顾", restored.at("/diaries/0/title").asText());
+        String newPhotoId = restored.at("/photos/0/metadata/id").asText();
+        assertFalse(oldPhotoId.equals(newPhotoId));
+        assertEquals(newPhotoId, restored.at("/diaries/0/mediaIds/0").asText());
+        assertEquals(newPhotoId, restored.at("/knowledgeNotes/0/mediaIds/0").asText());
+        assertEquals(restored.at("/lifeStages/0/id"), restored.at("/diaries/0/stageId"));
+        assertEquals(restored.at("/knowledgeNotes/0/id"), restored.at("/studyRecords/0/noteId"));
+        assertEquals(archiveEntries(archive).at("/photos/0/sha256"), restored.at("/photos/0/sha256"));
+        assertEquals("目标账号原回顾", restored.at("/monthProfiles/0/title").asText());
+    }
+
+    private void saveMonthReview(MockHttpSession session, String title) throws Exception {
+        mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2026/11"), fetchCsrfToken()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(Map.of("title", title))))
+            .andExpect(status().isOk());
+    }
+
+    private byte[] export(MockHttpSession user) throws Exception {
+        return mockMvc.perform(withCsrf(post(ARCHIVE), fetchCsrfToken()).session(user))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+    }
+
+    private JsonNode archiveEntries(byte[] bytes) throws Exception {
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if (entry.getName().equals("records.json")) return objectMapper.readTree(zip.readAllBytes());
+            }
+        }
+        throw new AssertionError("没有找到资料清单");
     }
 
     private long createRecord(MockHttpSession owner, String path, Map<String, Object> payload) throws Exception {

@@ -1,6 +1,7 @@
 /** 重要事件表单初值（stageId/diaryId 空字符串表示未选择） */
 export interface EventFormInitialValues {
   id?: string
+  createdAt?: string
   version?: number
   title: string
   eventDate: string

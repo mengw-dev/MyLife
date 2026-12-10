@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import type { StudyRecordFormInitialValues } from '../types/study-record-form'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
@@ -51,6 +52,11 @@ function submitStudyRecord() {
 
 <template>
   <form class="editor-fields" @submit.prevent="submitStudyRecord">
+    <EditorTimelinePreview inline :edit="{
+      level: 'day', type: 'study', date: form.studyDate, originDate: initial?.id ? initial.studyDate : undefined,
+      id: initial?.id, createdAt: initial?.createdAt, title: form.title, content: form.content,
+      dirty: !!draftNotice,
+    }" />
     <RecordVersionReview v-if="needsReview && initial?.id" type="study" :id="initial.id" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <label>学习日期<input v-model="form.studyDate" type="date" min="1000-01-01" max="9999-12-31" required></label>

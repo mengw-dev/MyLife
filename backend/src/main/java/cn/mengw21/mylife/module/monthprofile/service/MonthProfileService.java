@@ -5,6 +5,7 @@ import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.monthprofile.dto.MonthProfileSaveRequest;
 import cn.mengw21.mylife.module.monthprofile.mapper.MonthProfileMapper;
 import cn.mengw21.mylife.module.monthprofile.vo.MonthProfileVO;
+import cn.mengw21.mylife.module.review.ReviewRevisions;
 import cn.mengw21.mylife.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ public class MonthProfileService {
     private final MonthProfileMapper mapper;
     private final AccountWriteLock accountWriteLock;
     private final MediaOwnershipGuard mediaOwnershipGuard;
+    private final ReviewRevisions revisions;
 
     @Transactional(readOnly = true)
     public Map<Integer, MonthProfileVO> listVisibleTimelineProfiles(int year) {
@@ -37,7 +39,9 @@ public class MonthProfileService {
 
     @Transactional(readOnly = true)
     public MonthProfileVO getVisibleProfile(int year, int month) {
-        return listVisibleTimelineProfiles(year).getOrDefault(month, new MonthProfileVO(year, month, null, null, null));
+        return listVisibleTimelineProfiles(year)
+            .getOrDefault(month, new MonthProfileVO(year, month, null, null, null))
+            .withVersion(revisions.get(CurrentUser.requireUserId(), year, month));
     }
 
     @Transactional(readOnly = true)
@@ -49,6 +53,7 @@ public class MonthProfileService {
     public MonthProfileVO save(int year, int month, MonthProfileSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
         MonthProfileVO existing = getVisibleProfile(year, month);
+        long version = revisions.advance(userId, year, month, request.getExpectedVersion());
         String title = normalizeText(request.getTitle());
         String summary = request.isSummarySpecified() ? normalizeText(request.getSummary()) : existing.summary();
         Long coverMediaId = request.isCoverMediaIdSpecified() ? request.getCoverMediaId() : existing.coverMediaId();
@@ -60,7 +65,7 @@ public class MonthProfileService {
             // 体验账号保留空行以覆盖模板标题。
             mapper.upsert(userId, profile);
         }
-        return profile;
+        return profile.withVersion(version);
     }
 
     private String normalizeText(String value) {

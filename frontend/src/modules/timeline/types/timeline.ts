@@ -65,12 +65,14 @@ export interface MonthProfile {
   title: string | null
   summary: string | null
   coverMediaId: string | null
+  version?: number
 }
 
 export interface MonthProfileSaveRequest {
   title: string | null
   summary?: string | null
   coverMediaId?: string | null
+  expectedVersion?: number
 }
 
 export interface TimelineMonthDetail extends Pick<MonthProfile, 'year' | 'month' | 'title'> {

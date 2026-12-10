@@ -3,15 +3,19 @@ package cn.mengw21.mylife.security;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
+import lombok.RequiredArgsConstructor;
 
 import java.time.Duration;
 import java.util.Locale;
 
 /** 单实例登录失败计数，窗口从最后一次失败开始计算。 */
 @Component
+@RequiredArgsConstructor
 public class LoginAttemptLimiter {
 
     private static final int MAX_ATTEMPTS = 5;
+    private final ObjectProvider<SharedRateLimitStore> sharedStore;
 
     private final Cache<String, Integer> failures = Caffeine.newBuilder()
         .expireAfterWrite(Duration.ofMinutes(15))
@@ -19,15 +23,24 @@ public class LoginAttemptLimiter {
         .build();
 
     public boolean isBlocked(String username) {
-        Integer count = failures.getIfPresent(username.toLowerCase(Locale.ROOT));
+        String key = username.toLowerCase(Locale.ROOT);
+        var store = sharedStore.getIfAvailable();
+        if (store != null) return store.count("login:" + key) >= MAX_ATTEMPTS;
+        Integer count = failures.getIfPresent(key);
         return count != null && count >= MAX_ATTEMPTS;
     }
 
     public void recordFailure(String username) {
-        failures.asMap().merge(username.toLowerCase(Locale.ROOT), 1, Integer::sum);
+        String key = username.toLowerCase(Locale.ROOT);
+        var store = sharedStore.getIfAvailable();
+        if (store != null) store.increment("login:" + key, 900, true);
+        else failures.asMap().merge(key, 1, Integer::sum);
     }
 
     public void reset(String username) {
-        failures.invalidate(username.toLowerCase(Locale.ROOT));
+        String key = username.toLowerCase(Locale.ROOT);
+        var store = sharedStore.getIfAvailable();
+        if (store != null) store.clear("login:" + key);
+        else failures.invalidate(key);
     }
 }

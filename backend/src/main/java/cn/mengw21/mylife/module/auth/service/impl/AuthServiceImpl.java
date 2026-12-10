@@ -128,7 +128,7 @@ public class AuthServiceImpl implements AuthService {
             account = new TransactionTemplate(transactionManager)
                 .execute(status -> establishSession(authentication, principal, httpRequest, httpResponse));
         } catch (SessionAuthenticationException e) {
-            throw new BusinessException(ApiResponse.CONFLICT, "该账号已在其他设备登录");
+            throw new BusinessException(ApiResponse.CONFLICT, "无法建立新的设备会话，请重新登录");
         } catch (BadCredentialsException e) {
             loginAttemptLimiter.recordFailure(request.username());
             // 统一提示，不区分"用户不存在"与"密码错误"，防止用户名枚举

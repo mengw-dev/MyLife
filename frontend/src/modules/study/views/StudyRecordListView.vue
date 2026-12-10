@@ -83,6 +83,7 @@ function openEdit(r: StudyRecord) {
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: r.id,
+      createdAt: r.createdAt,
     version: r.version,
     title: r.title ?? '',
     content: r.content,

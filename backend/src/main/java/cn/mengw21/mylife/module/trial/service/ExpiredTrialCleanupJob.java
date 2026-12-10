@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.trial.service;
 
+import cn.mengw21.mylife.common.tasks.ScheduledJobLock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -16,9 +17,14 @@ public class ExpiredTrialCleanupJob {
     private static final int BATCH_SIZE = 100;
 
     private final TrialLifecycleService lifecycle;
+    private final ScheduledJobLock jobLock;
 
     @Scheduled(cron = "${mylife.trial.cleanup-cron:0 * * * * *}")
     public void cleanExpiredTrials() {
+        jobLock.runIfAvailable("trial-cleanup", this::deleteExpiredAccounts);
+    }
+
+    private void deleteExpiredAccounts() {
         LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC);
         for (long userId : lifecycle.findExpiredTrialUserIds(cutoff, BATCH_SIZE)) {
             try {

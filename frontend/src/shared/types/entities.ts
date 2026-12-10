@@ -32,6 +32,7 @@ export interface YearProfile {
   coverMediaId: string | null
   createdAt: string
   updatedAt: string
+  version?: number
 }
 
 export interface Diary {

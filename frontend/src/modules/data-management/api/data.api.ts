@@ -1,7 +1,22 @@
-import { post } from '@/shared/api/http'
-import { mockApiEnabled } from '@/shared/api/config'
+import { get, post } from '@/shared/api/http'
+import { apiBaseUrl, mockApiEnabled } from '@/shared/api/config'
 
 export const accountArchiveAvailable = !mockApiEnabled
+
+export interface ArchiveJob {
+  id: string
+  status: 'queued' | 'running' | 'ready' | 'failed'
+  error?: string
+}
+
+export interface ArchiveImportOverview {
+  fingerprint: string
+  confirmation: string
+  schemaVersion: number
+  counts: Record<string, number>
+  existingPeriods: string[]
+  imported: boolean
+}
 
 export type ExportFormat = 'markdown' | 'json'
 export type ExportSection = 'diaries' | 'studyRecords' | 'events' | 'yearProfiles' | 'knowledge' | 'stages'
@@ -44,6 +59,23 @@ function downloadBlob(blob: Blob, fileName: string): void {
 }
 
 export const dataApi = {
+  latestArchiveJob: () => get<ArchiveJob | null>('/exports/archive/jobs/latest', undefined, { quiet: true }),
+  createArchiveJob: () => post<ArchiveJob>('/exports/archive/jobs', {}, { quiet: true }),
+  archiveJobUrl: (id: string) => apiBaseUrl + '/exports/archive/jobs/' + encodeURIComponent(id) + '/file',
+  inspectArchive(file: File) {
+    return post<ArchiveImportOverview>('/imports/archive/inspect', file, {
+      headers: { 'Content-Type': 'application/zip' },
+      quiet: true,
+      timeout: 180000,
+    })
+  },
+  importArchive(file: File, confirmation: string) {
+    return post<ArchiveImportOverview>('/imports/archive', file, {
+      headers: { 'Content-Type': 'application/zip', 'X-Archive-Confirmation': confirmation },
+      quiet: true,
+      timeout: 180000,
+    })
+  },
   async downloadAccountArchive(): Promise<void> {
     const archive = await post<Blob>('/exports/archive', {}, { responseType: 'blob' })
     downloadBlob(archive, 'mylife-archive.zip')

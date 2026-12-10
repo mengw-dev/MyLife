@@ -47,6 +47,8 @@ public class ApiResponse<T> {
     public static final int RECORD_CREATION_CONFLICT = 40906;
     public static final int RECORD_VERSION_CONFLICT = 40905;
     public static final int DIARY_CREATION_CONFLICT = 40904;
+    public static final int DIARY_DRAFT_CONFLICT = 40907;
+    public static final int REVIEW_VERSION_CONFLICT = 40908;
 
     /** 文件大小超过限制（HTTP 413） */
     public static final int PAYLOAD_TOO_LARGE = 41301;

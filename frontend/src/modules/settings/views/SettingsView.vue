@@ -12,6 +12,9 @@ import { useSessionExit } from '@/modules/auth/composables/useSessionExit'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/modules/auth/api/auth.api'
 import AppDialog from '@/shared/components/AppDialog.vue'
+import ArchiveImportDialog from '@/modules/data-management/ArchiveImportDialog.vue'
+import DeviceSessions from '@/modules/settings/components/DeviceSessions.vue'
+import { accountArchiveAvailable } from '@/modules/data-management/api/data.api'
 import AccountAvatar from '@/shared/components/AccountAvatar.vue'
 import AppearanceFields from '@/shared/components/AppearanceFields.vue'
 import { useTheme } from '@/shared/composables/useTheme'
@@ -24,6 +27,8 @@ import ReadingPreferences from '../components/ReadingPreferences.vue'
 import RecoveryCodeSetting from '../components/RecoveryCodeSetting.vue'
 
 const auth = useAuthStore()
+const importOpen = ref(false)
+const showDevices = ref(false)
 const router = useRouter()
 const { exitSession, exiting } = useSessionExit()
 const { night, setNight, paper, setPaper } = useTheme()
@@ -202,6 +207,12 @@ async function deleteAccount() {
             </div>
           </div>
         </details>
+        <details v-if="accountArchiveAvailable && auth.user && !auth.user.trial" class="settings-panel chapter">
+          <summary><span class="chapter-title">个人资料</span></summary>
+          <div class="chapter-body">
+            <button class="quiet-button" type="button" @click="importOpen = true">导入个人资料</button>
+          </div>
+        </details>
         <details class="settings-panel chapter">
           <summary><span class="chapter-no">04</span><span class="chapter-title">会话</span><span class="chapter-hint">{{ auth.user?.trial ? '体验数据只属于本次会话' : '离开设备前记得退出' }}</span></summary>
           <div class="chapter-body">
@@ -210,10 +221,17 @@ async function deleteAccount() {
                 <p>{{ auth.user?.trial ? '退出或长时间无操作后，系统会清除本次体验数据。' : '退出后需重新输入密码才能进入。' }}</p></div>
               <ElButton :loading="exiting" class="exit-action" @click="exitSession">{{ auth.user?.trial ? '退出体验' : '退出登录' }}</ElButton>
             </div>
+              <template v-if="auth.user && !auth.user.trial && accountArchiveAvailable">
+                <button class="quiet-button" type="button" :aria-expanded="showDevices" @click="showDevices = !showDevices">
+                  {{ showDevices ? '收起登录设备' : '查看登录设备' }}
+                </button>
+                <DeviceSessions v-if="showDevices" />
+              </template>
           </div>
         </details>
       </div>
     </div>
+    <ArchiveImportDialog v-if="importOpen && auth.user && !auth.user.trial" @close="importOpen = false" />
     <AppDialog :visible="passwordOpen" :busy="changing" title="修改密码" width="420px" @close="closePassword">
       <ElForm ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-position="top" class="pwd-form" @submit.prevent="changePassword">
         <ElFormItem label="原密码" prop="oldPassword">

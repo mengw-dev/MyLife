@@ -39,12 +39,10 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Path;
 import java.time.LocalDate;
 
 @Service
@@ -174,11 +172,7 @@ public class MediaServiceImpl implements MediaService {
                 media.getOriginalName()
             );
         }
-        Path path = mediaStorageService.resolve(media.getStorageKey());
-        if (!path.toFile().exists()) {
-            throw new BusinessException(ApiResponse.NOT_FOUND, "照片文件不存在");
-        }
-        return new MediaContent(new FileSystemResource(path), media.getMimeType(), media.getOriginalName());
+        return new MediaContent(mediaStorageService.open(media.getStorageKey()), media.getMimeType(), media.getOriginalName());
     }
 
     @Override

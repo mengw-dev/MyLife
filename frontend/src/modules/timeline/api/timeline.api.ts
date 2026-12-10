@@ -1,4 +1,4 @@
-import { get, put } from '@/shared/api/http'
+import { ApiError, get, put } from '@/shared/api/http'
 import type { Diary, ImportantEvent, StudyRecord } from '@/shared/types/entities'
 import type {
   DayQuery,
@@ -14,6 +14,10 @@ import type {
 } from '../types/timeline'
 
 const quiet = { quiet: true }
+
+export function isReviewVersionConflict(cause: unknown) {
+  return cause instanceof ApiError && cause.code === 40908
+}
 
 export function fetchTimelineBounds(types?: string, stageId?: string) {
   return get<TimelineBounds>('/timeline/bounds', { types, stageId }, quiet)

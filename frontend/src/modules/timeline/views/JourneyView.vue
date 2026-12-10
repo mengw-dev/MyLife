@@ -145,7 +145,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 
 <template>
   <div class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
-    <CurvedJourney :camera="camera" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview" />
+    <CurvedJourney :camera="camera" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview" />
     <footer class="journey-footer">
       <p class="journey-context"><strong>{{ focusedLabel }}</strong>
         <span v-if="!gestureSeen" class="journey-gesture">拖动穿行 · 滚轮缩放</span>

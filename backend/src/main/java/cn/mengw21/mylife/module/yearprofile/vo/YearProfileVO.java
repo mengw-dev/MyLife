@@ -41,6 +41,10 @@ public record YearProfileVO(
     LocalDateTime createdAt,
 
     @Schema(description = "修改时间", example = "2026-11-06T10:00:00Z")
-    LocalDateTime updatedAt
+    LocalDateTime updatedAt,
+    Long version
 ) {
+    public YearProfileVO withVersion(long next) {
+        return new YearProfileVO(id, year, title, summary, coverMediaId, createdAt, updatedAt, next);
+    }
 }

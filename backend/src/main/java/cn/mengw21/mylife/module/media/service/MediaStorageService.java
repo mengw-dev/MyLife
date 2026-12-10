@@ -1,7 +1,11 @@
 package cn.mengw21.mylife.module.media.service;
 
 import cn.mengw21.mylife.module.media.mapper.PendingMediaDeletionMapper;
-import org.springframework.beans.factory.annotation.Value;
+import cn.mengw21.mylife.common.storage.PrivateObjectStorage;
+import cn.mengw21.mylife.common.tasks.ScheduledJobLock;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -11,10 +15,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
 /**
@@ -28,19 +28,13 @@ import java.util.UUID;
  */
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class MediaStorageService {
 
-    /** 私有存储根目录 */
-    private final Path rootDir;
+    private final PrivateObjectStorage storage;
+    private final ScheduledJobLock jobLock;
     private final PendingMediaDeletionMapper pendingDeletions;
 
-    public MediaStorageService(
-        @Value("${mylife.upload-dir:./uploads}") String uploadDir,
-        PendingMediaDeletionMapper pendingDeletions
-    ) {
-        this.rootDir = Paths.get(uploadDir).toAbsolutePath().normalize();
-        this.pendingDeletions = pendingDeletions;
-    }
 
     /**
      * 保存上传文件（字节数组，便于先做签名校验 / SHA-256 计算）
@@ -54,17 +48,13 @@ public class MediaStorageService {
     public String storeUpload(byte[] bytes, Long userId, String extension) {
         String userDirectory = userId.toString();
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + extension;
-        Path destination = rootDir.resolve(userDirectory).resolve(fileName).normalize();
-        Path temporaryFile = destination.resolveSibling(fileName + ".part");
+        String storageKey = userDirectory + "/" + fileName;
         try {
-            Files.createDirectories(destination.getParent());
-            Files.write(temporaryFile, bytes);
-            Files.move(temporaryFile, destination, StandardCopyOption.ATOMIC_MOVE);
+            storage.store(storageKey, new ByteArrayResource(bytes), bytes.length);
         } catch (IOException e) {
-            deleteQuietly(userDirectory + "/" + temporaryFile.getFileName());
+            deleteFileOrLogFailure(storageKey);
             throw new IllegalStateException("文件保存失败", e);
         }
-        String storageKey = userDirectory + "/" + fileName;
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
@@ -76,15 +66,8 @@ public class MediaStorageService {
         return storageKey;
     }
 
-    /**
-     * 解析 storageKey 对应的绝对路径
-     */
-    public Path resolve(String storageKey) {
-        Path path = rootDir.resolve(storageKey).normalize();
-        if (!path.startsWith(rootDir) || path.equals(rootDir)) {
-            throw new IllegalArgumentException("无效的媒体存储位置");
-        }
-        return path;
+    public Resource open(String storageKey) {
+        return storage.open(storageKey);
     }
 
     /**
@@ -94,7 +77,7 @@ public class MediaStorageService {
      */
     public boolean deleteQuietly(String storageKey) {
         try {
-            Files.deleteIfExists(resolve(storageKey));
+            storage.delete(storageKey);
             return true;
         } catch (IOException e) {
             return false;
@@ -114,6 +97,10 @@ public class MediaStorageService {
 
     @Scheduled(cron = "${mylife.media-cleanup-cron:0 * * * * *}")
     public void retryPendingDeletions() {
+        jobLock.runIfAvailable("media-cleanup", this::deletePendingFiles);
+    }
+
+    private void deletePendingFiles() {
         for (String key : pendingDeletions.listDueKeys()) {
             if (deleteQuietly(key)) {
                 pendingDeletions.complete(key);

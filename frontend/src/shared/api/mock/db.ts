@@ -12,6 +12,7 @@ interface MockRecords {
   stages: LifeStage[]
   yearProfiles: YearProfile[]
   monthProfiles: (MonthProfile & { userId: string })[]
+  reviewVersions: Map<string, number>
   diaryCreationReceipts: Map<string, { diaryId: string; requestHash: string }>
   diaries: Diary[]
   categories: KnowledgeCategory[]
@@ -33,7 +34,7 @@ export const mockPasswords = new Map<string, string>()
 
 function emptyRecords(): MockRecords {
   return {
-    stages: [], yearProfiles: [], monthProfiles: [],
+    stages: [], yearProfiles: [], monthProfiles: [], reviewVersions: new Map(),
     diaryCreationReceipts: new Map(),
     diaries: [], categories: [], notes: [], records: [], events: [], medias: [],
   }

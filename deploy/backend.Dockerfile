@@ -6,7 +6,8 @@ WORKDIR /src
 COPY backend/.mvn .mvn
 COPY backend/mvnw backend/pom.xml backend/checkstyle.xml ./
 COPY backend/src src
-RUN --mount=type=cache,target=/root/.m2 sh mvnw -B -ntp -DskipTests package
+ARG MYLIFE_MAVEN_PROFILE
+RUN --mount=type=cache,target=/root/.m2 sh mvnw -B -ntp ${MYLIFE_MAVEN_PROFILE:+-P"$MYLIFE_MAVEN_PROFILE"} -DskipTests package
 
 FROM ${JRE_IMAGE}
 WORKDIR /opt/mylife

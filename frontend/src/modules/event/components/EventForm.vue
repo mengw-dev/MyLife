@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
@@ -68,6 +69,11 @@ function submitEvent() {
 
 <template>
   <form class="editor-fields" @submit.prevent="submitEvent">
+    <EditorTimelinePreview inline :edit="{
+      level: 'day', type: 'event', date: form.eventDate, originDate: initial?.id ? initial.eventDate : undefined,
+      id: initial?.id, createdAt: initial?.createdAt, title: form.title, content: form.description,
+      coverMediaId: form.mediaIds[0], dirty: !!draftNotice,
+    }" />
     <RecordVersionReview v-if="needsReview && initial?.id" type="event" :id="initial.id" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <label>事件日期<input v-model="form.eventDate" type="date" min="1000-01-01" max="9999-12-31" required></label>

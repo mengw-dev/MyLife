@@ -1,5 +1,7 @@
 package cn.mengw21.mylife.module.trash.service;
 
+import cn.mengw21.mylife.common.tasks.ScheduledJobLock;
+
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
@@ -90,9 +92,11 @@ public class DeletedRecordService {
         mapper.deleteArchive(userId, id);
     }
 
+    private final ScheduledJobLock jobLock;
+
     @Scheduled(cron = "${mylife.trash-cleanup-cron:0 * * * * *}")
     public void purgeExpired() {
-        mapper.purgeExpired();
+        jobLock.runIfAvailable("trash-cleanup", mapper::purgeExpired);
     }
 
     private DeletedRecordReference lockAvailableRecord(long userId, long id) {

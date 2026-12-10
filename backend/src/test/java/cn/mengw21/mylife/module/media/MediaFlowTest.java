@@ -95,7 +95,7 @@ class MediaFlowTest extends BaseIntegrationTest {
         var session = registerAndLogin(randomUsername(), "pass12345");
         long mediaId = uploadPng(session);
         String key = jdbc.queryForObject("SELECT storage_key FROM media_file WHERE id = ?", String.class, mediaId);
-        var path = storage.resolve(key);
+        var path = Path.of(TEST_UPLOAD_DIR).resolve(key);
         Files.delete(path);
         Files.createDirectory(path);
         var obstruction = Files.writeString(path.resolve("obstruction.txt"), "temporary test file");
@@ -183,7 +183,7 @@ class MediaFlowTest extends BaseIntegrationTest {
             String.class,
             mediaId
         );
-        return storage.resolve(storageKey);
+        return Path.of(TEST_UPLOAD_DIR).resolve(storageKey);
     }
 
     @Test

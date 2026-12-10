@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { ApiError } from '@/shared/api/http'
 import DateRangeFields from '@/shared/components/DateRangeFields.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { validDateKey } from '@/shared/utils/date'
@@ -7,7 +8,7 @@ import type { KnowledgeCategory } from '@/shared/types/entities'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import { useAuthStore } from '@/stores/auth'
-import { accountArchiveAvailable, dataApi, type ExportFormat, type ExportSection } from './api/data.api'
+import { accountArchiveAvailable, dataApi, type ArchiveJob, type ExportFormat, type ExportSection } from './api/data.api'
 
 const auth = useAuthStore()
 
@@ -41,6 +42,46 @@ const emit = defineEmits<{ close: [] }>()
 const busy = ref<'text' | 'archive' | null>(null)
 const notice = ref('')
 const failed = ref(false)
+const archiveJob = ref<ArchiveJob | null>(null)
+const archiveMode = ref<'loading' | 'direct' | 'queue' | 'unavailable'>('loading')
+const queueBusy = computed(() => archiveJob.value?.status === 'queued' || archiveJob.value?.status === 'running')
+let poll: ReturnType<typeof setTimeout> | undefined
+let mounted = true
+
+function schedulePoll() {
+  clearTimeout(poll)
+  if (mounted && queueBusy.value) poll = setTimeout(() => void readArchiveJob(), 2500)
+}
+
+async function readArchiveJob() {
+  try {
+    const job = await dataApi.latestArchiveJob()
+    if (!mounted) return
+    archiveMode.value = 'queue'
+    archiveJob.value = job
+    schedulePoll()
+  } catch (cause) {
+    if (!mounted) return
+    archiveMode.value = cause instanceof ApiError && cause.status === 404 ? 'direct' : 'unavailable'
+  }
+}
+
+async function enqueueArchive() {
+  busy.value = 'archive'
+  notice.value = ''
+  try {
+    archiveJob.value = await dataApi.createArchiveJob()
+    schedulePoll()
+  } catch (cause) {
+    failed.value = true
+    notice.value = cause instanceof Error ? cause.message : '暂时无法创建导出任务。'
+  } finally {
+    busy.value = null
+  }
+}
+
+onMounted(() => { if (accountArchiveAvailable && !auth.user?.trial) void readArchiveJob() })
+onScopeDispose(() => { mounted = false; clearTimeout(poll) })
 async function downloadRecords(kind: 'text' | 'archive') {
   if (busy.value || (kind === 'text' && !include.value.length)) return
   notice.value = ''
@@ -94,11 +135,20 @@ async function downloadRecords(kind: 'text' | 'archive') {
     </fieldset>
     <p>文字文件不含照片原件。</p>
     <p v-if="accountArchiveAvailable && !auth.user?.trial">完整 ZIP 下载全部资料，包含照片原件与关联信息。</p>
+    <p v-if="archiveMode === 'queue' && queueBusy" role="status">完整 ZIP 正在准备，可以稍后回来下载。</p>
+    <p v-else-if="archiveMode === 'queue' && archiveJob?.status === 'failed'" role="alert">{{ archiveJob.error || '资料包生成失败。' }}</p>
+    <button v-if="archiveMode === 'unavailable'" type="button" class="quiet-button" @click="readArchiveJob">重新读取导出状态</button>
     <p v-if="notice" role="status" :class="{error:failed}">{{ notice }}</p>
     <template #footer>
       <button type="button" class="quiet-button" :disabled="!!busy" @click="emit('close')">关闭</button>
       <button type="button" class="quiet-button" :disabled="!!busy || !include.length" @click="downloadRecords('text')">{{ busy === 'text' ? '准备中…' : '下载所选记录' }}</button>
-      <button v-if="accountArchiveAvailable && !auth.user?.trial" type="button" class="primary-link" :disabled="!!busy" @click="downloadRecords('archive')">{{ busy === 'archive' ? '准备中…' : '下载完整 ZIP' }}</button>
+      <button v-if="archiveMode === 'direct'" type="button" class="primary-link" :disabled="!!busy" @click="downloadRecords('archive')">{{ busy === 'archive' ? '准备中…' : '下载完整 ZIP' }}</button>
+      <template v-if="archiveMode === 'queue'">
+        <a v-if="archiveJob?.status === 'ready'" class="primary-link" :href="dataApi.archiveJobUrl(archiveJob.id)">下载完整 ZIP</a>
+        <button type="button" class="quiet-button" :disabled="!!busy || queueBusy" @click="enqueueArchive">
+          {{ archiveJob?.status === 'ready' ? '重新生成 ZIP' : '生成完整 ZIP' }}
+        </button>
+      </template>
     </template>
   </AppDialog>
 </template>

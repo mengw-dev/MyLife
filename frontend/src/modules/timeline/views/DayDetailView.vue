@@ -6,6 +6,9 @@ import AppEmpty from '@/shared/components/AppEmpty.vue'
 import { parseDateKey, toDateKey, todayKey } from '@/shared/utils/date'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
+import { useAuthStore } from '@/stores/auth'
+import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
+import { draftKey } from '@/modules/diary/draft'
 import ReadingNavigation from '../components/ReadingNavigation.vue'
 import TimelineFilter from '../components/TimelineFilter.vue'
 import EntrySummary from '../components/EntrySummary.vue'
@@ -16,6 +19,7 @@ import { ENTRY_LABELS, ENTRY_TYPES, type EntryType } from '../types/timeline'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const timeline = useTimeline()
 const store = useTimelineStore()
 const DayRecordDialog = defineAsyncComponent(() => import('../components/DayRecordDialog.vue'))
@@ -54,6 +58,22 @@ function onSaved(entry: NonNullable<typeof saved.value>) {
 }
 
 function openEditor(type: EntryType, id?: string) {
+  if (type === 'diary' && cloudDiaryAvailable && auth.user && !auth.user.trial) {
+    // 旧日视图草稿及保存回执继续走原弹窗，避免丢失本标签页已存在的输入。
+    const localKey = draftKey(auth.user.id, id ? 'edit.' + id : 'new.' + date.value)
+    let hasLegacyDraft = false
+    if (!id) {
+      try {
+        hasLegacyDraft = !!(sessionStorage.getItem(localKey) || sessionStorage.getItem(localKey + ':pending-create'))
+      } catch { /* Browser storage is optional. */ }
+    }
+    if (!hasLegacyDraft) {
+      void router.push(id
+        ? { name: 'manage-diary-edit', params: { id }, query: { back: route.fullPath } }
+        : { name: 'manage-diary-new', query: { back: route.fullPath, recordDate: date.value, stageId: timeline.stageId.value } })
+      return
+    }
+  }
   editingId.value = id
   composing.value = type
 }

@@ -2,6 +2,7 @@ package cn.mengw21.mylife.module.yearprofile.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.PositiveOrZero;
 
 /**
  * 创建 / 修改年度资料请求
@@ -22,6 +23,10 @@ public record YearProfileSaveRequest(
     String summary,
 
     @Schema(description = "代表照片 ID", example = "100")
-    Long coverMediaId
+    Long coverMediaId,
+    @PositiveOrZero Long expectedVersion
 ) {
+    public YearProfileSaveRequest(String title, String summary, Long coverMediaId) {
+        this(title, summary, coverMediaId, null);
+    }
 }

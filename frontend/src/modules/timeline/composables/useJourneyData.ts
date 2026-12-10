@@ -1,4 +1,4 @@
-import { trialIllustrationUrl } from '@/shared/utils/media'
+import { buildJourneyMemory } from '../utils/journeyMemory'
 import { computed, onBeforeUnmount, ref, shallowReactive, watch, type Ref } from 'vue'
 import { useTimeline } from './useTimeline'
 import { calendar, clamp, MAX_DAY, MIN_DAY, period, timeAt, type CameraPosition, type JourneyLevel } from '../utils/journeyTime'
@@ -9,7 +9,6 @@ import type {
   TimelineMonthDetail,
   TimelinePeriodOverview,
 } from '../types/timeline'
-import { todayKey } from '@/shared/utils/date'
 
 type BucketValue = TimelineYearOverview[] | TimelineYearDetail | TimelineMonthDetail
 interface Bucket { status: 'loading' | 'ready' | 'error'; value?: BucketValue; error?: string }
@@ -98,49 +97,13 @@ export function useJourneyData(scope: Ref<string>) {
     const annual = fine?.status === 'ready' ? fine : coarse?.status === 'ready' ? coarse : fine || coarse
     const bucket = level === 'year' ? annual : buckets.get(level === 'month' ? `months:${year}` : `days:${p.key.slice(0, 7)}`)
     const status = bucket?.status ?? 'loading'
-    let row: TimelinePeriodOverview | undefined, profile: TimelineYearOverview | undefined
-    let monthTitle: string | undefined
-    let monthCoverMediaId: string | null | undefined
-    let monthHasSummary = false
+    let row: TimelinePeriodOverview | undefined
     if (status === 'ready') {
-      if (level === 'year') { profile = (bucket!.value as TimelineYearOverview[]).find(r => r.year === year); row = profile }
-      else if (level === 'month') {
-        const overview = (bucket!.value as TimelineYearDetail).months.find(r => r.month === month)
-        row = overview
-        monthTitle = overview?.title ?? undefined
-        monthCoverMediaId = overview?.coverMediaId
-        monthHasSummary = !!overview?.hasSummary
-      } else row = (bucket!.value as TimelineMonthDetail).days.find(r => r.date === p.key)
+      if (level === 'year') row = (bucket!.value as TimelineYearOverview[]).find(r => r.year === year)
+      else if (level === 'month') row = (bucket!.value as TimelineYearDetail).months.find(r => r.month === month)
+      else row = (bucket!.value as TimelineMonthDetail).days.find(r => r.date === p.key)
     }
-    const preview = row?.preview
-    const hasMonthProfile = !!(monthTitle || monthCoverMediaId || monthHasSummary)
-    const hasYearProfile = !!(profile?.title || profile?.summary || profile?.coverMediaId)
-    const entryTitle = preview?.title || (level === 'day' ? preview?.snippet : undefined)
-    const periodTitle = level === 'month'
-      ? monthTitle || (hasMonthProfile ? '本月回顾' : preview ? '本月概况' : '这个月还没有记录')
-      : profile?.title || entryTitle || (hasYearProfile ? '年度回顾' : preview ? '这一段的记录'
-        : level === 'day' ? '这一天还没有记录' : '这一年还没有记录')
-    const yearCover = profile?.coverMediaId ? timeline.cover(profile.coverMediaId) : trialIllustrationUrl(profile?.illustrationId, 'small')
-    const entryCover = preview?.coverMediaId ? timeline.cover(preview.coverMediaId) : trialIllustrationUrl(preview?.illustrationId, 'small')
-    const monthCover = monthCoverMediaId ? timeline.cover(monthCoverMediaId) : null
-    const cover = yearCover ?? monthCover ?? entryCover
-    return {
-      entry: hasYearProfile ? undefined : preview ?? undefined,
-      key: p.key, day: p.start, level, status,
-      label: level === 'year' ? `${year} 年` : level === 'month' ? `${year} 年 ${month} 月` : `${year} 年 ${month} 月 ${calendar(p.start).day} 日`,
-      title: status === 'loading' ? '正在找回这段回忆…' : status === 'error' ? '这段回忆暂时未能打开' : periodTitle,
-      summary: status === 'error' ? bucket?.error || '请稍后重试' : profile?.summary || preview?.snippet || (status === 'ready' ? '这里还没有留下记录。' : '时间刻度已展开，记录正在加载。'),
-      cover,
-      kinds: row ? [
-        { type: 'diary' as const, count: row.diaryCount },
-        { type: 'study' as const, count: row.studyCount },
-        { type: 'event' as const, count: row.eventCount },
-      ].filter(kind => kind.count > 0) : [],
-      eventCount: row?.eventCount || 0,
-      count: row ? row.diaryCount + row.studyCount + row.eventCount : 0,
-      source: hasYearProfile || hasMonthProfile ? 'profile' : preview ? 'entry' : 'empty',
-      future: p.key > todayKey().slice(0, p.key.length),
-    }
+    return buildJourneyMemory(day, level, status, row, bucket?.error)
   }
   function retryFailedPeriods() {
     for (const [key, bucket] of buckets) if (bucket.status === 'error') buckets.delete(key)

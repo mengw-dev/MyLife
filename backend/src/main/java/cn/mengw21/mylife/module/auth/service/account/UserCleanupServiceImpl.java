@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.auth.service.account;
 
+import cn.mengw21.mylife.module.exportdata.archive.jobs.AccountArchiveJobs;
 import cn.mengw21.mylife.module.diary.entity.Diary;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMapper;
 import cn.mengw21.mylife.module.event.entity.ImportantEvent;
@@ -49,10 +50,12 @@ public class UserCleanupServiceImpl implements UserCleanupService {
     private final YearProfileMapper yearProfileMapper;
     private final MediaFileMapper mediaFileMapper;
     private final MediaStorageService mediaStorageService;
+    private final AccountArchiveJobs archiveJobs;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteUserOwnedData(Long userId) {
+        archiveJobs.queueAccountFilesForDeletion(userId);
         // 先取出该用户全部媒体文件（数据库记录删除后再清理物理文件，
         // 保证"数据库事务"与"文件系统"分离时即使文件删除失败也不影响数据一致性）
         List<MediaFile> mediaFiles = mediaFileMapper.selectList(

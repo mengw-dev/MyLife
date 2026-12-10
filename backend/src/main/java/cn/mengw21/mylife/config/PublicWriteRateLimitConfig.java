@@ -2,6 +2,9 @@ package cn.mengw21.mylife.config;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.security.SharedRateLimitStore;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +24,7 @@ import java.util.Map;
 
 /** 限制单实例公开写入端点的请求速率，按客户端地址和端点分别计数。 */
 @Configuration
+@RequiredArgsConstructor
 public class PublicWriteRateLimitConfig implements WebMvcConfigurer {
 
     private static final Map<String, Integer> REQUESTS_PER_MINUTE = Map.of(
@@ -29,6 +33,7 @@ public class PublicWriteRateLimitConfig implements WebMvcConfigurer {
         "/api/v1/auth/password/reset", 10,
         "/api/v1/trial/session", 12
     );
+    private final ObjectProvider<SharedRateLimitStore> sharedStore;
 
     private final Cache<ClientEndpoint, Window> requests = Caffeine.newBuilder()
         .expireAfterWrite(Duration.ofMinutes(2))
@@ -59,11 +64,14 @@ public class PublicWriteRateLimitConfig implements WebMvcConfigurer {
         long now = Instant.now().getEpochSecond();
         long windowStart = now - now % 60;
         var client = new ClientEndpoint(request.getRemoteAddr(), path);
-        Window window = requests.asMap().compute(client, (key, previous) ->
-            previous == null || previous.startedAt() != windowStart
-                ? new Window(windowStart, 1)
-                : new Window(windowStart, Math.min(previous.count() + 1, maximum + 1)));
-        if (window.count() > maximum) {
+        var store = sharedStore.getIfAvailable();
+        long count = store == null
+            ? requests.asMap().compute(client, (key, previous) ->
+                previous == null || previous.startedAt() != windowStart
+                    ? new Window(windowStart, 1)
+                    : new Window(windowStart, Math.min(previous.count() + 1, maximum + 1))).count()
+            : store.increment("public:" + client.address() + ":" + path + ":" + windowStart, 120, false);
+        if (count > maximum) {
             response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(windowStart + 60 - now));
             throw new BusinessException(ApiResponse.TOO_MANY_REQUESTS, "请求过于频繁，请稍后再试");
         }

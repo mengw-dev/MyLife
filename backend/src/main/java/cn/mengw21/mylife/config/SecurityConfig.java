@@ -7,6 +7,8 @@ import cn.mengw21.mylife.module.trial.service.TrialLifecycleService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -42,6 +44,9 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    @Value("${mylife.maximum-sessions:5}")
+    private int maximumSessions;
 
     private static final String[] PUBLIC_PATHS = {
         "/actuator/health",
@@ -84,9 +89,9 @@ public class SecurityConfig {
             // 认证信息持久化到 Session（登录接口手动写 SecurityContext 时用同一 repository）
             .securityContext(sc -> sc.securityContextRepository(securityContextRepository))
 
-            // Session：防固定攻击 + 单账号单会话
+            // 保留会话失效检查，允许多个设备使用同一账号。
             .sessionManagement(session -> {
-                session.maximumSessions(1).sessionRegistry(sessionRegistry)
+                session.maximumSessions(maximumSessions).sessionRegistry(sessionRegistry)
                     .expiredSessionStrategy(event -> writeSecurityErrorResponse(event.getResponse(), 401,
                         ApiResponse.UNAUTHORIZED, "会话已失效，请重新登录"));
             })
@@ -136,7 +141,7 @@ public class SecurityConfig {
         CookieCsrfTokenRepository csrfTokens
     ) {
         var concurrency = new ConcurrentSessionControlAuthenticationStrategy(registry);
-        concurrency.setMaximumSessions(1);
+        concurrency.setMaximumSessions(maximumSessions);
         var csrf = new CsrfAuthenticationStrategy(csrfTokens);
         csrf.setRequestHandler(new CsrfTokenRequestAttributeHandler());
         return new CompositeSessionAuthenticationStrategy(List.of(
@@ -169,9 +174,10 @@ public class SecurityConfig {
     }
 
     /**
-     * 会话注册表 —— {@code maximumSessions(1)} 靠它统计登录会话数
+     * 会话注册表用于统计和撤销当前实例上的会话。
      */
     @Bean
+    @ConditionalOnProperty(name = "mylife.cluster.enabled", havingValue = "false", matchIfMissing = true)
     public SessionRegistry sessionRegistry() {
         return new SessionRegistryImpl();
     }

@@ -14,6 +14,7 @@ public interface YearProfileService {
 
     /** 年度资料列表（按年份倒序） */
     List<YearProfileVO> list();
+    YearProfileVO readForEditing(int year);
 
     /** 读取时间线的年度资料。本人资料优先，内置体验模板提供标题和简介。 */
     List<YearProfileVO> listVisibleTimelineProfiles(int fromYear, int toYear);
@@ -22,5 +23,5 @@ public interface YearProfileService {
     YearProfileVO upsert(Integer year, YearProfileSaveRequest request);
 
     /** 删除指定年份的资料（不存在时也视为成功，幂等） */
-    void delete(Integer year);
+    void delete(Integer year, Long expectedVersion);
 }

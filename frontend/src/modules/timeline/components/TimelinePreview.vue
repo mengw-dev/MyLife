@@ -1,70 +1,98 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { usePreviewStore } from '@/stores/preview'
-import { useTimelineStore } from '../stores/timeline'
-import { fetchDayDetail } from '../api/timeline.api'
+import { useAuthStore } from '@/stores/auth'
 import { useResource } from '@/shared/composables/useResource'
-import { diaryChanges, diaryDelta } from '../utils/preview'
-import AppImage from '@/shared/components/AppImage.vue'
-import { mediaThumbnailUrl } from '@/shared/utils/media'
+import { fetchDayDetail, fetchMonthDetail, fetchTimelineYears, fetchYearDetail } from '../api/timeline.api'
+import { useTimelineStore } from '../stores/timeline'
+import type { TimelinePeriodOverview } from '../types/timeline'
+import { calendar, dayNumber, period, type JourneyLevel } from '../utils/journeyTime'
+import { buildJourneyMemory } from '../utils/journeyMemory'
+import { neighboringPeriods, projectEditedDay, type TimelineEdit } from '../utils/preview'
+import CurvedJourney from './CurvedJourney.vue'
 
-const emit = defineEmits<{ 'open-full': [date: string] }>()
-const preview = usePreviewStore()
+const props = defineProps<{ edit: TimelineEdit }>()
+const auth = useAuthStore()
 const timeline = useTimelineStore()
-const zoom = ref<'year' | 'month' | 'day'>('day')
-const changes = computed(() => diaryChanges(preview.draft))
-const date = computed(() => changes.value.at(-1)?.date)
-const cover = computed(() => preview.draft?.mediaIds?.[0])
-const targetDelta = computed(() => date.value ? diaryDelta(preview.draft, date.value) : 0)
-const affected = computed(() => {
-  const length = zoom.value === 'year' ? 4 : zoom.value === 'month' ? 7 : 10
-  return [...new Set(changes.value.map(item => item.date.slice(0, length)))]
-    .map(prefix => ({ prefix, change: diaryDelta(preview.draft, prefix) }))
-})
-const { data: day, loading, error, retry } = useResource(async () => {
+const width = ref(420)
+const level = computed(() => props.edit.level)
+const center = computed(() => dayNumber(props.edit.date))
+const origin = computed(() => props.edit.level === 'day' ? props.edit.originDate : undefined)
+const position = computed(() => ({
+  center: center.value,
+  scale: width.value / (3 * (level.value === 'year' ? 365 : level.value === 'month' ? 30.5 : 1)),
+}))
+const { data, loading, error, retry } = useResource(async () => {
+  void auth.generation
   void timeline.revision
-  return date.value ? fetchDayDetail(date.value, { types: 'diary', pageSize: 1 }) : null
+  const selectedLevel = level.value
+  const target = center.value
+  const original = origin.value
+  const rows = new Map<string, TimelinePeriodOverview>()
+  if (!Number.isFinite(target)) return { rows, days: [] }
+  const periods = neighboringPeriods(target, selectedLevel)
+  const years = [...new Set(periods.map(p => calendar(p.start).year))]
+  if (selectedLevel === 'year') {
+    const result = await fetchTimelineYears(undefined, years[0], years[years.length - 1])
+    for (const row of result) rows.set(String(row.year), row)
+  } else if (selectedLevel === 'month') {
+    const result = await Promise.all(years.map(year => fetchYearDetail(year)))
+    for (const year of result) for (const row of year.months) {
+      rows.set(year.year + '-' + String(row.month).padStart(2, '0'), row)
+    }
+  } else {
+    const months = [...new Set(periods.map(p => p.key.slice(0, 7)))]
+    const affected = periods.filter(p => p.start === target || p.key === original)
+    const [overview, days] = await Promise.all([
+      Promise.all(months.map(key => fetchMonthDetail(Number(key.slice(0, 4)), Number(key.slice(5))))),
+      Promise.all(affected.map(p => fetchDayDetail(p.key, { pageSize: 2 }))),
+    ])
+    for (const month of overview) for (const row of month.days) rows.set(row.date, row)
+    return { rows, days }
+  }
+  return { rows, days: [] }
 })
+
+function memory(day: number, nodeLevel: JourneyLevel) {
+  const key = period(day, nodeLevel).key
+  const edit = props.edit
+  const saved = data.value?.rows.get(key)
+  let row = saved
+  if (edit.dirty && nodeLevel === edit.level && data.value) {
+    if (edit.level === 'day') {
+      const details = data.value.days.find(item => item.date === key)
+      if (details) row = projectEditedDay(details, edit, saved?.preview)
+    } else if (day === center.value) {
+      const profile = {
+        diaryCount: 0, studyCount: 0, eventCount: 0, hasRecords: false, ...saved,
+        title: edit.title.trim() || null, coverMediaId: edit.coverMediaId ?? null,
+        summary: edit.content.trim() || null, hasSummary: !!edit.content.trim(),
+      }
+      row = profile
+    }
+  }
+  return buildJourneyMemory(day, nodeLevel, loading.value ? 'loading' : error.value ? 'error' : 'ready', row)
+}
+const focused = computed(() => Number.isFinite(center.value) ? memory(center.value, level.value) : null)
 </script>
 
 <template>
-  <div class="timeline-preview">
-    <p v-if="!preview.draft" class="preview-intro">修改标题、正文或日期，这里会显示日记在年鉴中的位置。</p>
-    <p v-else-if="!date" class="preview-intro">选择有效的记录日期后即可预览。</p>
-    <template v-else>
-      <div class="preview-levels" role="group" aria-label="预览层级">
-        <button v-for="level in (['year', 'month', 'day'] as const)" :key="level" type="button"
-          :aria-pressed="zoom === level" @click="zoom = level">{{ level === 'year' ? '年' : level === 'month' ? '月' : '日' }}</button>
-      </div>
-      <ul class="preview-effects" aria-label="预计日记数量变化">
-        <li v-for="item in affected" :key="item.prefix">
-          <span>{{ item.prefix }}</span><strong>{{ item.change === 0 ? '数量不变' : (item.change > 0 ? '+' : '') + item.change + ' 篇' }}</strong>
-        </li>
-      </ul>
-      <article class="preview-entry">
-        <p class="folio-kicker">{{ preview.saving ? '正在保存' : '草稿 · 尚未保存' }}</p>
-        <h3>{{ preview.draft?.title || '未命名日记' }}</h3>
-        <p v-if="preview.draft?.content" class="preview-text">{{ [...preview.draft.content].slice(0, 120).join('') }}</p>
-        <AppImage v-if="cover" :src="mediaThumbnailUrl(cover)" alt="草稿照片" ratio="16 / 9" />
-      </article>
-      <p v-if="day && day.date === date" class="preview-intro">目标日现有 {{ day.counts.diaryCount }} 篇，预计 {{ Math.max(0, day.counts.diaryCount + targetDelta) }} 篇。</p>
-      <p v-else-if="loading" class="preview-intro">正在读取正式统计…</p>
-      <div v-else-if="error" class="preview-intro">正式统计暂不可用。<button type="button" class="quiet-button" @click="retry">重试</button></div>
-      <button type="button" class="quiet-button" @click="emit('open-full', date)">查看目标日期 →</button>
-    </template>
-  </div>
+  <figure class="timeline-preview">
+    <figcaption>
+      <span>{{ focused?.label ?? '请选择有效日期' }}</span>
+      <small v-if="edit.dirty">未保存</small>
+    </figcaption>
+    <div v-if="focused" role="img" :aria-label="focused.label + '，' + focused.title">
+      <CurvedJourney :position="position" :preview-level="level" :memory="memory" @resize="width = $event || width" />
+    </div>
+    <p v-if="focused && loading" role="status">正在读取相邻记录…</p>
+    <p v-else-if="error" role="alert">暂时无法读取时间线。<button type="button" class="quiet-button" @click="retry">重试</button></p>
+  </figure>
 </template>
 
 <style scoped>
-.timeline-preview { display: grid; gap: 12px; overflow-wrap: anywhere; }
-.preview-intro { color: var(--muted); font-size: 13px; line-height: 1.65; }
-.preview-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-.preview-levels button { background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px; }
-.preview-levels button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-deep); font-weight: 600; }
-.preview-effects { list-style: none; margin: 0; padding: 0; }
-.preview-effects li { display: flex; justify-content: space-between; gap: 6px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-.preview-effects strong { color: var(--accent-deep); }
-.preview-entry { display: grid; gap: 6px; padding: 13px; background: var(--surface); border: 1px dashed var(--warm); border-radius: var(--radius); }
-.preview-entry h3 { font: 600 19px var(--font-serif); }
-.preview-text { color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+.timeline-preview { margin:0; min-width:0; }
+figcaption { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; color:var(--ink); font:550 14px/1.55 var(--font-serif); }
+small, p { color:var(--muted); font:var(--type-meta); }
+p { margin:8px 0 0; }
+.timeline-preview :deep(.journey-shell) { zoom:.78; }
 </style>

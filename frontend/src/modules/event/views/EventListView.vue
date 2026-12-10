@@ -80,6 +80,7 @@ function openEdit(event: ImportantEvent) {
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: event.id,
+      createdAt: event.createdAt,
     version: event.version,
     title: event.title,
     eventDate: event.eventDate,

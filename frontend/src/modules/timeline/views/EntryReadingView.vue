@@ -12,9 +12,12 @@ import RecordKind from '@/shared/components/RecordKind.vue'
 import { ENTRY_LABELS, ENTRY_TYPES, type EntryType } from '../types/timeline'
 import { useSearchReturn } from '@/modules/search/composables/useSearchReturn'
 import { useTimelineStore } from '../stores/timeline'
+import { useAuthStore } from '@/stores/auth'
+import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const timeline = useTimeline()
 const store = useTimelineStore()
 const searchReturn = useSearchReturn()
@@ -38,6 +41,14 @@ const photo = ref('')
 function showPhoto(src: string) {
   photo.value = src
   openPhoto.value = true
+}
+
+function editEntry() {
+  if (type === 'diary' && cloudDiaryAvailable && auth.user && !auth.user.trial) {
+    void router.push({ name: 'manage-diary-edit', params: { id }, query: { back: route.fullPath } })
+    return
+  }
+  editing.value = true
 }
 
 async function onSaved(entry: { id: string; date: string; type: EntryType }) {
@@ -74,7 +85,7 @@ watch(loading, async busy => {
       <article v-if="data" class="reading-sheet">
         <span class="reading-folio" aria-hidden="true">MYLIFE · DAILY ARCHIVE</span>
         <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time></p>
-          <button type="button" class="quiet-button" @click="editing = true">
+          <button type="button" class="quiet-button" @click="editEntry">
             编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
           </button>
         </div>

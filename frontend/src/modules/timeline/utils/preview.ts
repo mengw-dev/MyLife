@@ -1,14 +1,52 @@
-import type { TimelineDraft } from '@/stores/preview'
-import { validDateKey } from '@/shared/utils/date'
+import type { EntryType, TimelineDayDetail, TimelineEntrySummary, TimelinePeriodOverview } from '../types/timeline'
+import { MAX_DAY, MIN_DAY, period, type JourneyLevel } from './journeyTime'
 
-export function diaryChanges(draft: TimelineDraft | null) {
-  if (draft?.kind !== 'diary' || !draft.date || !validDateKey(draft.date)) return []
-  if (draft.mode === 'create') return [{ date: draft.date, change: 1 }]
-  if (!draft.originDate || draft.originDate === draft.date) return [{ date: draft.date, change: 0 }]
-  return [{ date: draft.originDate, change: -1 }, { date: draft.date, change: 1 }]
+interface EditorFields {
+  date: string
+  title: string
+  content: string
+  coverMediaId?: string
+  dirty: boolean
+}
+export type TimelineEdit = EditorFields & (
+  | { level: 'day'; type: EntryType; id?: string; originDate?: string; createdAt?: string }
+  | { level: 'month' | 'year' }
+)
+
+export function neighboringPeriods(center: number, level: JourneyLevel) {
+  const target = period(center, level)
+  return [target.start - 1, target.start, target.end]
+    .filter(day => day >= MIN_DAY && day <= MAX_DAY)
+    .map(day => period(day, level))
 }
 
-export function diaryDelta(draft: TimelineDraft | null, prefix: string) {
-  return diaryChanges(draft).filter(item => item.date.startsWith(prefix))
-    .reduce((sum, item) => sum + item.change, 0)
+// Each list is ordered by creation time and id. Two candidates cover removing one edited record.
+export function projectEditedDay(
+  details: TimelineDayDetail, edit: Extract<TimelineEdit, { level: 'day' }>,
+  savedPreview?: TimelineEntrySummary | null,
+): TimelinePeriodOverview {
+  const counts = { ...details.counts }
+  const countKey = { diary: 'diaryCount', study: 'studyCount', event: 'eventCount' } as const
+  const matches = (row: TimelineEntrySummary) => row.type === edit.type && row.id === edit.id
+  const groups = { event: details.events, diary: details.diaries, study: details.studyRecords }
+  const candidates = groups[edit.type].filter(row => !matches(row))
+  if (edit.id && edit.originDate === details.date) counts[countKey[edit.type]]--
+  if (edit.date === details.date) {
+    counts[countKey[edit.type]]++
+    const original = groups[edit.type].find(matches)
+    candidates.push({
+      type: edit.type, id: edit.id ?? 'draft', date: edit.date, title: edit.title.trim() || null,
+      snippet: edit.content.trim(), coverMediaId: edit.coverMediaId ?? null, stageId: null,
+      createdAt: edit.createdAt ?? original?.createdAt ?? '9999', updatedAt: '',
+      illustrationId: savedPreview && matches(savedPreview) && savedPreview.title === edit.title.trim()
+        ? savedPreview.illustrationId : null,
+    })
+    candidates.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, 'en', { numeric: true }))
+  }
+  groups[edit.type] = candidates
+  // The trial timeline prefers an illustrated diary over the usual event / diary / study precedence.
+  const illustrated = savedPreview?.illustrationId
+    ? (matches(savedPreview) ? candidates.find(row => row.illustrationId) : savedPreview) : null
+  const preview = illustrated ?? groups.event[0] ?? groups.diary[0] ?? groups.study[0] ?? null
+  return { ...counts, hasRecords: !!preview, preview }
 }

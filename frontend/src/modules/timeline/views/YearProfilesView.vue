@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, ref, watch } from 'vue'
 import { del, get, put } from '@/shared/api/http'
 import type { YearProfile } from '@/shared/types/entities'
 import ReviewNavigation from '../components/ReviewNavigation.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
+import AppImage from '@/shared/components/AppImage.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { useTimelineStore } from '../stores/timeline'
+import { isReviewVersionConflict } from '../api/timeline.api'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessageBox, ElSelect, ElOption } from 'element-plus'
 
@@ -42,6 +45,11 @@ const busy = ref(false)
 const uploading = ref(false)
 const notice = ref('')
 const editing = ref(false)
+const expectedVersion = ref(0)
+const editingBaseline = ref<YearProfile>()
+const latest = ref<YearProfile>()
+const needsReview = ref(false)
+const saveError = ref('')
 const currentProfile = computed(() => data.value?.find(row => row.year === year.value))
 const hasReview = computed(() => !!(currentProfile.value?.title || currentProfile.value?.summary))
 const coverUrl = computed(() => currentProfile.value?.coverMediaId ? mediaThumbnailUrl(currentProfile.value.coverMediaId, 'medium') : '')
@@ -51,50 +59,90 @@ function shiftYear(delta: number) {
   void chooseYear(next)
 }
 function hasUnsavedChanges() {
-  const original = data.value?.find(row => row.year === year.value)
-  return title.value !== (original?.title ?? '') || summary.value !== (original?.summary ?? '')
-    || cover.value[0] !== (original?.coverMediaId ?? undefined)
+  const original = editingBaseline.value
+  return editing.value && (title.value !== (original?.title ?? '') || summary.value !== (original?.summary ?? '')
+    || cover.value[0] !== (original?.coverMediaId ?? undefined))
 }
 useUnsavedGuard(() => uploading.value || busy.value || hasUnsavedChanges())
 const isSelectedYearValid = () => Number.isInteger(year.value) && year.value >= 1000 && year.value <= 9999
 watch(year, () => { notice.value = '' })
-watch([year, data], ([selected, rows]) => {
-  const current = rows?.find(row => row.year === selected)
-  title.value = current?.title ?? ''
-  summary.value = current?.summary ?? ''
-  cover.value = current?.coverMediaId ? [current.coverMediaId] : []
-}, { immediate: true })
+
+async function beginEditing() {
+  if (busy.value) return
+  busy.value = true
+  saveError.value = ''
+  needsReview.value = false
+  latest.value = undefined
+  try {
+    const profile = await get<YearProfile>('/year-profiles/' + year.value, undefined, { quiet: true })
+    editingBaseline.value = profile
+    expectedVersion.value = profile.version ?? 0
+    title.value = profile.title ?? ''
+    summary.value = profile.summary ?? ''
+    cover.value = profile.coverMediaId ? [profile.coverMediaId] : []
+    editing.value = true
+  } catch (cause) {
+    notice.value = cause instanceof Error ? cause.message : '暂时无法读取年度回顾。'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function readLatest() {
+  try {
+    latest.value = await get<YearProfile>('/year-profiles/' + year.value, undefined, { quiet: true })
+  } catch {
+    saveError.value = '暂时无法读取最新年度回顾，当前输入仍保留。'
+  }
+}
+
+function acceptLatestVersion() {
+  if (!latest.value) return
+  expectedVersion.value = latest.value.version ?? 0
+  latest.value = undefined
+  needsReview.value = false
+  saveError.value = ''
+}
 
 async function saveYearProfile() {
-  if (!data.value || !isSelectedYearValid() || busy.value || uploading.value) return
+  if (!data.value || !isSelectedYearValid() || busy.value || uploading.value || needsReview.value) return
   busy.value = true
   notice.value = ''
+  saveError.value = ''
   try {
     const saved = await put<YearProfile>('/year-profiles/' + year.value, {
       title: title.value.trim() || null, summary: summary.value.trim() || null, coverMediaId: cover.value[0] ?? null,
-    })
+      expectedVersion: expectedVersion.value,
+    }, { quiet: true })
     data.value = [...data.value.filter(row => row.year !== saved.year), saved]
     notice.value = '年度回顾已保存。'
     editing.value = false
     timeline.invalidateTimelineData()
-  } catch { /* The request layer displays the error. */ }
+  } catch (cause) {
+    saveError.value = cause instanceof Error ? cause.message : '年度回顾保存失败。'
+    needsReview.value = isReviewVersionConflict(cause)
+    if (needsReview.value) await readLatest()
+  }
   finally { busy.value = false }
 }
 
 async function confirmYearProfileDeletion() {
   if (busy.value || uploading.value) return
   const selected = year.value
+  const version = currentProfile.value?.version ?? 0
   try {
     await ElMessageBox.confirm(`删除 ${selected} 年的标题、回顾和封面关联？当年的各类记录会保留。`, '删除年度回顾',
       { type: 'warning', confirmButtonText: '删除回顾', cancelButtonText: '取消' })
   } catch { return }
   busy.value = true
   try {
-    await del('/year-profiles/' + selected)
+    await del('/year-profiles/' + selected + '?expectedVersion=' + version)
     notice.value = '年度回顾已删除。'
     timeline.invalidateTimelineData()
     data.value = data.value?.filter(row => row.year !== selected)
-  } catch { /* The request layer displays the error. */ }
+  } catch (cause) {
+    if (isReviewVersionConflict(cause)) retry()
+  }
   finally { busy.value = false }
 }
 </script>
@@ -127,8 +175,8 @@ async function confirmYearProfileDeletion() {
           <p v-if="currentProfile?.summary" class="review-summary">{{ currentProfile.summary }}</p>
           <p v-if="!hasReview" class="review-empty">这一年还没有写下回顾。</p>
           <div class="review-actions">
-            <button v-if="!hasReview" type="button" class="primary-link" @click="editing = true">写下本年回顾</button>
-            <button v-else type="button" class="quiet-button" @click="editing = true">编辑回顾</button>
+            <button v-if="!hasReview" type="button" class="primary-link" :disabled="busy" @click="beginEditing">写下本年回顾</button>
+            <button v-else type="button" class="quiet-button" :disabled="busy" @click="beginEditing">编辑回顾</button>
             <ElDropdown v-if="savedYears.has(year)" trigger="click" @command="confirmYearProfileDeletion">
               <button type="button" class="workspace-action" :disabled="busy || uploading" aria-label="更多操作">···</button>
               <template #dropdown><ElDropdownMenu><ElDropdownItem>删除这篇回顾</ElDropdownItem></ElDropdownMenu></template>
@@ -138,16 +186,31 @@ async function confirmYearProfileDeletion() {
         </div>
       </article>
       <form v-else class="annual-form workspace-panel" @submit.prevent="saveYearProfile">
+        <EditorTimelinePreview :edit="{
+          level: 'year', date: year + '-01-01', title, content: summary,
+          coverMediaId: cover[0], dirty: hasUnsavedChanges(),
+        }" />
         <label class="field">年度标题<input v-model="title" maxlength="120" :disabled="busy" placeholder="这一年的章节名"></label>
         <label class="field">回顾正文<textarea v-model="summary" maxlength="10000" rows="4" :disabled="busy" placeholder="这一年，有哪些事想留下？"></textarea></label>
         <section class="cover-panel" aria-labelledby="cover-heading">
           <h2 id="cover-heading">年度封面</h2>
           <AttachmentPicker v-model="cover" :limit="1" ratio="4 / 3" :disabled="busy" @uploading="uploading = $event" />
         </section>
+        <p v-if="saveError" role="alert">{{ saveError }}</p>
+        <section v-if="needsReview" class="review-conflict">
+          <template v-if="latest">
+            <h3>最新保存的年度回顾</h3>
+            <strong>{{ latest.title }}</strong>
+            <p>{{ latest.summary }}</p>
+            <AppImage v-if="latest.coverMediaId" class="conflict-cover" :src="mediaThumbnailUrl(latest.coverMediaId)" alt="最新年度封面" />
+            <button type="button" class="quiet-button" @click="acceptLatestVersion">已核对，保留我的编辑</button>
+          </template>
+          <button v-else class="quiet-button" type="button" @click="readLatest">重新读取最新回顾</button>
+        </section>
         <footer class="annual-actions">
           <span role="status">{{ notice }}</span>
           <button type="button" class="quiet-button" :disabled="busy || uploading" @click="editing = false">取消</button>
-          <button type="submit" class="primary-link" :disabled="!data || !!error || loading || busy || uploading || !isSelectedYearValid()">{{ busy ? '处理中…' : '保存回顾' }}</button>
+          <button type="submit" class="primary-link" :disabled="!data || !!error || loading || busy || uploading || !isSelectedYearValid() || needsReview">{{ busy ? '处理中…' : '保存回顾' }}</button>
         </footer>
       </form>
     </ResourceState>
@@ -186,6 +249,8 @@ async function confirmYearProfileDeletion() {
 .cover-panel :deep(.attachment-hint) { margin:0; }
 .annual-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:16px; border-top:1px solid var(--line); }
 .annual-actions [role=status] { margin-right:auto; color:var(--muted); font:var(--type-meta); }
+.review-conflict p { max-height:160px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+.conflict-cover { width:105px; margin-block:8px; }
 @media (max-width:520px) {
   .year-title { grid-template-columns:minmax(0,1fr); }
   .field .el-select { max-width:150px; }

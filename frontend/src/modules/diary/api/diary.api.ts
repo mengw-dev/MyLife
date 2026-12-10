@@ -25,6 +25,7 @@ export interface DiaryUpdateRequest extends DiarySaveRequest {
 }
 
 const DIARY_VERSION_CONFLICT = 40902
+const draftRevision = (revision?: number) => revision === undefined ? {} : { 'X-Diary-Draft-Revision': String(revision) }
 
 export function isDiaryVersionConflict(cause: unknown): boolean {
   return cause instanceof ApiError && cause.code === DIARY_VERSION_CONFLICT
@@ -33,8 +34,11 @@ export function isDiaryVersionConflict(cause: unknown): boolean {
 export const diaryApi = {
   list: (query: DiaryQuery) => get<PageResponse<Diary>>('/diaries', query),
   get: (id: string) => get<Diary>(`/diaries/${id}`, undefined, { quiet: true }),
-  create: (payload: DiarySaveRequest, requestKey: string) =>
-    post<{ id: string }>('/diaries', payload, { headers: { 'Idempotency-Key': requestKey }, quiet: true }),
-  update: (id: string, payload: DiaryUpdateRequest) => put<null>(`/diaries/${id}`, payload, { quiet: true }),
+  create: (payload: DiarySaveRequest, requestKey: string, revision?: number) =>
+    post<{ id: string }>('/diaries', payload, {
+      headers: { 'Idempotency-Key': requestKey, ...draftRevision(revision) }, quiet: true,
+    }),
+  update: (id: string, payload: DiaryUpdateRequest, revision?: number) =>
+    put<null>(`/diaries/${id}`, payload, { headers: draftRevision(revision), quiet: true }),
   remove: (id: string) => del<null>(`/diaries/${id}`),
 }

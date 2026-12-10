@@ -1,0 +1,27 @@
+:80 {
+	@api path /api/* /actuator/health
+	handle @api {
+		reverse_proxy backend-a:8080 backend-b:8080 {
+			lb_policy round_robin
+			health_uri /actuator/health
+			health_interval 3s
+			fail_duration 10s
+			lb_try_duration 4s
+			lb_retry_match method GET HEAD
+			header_down X-MyLife-Upstream {http.reverse_proxy.upstream.host}
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+:8081 {
+	reverse_proxy backend-a:8080
+}
+
+:8082 {
+	reverse_proxy backend-b:8080
+}

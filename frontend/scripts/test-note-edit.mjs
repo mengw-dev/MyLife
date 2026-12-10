@@ -13,17 +13,20 @@ test('Mock 笔记只接受当前版本，失败的修改保留正文、分类和
   const { registerKnowledgeMock } = await server.ssrLoadModule('/src/shared/api/mock/modules/knowledge.mock.ts')
   const { mockLogin } = await server.ssrLoadModule('/src/shared/api/mock/session.ts')
   const { mockAdapter } = await server.ssrLoadModule('/src/shared/api/mock/adapter.ts')
-  const { mockDb } = await server.ssrLoadModule('/src/shared/api/mock/db.ts')
+  const database = await server.ssrLoadModule('/src/shared/api/mock/db.ts')
   registerKnowledgeMock()
   mockLogin('note-editor')
   const api = axios.create({ adapter: mockAdapter })
   const category = await api.post('/knowledge/categories', { name: '课堂' })
   const fields = { title: '笔记', contentMarkdown: '第一版', mediaIds: [], categoryId: category.data.data.id }
   const created = await api.post('/knowledge/notes', fields)
-  const path = '/knowledge/notes/' + created.data.data.id
+  const noteId = created.data.data.id
+  const path = '/knowledge/notes/' + noteId
   const read = async () => (await api.get(path)).data.data
   // 模拟已有的无版本数据，首次打开和保存都从 0 开始。
-  delete mockDb.notes[0].version
+  const storedNote = database.mockDb.notes.find(note => note.id === noteId)
+  assert.ok(storedNote)
+  delete storedNote.version
   assert.equal((await read()).version, 0)
   await assert.rejects(api.put(path, fields), error => error.response.data.code === 40001)
   await api.put(path, { ...fields, contentMarkdown: '已保存的正文', expectedVersion: 0 })

@@ -1,6 +1,7 @@
 package cn.mengw21.mylife.security;
 
 import lombok.Getter;
+import java.io.Serial;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
@@ -10,6 +11,9 @@ import java.util.Collections;
 /** Spring Security 登录主体，以用户 ID 标识同一账号。 */
 @Getter
 public class LoginUser implements UserDetails {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     private final Long id;
 

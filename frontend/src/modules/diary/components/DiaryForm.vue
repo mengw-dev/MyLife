@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary-form'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { forgetDraft, keepDraft, readDraft } from '../draft'
+import { forgetDraft, keepDraft, readDraft, type WrittenFields } from '../draft'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { validDateKey } from '@/shared/utils/date'
 import type { Diary } from '@/shared/types/entities'
 import DiaryVersionReview from './DiaryVersionReview.vue'
+import type { DiaryDraftFields } from '../api/diaryDraft.api'
 
 const props = defineProps<{
   draftKey: string
@@ -16,16 +18,19 @@ const props = defineProps<{
   submitting?: boolean
   locked?: boolean
   versionConflict?: boolean
+  cloudConflict?: boolean
+  restoredCloud?: WrittenFields
 }>()
 const emit = defineEmits<{
   submit: [submission: DiaryFormSubmission]
   cancel: []
   uploading: [busy: boolean]
   reviewedVersion: []
+  draftChanged: [fields: DiaryDraftFields | null]
 }>()
 const preview = usePreviewStore()
 const form = reactive({ ...props.initial, mediaIds: [...props.initial.mediaIds] })
-const restored = readDraft(props.draftKey)
+const restored = props.restoredCloud ?? readDraft(props.draftKey)
 if (restored) Object.assign(form, restored)
 const baseline = ref(props.initial)
 const expectedVersion = ref(restored ? restored.expectedVersion ?? null : props.initial.version ?? null)
@@ -62,10 +67,15 @@ watch(() => [form.title, form.content, form.recordDate, form.stageId, form.media
     originDate: props.mode === 'edit' ? original.recordDate : undefined,
     title: form.title, content: form.content, mediaIds: [...form.mediaIds],
   } : null)
+  emit('draftChanged', changed ? {
+    title: form.title, content: form.content, recordDate: form.recordDate,
+    stageId: form.stageId || null, mediaIds: [...form.mediaIds],
+    baseVersion: props.mode === 'edit' ? expectedVersion.value : null,
+  } : null)
 }, { immediate: true })
 
 function submitDiary() {
-  if (props.locked || props.submitting || uploading.value || needsVersionReview.value) return
+  if (props.locked || props.submitting || uploading.value || needsVersionReview.value || props.cloudConflict) return
   validation.value = ''
   const title = form.title.trim() || (props.mode === 'create' ? suggestedTitle.value : '')
   if (!title || !form.content.trim() || !validDateKey(form.recordDate)) {
@@ -86,6 +96,11 @@ function submitDiary() {
 
 <template>
   <form class="diary-form" @submit.prevent="submitDiary">
+    <EditorTimelinePreview :edit="{
+      level: 'day', type: 'diary', date: form.recordDate, originDate: baseline.id ? baseline.recordDate : undefined,
+      id: baseline.id, createdAt: baseline.createdAt, title: form.title.trim() || suggestedTitle, content: form.content,
+      coverMediaId: form.mediaIds[0], dirty: preview.hasDraft,
+    }" />
     <DiaryVersionReview v-if="needsVersionReview && initial.id" :id="initial.id" :draft-stage-id="form.stageId"
       :disabled="submitting || locked || uploading" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
@@ -103,7 +118,7 @@ function submitDiary() {
     <p v-if="validation" class="validation" role="alert">{{ validation }}</p>
     <div class="form-actions">
       <button type="button" class="quiet-button" :disabled="submitting || uploading" @click="emit('cancel')">取消</button>
-      <button type="submit" class="primary-link" :disabled="submitting || locked || uploading || needsVersionReview">{{ submitting ? '正在保存…' : '保存日记' }}</button>
+      <button type="submit" class="primary-link" :disabled="submitting || locked || uploading || needsVersionReview || cloudConflict">{{ submitting ? '正在保存…' : '保存日记' }}</button>
     </div>
   </form>
 </template>

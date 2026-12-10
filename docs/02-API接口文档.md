@@ -210,7 +210,15 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 首版采用受控注册/测试账号；关闭注册时 POST /auth/register 返回 403、code=40303，界面不提供无效注册入口。
 
-本机开发使用环境变量开启注册。登录轮换既有 Session ID，并使上一次 CSRF Cookie 失效。再次登录会使旧会话失效，旧会话请求返回 401。
+本机开发使用环境变量开启注册。登录轮换当前浏览器的 Session ID 和 CSRF Cookie。同账号默认可保持 5 个会话，达到上限后淘汰最久未活动的会话。普通退出仅结束当前设备。修改或重设密码成功后，账号旧会话失效。
+
+| 方法 | 路径 | 行为 |
+| --- | --- | --- |
+| GET | /auth/sessions | 返回本账号会话列表，含 `key`、`lastActiveAt` 和 `current` |
+| DELETE | /auth/sessions/{key} | 撤销指定的其他会话 |
+| DELETE | /auth/sessions/others | 保留当前会话并撤销其他会话 |
+
+`key` 是会话撤销标识，会话凭据保留在 Cookie。被撤销设备的后续请求返回 401。默认部署维护本机会话注册表。启用双实例配置时，会话和账号会话索引由 Redis 共享，撤销在各实例生效。
 
 登录、注册、恢复密码和开始体验分别按客户端地址限速。单实例的每分钟上限依次为 30、8、10、12 次。限速响应为 HTTP 429 / code 42901，并返回 `Retry-After`（秒）。
 
@@ -329,6 +337,14 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 | DELETE | /deleted-records/{id} | 彻底删除当前账号的一份存档，成功返回 200、data 为 null |
 
 列表字段为字符串存档 `id`、`recordType`（diary、study、event、note）、可空标题 `title` 和 UTC 时间 `deletedAt`、`expiresAt`。操作路径使用存档 ID。已处理、过期和他人存档统一返回 404。写操作要求有效会话和 CSRF。恢复时重新计入时间线，原图或阶段已删除的关联会略过。原分类已删除的笔记放入根分类「已恢复笔记」。关联记录有后续编辑时保留其新内容和关联选择。
+
+### 4.1 日记云草稿
+
+普通账号可以在 `/diary-drafts` 列出尚未发布的草稿。新日记草稿使用 `new.<UUID>`，已有日记使用 `edit.<日记ID>`。草稿内容独立存储。
+
+- `GET /diary-drafts/{key}` 返回 `{revision, fields}`。尚无草稿时版本为 0，已清空的键保留递增版本。
+- `PUT /diary-drafts/{key}` 接收 `{expectedRevision,fields}`。字段包括 `title`、`content`、`recordDate`、`stageId`、`mediaIds` 和 `baseVersion`。新日记的 `baseVersion` 可空。旧版本提交返回 409 与 `40907`。
+- `DELETE /diary-drafts/{key}?expectedRevision=...` 清空当前版本的草稿。正式保存可携带 `X-Diary-Draft-Revision`，与日记保存同一事务清空对应草稿。新日记发布使用 `Idempotency-Key` 对应草稿 UUID，已有日记仍校验正式记录的 `expectedVersion`。
 
 ## 5. 知识分类接口
 
@@ -515,6 +531,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 | 方法 | 接口 | 功能 |
 | --- | --- | --- |
 | GET | /year-profiles | 年度资料列表 |
+| GET | /year-profiles/{year} | 读取用于编辑的年度资料和版本 |
 | PUT | /year-profiles/{year} | 创建或修改年度资料 |
 | DELETE | /year-profiles/{year} | 删除年度资料 |
 
@@ -532,9 +549,11 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 年份范围为 1000 至 9999。重复 PUT 更新同一年度资料，省略封面或显式传 null 清除封面。删除年度资料保留当年的业务记录。
 
+编辑端提交已读取的 `expectedVersion`，年度删除通过查询参数携带该版本。版本不符返回 409 与 `40908`。年月回顾清空后保留版本，供后续编辑和重建使用。旧客户端省略版本时沿用原接口行为。
+
 ### 10.1 月度资料
 
-`GET /month-profiles/{year}/{month}` 读取当前可见的月度回顾，`PUT /month-profiles/{year}/{month}` 保存。年份 1000 至 9999，月份 1 至 12。两个操作的 `data` 均为 `{year, month, title, summary, coverMediaId}`。空月的三个资料字段均为 `null`。
+`GET /month-profiles/{year}/{month}` 读取当前可见的月度回顾，`PUT /month-profiles/{year}/{month}` 保存。年份 1000 至 9999，月份 1 至 12。两个操作的 `data` 均为 `{year, month, title, summary, coverMediaId, version}`。空月的三个资料字段均为 `null`。保存可提交 `expectedVersion`。
 
 ```json
 {"title":"毕业的六月","summary":"拍了毕业照，也回到教室看了最后一眼。","coverMediaId":"10"}
@@ -720,9 +739,19 @@ JSON 保留原 `schemaVersion`、`exportedAt`、`scope`、`limitations` 和各�
 
 ### 13.1.1 完整资料 ZIP
 
-`POST /exports/archive` 需要有效普通账号会话与 CSRF，成功返回 `application/zip`、附件下载和 `Cache-Control: no-store`。ZIP 的 `records.json` 包含 `schemaVersion`、`exportedAt`、日记、学习记录、重要事件、年度资料、月度资料（`monthProfiles`，含标题、正文和封面 ID）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 `photos/<id>.<格式>`，通过照片清单中的路径和记录 ID 关联。
+`POST /exports/archive` 需要有效普通账号会话与 CSRF，成功返回 `application/zip`、附件下载和 `Cache-Control: no-store`。ZIP 的 `records.json` 包含 `schemaVersion`、`exportedAt`、日记、学习记录、重要事件、年度资料、月度资料（`monthProfiles`，含标题、正文和封面 ID）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 `photos/<id>.<格式>`，通过照片清单中的路径和记录 ID 关联。当前导出格式为 2，每个照片清单条目包含原图的十六进制 SHA-256。
 
 账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。
+
+双实例配置另提供后台 ZIP 接口。任务状态保存在 MySQL，下载从共享私有存储读取。以下接口均需普通账号登录，提交任务还需 CSRF。
+
+| 方法 | 路径 | 成功响应 |
+| --- | --- | --- |
+| POST | /exports/archive/jobs | 200，创建任务，已有等待或执行中的任务时返回该任务 |
+| GET | /exports/archive/jobs/latest | 200，`data` 为当前账号的最近任务，无可见任务时为 `null` |
+| GET | /exports/archive/jobs/{id}/file | 200，`application/zip` 附件，`Cache-Control: no-store` |
+
+任务对象含字符串 `id`、`status` 和可空的 `error`。状态为 `queued`、`running`、`ready` 或 `failed`。产物就绪后可下载 24 小时。任务属于其他账号、产物尚未就绪或已过期时返回 404。默认单实例部署使用同步 ZIP 接口。
 
 ### 13.2 后续按范围打包
 
@@ -732,29 +761,18 @@ JSON 保留原 `schemaVersion`、`exportedAt`、`scope`、`limitations` 和各�
 
 POST /exports/ai-package，使用 §13.1 的 include/from/to/categoryId 范围参数，不接受任意文件路径。返回 ZIP，包含所选记录、照片描述和分析提示词；默认且本阶段不含原图。下载前显示选择范围及隐私提示，服务端不调用外部 AI、不自动发送资料。
 
-### 13.4 完整备份与恢复（后续自助能力）
+### 13.4 个人资料导入
 
-| 方法 | 路径 | 约定 |
+| 方法 | 路径 | 请求 |
 | --- | --- | --- |
-| POST | /backups/export | 当前用户全量业务数据和原图 ZIP，不覆盖账号凭据 |
-| POST | /backups/validate | multipart file，私有暂存并预校验 |
-| POST | /backups/restore | JSON validationId + confirmReplace |
+| POST | /imports/archive/inspect | 请求体为 ZIP 原始字节，`Content-Type: application/zip` |
+| POST | /imports/archive | 同一 ZIP 原始字节，附上 `X-Archive-Confirmation` 检查凭据 |
 
-ZIP 包含 manifest.json（schemaVersion、exportedAt）、data.json、checksums.sha256 和 files/。校验字段、关系、格式版本及文件 SHA-256；不把摘要当作来源可信证明。
+两个接口均需要普通账号登录和 CSRF 校验，体验账号返回 403。兼容 MyLife 的格式 1 和 2，要求清单、原图、声明大小及关联一致，格式 2 校验每张照片的 SHA-256。请求体最多 324 MiB，原图合计最多 256 MiB，单张照片最多 10 MiB。原图仍计入当前账号的存储配额。
 
-预校验成功 200 + data:{valid:true,validationId,fileSha256,expiresAt,summary}。summary 为各模块计数及媒体数量/字节数；无效文件 400，不生成可恢复凭据。凭据绑定当前用户和同一暂存文件，服务器配置有效期。
+检查接口返回 200，`data` 包含 `fingerprint`、`confirmation`、`schemaVersion`、`counts`、`existingPeriods`、`imported`。计数对应包内各记录类型，`existingPeriods` 列出保留的已有年份或年月，`imported` 表示当前账号已成功导入该包。检查读取并校验资料包，随后删除临时文件。
 
-恢复请求：
-
-```json
-{"validationId":"opaque-token","confirmReplace":true}
-```
-
-confirmReplace 必须为 true。执行前重新校验同一文件，持有同用户操作互斥；禁止信任浏览器的 valid 字段或备份中的 user_id。成功 200 + data:null；资源/他人凭据 404；过期、重复使用或操作冲突 409；过大 413，不支持格式 415。
-
-预校验不改现有数据；恢复映射旧 ID，重新绑定当前用户；先持久化新文件再事务替换关系，提交后才清理旧文件。进程故障与重试策略见 07。容量/时限未验证前不开放此端点；同步操作不能超过明确配置，未来改异步须另补任务 API，不能突然返回 202 而前端仍按完成处理。
-
-首版只要求部署者完成数据库与媒体的运维备份恢复验证，不要求用户自助恢复页面。
+确认接口复核文件和当前账号的年月冲突，状态变化时返回 409，用户可重新检查。其余业务记录分配新 ID，重建照片、阶段、分类、笔记与记录关联。同年月的已有回顾会保留。写入和导入回执在同一数据库事务中提交。相同资料包再次提交时返回原成功结果，`imported` 仍为 `true`。无效资料返回 400，超过请求体或存储配额返回 413。
 
 ## 14. API 统一开发要求
 

@@ -1,9 +1,13 @@
 package cn.mengw21.mylife.module.auth.service;
 
 import cn.mengw21.mylife.security.LoginUser;
+import cn.mengw21.mylife.security.SessionPrincipalIndex;
+import cn.mengw21.mylife.security.TrialLoginUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -26,16 +30,26 @@ public class LoginSessionService {
     private final SecurityContextRepository securityContextRepository;
     private final CookieCsrfTokenRepository csrfTokens;
     private final SessionRegistry sessionRegistry;
+    private final ObjectProvider<SessionPrincipalIndex> principalIndex;
 
     public void establishLoginSession(
         Authentication authentication,
         HttpServletRequest request,
         HttpServletResponse response
     ) {
-        sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
+        Authentication sessionAuthentication = authentication;
+        if (authentication.getPrincipal() instanceof LoginUser principal) {
+            LoginUser identity = principal instanceof TrialLoginUser ? principal :
+                new LoginUser(principal.getId(), principal.getUsername(), null, principal.getAuthorities());
+            sessionAuthentication = UsernamePasswordAuthenticationToken.authenticated(identity, null, identity.getAuthorities());
+        }
+        sessionAuthenticationStrategy.onAuthentication(sessionAuthentication, request, response);
+        if (sessionAuthentication.getPrincipal() instanceof LoginUser principal) {
+            principalIndex.ifAvailable(index -> index.register(request.getSession(), principal.getId()));
+        }
 
         SecurityContext context = SecurityContextHolder.getContextHolderStrategy().createEmptyContext();
-        context.setAuthentication(authentication);
+        context.setAuthentication(sessionAuthentication);
         securityContextRepository.saveContext(context, request, response);
         SecurityContextHolder.getContextHolderStrategy().setContext(context);
 

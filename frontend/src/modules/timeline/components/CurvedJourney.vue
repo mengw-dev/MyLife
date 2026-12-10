@@ -6,17 +6,23 @@ import AppImage from '@/shared/components/AppImage.vue'
 import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
 import type { JourneyMemory } from '../types/journey'
-import { calendar, detailLevel, layoutLabels, pathY, period, screenX, smooth, timeAt, visibleTicks, type TimeTick } from '../utils/journeyTime'
+import { calendar, detailLevel, layoutLabels, pathY, period, screenX, smooth, timeAt, visibleTicks, type TimeTick, type CameraPosition } from '../utils/journeyTime'
+import { neighboringPeriods } from '../utils/preview'
 
-const props = defineProps<{ camera: ReturnType<typeof useJourneyCamera>; memory: (day: number, level: TimeTick['level']) => JourneyMemory }>()
+const props = defineProps<{
+  camera?: ReturnType<typeof useJourneyCamera>
+  position: CameraPosition
+  previewLevel?: TimeTick['level']
+  memory: (day: number, level: TimeTick['level']) => JourneyMemory
+}>()
 const emit = defineEmits<{ resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
 // Year covers sit above the curve. Lower the group while these upper labels dominate.
 const yearLayoutOffset = computed(() =>
-  Math.min(height.value * .1, 76) * (1 - smooth(1, 5, props.camera.position.value.scale)))
+  Math.min(height.value * .1, 76) * (1 - smooth(1, 5, props.position.scale)))
 function routeY(day: number) {
-  return pathY(day, props.camera.position.value.scale, height.value) + yearLayoutOffset.value
+  return pathY(day, props.position.scale, height.value) + yearLayoutOffset.value
 }
 let fontFamily = 'Georgia, "Times New Roman", serif'
 const context = document.createElement('canvas').getContext('2d')!
@@ -31,22 +37,36 @@ function measureViewport(text: string, size: number) {
   labelWidths.set(key, measured)
   return measured
 }
-const ticks = computed(() => visibleTicks(props.camera.position.value, width.value).map(tick => {
-  const memory = props.memory(tick.day, tick.level)
-  const meaningfulYear = tick.level === 'year' && memory.status === 'ready' && memory.source !== 'empty'
-  const recordedDay = tick.level === 'day' && memory.count > 0
-  const visibleLevel = detailLevel(props.camera.position.value.scale)
-  const parentLabel = (visibleLevel === 'day' && tick.level !== 'day') || (visibleLevel === 'month' && tick.level === 'year')
-  let labelOpacity = meaningfulYear || recordedDay ? tick.opacity : tick.labelOpacity
-  if (parentLabel) labelOpacity = 0
-  return { ...tick, labelOpacity, opacity: parentLabel ? 0 : tick.opacity,
-    priority: meaningfulYear || recordedDay ? 100 : tick.priority,
-    x: screenX(tick.day, props.camera.position.value, width.value),
-    y: routeY(tick.day), memory }
-}))
-const activeLevel = computed(() => detailLevel(props.camera.position.value.scale))
+const activeLevel = computed(() => props.previewLevel ?? detailLevel(props.position.scale))
+const ticks = computed(() => {
+  const level = activeLevel.value
+  const position = props.position
+  const visible = props.previewLevel
+    ? neighboringPeriods(position.center, level).map(({ key, start }): TimeTick => {
+        const date = calendar(start)
+        const label = level === 'year' ? `${date.year} 年` : level === 'month' ? `${date.month} 月` : `${date.day} 日`
+        return { key, day: start, level, label, opacity: 1, labelOpacity: 1, priority: 1 }
+      })
+    : visibleTicks(position, width.value)
+  return visible.map(tick => {
+    const memory = props.memory(tick.day, tick.level)
+    const meaningfulYear = tick.level === 'year' && memory.status === 'ready' && memory.source !== 'empty'
+    const recordedDay = tick.level === 'day' && memory.count > 0
+    const parentLabel = (level === 'day' && tick.level !== 'day') || (level === 'month' && tick.level === 'year')
+    const labelOpacity = meaningfulYear || recordedDay ? tick.opacity : tick.labelOpacity
+    return {
+      ...tick,
+      labelOpacity: parentLabel ? 0 : labelOpacity,
+      opacity: parentLabel ? 0 : tick.opacity,
+      priority: meaningfulYear || recordedDay ? 100 : tick.priority,
+      x: screenX(tick.day, position, width.value),
+      y: routeY(tick.day),
+      memory,
+    }
+  })
+})
 const chapter = computed(() => {
-  const date = calendar(props.camera.position.value.center)
+  const date = calendar(props.position.center)
   if (activeLevel.value === 'year') return {
     eyebrow: 'MY PRIVATE ALMANAC',
     title: '岁月有迹',
@@ -67,11 +87,11 @@ const chapter = computed(() => {
   }
 })
 const showSceneMotion = computed(() => activeLevel.value !== 'day' && !journeyReduced.value)
-const selectedKey = computed(() => period(props.camera.position.value.center, activeLevel.value).key)
+const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const labels = computed(() => {
   void metricsRevision.value
   // layoutLabels 已按中心坐标排除越界标签，这里不再二次夹住，避免与 translate(-50%) 语义冲突。
-  const laid = layoutLabels(ticks.value, props.camera.position.value, width.value, height.value, measureViewport, yearLayoutOffset.value)
+  const laid = layoutLabels(ticks.value, props.position, width.value, height.value, measureViewport, yearLayoutOffset.value)
   // 同带重叠的次要标签让位，避免日标签与注记文字互相压字
   const kept: { x: number; y: number; w: number; h: number }[] = []
   const dropped = new Set<string>()
@@ -86,9 +106,9 @@ const labels = computed(() => {
 // Label each visible run once. Drilling, panning and direct links share the same calendar context.
 const headings = computed(() => {
   const level = activeLevel.value
-  if (level === 'year') return []
+  if (level === 'year' || props.previewLevel) return []
   const parent = level === 'day' ? 'month' : 'year'
-  const camera = props.camera.position.value
+  const camera = props.position
   const first = period(timeAt(0, camera, width.value), parent)
   const right = timeAt(width.value, camera, width.value)
   const groups: { day: number; level: typeof parent; text: string; fullLabel: string; left: number; boundary: number; top: number }[] = []
@@ -103,7 +123,7 @@ const headings = computed(() => {
     const y = routeY(timeAt(left, camera, width.value))
     const previous = groups.at(-1)
     const stagger = previous && left < previous.left + measureViewport(previous.text, 15) + 12 ? 26 : 0
-    groups.push({ day:range.start, level:parent, text, fullLabel, left, boundary, top:y + (level === 'day' ? 20 + stagger : -62 - stagger) })
+    groups.push({ day:range.start, level:parent, text, fullLabel, left, boundary, top:level === 'day' ? height.value - 46 - stagger : y - 62 - stagger })
     const next = period(range.end, parent)
     if (next.start <= range.start) break
     range = next
@@ -113,7 +133,7 @@ const headings = computed(() => {
 const hittable = computed(() => new Set(labels.value.filter(t => t.labelOpacity > .2).map(t => t.level + t.key)))
 const memories = computed(() => {
   const byKey = new Map(ticks.value.map(t => [t.key, t.memory]))
-  const scale = props.camera.position.value.scale
+  const scale = props.position.scale
   const recorded = labels.value.filter(label => label.level === 'day' && byKey.get(label.key)?.count)
     .sort((a, b) => a.x - b.x)
   const daySpacing = new Map(recorded.map((label, i) => [
@@ -125,30 +145,31 @@ const memories = computed(() => {
     if (label.level === 'month' && memory.source !== 'profile' && !memory.cover) return []
     const days = label.level === 'year' ? 365 : label.level === 'month' ? 28 : 1
     const spacing = days * scale
-    const alpha = label.labelOpacity * smooth(42, 68, spacing)
+    const alpha = label.level === 'day' ? label.labelOpacity : label.labelOpacity * smooth(42, 68, spacing)
     if (alpha < .35) return []
     const available = daySpacing.get(label.key) ?? spacing
-    const column = Math.min(label.level === 'day' ? 176 : 152, available - 14, 2 * Math.min(label.x, width.value - label.x) - 6)
-    if (column < 44) return []
+    const gap = label.level === 'day' ? 6 : 14
+    const column = Math.min(label.level === 'day' ? 176 : 152, available - gap, 2 * Math.min(label.x, width.value - label.x) - 6)
+    if (column < (label.level === 'day' ? 24 : 44)) return []
     const below = label.level === 'month'
     const edge = label.y + (below ? 1 : -1) * (label.height / 2 + 5)
     const room = below ? height.value - edge : edge
     const photoSpace = label.level === 'day'
       ? (label.key === selectedKey.value ? smooth(44, 72, column) : smooth(100, 148, column))
-      : smooth(112, 168, spacing)
+      : smooth(70, 120, column)
     const photoAlpha = photoSpace * smooth(82, 116, room)
     if (label.level === 'month' && memory.source !== 'profile' && photoAlpha <= .01) return []
     return [{ label, memory, alpha, column, edge, below, photoAlpha }]
   })
 })
 const path = computed(() => {
-  const camera = props.camera.position.value
+  const camera = props.position
   let d = ''
   for (let x = -24; x <= width.value + 24; x += 12) d += `${d ? ' L' : 'M'}${x},${routeY(timeAt(x, camera, width.value)).toFixed(2)}`
   return d
 })
 function handleTickClick(tick: TimeTick, e: MouseEvent) {
-  if (props.camera.shouldSuppressClick(e)) return
+  if (props.camera?.shouldSuppressClick(e)) return
   viewport.value?.focus({ preventScroll: true })
   emit('focus', tick)
 }
@@ -157,10 +178,10 @@ function handleMemoryClick(tick: TimeTick, event: MouseEvent) {
     handleTickClick(tick, event)
     return
   }
-  if (!props.camera.shouldSuppressClick(event)) emit('inspect', tick)
+  if (!props.camera?.shouldSuppressClick(event)) emit('inspect', tick)
 }
 function handleTimelineKeydown(e: KeyboardEvent) {
-  if (e.ctrlKey || e.metaKey || (e.target as Element).closest('input,textarea,select')) return
+  if (!props.camera || e.ctrlKey || e.metaKey || (e.target as Element).closest('input,textarea,select')) return
   if (!['ArrowLeft', 'ArrowRight', '+', '=', '-', 'Escape'].includes(e.key)) return
   e.preventDefault()
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') props.camera.panByPixels(width.value * (e.key === 'ArrowLeft' ? -.45 : .45))
@@ -176,26 +197,26 @@ onMounted(() => {
     labelWidths.clear()
     metricsRevision.value++
   })
-  element.addEventListener('wheel', props.camera.handleWheel, { passive: false })
+  if (props.camera) element.addEventListener('wheel', props.camera.handleWheel, { passive: false })
   observer = new ResizeObserver(([entry]) => {
     width.value = entry.contentRect.width; height.value = entry.contentRect.height; emit('resize', width.value)
   })
   observer.observe(element)
 })
-onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListener('wheel', props.camera.handleWheel) })
+onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value?.removeEventListener('wheel', props.camera.handleWheel) })
 </script>
 
 <template>
   <div class="journey-shell">
-    <header class="journey-intro">
+    <header v-if="!previewLevel" class="journey-intro">
       <div><span>{{ chapter.eyebrow }}</span><h1>{{ chapter.title }}</h1></div>
       <span class="journey-watermark" aria-hidden="true">{{ chapter.watermark }}</span>
     </header>
-    <section ref="viewport" class="journey-viewport" :class="{ dragging: camera.dragging.value }" tabindex="0"
+    <section ref="viewport" class="journey-viewport" :class="{ dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
-    :data-scale="camera.position.value.scale" :data-center="camera.position.value.center" :data-level="activeLevel"
-    @pointerdown="camera.handlePointerDown" @pointermove="camera.handlePointerMove" @pointerup="camera.handlePointerEnd" @pointercancel="camera.handlePointerEnd" @lostpointercapture="camera.handlePointerEnd" @keydown="handleTimelineKeydown">
-    <div class="journey-compass" aria-hidden="true"><i /><span>TIME FLOWS BOTH WAYS</span><i /></div>
+    :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
+    @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
+    <div v-if="!previewLevel" class="journey-compass" aria-hidden="true"><i /><span>TIME FLOWS BOTH WAYS</span><i /></div>
     <JourneyScenery :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion" />
     <svg class="journey-route" aria-hidden="true"><path :d="path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="path" pathLength="1" />
@@ -207,11 +228,11 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
         :y1="routeY(group.day)-5" :y2="routeY(group.day)+10" stroke="var(--line-strong)" /></svg>
     <button v-for="group in headings" :key="group.day" type="button" class="period-heading"
       :style="{left:group.left+'px', top:group.top+'px'}"
-      :aria-label="'查看' + group.fullLabel + '概览'" @click="!camera.shouldSuppressClick($event) && $emit('inspect', group)">
+      :aria-label="'查看' + group.fullLabel + '概览'" @click="!camera?.shouldSuppressClick($event) && $emit('inspect', group)">
       <span>{{ group.text }}</span>
     </button>
     <template v-for="tick in ticks" :key="tick.level + tick.key">
-      <button v-if="tick.x >= (tick.level === 'day' ? 22 : 70) && tick.x <= width - (tick.level === 'day' ? 22 : 70)" class="journey-node"
+      <button v-if="tick.x >= (previewLevel || tick.level === 'day' ? 16 : 70) && tick.x <= width - (previewLevel || tick.level === 'day' ? 16 : 70)" class="journey-node"
         :class="[tick.level, { recorded: tick.memory.count > 0 || tick.memory.source === 'profile', milestone: tick.level !== 'year' && tick.memory.eventCount > 0, selected: tick.key === selectedKey }]"
         :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity }"
         :disabled="tick.level !== activeLevel || !hittable.has(tick.level + tick.key)" :tabindex="tick.level === activeLevel && hittable.has(tick.level + tick.key) ? 0 : -1"
@@ -228,8 +249,9 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
       :disabled="label.level !== activeLevel || label.labelOpacity < .2" tabindex="-1"
       :data-label-time="label.key" :data-label-level="label.level" @click="handleTickClick(label, $event)"
       :style="{ left:label.x+'px', top:label.y+'px', width:label.width+'px', fontSize:label.fontSize+'px', opacity:label.labelOpacity }">{{ label.label }}</button>
-    <button v-for="note in memories" :key="note.label.key" type="button" class="node-memory"
-      :class="{ below: note.below, 'day-note': note.label.level === 'day', 'focused-year': note.label.level === 'year' && note.label.key === selectedKey }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
+    <template v-for="note in memories" :key="note.label.key">
+    <button v-if="note.label.level !== 'day' || (note.memory.cover && note.photoAlpha > .01)" type="button" class="node-memory"
+      :class="{ below: note.below, 'focused-year': note.label.level === 'year' && note.label.key === selectedKey }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
       :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'month' ? '，查看月度概况' : note.label.level === 'day' ? '，查看当天记录' : '，展开时间线')"
       :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.column+'px', opacity:note.alpha }"
       @click="handleMemoryClick(note.label, $event)">
@@ -237,6 +259,15 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
         :src="note.memory.cover" alt="" ratio="4 / 3" />
       <span v-if="(note.label.level !== 'month' && note.label.level !== 'day') || note.memory.source === 'profile'" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
     </button>
+    <button v-if="note.label.level === 'day'" type="button" class="node-memory day-caption"
+      :data-day-caption="note.label.key" :disabled="activeLevel !== 'day'"
+      :aria-label="note.memory.label + '，' + note.memory.title + '，查看当天记录'"
+      :style="{ left: note.label.x + 'px', top: (routeY(note.label.day) + 17) + 'px', width: note.column + 'px', opacity: note.alpha }"
+      @click="handleTickClick(note.label, $event)">
+      <span class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
+      <small v-if="note.memory.count > 1">共 {{ note.memory.count }} 条</small>
+    </button>
+    </template>
     </section>
   </div>
 </template>
@@ -296,7 +327,6 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
 .node-memory { transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .node-memory.below { transform: translateX(-50%); flex-direction: column-reverse; }
 .node-cover { width:min(82px,85%); overflow:hidden; border:3px solid var(--surface); border-radius:11px; box-shadow:var(--shadow-panel); pointer-events:none; }
-.day-note .node-title { padding:5px 8px; border:1px solid color-mix(in srgb,var(--line) 80%,transparent); border-radius:8px; background:color-mix(in srgb,var(--surface) 90%,transparent); backdrop-filter:blur(8px); }
 @media (min-width:600px) and (min-height:600px) { .focused-year .node-cover { width:min(120px,88%); } }
 .period-heading { position:absolute; z-index:3; padding:4px 0; background:none; border:0; color:var(--ink-2); font:500 15px/1.45 var(--font-serif); white-space:nowrap; }
 .kind-marks { display:inline-flex; gap:4px; align-items:center; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:var(--bg); border-radius:8px; padding:2px 3px; }
@@ -307,7 +337,7 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
 .diary { color:var(--mark-diary); }
 .study { color:var(--mark-study); }
 .event { color:var(--mark-event); }
-:is(.day-note, .below) .node-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere; text-wrap:balance; }
+:is(.day-caption, .below) .node-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere; text-wrap:balance; }
 .period-heading:hover span { text-decoration:underline; text-underline-offset:3px; }
 .node-title { max-width: 100%; font: 400 13px/1.5 var(--font-sans); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .node-memory:hover .node-title { color: var(--accent-deep); text-decoration: underline; }
@@ -321,6 +351,9 @@ onBeforeUnmount(() => { observer?.disconnect(); viewport.value?.removeEventListe
   .journey-watermark { top:24px; right:20px; font-size:58px; }
   .journey-compass { bottom:18px; }
 }
+.day-caption { transform:translateX(-50%); gap:2px; }
+.day-caption small { color:var(--muted); font:var(--type-meta); }
+.journey-viewport.miniature { min-height:350px; flex:none; cursor:default; }
 @media (max-width:420px) {
   .journey-intro > span { font-size:8px; }
   .journey-intro h1 { font-size:26px; }

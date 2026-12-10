@@ -1,26 +1,43 @@
 <script setup lang="ts">
 import '@/styles/workspace.css'
-import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onScopeDispose, provide, ref, shallowRef, watch, type ComputedRef } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElDrawer } from 'element-plus'
 import TimelinePreview from '@/modules/timeline/components/TimelinePreview.vue'
+import { editorPreviewKey } from '@/modules/timeline/composables/editorPreview'
+import type { TimelineEdit } from '@/modules/timeline/utils/preview'
 import AppHeader from '@/shared/components/AppHeader.vue'
+import { useAuthStore } from '@/stores/auth'
+import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 
 const route = useRoute()
-const router = useRouter()
+const auth = useAuthStore()
+const editor = shallowRef<ComputedRef<TimelineEdit> | null>(null)
+provide(editorPreviewKey, editor)
+const edit = computed(() => editor.value?.value)
+const railQuery = window.matchMedia('(min-width:1200px)')
+const wide = ref(railQuery.matches)
+function resizePreview() {
+  wide.value = railQuery.matches
+  if (wide.value) previewOpen.value = false
+}
+railQuery.addEventListener('change', resizePreview)
+onScopeDispose(() => railQuery.removeEventListener('change', resizePreview))
 const previewOpen = ref(false)
 const library = computed(() => route.path.startsWith('/manage/library'))
 const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit','library-new','library-edit'].includes(String(route.name)))
 const organizeList = computed(() => ['manage-diaries','manage-events','manage-study'].includes(String(route.name)))
-const destinations = [
+const destinations = computed(() => [
   { name: 'library', label: '记录目录' },
   { name: 'manage-years', label: '回顾' },
-]
-const section = computed(() => ['manage-months', 'manage-years'].includes(String(route.name)) ? 'manage-years' : 'library')
+  ...(cloudDiaryAvailable && auth.user && !auth.user.trial ? [{ name: 'diary-drafts', label: '云草稿' }] : []),
+])
+const section = computed(() => {
+  if (route.name === 'diary-drafts') return route.name
+  return ['manage-months', 'manage-years'].includes(String(route.name)) ? 'manage-years' : 'library'
+})
 watch(() => route.path, () => { previewOpen.value = false })
-function openDay(date: string) {
-  void router.push('/timeline/day/' + date)
-}
+watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 </script>
 
 <template>
@@ -33,7 +50,7 @@ function openDay(date: string) {
       </nav>
       <div class="manage-columns">
       <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList, 'editor-scroll': diaryEditor }">
-        <div v-if="diaryEditor" class="preview-tools">
+        <div v-if="edit && !wide" class="preview-tools">
           <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
             {{ previewOpen ? '收起时间线预览' : '查看效果' }}
           </button>
@@ -42,14 +59,14 @@ function openDay(date: string) {
           <component :is="Component" :key="current.path.startsWith('/manage/library') ? 'library' : current.path"  />
         </RouterView>
       </main>
-      <aside v-if="diaryEditor" class="preview-rail" aria-label="年鉴预览">
+      <aside v-if="edit && wide" class="preview-rail" aria-label="年鉴预览">
         <p class="preview-rail-title">年鉴预览</p>
-        <TimelinePreview @open-full="openDay" />
+        <TimelinePreview :edit="edit" />
       </aside>
       </div>
 
-      <ElDrawer v-if="diaryEditor" v-model="previewOpen" size="min(350px, 100vw)" title="时间线预览" destroy-on-close>
-        <TimelinePreview @open-full="openDay" />
+      <ElDrawer v-if="edit && !wide" v-model="previewOpen" size="min(350px, 100vw)" title="时间线预览" destroy-on-close>
+        <TimelinePreview :edit="edit" />
       </ElDrawer>
     </div>
   </div>

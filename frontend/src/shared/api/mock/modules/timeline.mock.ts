@@ -36,17 +36,26 @@ function buildTimelineSnapshot(userId: string, stageId?: string, includeProfiles
 }
 
 export function registerTimelineMock() {
+  function checkVersion(cfg: Parameters<typeof mockFail>[0], key: string, expected?: number) {
+    const version = mockDb.reviewVersions.get(key) ?? 0
+    if (expected !== undefined && expected !== version) {
+      throw mockFail(cfg, 409, 40908, '回顾已在另一处修改，请先核对最新内容')
+    }
+    return version + 1
+  }
   registerMock('GET', '/month-profiles/:year/:month', (params, _body, _q, cfg) => {
     const userId = requireMockUser(cfg)
     const { year, month } = parseReviewPeriod(params, cfg)
     const review = findMonthReview(userId, year, month)
-    return ok(review ? { year, month, title: review.title, summary: review.summary ?? null,
-      coverMediaId: review.coverMediaId ?? null } : { year, month, title: null, summary: null, coverMediaId: null })
+    return ok({ year, month, title: review?.title ?? null, summary: review?.summary ?? null,
+      coverMediaId: review?.coverMediaId ?? null, version: mockDb.reviewVersions.get(`${year}-${month}`) ?? 0 })
   })
   registerMock('PUT', '/month-profiles/:year/:month', (params, body, _q, cfg) => {
     const userId = requireMockUser(cfg)
     const { year, month } = parseReviewPeriod(params, cfg)
-    const { title, summary, coverMediaId } = (body ?? {}) as MonthProfileSaveRequest
+    const { title, summary, coverMediaId, expectedVersion } = (body ?? {}) as MonthProfileSaveRequest
+    const versionKey = `${year}-${month}`
+    const version = checkVersion(cfg, versionKey, expectedVersion)
     if ((title != null && (typeof title !== 'string' || title.length > 120))
       || (summary != null && (typeof summary !== 'string' || summary.length > 10000))
       || (coverMediaId != null && !/^[1-9]\d*$/.test(String(coverMediaId)))) {
@@ -62,36 +71,50 @@ export function registerTimelineMock() {
       year, month, title: title?.trim() || null,
       summary: summary === undefined ? previous?.summary ?? null : summary?.trim() || null,
       coverMediaId: selectedCover,
+      version,
     }
     mockDb.monthProfiles = mockDb.monthProfiles.filter(profile =>
       profile.userId !== userId || profile.year !== year || profile.month !== month)
     if (saved.title || saved.summary || saved.coverMediaId) mockDb.monthProfiles.push({ ...saved, userId })
+    mockDb.reviewVersions.set(versionKey, version)
     return ok(saved)
   })
   registerMock('GET', '/year-profiles', (_p, _b, _q, cfg) => {
     requireMockUser(cfg)
     return ok([...mockDb.yearProfiles].sort((a, b) => b.year - a.year))
   })
+  registerMock('GET', '/year-profiles/:year', (params, _body, _q, cfg) => {
+    requireMockUser(cfg)
+    const year = Number(params.year)
+    if (!Number.isInteger(year) || year < 1000 || year > 9999) throw mockFail(cfg, 400, 40001, '年份无效')
+    const row = mockDb.yearProfiles.find(profile => profile.year === year)
+    return ok(row ?? { year, title: null, summary: null, coverMediaId: null,
+      version: mockDb.reviewVersions.get(String(year)) ?? 0 })
+  })
   registerMock('PUT', '/year-profiles/:year', (params, body, _q, cfg) => {
     requireMockUser(cfg)
     const year = Number(params.year)
     if (!Number.isInteger(year) || year < 1000 || year > 9999) throw mockFail(cfg, 400, 40001, '年份无效')
-    const values = body as Partial<Pick<YearProfile, 'title' | 'summary' | 'coverMediaId'>> | null
+    const values = body as (Partial<Pick<YearProfile, 'title' | 'summary' | 'coverMediaId'>> & { expectedVersion?: number }) | null
+    const version = checkVersion(cfg, String(year), values?.expectedVersion)
     const current = mockDb.yearProfiles.find(row => row.year === year)
     const now = new Date().toISOString()
     const saved: YearProfile = {
       id: current?.id ?? nextId(), year,
       title: values?.title ?? null, summary: values?.summary ?? null, coverMediaId: values?.coverMediaId ?? null,
-      createdAt: current?.createdAt ?? now, updatedAt: now,
+      createdAt: current?.createdAt ?? now, updatedAt: now, version,
     }
     mockDb.yearProfiles = [...mockDb.yearProfiles.filter(row => row.year !== year), saved]
+    mockDb.reviewVersions.set(String(year), version)
     return ok(saved)
   })
-  registerMock('DELETE', '/year-profiles/:year', (params, _b, _q, cfg) => {
+  registerMock('DELETE', '/year-profiles/:year', (params, _b, q, cfg) => {
     requireMockUser(cfg)
     const year = Number(params.year)
     if (!Number.isInteger(year) || year < 1000 || year > 9999) throw mockFail(cfg, 400, 40001, '年份无效')
+    const version = checkVersion(cfg, String(year), q.expectedVersion === undefined ? undefined : Number(q.expectedVersion))
     mockDb.yearProfiles = mockDb.yearProfiles.filter(row => row.year !== year)
+    mockDb.reviewVersions.set(String(year), version)
     return ok(null)
   })
   registerMock('GET', '/timeline/records', (_p, _b, q, cfg) => {

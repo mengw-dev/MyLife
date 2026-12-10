@@ -10,6 +10,7 @@ export function useRecordCreation<T>(
   send: (request: T, requestKey: string) => Promise<{ id: string }>,
   validRequest: (request: Partial<T>) => boolean,
   conflictCode: number,
+  requestKey?: string,
 ) {
   const key = draftKey + ':pending-create'
   const pending = shallowRef<PendingCreation<T> | null>(null)
@@ -32,7 +33,7 @@ export function useRecordCreation<T>(
 
   async function create(request: T) {
     const previous = pending.value
-    const attempt = previous ?? { requestKey: crypto.randomUUID(), request }
+    const attempt = previous ?? { requestKey: requestKey ?? crypto.randomUUID(), request }
     remember(attempt)
     try {
       const result = await send(attempt.request, attempt.requestKey)

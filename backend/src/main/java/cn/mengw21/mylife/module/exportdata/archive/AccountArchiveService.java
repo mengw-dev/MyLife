@@ -28,9 +28,15 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.function.LongFunction;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -84,20 +90,21 @@ public class AccountArchiveService {
             }
         });
         try (var zip = new ZipOutputStream(Files.newOutputStream(file))) {
-            writeRecords(zip, photos);
+            var checksums = new HashMap<Long, String>();
             for (MediaVO photo : photos) {
-                writePhoto(zip, photo);
+                checksums.put(photo.id(), writePhoto(zip, photo));
             }
+            writeRecords(zip, photos, checksums);
         }
         return file;
     }
 
-    private void writeRecords(ZipOutputStream zip, List<MediaVO> photos) throws IOException {
+    private void writeRecords(ZipOutputStream zip, List<MediaVO> photos, Map<Long, String> checksums) throws IOException {
         zip.putNextEntry(new ZipEntry("records.json"));
         try (JsonGenerator out = json.getFactory().createGenerator(new BoundedOutput(zip, MAX_JSON_BYTES))) {
             out.disable(JsonGenerator.Feature.AUTO_CLOSE_TARGET);
             out.writeStartObject();
-            out.writeNumberField("schemaVersion", 1);
+            out.writeNumberField("schemaVersion", 2);
             out.writeStringField("exportedAt", Instant.now().toString());
             writeRecordPages(out, "diaries", page -> diaries.page(page, PAGE_SIZE, null, null, null, null));
             writeRecordPages(out, "studyRecords", page -> studies.page(page, PAGE_SIZE, null, null, null, null, null));
@@ -111,6 +118,7 @@ public class AccountArchiveService {
             for (MediaVO photo : photos) {
                 out.writeStartObject();
                 out.writeStringField("path", photoPath(photo));
+                out.writeStringField("sha256", checksums.get(photo.id()));
                 out.writeObjectField("metadata", photo);
                 out.writeEndObject();
             }
@@ -146,16 +154,23 @@ public class AccountArchiveService {
         }
     }
 
-    private void writePhoto(ZipOutputStream zip, MediaVO photo) throws IOException {
+    private String writePhoto(ZipOutputStream zip, MediaVO photo) throws IOException {
         var content = media.getContent(photo.id());
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
         zip.putNextEntry(new ZipEntry(photoPath(photo)));
         try (var source = content.resource().getInputStream()) {
-            long size = source.transferTo(new BoundedOutput(zip, photo.sizeBytes()));
+            long size = source.transferTo(new DigestOutputStream(new BoundedOutput(zip, photo.sizeBytes()), digest));
             if (size != photo.sizeBytes()) {
                 throw new IOException("照片长度与元数据不符");
             }
         }
         zip.closeEntry();
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static String photoPath(MediaVO photo) {

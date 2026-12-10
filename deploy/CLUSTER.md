@@ -1,0 +1,47 @@
+# 双实例验收
+
+从仓库根目录执行以下命令。验收项目名为 `mylife-cluster-test`，使用独立的 MySQL、Redis 和 SeaweedFS 数据卷。SeaweedFS 启动时创建私有 S3 桶。三个入口只监听本机回环地址。
+
+```powershell
+docker compose -f deploy/compose.cluster.yaml up -d --build --wait
+python deploy/smoke_cluster.py
+```
+
+| 入口 | 用途 |
+| --- | --- |
+| http://127.0.0.1:18080 | Caddy 主入口，轮询健康的后端 |
+| http://127.0.0.1:18081 | 强制请求后端 A |
+| http://127.0.0.1:18082 | 强制请求后端 B |
+
+脚本使用新建的测试账号和图片，核对登录、原图隔离、日记创建幂等和共享登录限流。随后撤销一个会话、提交 ZIP 任务并停止 A，在 B 下载同一个任务的 ZIP，逐项核对日记、照片关联、原图和 SHA-256，最后恢复 A 并等待健康检查通过。
+
+```powershell
+docker compose -f deploy/compose.cluster.yaml logs --tail 80 backend-a backend-b web
+docker compose -f deploy/compose.cluster.yaml stop
+```
+
+### 已领取任务和滚动替换
+
+1. 在独立测试栈创建带原图的日记。短暂暂停 B 和对象存储，从 A 提交 ZIP 任务，此时只有 A 能领取任务。看到 `running` 后，记录任务 ID 与数据库中的 `run_token`，强制终止 A，然后恢复对象存储和 B。确认同一任务 ID 在 B 就绪、`run_token` 已更换，并从 B 下载并核对 ZIP。完成后恢复 A、B 和对象存储的正常状态。
+2. 开始循环请求主入口，读取日记详情并反复使用同一个 `Idempotency-Key` 提交原始日记请求。记录请求错误、返回 ID 和 `X-MyLife-Upstream`。如果连接中断，使用同一个请求体和幂等键重试。
+3. 通过 `caddy reload` 将待替换实例从主入口摘除，保留另一实例。逐台运行 `docker compose -f deploy/compose.cluster.yaml up -d --no-deps --no-build --force-recreate --wait backend-a`，替换 B 时把末尾服务名换为 `backend-b`。每台健康检查通过后恢复双上游，核对两台机器都重新收到请求。最后确认只保存了一条日记。
+
+## 部署参数
+
+后端构建使用 Maven 的 `cluster` 配置。两个实例均启用 `MYLIFE_CLUSTER_ENABLED`，连接同一个 MySQL、Redis 和私有 S3 桶。Redis 环境需要启用会话过期事件。实例共用 `SPRING_SESSION_REDIS_NAMESPACE` 和 `MYLIFE_REDIS_PREFIX`，测试与生产应各用自己的命名空间。对象存储使用 AWS SDK 凭据链，验收环境以本地容器凭据配置；正式部署用私有桶、受限凭据及 TLS。
+
+Caddy 验收配置含两个强制上游端口，便于确认每条记录由哪一个实例处理。普通生产入口只需配置负载均衡地址。登录 Cookie 在验收栈允许 HTTP，生产入口应保留 HTTPS 和 Secure Cookie。
+
+## 照片切换和回退
+
+从目录迁移到对象存储时先取得数据库和照片的一致备份。在空的私有桶按 `media_file.storage_key` 原样复制每张原图，对下载后的样本及全量校验程序使用 `media_file.sha256` 和 `size_bytes` 核对实际字节。先在恢复副本打开旧照片、生成缩略图并导出 ZIP，再安排切换。切换前暂停媒体写入，补齐备份后产生的原图；切换后如需退回本地目录，先将新增对象同步并校验到该目录。
+
+后台 ZIP 的临时产物位于 `_exports/` 前缀，可用更长的桶生命周期规则补充清理极端中断留下的孤立产物。完成后的下载有效期为 24 小时。
+
+### SeaweedFS 验收卷的恢复
+
+1. 在测试集群停止两个后端，用 MySQL `mysqldump --single-transaction --quick --no-tablespaces --set-gtid-purged=OFF` 导出当前数据库。停止 `objects` 后，将其 `/data` 命名卷只读挂载到一次性容器中，执行 `tar -C /data -czf - .`。保存数据库和照片归档各自的 SHA-256，随后恢复来源服务。
+2. 使用新的 Compose 项目名和仅回环可达的新端口。启动目标 MySQL、创建但先不启动 `objects`。校验备份后载入 SQL，再把归档解到新项目的 `seaweed-data` 卷。目标 SeaweedFS 使用与源一致的镜像版本和桶配置。
+3. 启动目标栈，通过定向端口在 A 登录、从 B 打开已知日记和原图，核对内容、照片关联和原图 SHA-256。为新 Redis 正常建立会话。
+
+要发布新版本，先保留兼容旧程序的数据库迁移，再逐个将实例从代理流量中摘除、更新和恢复。观察错误响应与实际停顿，必要时切回上一镜像。此验收栈的 MySQL、Redis、SeaweedFS 和代理各只有一个容器。

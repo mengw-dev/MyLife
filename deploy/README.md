@@ -66,3 +66,7 @@ JSON 报告中，`missingOriginals` 列出数据库仍登记、磁盘却缺失�
 退出码 0 表示本次未发现差异，2 表示有差异需复核，1 表示执行失败、未取得完整报告。
 
 参考 [Compose 服务启动顺序](https://docs.docker.com/compose/how-tos/startup-order)、[Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https) 和 [MySQL 备份选项](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html)。
+
+## 双实例验收入口
+
+双实例使用独立的 Compose 文件。启动、验收、照片切换与回退见 [双实例验收](CLUSTER.md)。

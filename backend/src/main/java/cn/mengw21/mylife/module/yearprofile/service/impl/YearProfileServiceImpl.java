@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
+import cn.mengw21.mylife.module.review.ReviewRevisions;
 import cn.mengw21.mylife.module.yearprofile.dto.YearProfileSaveRequest;
 import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
 import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
@@ -27,13 +28,25 @@ public class YearProfileServiceImpl implements YearProfileService {
     private final YearProfileMapper yearProfileMapper;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final AccountWriteLock accountWriteLock;
+    private final ReviewRevisions revisions;
 
     @Override
     @Transactional(readOnly = true)
     public List<YearProfileVO> list() {
-        return findOwnedYearProfiles(CurrentUser.requireUserId(), 1000, 9999).stream()
-            .map(this::toYearProfileVO)
+        long userId = CurrentUser.requireUserId();
+        var versions = revisions.listAnnual(userId);
+        return findOwnedYearProfiles(userId, 1000, 9999).stream()
+            .map(profile -> toYearProfileVO(profile).withVersion(versions.getOrDefault(profile.getYear(), 0L)))
             .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public YearProfileVO readForEditing(int year) {
+        long userId = CurrentUser.requireUserId();
+        var profile = findOwnedYearProfiles(userId, year, year).stream().findFirst()
+            .map(this::toYearProfileVO).orElseGet(() -> new YearProfileVO(null, year, null, null, null, null, null, null));
+        return profile.withVersion(revisions.get(userId, year, ReviewRevisions.ANNUAL));
     }
 
     @Override
@@ -61,6 +74,7 @@ public class YearProfileServiceImpl implements YearProfileService {
     @Transactional(rollbackFor = Exception.class)
     public YearProfileVO upsert(Integer year, YearProfileSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
+        long version = revisions.advance(userId, year, ReviewRevisions.ANNUAL, request.expectedVersion());
         // 封面照片归属校验（可选引用）
         mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
 
@@ -76,13 +90,14 @@ public class YearProfileServiceImpl implements YearProfileService {
                 .eq(YearProfile::getUserId, userId)
                 .eq(YearProfile::getYear, year)
         );
-        return toYearProfileVO(savedProfile);
+        return toYearProfileVO(savedProfile).withVersion(version);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void delete(Integer year) {
+    public void delete(Integer year, Long expectedVersion) {
         long userId = accountWriteLock.lockCurrentUser();
+        revisions.advance(userId, year, ReviewRevisions.ANNUAL, expectedVersion);
         // 不存在时删除 0 行，幂等成功
         yearProfileMapper.delete(Wrappers.<YearProfile>lambdaQuery()
             .eq(YearProfile::getUserId, userId)
@@ -104,7 +119,8 @@ public class YearProfileServiceImpl implements YearProfileService {
             profile.getSummary(),
             profile.getCoverMediaId(),
             profile.getCreatedAt(),
-            profile.getUpdatedAt()
+            profile.getUpdatedAt(),
+            null
         );
     }
 }

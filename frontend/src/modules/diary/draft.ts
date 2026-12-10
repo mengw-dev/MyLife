@@ -17,7 +17,7 @@ export function clearSessionDraftsAndPositions() {
 export function forgetDraft(key: string) {
   try { sessionStorage.removeItem(key) } catch { /* No persistent storage. */ }
 }
-type WrittenFields = Pick<DiaryFormInitialValues, 'title' | 'content' | 'recordDate' | 'mediaIds'>
+export type WrittenFields = Pick<DiaryFormInitialValues, 'title' | 'content' | 'recordDate' | 'mediaIds'>
   & Partial<Pick<DiaryFormInitialValues, 'stageId'>>
   & { expectedVersion?: number | null }
 export function readDraft(key: string): WrittenFields | undefined {

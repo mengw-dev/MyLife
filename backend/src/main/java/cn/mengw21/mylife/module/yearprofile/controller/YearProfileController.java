@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -37,6 +39,11 @@ public class YearProfileController {
         return ApiResponse.success(yearProfileService.list());
     }
 
+    @GetMapping("/{year}")
+    public ApiResponse<YearProfileVO> readForEditing(@PathVariable @Min(1000) @Max(9999) int year) {
+        return ApiResponse.success(yearProfileService.readForEditing(year));
+    }
+
     /** 创建或修改年度资料（upsert，user_id + year 唯一） */
     @Operation(summary = "创建或修改年度资料", description = "同一 (用户, 年份) 唯一，重复 PUT 为修改")
     @PutMapping("/{year}")
@@ -49,8 +56,11 @@ public class YearProfileController {
     /** 删除年度资料 */
     @Operation(summary = "删除年度资料", description = "不存在时删除 0 行，幂等成功")
     @DeleteMapping("/{year}")
-    public ApiResponse<Void> delete(@PathVariable @Min(1000) @Max(9999) Integer year) {
-        yearProfileService.delete(year);
+    public ApiResponse<Void> delete(
+        @PathVariable @Min(1000) @Max(9999) Integer year,
+        @RequestParam(required = false) @PositiveOrZero Long expectedVersion
+    ) {
+        yearProfileService.delete(year, expectedVersion);
         return ApiResponse.success("年度资料已删除", null);
     }
 }

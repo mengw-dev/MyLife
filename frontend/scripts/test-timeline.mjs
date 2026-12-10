@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test'
 import { AxiosHeaders } from 'axios'
 import { createServer } from 'vite'
 
-let server, snapshotTimeline, matchMock, mockLogin
+let server, snapshotTimeline, matchMock, mockLogin, projectEditedDay, neighboringPeriods, dayNumber
 const stamp = { createdAt: '2024-02-01T08:00:00', updatedAt: '2024-02-01T08:00:00', stageId: null }
 const snapshot = {
   diaries: ['2024-02-29', '2024-02-01', '2024-03-01'].map((recordDate, index) => ({
@@ -21,6 +21,8 @@ before(async () => {
     optimizeDeps: { noDiscovery: true, include: [] },
   })
   ;({ snapshotTimeline } = await server.ssrLoadModule('/src/shared/api/mock/modules/timelineSnapshot.ts'))
+  ;({ projectEditedDay, neighboringPeriods } = await server.ssrLoadModule('/src/modules/timeline/utils/preview.ts'))
+  ;({ dayNumber } = await server.ssrLoadModule('/src/modules/timeline/utils/journeyTime.ts'))
   ;({ matchMock } = await server.ssrLoadModule('/src/shared/api/mock/registry.ts'))
   const { registerTimelineMock } = await server.ssrLoadModule('/src/shared/api/mock/modules/timeline.mock.ts')
   ;({ mockLogin } = await server.ssrLoadModule('/src/shared/api/mock/session.ts'))
@@ -34,6 +36,41 @@ before(async () => {
 })
 
 after(async () => { await server?.close() })
+
+test('编辑预览跨月和跨年时使用相邻自然日、月、年', () => {
+  assert.deepEqual(
+    neighboringPeriods(dayNumber('2024-03-01'), 'day').map(node => node.key),
+    ['2024-02-29', '2024-03-01', '2024-03-02'],
+  )
+  assert.deepEqual(
+    neighboringPeriods(dayNumber('2024-01-01'), 'month').map(node => node.key),
+    ['2023-12', '2024-01', '2024-02'],
+  )
+  assert.deepEqual(
+    neighboringPeriods(dayNumber('2024-01-01'), 'year').map(node => node.key),
+    ['2023', '2024', '2025'],
+  )
+})
+
+test('改期预览保留原日期的其他记录，并与保存后的日节点一致', () => {
+  const timeline = snapshotTimeline(snapshot)
+  const edit = {
+    level: 'day', type: 'event', id: '5', date: '2024-03-01', originDate: '2024-02-29',
+    createdAt: stamp.createdAt, title: '改期后的事件', content: '事件正文', coverMediaId: 'photo', dirty: true,
+  }
+  const source = projectEditedDay(timeline.day(edit.originDate), edit)
+  const target = projectEditedDay(timeline.day(edit.date), edit)
+  const committed = snapshotTimeline({
+    ...snapshot, events: snapshot.events.map(event => ({ ...event, title: edit.title, eventDate: edit.date })),
+  })
+  assert.equal(source.eventCount, 0)
+  assert.equal(source.preview.id, committed.month(2024, 2).days.at(-1).preview.id)
+  assert.equal(target.eventCount, 1)
+  assert.equal(target.diaryCount, 1)
+  assert.equal(target.preview.title, committed.month(2024, 3).days[0].preview.title)
+  assert.equal(target.preview.coverMediaId, 'photo')
+  assert.equal(timeline.day(edit.originDate).counts.eventCount, 1)
+})
 
 test('月份详情保留年月，日期稀疏有序且保留代表记录', () => {
   const detail = snapshotTimeline(snapshot).month(2024, 2)
