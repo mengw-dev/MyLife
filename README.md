@@ -56,7 +56,7 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 - 文档在 `docs/scripts` 运行 `npm ci`。修改 Markdown 后运行 `npm run build` 更新 HTML，再运行 `npm run check` 核对内容和链接。
 - GitHub Actions 在 PR 和 `main` 更新时运行上述检查。[CI 配置](.github/workflows/ci.yml)
 
-## 邀请内测部署
+## Linux 云服务器部署
 
 域名与 HTTPS、版本升级、数据库和照片备份、隔离恢复和监测见 [部署手册](deploy/README.md)。
 

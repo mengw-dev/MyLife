@@ -1,6 +1,6 @@
-# 邀请内测部署手册
+# Linux 服务器部署与运维
 
-适用于一台 Linux 服务器上的 Docker Compose。Caddy 提供 HTTPS 和前端静态页面，转发同源 API。Java 服务和 MySQL 仅在 Compose 网络中访问。数据库、私有照片和证书各自使用持久卷。
+云服务器部署使用 Linux 上的 Docker Compose。默认运行一个 Spring Boot 实例，由 Caddy 提供 HTTPS 和前端静态页面，并转发同源 API。Java 服务和 MySQL 仅在 Compose 网络中访问。数据库、私有照片和证书各自使用持久卷。Windows 本机开发参见 [项目 README](../README.md#在本机打开)。
 
 ## 第一次发布
 
@@ -33,9 +33,7 @@ MySQL 默认使用 8.4。已有 MySQL 8.0 数据先在与源相同的大版本�
 
 ## 备份、恢复与告警
 
-本节供长期保留真实数据或提供长期服务的部署选用。本机开发、试用和启动可以跳过定时备份、监测和告警配置。
-
-生产单机的恢复目标为最多丢失 24 小时的数据、在 2 小时内恢复服务。仓库默认每 12 小时执行一次备份，异地有效备份超过 18 小时时告警。备份保留期先沿用 30 天，部署时按每日两份估算容量，再配置现场的保留策略和告警接收人。
+生产单机的恢复目标为最多丢失 24 小时的数据、在 2 小时内恢复服务。启用 Linux 定时任务后，每 12 小时执行一次备份，异地有效备份超过 18 小时时告警。部署时按每日两份、保留 30 天估算容量，再配置保留策略和告警接收人。
 
 使用维护脚本备份同一时点的数据库和私有照片。脚本暂时停止后端并在结束后恢复它，期间前端静态页面可打开。将本地备份与异地副本放在受控的加密存储。生产启用前用实际数据规模测量后端暂停、备份发布和完整恢复的总耗时，再确认目标能否达到。
 
@@ -46,6 +44,8 @@ python3 maintenance.py monitor https://你的域名/actuator/health /mnt/mylife-
 ```
 
 监控按 UTC 目录名选取最近一次已发布的备份，核对发布时间，并从磁盘重新计算数据库包和照片包的 SHA-256。最近一份损坏或缺失文件会触发失败。校验会完整读取两个包，照片库较大时应根据实测耗时调整监控频率。
+
+备份命令支持显式传入 `--retention-days 30`，在新备份及配置的副本成功发布后清理符合规则的旧备份目录。
 
 恢复只接收维护者生成的可信备份。脚本核对 SHA-256 和媒体包路径，再创建新的 Compose 项目和数据卷。输出恢复项目名后，通过 `docker compose -p 恢复项目名 up -d --wait backend` 验证恢复副本，保持它的端口与公网隔离。要用浏览器检查恢复副本时，可另建只绑定回环地址的入口。比对各类记录和关联、使用原账号读照片，并核对原图 SHA-256。恢复演练通过之前保留来源备份。
 
@@ -60,22 +60,6 @@ journalctl -u mylife-backup.service -u mylife-monitor.service
 ```
 
 有现成监控时也可直接调度监测命令，按非零退出码通知值守人员。建议从服务器之外检查域名可达性。健康检查覆盖数据库和照片卷剩余空间，照片卷低于 512 MiB 时报告不可用。照图库清理失败可在 `docker compose logs backend` 中按「媒体文件待清理」追踪，数据库继续持有待处理任务。后台备份恢复适合实例故障，用户可通过完整 ZIP 带走数据，也可保留已有文字 JSON。
-
-### Windows 本机可选定时任务
-
-使用 Docker Desktop 部署并确认单实例可用后，将 [配置示例](windows/maintenance.json.example) 复制到仓库外的位置。填入实际的 Compose 环境文件、备份目录、日志目录和健康地址。副本目录须预先存在，日常使用时将它放在另一块磁盘或加密外接介质。使用 Caddy 本机证书时，可在 `caCertificate` 填入该部署的根证书路径，监测会验证证书。
-
-安装脚本在当前 Windows 用户下注册任务。Docker Desktop 和该 Windows 会话可用时，备份每天 03:30、15:30 执行，监测每 10 分钟执行。备份期间监测暂缓，备份结束前等待原本运行的后端恢复健康。可在任务计划程序查看最近结果及下次运行时间。日志写入配置指定目录的 `backup.log` 和 `monitor.log`。[Windows 任务主体](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/new-scheduledtaskprincipal?view=win10-ps)
-
-```powershell
-.\deploy\windows\Register-MaintenanceTasks.ps1 -ConfigPath 'C:\MyLifeConfig\maintenance.json'
-Start-ScheduledTask -TaskName 'MyLife Local backup'
-Get-ScheduledTaskInfo -TaskName 'MyLife Local backup'
-```
-
-`retentionDays` 填 `30` 可在新备份成功发布且副本校验通过后清理超过 30 天的完整备份目录。保持 `null` 时由使用者管理保留期。失败会记入任务退出状态和本机日志。可选的 `alertWebhook` 使用已有的 HTTPS 告警投递，配置文件可能含私密访问地址，应保存在仓库外。
-
-移除定时任务时，可在任务计划程序删除 `MyLife Local backup` 和 `MyLife Local monitor`。任务名称可通过安装脚本的 `TaskPrefix` 参数指定，便于区分不同部署。
 
 ## 私有照片对账
 
