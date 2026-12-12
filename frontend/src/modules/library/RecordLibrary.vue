@@ -288,9 +288,14 @@ button:disabled { opacity:.5; }
   .catalog-records { scroll-padding-block-start:42px; overflow-x:hidden; }
   .month h2 { position:sticky; top:0; z-index:1; background:var(--surface); }
   .sheet { align-self:stretch; }
-  /* 编辑跨页：取消限高内滚，改工作区自然滚动，手稿＋校样有完整宽度 */
-  .library.editing { flex:none; grid-template-rows:auto; }
-  .editing .sheet { align-self:start; max-height:none; max-width:1000px; }
+  /* 桌面编辑和阅读共享同一行高，目录、手稿各自滚动，避免长目录撑走保存按钮。 */
+  .editing .sheet {
+    max-width:1000px;
+    overflow:auto;
+    overscroll-behavior-y:contain;
+    scrollbar-gutter:stable;
+    scroll-padding-block:12px;
+  }
   .editing .sheet :deep(.scroll-page), .editing .sheet :deep(.scroll-content) { flex:none; max-height:none; overflow:visible; }
 }
 @media (max-height:619px) {
@@ -338,7 +343,7 @@ button:disabled { opacity:.5; }
   .unmatched .no-match { flex:1; min-height:clamp(345px,48dvh,460px); }
   .unmatched:not(.editing) .catalog-reset { display:none; }
   .unmatched .empty { overflow-wrap:anywhere; }
-  .library:not(.editing) .catalog { align-self:stretch; }
+  .library .catalog { align-self:stretch; }
   .catalog-records { flex:1; }
   .sheet :deep(.library-reading) { flex:1; }
   .editing .sheet { position:relative; }

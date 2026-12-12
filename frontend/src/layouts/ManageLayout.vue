@@ -140,7 +140,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
   .manage-columns:has(.preview-rail) { flex-direction:row; align-items:stretch; }
   .manage-columns:has(.preview-rail) .manage-main { flex:1; min-width:0; }
   .preview-rail { display:flex; flex-direction:column; gap:10px; flex:none; align-self:start; width:clamp(305px,25vw,360px); box-shadow:var(--shadow-card); max-height:100%; min-height:0; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
-  .manage-main.editor-scroll { overflow:auto; overscroll-behavior-y:contain; scrollbar-gutter:stable; }
+  .manage-main.secondary.editor-scroll { overflow:auto; overscroll-behavior-y:contain; scrollbar-gutter:stable; }
   .preview-rail-title { margin:0; color:var(--warm); font:600 13px/1.5 var(--font-sans); letter-spacing:.08em; }
   .manage-columns:has(.preview-rail) .preview-tools { display:none; }
 }
