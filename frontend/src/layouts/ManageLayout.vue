@@ -89,22 +89,25 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 .secondary :deep(.page-head) { padding-bottom:14px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
 .secondary :deep(.page-head .page-title) { font:600 clamp(28px,3.2vw,38px)/1.3 var(--font-serif); letter-spacing:-.035em; }
 .secondary :deep(.page-head .el-button) { min-height:38px; }
-.secondary :deep(.filter-bar) { padding:12px; background:var(--bg-soft); border-radius:var(--radius); }
+.secondary :deep(.filter-bar) { padding:0; background:transparent; border:0; }
 .secondary :deep(:is(.diary-list, .record-list, .event-list, .note-list)) {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  padding: 2px;
-  overflow-wrap: anywhere;
+  display:grid; align-content:start; gap:0;
+  padding:6px clamp(14px,2.3vw,32px);
+  overflow-wrap:anywhere;
+  background:var(--surface); border:1px solid var(--line);
+  border-radius:var(--radius-card); box-shadow:var(--shadow-card);
 }
 .secondary :deep(:is(.diary-card, .record-card, .event-card, .note-item)) {
-  align-items: flex-start;
-  padding: 14px clamp(12px, 2vw, 16px);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: none;
+  align-items:center; padding:20px 2px;
+  border:0; border-bottom:1px solid var(--line); border-radius:0;
+  background:transparent; box-shadow:none;
 }
+.secondary :deep(:is(.diary-card, .record-card, .event-card, .note-item):last-child) { border-bottom:none; }
+.secondary :deep(:is(.card-title, .note-title)) { font:600 clamp(18px,1.6vw,22px)/1.45 var(--font-serif); }
+.secondary :deep(.card-main) { display:flex; flex-direction:column; align-items:start; gap:5px; }
+.secondary :deep(:is(.card-meta,.card-date)) { order:-1; color:var(--warm); margin:0; font:var(--type-meta); }
+.secondary :deep(.card-main p) { margin:0; }
+.secondary :deep(.cover-thumb) { width:clamp(108px,14vw,176px); aspect-ratio:1.55; border-radius:12px; object-fit:cover; }
 .secondary :deep(:is(.stage-card, .media-card)) { box-shadow: none; }
 .manage-main.secondary :deep(:is(
   .diary-card, .record-card, .event-card, .note-item, .stage-card, .media-card
@@ -122,7 +125,8 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 .organize-list :deep(.filter-bar) { margin:0 0 12px; }
 .organize-list :deep(.card-main) { flex:1; min-width:0; }
 @media(max-width:580px) {
-  .secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item)) { flex-direction:column; gap:8px; }
+  .secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item)) { flex-direction:column; align-items:stretch; gap:8px; }
+  .secondary :deep(.cover-thumb) { width:100%; max-height:180px; }
   .secondary :deep(.record-actions) { align-self:flex-end; }
 }
 

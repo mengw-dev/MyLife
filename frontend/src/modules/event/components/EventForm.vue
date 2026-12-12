@@ -76,14 +76,19 @@ function submitEvent() {
     }" />
     <RecordVersionReview v-if="needsReview && initial?.id" type="event" :id="initial.id" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
-      <label>事件日期<input v-model="form.eventDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
-      <label>事件标题<input ref="titleInput" v-model="form.title" maxlength="200" required placeholder="一件值得记住的事"></label>
+      <div class="editor-pair heading-fields">
+        <label>事件标题<input ref="titleInput" v-model="form.title" maxlength="200" required placeholder="一件值得记住的事"></label>
+        <label>事件日期<input v-model="form.eventDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
+      </div>
       <label>描述<textarea v-model="form.description" maxlength="100000" rows="4" placeholder="补充一些细节"></textarea></label>
       <div><span class="field-label">照片</span><AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked"
         @update:model-value="emit('mediaChanged')" @uploading="busy => { uploading = busy; emit('uploading', busy) }" /></div>
-      <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />
-      <RelatedRecordSelect v-model="form.diaryId" kind="diary" :disabled="submitting || locked"
+      <details :open="!!initial?.stageId || !!initial?.diaryId">
+        <summary class="disclosure-row">人生阶段 · 关联日记</summary>
+        <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />
+        <RelatedRecordSelect v-model="form.diaryId" kind="diary" :disabled="submitting || locked"
         @update:model-value="emit('associationChanged')" />
+      </details>
     </fieldset>
     <p v-if="draftNotice" role="status">{{ draftNotice }}</p>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>

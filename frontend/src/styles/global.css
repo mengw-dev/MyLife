@@ -359,3 +359,12 @@ details[open] > .disclosure-row::after { transform:rotate(45deg); }
   .lookup input, .description-editor input, .month-selection input, select { min-height: 44px; }
   .el-message-box__headerbtn { width: 40px; height: 40px; }
 }
+
+.editor-pair { display:grid; gap:14px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.editor-pair.heading-fields { grid-template-columns:minmax(0,1fr) minmax(160px,34%); }
+.editor-fields fieldset { container-type:inline-size; }
+.editor-fields fieldset :is(input,textarea) { min-width:0; }
+.editor-fields details[open] { display:grid; gap:12px; }
+@container (max-width:440px) {
+  .editor-pair, .editor-pair.heading-fields { grid-template-columns:minmax(0,1fr); }
+}

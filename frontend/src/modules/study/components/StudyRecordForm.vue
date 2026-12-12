@@ -59,14 +59,21 @@ function submitStudyRecord() {
     }" />
     <RecordVersionReview v-if="needsReview && initial?.id" type="study" :id="initial.id" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
-      <label>学习日期<input v-model="form.studyDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
-      <label>标题<input v-model="form.title" maxlength="200" placeholder="可选，一句话概括"></label>
+      <div class="editor-pair heading-fields">
+        <label>标题<input v-model="form.title" maxlength="200" placeholder="可选，一句话概括"></label>
+        <label>学习日期<input v-model="form.studyDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
+      </div>
       <label>学习内容<textarea ref="contentInput" v-model="form.content" maxlength="100000" rows="4" required placeholder="今天学到了什么？"></textarea></label>
-      <label>我的理解<textarea v-model="form.understanding" maxlength="100000" rows="2" placeholder="用自己的话写下来"></textarea></label>
-      <label>还想弄明白<textarea v-model="form.questions" maxlength="100000" rows="2"></textarea></label>
-      <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />
-      <RelatedRecordSelect v-model="form.noteId" kind="note" :disabled="submitting || locked"
+      <div class="editor-pair">
+        <label>我的理解<textarea v-model="form.understanding" maxlength="100000" rows="2" placeholder="用自己的话写下来"></textarea></label>
+        <label>还想弄明白<textarea v-model="form.questions" maxlength="100000" rows="2"></textarea></label>
+      </div>
+      <details :open="!!initial?.stageId || !!initial?.noteId">
+        <summary class="disclosure-row">人生阶段 · 关联知识笔记</summary>
+        <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />
+        <RelatedRecordSelect v-model="form.noteId" kind="note" :disabled="submitting || locked"
         @update:model-value="emit('associationChanged')" />
+      </details>
     </fieldset>
     <p v-if="draftNotice" role="status">{{ draftNotice }}</p>
     <p v-if="error" class="editor-error" role="alert">{{ error }}</p>

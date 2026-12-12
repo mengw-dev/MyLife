@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { deletionMessage } from '@/modules/trash/deletionMessage'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
@@ -192,6 +193,7 @@ onMounted(async () => {
     <AppEmpty v-else-if="!events.length" text="还没有重要事件，标记一个值得纪念的时刻" />
     <div v-else class="event-list scroll-content" tabindex="0" aria-label="重要事件列表">
       <article v-for="event in events" :key="event.id" class="event-card">
+        <img v-if="event.mediaIds?.length" class="cover-thumb" loading="lazy" :src="mediaThumbnailUrl(event.mediaIds[0])" alt="">
         <div class="card-main">
           <h2 class="card-title">{{ event.title }}</h2>
           <p class="card-date">{{ event.eventDate }}{{ event.eventDate > todayKey() ? " · 计划" : "" }}</p>

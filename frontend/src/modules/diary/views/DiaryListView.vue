@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { mediaThumbnailUrl, trialIllustrationUrl } from '@/shared/utils/media'
+import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import { deletionMessage } from '@/modules/trash/deletionMessage'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
@@ -133,10 +135,12 @@ onMounted(async () => {
     <AppEmpty v-else-if="!list.length" text="还没有日记，写一篇记录当下吧" />
     <div v-else class="diary-list scroll-content" tabindex="0" aria-label="日记列表">
       <article v-for="d in list" :key="d.id" class="diary-card">
+        <img v-if="d.mediaIds?.length || d.illustrationId" class="cover-thumb" loading="lazy"
+          :src="d.mediaIds?.length ? mediaThumbnailUrl(d.mediaIds[0]) : trialIllustrationUrl(d.illustrationId,'small') || undefined" alt="">
         <div class="card-main">
           <h2 class="card-title">{{ d.title }}</h2>
           <p class="card-meta">
-            <span class="date">{{ d.recordDate }}</span>
+            <span class="date">{{ d.recordDate }}</span><WeatherLabel v-if="d.weatherCode" :code="d.weatherCode" />
             <span v-if="d.stageId" class="stage">{{ resolveStageName(d.stageId) }}</span>
           </p>
           <p class="card-excerpt">{{ d.content }}</p>
