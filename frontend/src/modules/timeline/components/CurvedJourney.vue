@@ -67,6 +67,7 @@ const ticks = computed(() => {
     const labelOpacity = focusedYear || meaningfulYear || recordedDay ? tick.opacity : tick.labelOpacity
     return {
       ...tick,
+      nodeInset: props.previewLevel || tick.level === 'day' ? 16 : tick.level === 'year' ? 25 : 70,
       labelOpacity: parentLabel ? 0 : labelOpacity,
       opacity: parentLabel ? 0 : emptyYear ? tick.labelOpacity : tick.opacity,
       priority: focusedYear ? 110 : meaningfulYear || recordedDay ? 100 : tick.priority,
@@ -262,7 +263,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       <span>{{ group.text }}</span>
     </button>
     <template v-for="tick in ticks" :key="tick.level + tick.key">
-      <button v-if="tick.opacity > .01 && tick.x >= (previewLevel || tick.level === 'day' ? 16 : tick.level === 'year' ? 25 : 70) && tick.x <= width - (previewLevel || tick.level === 'day' ? 16 : tick.level === 'year' ? 25 : 70)" class="journey-node"
+      <button v-if="tick.opacity > .01 && tick.x >= tick.nodeInset && tick.x <= width - tick.nodeInset" class="journey-node"
         :class="[tick.level, { recorded: tick.memory.count > 0 || tick.memory.source === 'profile', milestone: tick.level !== 'year' && tick.memory.eventCount > 0, selected: tick.key === selectedKey }]"
         :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity }"
         :disabled="tick.level !== activeLevel || !hittable.has(tick.level + tick.key)" :tabindex="tick.level === activeLevel && hittable.has(tick.level + tick.key) ? 0 : -1"

@@ -19,7 +19,7 @@ function duration(n: number) {
 <template>
   <span class="window-weather" aria-hidden="true" :class="[precipitationIntensity, { snow, animated, miniature, heavy }]">
     <i v-for="n in count" :key="n" :style="{
-      left: (n * 37.37 % 99) + '%', top: (n * 61.81 % 100) + '%',
+      left: (n * 37.37 % 99) + '%', top: ((n * n * 3.17 + n * 43.75) % 100) + '%',
       animationDelay: -(n * 1.729 % 9) + 's', animationDuration: duration(n) + 's',
     }" />
   </span>
@@ -55,8 +55,8 @@ i:nth-child(4n) { scale:.7; opacity:calc(var(--strength) * .68); }
 .miniature.heavy i { height:14px; }
 .miniature.snow i { width:3px; height:3px; }
 @container (max-width:480px) {
-  .window-weather:not(.miniature) i:nth-child(even) { display:none; }
-  .window-weather:not(.miniature) i:nth-child(5n) { opacity:.42; }
+  .window-weather:not(.miniature) i:nth-child(3n) { display:none; }
+  .window-weather:not(.miniature) i:nth-child(5n) { filter:blur(.7px); opacity:.58; }
 }
 @media(prefers-reduced-motion:no-preference) {
   :root:not(.reduce-motion) .animated i { top:-30px !important; animation:trickle linear infinite; }
