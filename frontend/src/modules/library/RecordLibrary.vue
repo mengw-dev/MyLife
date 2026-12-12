@@ -137,9 +137,6 @@ onMounted(() => {
 </script>
 <template>
   <section class="library" :class="{collapsed,detail:!!route.query.item || editor,editing:editor, unmatched:filterActive && !rows.length && !loading && !error}">
-    <Teleport v-if="!editor" to="#catalog-actions">
-      <RouterLink class="primary-link" :to="{name:'library-new',query:route.query}">＋ 写日记</RouterLink>
-    </Teleport>
     <aside class="catalog" id="record-catalog" aria-label="记录目录">
       <div class="catalog-heading"><div><h1>我的记录</h1></div>
         <button ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">

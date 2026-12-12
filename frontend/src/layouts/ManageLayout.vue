@@ -47,7 +47,9 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
       <nav v-show="route.name === 'library' || route.name === 'diary-drafts'" class="workspace-nav" aria-label="记录库工作区">
         <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
-        <div id="catalog-actions"></div>
+        <div v-if="route.name === 'library'" id="catalog-actions">
+          <RouterLink class="primary-link" :to="{name:'library-new',query:route.query}">＋ 写日记</RouterLink>
+        </div>
       </nav>
       <div class="manage-columns">
       <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList, 'editor-scroll': diaryEditor }">
