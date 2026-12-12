@@ -75,6 +75,8 @@
   container-type: inline-size;
 }
 .review-fields > * { min-width: 0; }
+.review-fields.has-cover { grid-template-rows:auto 1fr; }
+.review-fields.has-cover > label:nth-child(2) { grid-template-rows:auto 1fr; }
 @container (min-width: 670px) {
   .review-fields.has-cover > label { grid-column: 2; width: 54cqw; }
   .review-fields.has-cover > .cover-panel { grid-row: 1 / span 2; grid-column: 1; width: calc(46cqw - 26px); }

@@ -21,11 +21,12 @@ const props = defineProps<{
 const emit = defineEmits<{ resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
-// 月份的标题和照片在曲线下方。小预览按当前月的实际曲线位置留出图文空间。
+// 月份图文排在曲线下方，年份在上方。让预览中心按图文方向留出空间。
 const verticalOffset = computed(() => {
   const { center, scale } = props.position
-  if (props.previewLevel === 'month') {
-    return height.value * .28 - pathY(center, scale, height.value)
+  if (props.previewLevel === 'month' || props.previewLevel === 'year') {
+    const anchor = props.previewLevel === 'month' ? .28 : .72
+    return height.value * anchor - pathY(center, scale, height.value)
   }
   return Math.min(height.value * .1, 76) * (1 - smooth(1, 5, scale))
 })
@@ -398,7 +399,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 }
 .day-caption { transform:translateX(-50%); gap:2px; }
 .day-caption small { color:var(--muted); font:var(--type-meta); }
-.miniature[data-level="month"] .node-cover { max-width:124px; }
+.miniature:is([data-level="month"], [data-level="year"]) .node-cover { max-width:124px; }
 .journey-viewport.miniature { min-height:350px; flex:none; cursor:default; }
 @media (max-width:420px) {
   .journey-intro > span { font-size:8px; }
