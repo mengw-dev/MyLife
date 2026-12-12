@@ -102,9 +102,14 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
               </div>
             </template>
             <div class="account-menu">
-              <RouterLink :to="PATHS.settings" @click="accountOpen = false">外观与账号设置</RouterLink>
-              <button type="button" @click="openExport">导出记录</button>
+              <RouterLink :to="PATHS.settings" @click="accountOpen = false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h8m4 0h6M3 17h4m4 0h10"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>外观与账号设置
+              </RouterLink>
+              <button type="button" @click="openExport">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>导出记录
+              </button>
               <button type="button" :disabled="exiting" @click="exitSession">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5m0-8h12m-5-5 5 5-5 5"/></svg>
                 {{ auth.user?.trial ? '退出体验' : '退出登录' }}
               </button>
             </div>
@@ -211,4 +216,5 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
   .account { margin-inline-start: 2px; }
   .account :deep(.popover-trigger) { width: 36px; height: 36px; }
 }
+.account-menu svg { width:18px; height:18px; margin-right:12px; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 </style>

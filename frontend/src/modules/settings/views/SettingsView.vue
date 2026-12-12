@@ -37,7 +37,6 @@ const sections = computed(() => [
 ])
 const papers = { grain: '书纸', plain: '平滑', linen: '亚麻', velvet: '丝绒' } as const
 const importOpen = ref(false)
-const showDevices = ref(false)
 const router = useRouter()
 const { exitSession, exiting } = useSessionExit()
 const { night, setNight, paper, setPaper } = useTheme()
@@ -116,18 +115,19 @@ async function changePassword() {
 
 async function deleteAccount() {
   try {
-    await ElMessageBox.confirm('确定要注销账号吗？注销后所有数据将被删除且无法恢复。', '注销账号', {
+    await ElMessageBox.confirm('注销会永久删除全部记录、照片和最近删除中的内容。请先确认需要的资料已备份。', '注销账号', {
       type: 'warning',
-      confirmButtonText: '继续',
+      confirmButtonText: '继续注销',
       cancelButtonText: '取消',
     })
   } catch {
     return
   }
   try {
-    await ElMessageBox.confirm('再次确认：真的要注销账号吗？此操作无法撤销。', '最后确认', {
+    await ElMessageBox.confirm('注销后无法再用此账号登录，也无法找回原有记录和照片。', '最后确认', {
       type: 'error',
-      confirmButtonText: '确认注销',
+      confirmButtonText: '确认注销账号',
+      confirmButtonClass: 'danger-confirm',
       cancelButtonText: '取消',
     })
   } catch {
@@ -155,7 +155,8 @@ async function deleteAccount() {
     </header>
     <AppDialog :visible="editingName" :busy="savingName" title="修改昵称" width="380px" @close="editingName = false">
       <form @submit.prevent="saveNickname">
-        <label>昵称<ElInput v-model="nickname" maxlength="64" autofocus :disabled="savingName" /></label>
+        <label>昵称<ElInput v-model="nickname" maxlength="64" show-word-limit autofocus :disabled="savingName" /></label>
+        <p v-if="!auth.user?.trial" class="panel-hint">修改昵称不会改变登录用户名。</p>
         <div class="dialog-actions"><ElButton :disabled="savingName" @click="editingName = false">取消</ElButton>
           <ElButton type="primary" native-type="submit" :loading="savingName" :disabled="!nickname.trim()">保存昵称</ElButton></div>
       </form>
@@ -215,14 +216,21 @@ async function deleteAccount() {
               <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
             </div>
             <RecoveryCodeSetting v-if="!auth.user?.trial" class="security-row" />
-            <div v-if="!auth.user?.trial" class="security-row"><div><h3>注销账号</h3><p>永久删除账号和全部记录。</p></div>
+            <div v-if="!auth.user?.trial" class="security-row danger-zone"><div><h3>注销账号</h3><p>永久删除账号、记录和照片。如需保留，请先<RouterLink :to="{ query: { dialog: 'export' } }">导出记录</RouterLink>。</p></div>
               <button type="button" class="delete-action" aria-label="注销账号" @click="deleteAccount">注销</button>
             </div>
           </div>
         </section>
         <section v-if="accountArchiveAvailable && auth.user && !auth.user.trial" v-show="chapter === 'archive'" class="settings-panel" aria-label="个人资料">
           <div class="chapter-body">
-            <button class="quiet-button" type="button" @click="importOpen = true">导入个人资料</button>
+            <div class="security-row">
+              <div><h3>导出记录</h3><p>选择部分文字，或备份包含原图的完整 ZIP。</p></div>
+              <RouterLink class="quiet-button" :to="{ query: { dialog: 'export' } }">导出记录</RouterLink>
+            </div>
+            <div class="security-row">
+              <div><h3>导入个人资料</h3><p>选择 MyLife 备份，核对记录后再确认导入。</p></div>
+              <button class="quiet-button" type="button" @click="importOpen = true">选择备份</button>
+            </div>
           </div>
         </section>
         <section v-show="chapter === 'sessions'" class="settings-panel" aria-label="登录设备">
@@ -233,10 +241,7 @@ async function deleteAccount() {
               <ElButton :loading="exiting" class="exit-action" @click="exitSession">{{ auth.user?.trial ? '退出体验' : '退出登录' }}</ElButton>
             </div>
               <template v-if="auth.user && !auth.user.trial && accountArchiveAvailable">
-                <button class="quiet-button" type="button" :aria-expanded="showDevices" @click="showDevices = !showDevices">
-                  {{ showDevices ? '收起登录设备' : '查看登录设备' }}
-                </button>
-                <DeviceSessions v-if="showDevices" />
+                <DeviceSessions v-if="chapter === 'sessions'" />
               </template>
           </div>
         </section>
@@ -331,4 +336,6 @@ async function deleteAccount() {
   .materials label { flex:1; }
   .materials span { padding-inline:3px; }
 }
+.danger-zone h3 { color:var(--danger); }
+.danger-zone a { text-decoration:underline; }
 </style>

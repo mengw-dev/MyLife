@@ -43,6 +43,11 @@ const busy = ref<'text' | 'archive' | null>(null)
 const notice = ref('')
 const failed = ref(false)
 const archiveJob = ref<ArchiveJob | null>(null)
+const tab = ref<'text' | 'archive'>('text')
+function switchTab(next: 'text' | 'archive') {
+  tab.value = next
+  notice.value = ''
+}
 const archiveMode = ref<'loading' | 'direct' | 'queue' | 'unavailable'>('loading')
 const queueBusy = computed(() => archiveJob.value?.status === 'queued' || archiveJob.value?.status === 'running')
 let poll: ReturnType<typeof setTimeout> | undefined
@@ -111,8 +116,12 @@ async function downloadRecords(kind: 'text' | 'archive') {
 </script>
 
 <template>
-  <AppDialog visible title="导出记录" width="450px" @close="!busy && emit('close')">
-    <fieldset :disabled="!!busy" class="export-options">
+  <AppDialog visible title="导出记录" width="510px" :busy="!!busy" @close="!busy && emit('close')">
+    <div v-if="accountArchiveAvailable && !auth.user?.trial" class="export-tabs" role="group" aria-label="导出范围">
+      <button type="button" :disabled="!!busy" :aria-pressed="tab === 'text'" @click="switchTab('text')">按条件导出文字</button>
+      <button type="button" :disabled="!!busy" :aria-pressed="tab === 'archive'" @click="switchTab('archive')">完整 ZIP 备份</button>
+    </div>
+    <fieldset v-if="tab === 'text'" :disabled="!!busy" class="export-options">
       <legend>选择要下载的文字记录</legend>
       <div class="choices">
         <label v-for="item in choices" :key="item.key"><input v-model="include" type="checkbox" :value="item.key">{{ item.name }}</label>
@@ -133,19 +142,24 @@ async function downloadRecords(kind: 'text' | 'archive') {
         <small>所选分类包含它的所有子分类。</small>
       </div>
     </fieldset>
-    <p>文字文件不含照片原件。</p>
+    <p v-if="tab === 'text'">文字文件不含照片原件。</p>
+    <div v-else class="zip-summary">
+    <h3>备份全部资料</h3>
+    <p>文字导出的筛选条件不会限制备份范围。</p>
+    <p v-if="archiveMode === 'loading'" role="status">正在读取备份状态…</p>
     <p v-if="accountArchiveAvailable && !auth.user?.trial">完整 ZIP 下载全部资料，包含照片原件与关联信息。</p>
     <p v-if="archiveMode === 'queue' && queueBusy" role="status">完整 ZIP 正在准备，可以稍后回来下载。</p>
     <p v-else-if="archiveMode === 'queue' && archiveJob?.status === 'failed'" role="alert">{{ archiveJob.error || '资料包生成失败。' }}</p>
     <button v-if="archiveMode === 'unavailable'" type="button" class="quiet-button" @click="readArchiveJob">重新读取导出状态</button>
+    </div>
     <p v-if="notice" role="status" :class="{error:failed}">{{ notice }}</p>
     <template #footer>
       <button type="button" class="quiet-button" :disabled="!!busy" @click="emit('close')">关闭</button>
-      <button type="button" class="quiet-button" :disabled="!!busy || !include.length" @click="downloadRecords('text')">{{ busy === 'text' ? '准备中…' : '下载所选记录' }}</button>
-      <button v-if="archiveMode === 'direct'" type="button" class="primary-link" :disabled="!!busy" @click="downloadRecords('archive')">{{ busy === 'archive' ? '准备中…' : '下载完整 ZIP' }}</button>
-      <template v-if="archiveMode === 'queue'">
+      <button type="button" v-if="tab === 'text'" class="primary-link" :disabled="!!busy || !include.length" @click="downloadRecords('text')">{{ busy === 'text' ? '准备中…' : '下载所选记录' }}</button>
+      <button v-else-if="archiveMode === 'direct'" type="button" class="primary-link" :disabled="!!busy" @click="downloadRecords('archive')">{{ busy === 'archive' ? '准备中…' : '下载完整 ZIP' }}</button>
+      <template v-else-if="archiveMode === 'queue'">
         <a v-if="archiveJob?.status === 'ready'" class="primary-link" :href="dataApi.archiveJobUrl(archiveJob.id)">下载完整 ZIP</a>
-        <button type="button" class="quiet-button" :disabled="!!busy || queueBusy" @click="enqueueArchive">
+        <button type="button" :class="archiveJob?.status === 'ready' ? 'quiet-button' : 'primary-link'" :disabled="!!busy || queueBusy" @click="enqueueArchive">
           {{ archiveJob?.status === 'ready' ? '重新生成 ZIP' : '生成完整 ZIP' }}
         </button>
       </template>
@@ -167,4 +181,9 @@ input { accent-color:var(--accent-deep); }
 p { color:var(--muted); margin-top:14px; line-height:1.6; }
 .error { color:var(--danger); }
 .primary-link { margin-inline-start:8px; }
+.export-tabs { display:flex; gap:20px; border-bottom:1px solid var(--line); margin-bottom:20px; }
+.export-tabs button { min-height:44px; background:none; border:0; color:var(--muted); border-bottom:2px solid transparent; }
+.export-tabs button[aria-pressed="true"] { color:var(--accent-deep); border-color:currentColor; }
+.zip-summary { display:grid; gap:10px; padding-block:12px; color:var(--ink-2); line-height:1.8; }
+.zip-summary h3 { font:600 20px/1.5 var(--font-serif); }
 </style>

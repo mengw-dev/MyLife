@@ -362,3 +362,10 @@ details[open] > .disclosure-row::after { transform:rotate(45deg); }
 @container (max-width:440px) {
   .editor-pair, .editor-pair.heading-fields { grid-template-columns:minmax(0,1fr); }
 }
+
+.el-message-box .el-button.danger-confirm {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid currentColor;
+  box-shadow: none;
+}
