@@ -250,7 +250,6 @@ onMounted(loadLifeStages)
           </span>
         </div>
         <p class="card-meta">
-          <span class="card-order">#{{ s.sortOrder }}</span>
           <span class="card-range">{{ formatStageDateRange(s) }}</span>
         </p>
         <p v-if="s.description" class="card-desc">{{ s.description }}</p>
@@ -271,11 +270,12 @@ onMounted(loadLifeStages)
             <ElDatePicker v-model="form.endDate" type="date" value-format="YYYY-MM-DD" placeholder="仍在进行可留空" clearable />
           </ElFormItem>
         </div>
+        <p class="range-note">结束日期留空表示这段经历仍在继续。</p>
         <ElFormItem label="介绍">
           <ElInput v-model="form.description" type="textarea" :rows="3" maxlength="10000" placeholder="写写这段时间的经历（可选）" />
         </ElFormItem>
-        <ElFormItem label="阶段封面">
-          <AttachmentPicker v-model="cover" :limit="1" :disabled="submitting || createUncertain" @uploading="uploadingCover = $event" />
+        <ElFormItem label="阶段封面（可选）" class="stage-cover">
+          <AttachmentPicker v-model="cover" ratio="16 / 9" :limit="1" :disabled="submitting || createUncertain" @uploading="uploadingCover = $event" />
         </ElFormItem>
         <ElFormItem label="排序">
           <ElInputNumber v-model="form.sortOrder" :min="1" :step="1" />
@@ -283,7 +283,7 @@ onMounted(loadLifeStages)
       </ElForm>
       <template #footer>
         <ElButton :disabled="submitting || uploadingCover" @click="confirmCloseDialog()">{{ createUncertain ? '返回列表核对' : '取消' }}</ElButton>
-        <ElButton type="primary" :loading="submitting" :disabled="uploadingCover || createUncertain" @click="saveLifeStage">保存</ElButton>
+        <ElButton type="primary" :loading="submitting" :disabled="uploadingCover || createUncertain" @click="saveLifeStage">保存阶段</ElButton>
       </template>
     </AppDialog>
   </div>
@@ -316,8 +316,9 @@ onMounted(loadLifeStages)
 }
 .stage-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 298px), 1fr));
+  gap: 22px;
+  align-content: start;
   margin-top: 18px;
 }
 .stage-card {
@@ -331,7 +332,7 @@ onMounted(loadLifeStages)
   gap: 8px;
 }
 .card-cover {
-  margin-bottom: 4px;
+  margin: -12px -12px 10px;
 }
 .card-head {
   display: flex;
@@ -387,13 +388,9 @@ onMounted(loadLifeStages)
   gap: 8px;
   color: var(--muted);
 }
-.card-order {
-  font-size: 12px;
-  color: var(--muted);
-}
 .card-range {
-  font-size: 12.5px;
-  color: var(--muted);
+  font: var(--type-meta);
+  color: var(--warm);
 }
 .card-desc {
   overflow-wrap: anywhere;
@@ -419,4 +416,6 @@ onMounted(loadLifeStages)
 @media(max-width:480px) {
   .date-range-row { grid-template-columns:1fr; }
 }
+.range-note { font: var(--type-meta); color: var(--muted); margin: 0 0 16px; }
+.stage-cover :deep(.attached-grid) { grid-template-columns: minmax(0, 320px); }
 </style>

@@ -207,7 +207,7 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
       <p v-if="createUncertain" role="alert">保存结果待确认，请先核对分类列表。</p>
       <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="saving || createUncertain" @submit.prevent="saveCategory">
         <ElFormItem label="分类名称" prop="name">
-          <ElInput v-model="form.name" maxlength="100" />
+          <ElInput v-model="form.name" placeholder="例如，摄影构图" maxlength="100" show-word-limit />
         </ElFormItem>
         <ElFormItem label="上一级分类">
           <ElSelect v-model="form.parentId" :empty-values="[null, undefined]" placeholder="选择上一级分类">
@@ -218,7 +218,7 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
       </ElForm>
       <template #footer>
         <ElButton :disabled="saving" @click="closeCategoryEditor">{{ createUncertain ? '返回列表核对' : '取消' }}</ElButton>
-        <ElButton type="primary" :loading="saving" :disabled="createUncertain" @click="saveCategory">保存</ElButton>
+        <ElButton type="primary" :loading="saving" :disabled="createUncertain" @click="saveCategory">保存分类</ElButton>
       </template>
     </AppDialog>
   </section>
@@ -240,7 +240,9 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
   color: var(--ink);
 }
 .tree-scroll {
-  padding: 4px 2px 8px;
+  padding: 8px clamp(10px, 2vw, 24px);
+  background: var(--surface);
+  border-radius: var(--radius-card);
 }
 .category-tree {
   --el-tree-node-hover-bg-color: transparent;
@@ -251,10 +253,9 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
   height: auto;
   min-height: 48px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border-bottom: 1px solid var(--line);
   padding: 4px 8px 4px 2px;
-  margin-bottom: 8px;
+  margin-bottom: 2px;
   transition: border-color var(--dur) ease;
 }
 .category-tree :deep(.el-tree-node__content:hover) {
@@ -351,5 +352,11 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
 }
 .state-btn {
   align-self: center;
+}
+@media (max-width: 540px) {
+  .category-tree :deep(.el-tree-node__children) { padding-left: 2px; margin-left: 4px; }
+  .category-tree :deep(.el-tree-node__content) { padding-left: 0 !important; padding-right: 0; }
+  .tree-node { gap: 2px; }
+  .node-label { font-size: 16px; }
 }
 </style>

@@ -57,7 +57,7 @@ defineExpose({ isEditing, confirmDiscard })
     <MonthReviewEditor v-if="editing && review.data.value" ref="editor" :profile="review.data.value"
       cancellable @saved="onSaved" @cancel="cancelEditing" />
     <template v-else>
-      <div class="memory-body">
+      <div class="memory-body" :class="{ annual: memory.level === 'year' }">
         <div>
           <RecordKind v-if="memory.entry && memory.level !== 'month'" :type="memory.entry.type" />
           <h2>{{ memory.title }}</h2>
@@ -75,7 +75,7 @@ defineExpose({ isEditing, confirmDiscard })
           </template>
           <p v-else-if="memory.status === 'error' || (memory.source !== 'empty' && memory.level !== 'month')" :class="{ 'period-overview': memory.level === 'year' && memory.source === 'profile' }">{{ memory.summary }}</p>
         </div>
-        <AppImage v-if="memory.cover" class="cover" :src="memory.cover" alt="回忆照片" />
+        <AppImage v-if="memory.cover" class="cover" :ratio="memory.level === 'year' ? '2.15 / 1' : '4 / 3'" :src="memory.cover" alt="回忆照片" />
       </div>
       <footer v-if="memory.status === 'ready'">
         <button type="button" class="primary-link" @click="$emit('open')">{{ memory.level === 'day' ? (memory.count ? '查看当天记录（' + memory.count + '）' : '打开这一天') : memory.level === 'year' ? '浏览这一年的月份' : '浏览这个月的日期' }}</button>
@@ -100,4 +100,8 @@ p { color:var(--ink-2); font:15px/1.8 var(--font-sans); overflow-wrap:anywhere; 
 h3 { margin:6px 0 0; color:var(--ink); font-size:15px; overflow-wrap:anywhere; }
 .save-error { margin:0; color:var(--danger); }
 footer { display:flex; flex-wrap:wrap; gap:8px; padding-top:16px; border-top:1px solid var(--line); }
+.annual { grid-template-columns: minmax(0, 1fr); }
+.annual .cover { grid-row: 1; width: 100%; }
+.annual h2 { margin: 0 0 10px; }
+.annual p { max-height: none; }
 </style>
