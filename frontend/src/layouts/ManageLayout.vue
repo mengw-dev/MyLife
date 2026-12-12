@@ -44,7 +44,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
   <div class="manage-shell">
     <AppHeader managing />
     <div class="manage-layout" :class="{ organizing:organizeList }">
-      <nav v-if="route.name === 'library' || route.name === 'diary-drafts'" class="workspace-nav" aria-label="记录库工作区">
+      <nav v-show="route.name === 'library' || route.name === 'diary-drafts'" class="workspace-nav" aria-label="记录库工作区">
         <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
         <div id="catalog-actions"></div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordKind from '@/shared/components/RecordKind.vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError } from '@/shared/api/http'
@@ -69,7 +70,8 @@ onMounted(load)
     <AppEmpty v-else-if="!records.length" text="最近没有删除的记录" />
     <ul v-else class="trash-list scroll-content">
       <li v-for="row in records" :key="row.id">
-        <div><span class="kind">{{ labels[row.recordType] }}</span>
+        <div><span v-if="row.recordType === 'note'" class="kind">知识笔记</span>
+          <RecordKind v-else :type="row.recordType" />
           <h2>{{ row.title || '无标题' }}</h2>
           <p>{{ displayDate(row.deletedAt) }} 删除 · {{ displayDate(row.expiresAt) }} 到期</p>
         </div>

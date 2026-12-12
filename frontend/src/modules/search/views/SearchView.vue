@@ -15,6 +15,8 @@ import AppLoading from '@/shared/components/AppLoading.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
+import { mediaThumbnailUrl } from '@/shared/utils/media'
+import AppDialog from '@/shared/components/AppDialog.vue'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import { PATHS } from '@/shared/constants/paths'
 import { useAuthStore } from '@/stores/auth'
@@ -118,6 +120,14 @@ function navigateSearch(keyword: string, selected: string, p: number, size: numb
   else void router.push(target)
 }
 
+function closeFilters() {
+  from.value = appliedScope.value.from ?? ''
+  to.value = appliedScope.value.to ?? ''
+  stageId.value = appliedScope.value.stageId ?? ''
+  filterError.value = ''
+  filtersOpen.value = false
+}
+
 function submitSearch() {
   filterError.value = ''
   if ((from.value && !validDateKey(from.value)) || (to.value && !validDateKey(to.value))
@@ -125,6 +135,7 @@ function submitSearch() {
     filterError.value = '请输入有效的日期范围，开始日期须等于或早于结束日期。'
     return
   }
+  filtersOpen.value = false
   navigateSearch(q.value.trim(), type.value, 1, pageSize.value, {
     from: from.value || undefined, to: to.value || undefined, stageId: stageId.value || undefined,
   })
@@ -145,7 +156,7 @@ watch(() => route.fullPath, () => {
   from.value = appliedScope.value.from ?? ''
   to.value = appliedScope.value.to ?? ''
   stageId.value = appliedScope.value.stageId ?? ''
-  if (from.value || to.value || stageId.value) filtersOpen.value = true
+  filtersOpen.value = false
   void runSearch(page.value)
 }, { immediate: true })
 
@@ -174,7 +185,7 @@ function openSearchResult(item: SearchItem) {
 
 <template>
   <div class="app-page search-page scroll-page">
-    <CatalogToolHeader title="搜索全部内容" />
+    <CatalogToolHeader title="搜索" />
 
     <form @submit.prevent="submitSearch">
       <div class="search-bar">
@@ -187,18 +198,26 @@ function openSearchResult(item: SearchItem) {
         aria-label="搜索关键词"
         @clear="submitSearch"
       />
+      <button type="button" class="quiet-button" @click="filtersOpen = true">
+        {{ from || to || stageId ? '已筛选' : '日期与阶段' }}
+      </button>
       <ElButton type="primary" size="large" native-type="submit">搜索</ElButton>
       </div>
-      <details class="search-scope" :open="filtersOpen" @toggle="filtersOpen = ($event.target as HTMLDetailsElement).open">
-        <summary>日期与阶段</summary>
-        <div class="search-scope-fields">
+    </form>
+    <AppDialog :visible="filtersOpen" width="480px" title="日期与阶段" @close="closeFilters">
+      <form @submit.prevent="submitSearch">
+        <div class="scope-fields">
           <DateRangeFields v-model:from="from" v-model:to="to" />
           <LifeStageSelect v-if="filtersOpen" v-model="stageId" empty-label="全部阶段" />
           <small v-if="stageId">知识笔记未按人生阶段归类。</small>
+          <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
         </div>
-      </details>
-      <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
-    </form>
+        <div class="editor-actions">
+          <button type="button" class="quiet-button" @click="from = ''; to = ''; stageId = ''; filterError = ''">重置</button>
+          <button type="submit" class="primary-link">应用筛选</button>
+        </div>
+      </form>
+    </AppDialog>
 
     <ElRadioGroup v-model="type" class="type-filter" aria-label="搜索内容类型" @change="changeType">
       <ElRadioButton v-for="t in typeOptions" :key="t.value" :value="t.value">{{ t.label }}</ElRadioButton>
@@ -214,6 +233,7 @@ function openSearchResult(item: SearchItem) {
     <ul v-else ref="list" class="result-list scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="item in records" :key="`${item.type}-${item.id}`">
         <button type="button" class="result-hit" @click="openSearchResult(item)">
+          <img v-if="item.type === 'media'" class="hit-photo" :src="mediaThumbnailUrl(item.id)" alt="" loading="lazy">
           <div class="result-line">
             <span v-if="item.type === 'note'" class="note-kind">知识笔记</span>
             <span v-else-if="item.type === 'media'" class="note-kind">照片</span>
@@ -221,7 +241,7 @@ function openSearchResult(item: SearchItem) {
             <span class="result-title"><template v-for="(part, index) in splitTextAtKeyword(item.title || typeLabel[item.type], appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
             <span class="result-date">{{ item.type === 'note' ? '创建于 ' : '' }}{{ item.date }}</span>
           </div>
-          <p class="result-snippet">
+          <p v-if="item.snippet && item.snippet.trim() !== item.title" class="result-snippet">
             <template v-for="(part, index) in splitTextAtKeyword(item.snippet, appliedKeyword)" :key="index">
               <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
             </template>
@@ -236,7 +256,7 @@ function openSearchResult(item: SearchItem) {
 
 <style scoped>
 .search-page {
-  max-width: 760px;
+  max-width: 1020px;
 }
 .search-page { padding-top:clamp(10px,1.6vh,16px); }
 .results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:12px 0 0; }
@@ -248,10 +268,7 @@ function openSearchResult(item: SearchItem) {
 .search-bar .el-input {
   flex: 1;
 }
-.search-scope { margin-top: 10px; }
-.search-scope summary { display:flex; align-items:center; width: fit-content; min-height:40px; padding:4px 6px; color: var(--accent-deep); cursor: pointer; }
-.search-scope-fields { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 8px; }
-.search-scope-fields small { grid-column: 1 / -1; color: var(--muted); }
+.scope-fields { display:grid; gap:18px; }
 .filter-error { color: var(--danger); }
 @media (max-width: 540px) { .search-scope-fields { grid-template-columns: 1fr; } }
 .type-filter {
@@ -260,12 +277,12 @@ function openSearchResult(item: SearchItem) {
 }
 .type-filter :deep(.el-radio-button .el-radio-button__inner) {
   display:grid; place-items:center; min-height:40px; padding:5px 12px;
-  border:1px solid transparent; border-radius:999px; box-shadow:none;
+  border:0; border-bottom:2px solid transparent; border-radius:0; box-shadow:none;
   background:transparent; color:var(--ink-2);
 }
 .type-filter :deep(.el-radio-button:hover .el-radio-button__inner) { background:var(--bg-soft); }
 .type-filter :deep(.el-radio-button.is-active .el-radio-button__inner) {
-  background:var(--accent-soft); color:var(--accent-deep); border-color:var(--line); font-weight:600;
+  background:transparent; color:var(--accent-deep); border-color:var(--accent); font-weight:600;
 }
 .type-filter :deep(input:focus-visible + .el-radio-button__inner) { outline:2px solid var(--accent); outline-offset:2px; }
 .result-empty {
@@ -275,32 +292,18 @@ function openSearchResult(item: SearchItem) {
   gap: 12px;
 }
 .result-list {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin-top:12px; padding:0 clamp(14px,2vw,30px); background:var(--surface);
+  border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card);
 }
+.result-list li + li { border-top:1px solid var(--line); }
 .result-hit {
-  width: 100%;
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: none;
-  padding: 12px 14px;
-  cursor: pointer;
-  transition: border-color var(--dur) ease;
+  display:flow-root; width:100%; padding:20px 0; text-align:left;
+  background:transparent; border:0; cursor:pointer;
 }
-.result-hit:hover {
-  border-color: var(--accent);
-}
-.result-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
+.result-hit:hover .result-title { color:var(--accent-deep); }
+.result-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; }
+.result-line .result-title { grid-row:2; grid-column:1/-1; font:600 19px/1.5 var(--font-serif); }
+.hit-photo { float:right; width:120px; aspect-ratio:1.5; object-fit:cover; margin-left:20px; border-radius:12px; }
 .note-kind { flex:none; color:var(--ink-2); font:600 12px/1.5 var(--font-sans); }
 .result-title {
   color: var(--ink);
@@ -325,8 +328,8 @@ function openSearchResult(item: SearchItem) {
   color: var(--ink-2);
 }
 .result-hit mark {
-  background: var(--accent-soft);
-  color: var(--accent-deep);
+  background:color-mix(in srgb,var(--warm) 14%,transparent);
+  color:var(--warm);
   padding: 0 2px;
   border-radius: 2px;
 }
@@ -334,5 +337,13 @@ function openSearchResult(item: SearchItem) {
   .result-line { display:grid; grid-template-columns:1fr auto; gap:4px 10px; }
   .result-title { grid-column:1 / -1; grid-row:2; white-space:normal; overflow-wrap:anywhere; }
   .result-date { grid-column:2; grid-row:1; }
+}
+@media(max-width:600px) {
+  .hit-photo { width:74px; margin:22px 0 0 10px; }
+  .type-filter :deep(.el-radio-button .el-radio-button__inner) { padding-inline:6px; }
+  .search-bar { gap:6px; }
+  .search-bar :is(.quiet-button,.el-button) { padding-inline:10px; }
+  .search-bar .el-input { min-width:0; }
+  .result-line .result-title { font-size:17px; }
 }
 </style>
