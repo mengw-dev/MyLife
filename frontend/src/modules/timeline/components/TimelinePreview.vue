@@ -84,6 +84,9 @@ const focused = computed(() => Number.isFinite(center.value) ? memory(center.val
     <div v-if="focused" role="img" :aria-label="focused.label + '，' + focused.title">
       <CurvedJourney :position="position" :preview-level="level" :memory="memory" @resize="width = $event || width" />
     </div>
+    <p v-if="edit.level === 'day' && edit.type === 'diary' && !edit.title?.trim()" class="title-hint">
+      留空标题时，会用正文的第一句话作为标题。
+    </p>
     <p v-if="focused && loading" role="status">正在读取相邻记录…</p>
     <p v-else-if="error" role="alert">暂时无法读取时间线。<button type="button" class="quiet-button" @click="retry">重试</button></p>
   </figure>
@@ -95,4 +98,5 @@ figcaption { display:flex; align-items:center; justify-content:space-between; ga
 small, p { color:var(--muted); font:var(--type-meta); }
 p { margin:8px 0 0; }
 .timeline-preview :deep(.journey-shell) { zoom:.78; }
+.title-hint { border-top:1px solid var(--line); padding-top:12px; line-height:1.8; }
 </style>

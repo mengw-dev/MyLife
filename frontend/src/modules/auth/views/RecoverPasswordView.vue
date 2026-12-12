@@ -49,19 +49,18 @@ async function resetPassword() {
 
 <template>
   <AuthSpread title="找回密码">
-    <p class="field-hint">使用你之前在账号设置中保存的一次性恢复码。</p>
     <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="resetPassword">
       <ElFormItem label="用户名" prop="username">
         <ElInput v-model.trim="form.username" autocomplete="username" />
       </ElFormItem>
       <ElFormItem label="恢复码" prop="recoveryCode">
-        <ElInput v-model.trim="form.recoveryCode" type="password" show-password autocomplete="off" />
+        <ElInput placeholder="填写保存的一次性恢复码" v-model.trim="form.recoveryCode" type="password" show-password autocomplete="off" />
       </ElFormItem>
       <ElFormItem label="新密码" prop="newPassword">
-        <ElInput v-model="form.newPassword" type="password" show-password autocomplete="new-password" />
+        <ElInput placeholder="8–64 个字符" v-model="form.newPassword" type="password" show-password autocomplete="new-password" />
       </ElFormItem>
       <ElFormItem label="确认新密码" prop="confirmation">
-        <ElInput v-model="form.confirmation" type="password" show-password autocomplete="new-password" />
+        <ElInput placeholder="再次输入新密码" v-model="form.confirmation" type="password" show-password autocomplete="new-password" />
       </ElFormItem>
       <ElButton class="submit-btn" native-type="submit" type="primary" :loading="busy">重设密码</ElButton>
     </ElForm>

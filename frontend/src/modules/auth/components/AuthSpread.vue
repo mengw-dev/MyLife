@@ -138,7 +138,7 @@ h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-
 }
 @media (max-width: 780px) {
   .auth-spread { display: flex; flex-direction: column; align-items: stretch; gap: 20px; min-height: auto; padding-block: 16px 0; }
-  .auth-card { order: -1; }
+  .auth-spread--login .introduction { order: -1; }
   .introduction { height: auto; min-height: 0; max-height: 26svh; aspect-ratio: 16 / 9; border-radius: 24px 24px 56px 24px; }
   .illustration-caption { padding: 48px 24px 20px; }
   .illustration-caption h2 { font-size: 26px; margin-bottom: 6px; }

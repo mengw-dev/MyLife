@@ -199,6 +199,7 @@ onMounted(async () => {
             <span v-if="r.noteTitleSnapshot" class="note">{{ r.noteTitleSnapshot }}</span>
           </p>
           <p class="card-excerpt">{{ r.content }}</p>
+          <p v-if="r.understanding" class="understanding">我的理解　{{ r.understanding }}</p>
 
         </div>
         <RecordActions @edit="openEdit(r)" @remove="removeRecord(r)" />
@@ -282,4 +283,5 @@ onMounted(async () => {
   justify-content: center;
 }
 summary {cursor:pointer;text-align:center;min-width:36px;color:var(--muted)}.card-main{min-width:0;overflow-wrap:anywhere}
+.understanding { font:var(--type-meta); color:var(--mark-study); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 </style>

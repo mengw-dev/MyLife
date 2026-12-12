@@ -71,7 +71,9 @@ async function confirmRemoval() {
   try {
     await ElMessageBox.confirm(message, title, {
       type: 'warning',
-      confirmButtonText: hide ? '隐藏' : '删除',
+      confirmButtonText: hide ? '隐藏' : '删除照片',
+      confirmButtonClass: hide ? '' : 'danger-confirm',
+      cancelButtonText: '取消',
     })
     await mediaApi.remove(media.id)
     ElMessage.success(hide ? '已从本次相册隐藏' : '已删除')
@@ -85,7 +87,7 @@ async function confirmRemoval() {
 </script>
 
 <template>
-  <AppDialog :visible="!!media" :busy="busy" title="照片详情" width="950px" @close="emit('close')">
+  <AppDialog :visible="!!media" :busy="busy" :title="editing ? '编辑照片资料' : '照片详情'" width="950px" @close="emit('close')">
     <div v-if="media" class="detail-body">
       <img
         v-if="!imageFailed"
@@ -98,17 +100,25 @@ async function confirmRemoval() {
         <p role="status">未能加载这张照片</p>
         <ElButton @click="imageFailed = false">重新加载</ElButton>
       </div>
-      <dl class="detail-meta">
-        <div class="detail-row"><dt>文件名</dt><dd>{{ media.originalName }}</dd></div>
-        <div class="detail-row"><dt>类型</dt><dd>{{ media.mimeType }}</dd></div>
-        <div class="detail-row"><dt>大小</dt><dd>{{ formatFileSize(media.sizeBytes, 2) }}</dd></div>
-        <div class="detail-row">
-          <dt>{{ media.templatePhoto ? '收录时间' : '上传时间' }}</dt>
-          <dd>{{ media.createdAt.slice(0, 16).replace('T', ' ') }}</dd>
-        </div>
-        <div v-if="!editing" class="detail-row"><dt>拍摄日期</dt><dd>{{ media.takenDate || '未知' }}</dd></div>
-        <div v-if="!editing" class="detail-row"><dt>描述</dt><dd>{{ media.description || '—' }}</dd></div>
-      </dl>
+      <div v-if="!editing" class="detail-info">
+        <h3>{{ media.description || media.originalName }}</h3>
+        <p>{{ media.takenDate ? '拍摄于 ' + media.takenDate : '未填写拍摄日期' }}</p>
+        <details>
+          <summary>文件信息</summary>
+          <dl class="detail-meta">
+            <div class="detail-row"><dt>文件名</dt><dd>{{ media.originalName }}</dd></div>
+            <div class="detail-row"><dt>类型</dt><dd>{{ media.mimeType }}</dd></div>
+            <div class="detail-row"><dt>大小</dt><dd>{{ formatFileSize(media.sizeBytes, 2) }}</dd></div>
+            <div class="detail-row">
+              <dt>{{ media.templatePhoto ? '收录时间' : '上传时间' }}</dt>
+              <dd>{{ media.createdAt.slice(0, 16).replace('T', ' ') }}</dd>
+            </div>
+          </dl>
+        </details>
+        <button v-if="borrowed || !media.templatePhoto" type="button" class="remove-action" :disabled="busy" @click="confirmRemoval">
+          {{ borrowed ? '在本次相册隐藏' : '删除照片' }}
+        </button>
+      </div>
       <div v-if="editing" class="description-editor">
         <label for="album-photo-description">照片描述</label>
         <ElInput
@@ -133,15 +143,6 @@ async function confirmRemoval() {
       </template>
       <template v-else-if="media">
         <ElButton :disabled="busy" @click="emit('close')">关闭</ElButton>
-        <ElButton
-          v-if="borrowed || !media.templatePhoto"
-          :disabled="busy"
-          :type="borrowed ? undefined : 'danger'"
-          plain
-          @click="confirmRemoval"
-        >
-          {{ borrowed ? '在本次相册隐藏' : '删除' }}
-        </ElButton>
         <ElButton :disabled="busy" type="primary" @click="beginEdit">编辑照片资料</ElButton>
       </template>
     </template>
@@ -212,7 +213,12 @@ async function confirmRemoval() {
     align-content: center;
   }
   .detail-img, .detail-error { grid-row: 1 / span 2; align-self: center; max-height: 66dvh; }
-  .detail-meta { align-self: end; }
+  .detail-info, .description-editor { grid-row: 1 / span 2; align-self:center; }
   .description-editor { min-width: 0; }
 }
+.detail-info { min-width:0; overflow-wrap:anywhere; }
+.detail-info h3 { font:600 20px/1.6 var(--font-serif); }
+.detail-info p { color:var(--muted); font:var(--type-meta); margin:6px 0 16px; }
+.detail-info summary { min-height:44px; line-height:44px; border-top:1px solid var(--line); cursor:pointer; }
+.remove-action { background:none; border:0; padding:0; color:var(--danger); min-height:44px; }
 </style>

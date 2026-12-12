@@ -7,7 +7,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
-import { mediaApi } from '@/modules/media/api/media.api'
 import DateRangeFields from '@/shared/components/DateRangeFields.vue'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import { validDateKey } from '@/shared/utils/date'
@@ -77,16 +76,7 @@ async function runSearch(p: number) {
   loading.value = true
   error.value = false
   try {
-    const res = appliedType.value === 'media'
-      ? await mediaApi.list(p, pageSize.value, keyword).then(pageResult => ({
-        ...pageResult,
-        records: pageResult.records.map(media => ({
-          type: 'media' as const, id: media.id,
-          date: media.takenDate || media.createdAt.slice(0, 10),
-          title: media.originalName.replace(/\.[a-z0-9]+$/i, ''), snippet: media.description || '',
-        })),
-      }))
-      : await search({ q: keyword, types: appliedType.value || undefined, ...appliedScope.value, page: p, pageSize: pageSize.value })
+    const res = await search({ q: keyword, types: appliedType.value || undefined, ...appliedScope.value, page: p, pageSize: pageSize.value })
     if (version !== requestVersion) return
     const lastPage = Math.max(1, res.pages)
     if (p > lastPage) {
@@ -194,7 +184,7 @@ function openSearchResult(item: SearchItem) {
         size="large"
         clearable
         maxlength="100"
-        placeholder="输入标题或正文中的词语"
+        :placeholder="type === 'media' ? '搜索照片文件名或描述' : '输入标题或正文中的词语'"
         aria-label="搜索关键词"
         @clear="submitSearch"
       />
@@ -209,7 +199,7 @@ function openSearchResult(item: SearchItem) {
         <div class="scope-fields">
           <DateRangeFields v-model:from="from" v-model:to="to" />
           <LifeStageSelect v-if="filtersOpen" v-model="stageId" empty-label="全部阶段" />
-          <small v-if="stageId">知识笔记未按人生阶段归类。</small>
+          <small v-if="stageId">知识笔记和照片未按人生阶段归类。</small>
           <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
         </div>
         <div class="editor-actions">
