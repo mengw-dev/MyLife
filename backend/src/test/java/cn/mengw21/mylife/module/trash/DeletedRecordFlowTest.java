@@ -40,7 +40,7 @@ class DeletedRecordFlowTest extends BaseIntegrationTest {
         long photo = uploadPng(owner);
         String key = UUID.randomUUID().toString();
         String body = switch (resource) {
-            case "diaries" -> diaryJson("2026-10-03", List.of(photo));
+            case "diaries" -> diaryJson("2026-10-03", List.of(photo)).replace("{", "{\"weatherCode\":\"FOG\",");
             case "study-records" -> "{\"content\":\"理解\",\"studyDate\":\"2026-10-03\"}";
             case "events" -> "{\"title\":\"事件\",\"eventDate\":\"2026-10-03\",\"mediaIds\":[" + photo + "]}";
             default -> {
@@ -62,6 +62,9 @@ class DeletedRecordFlowTest extends BaseIntegrationTest {
         perform(owner, post(TRASH + "/" + removed + "/restore"), 200);
         var restored = mockMvc.perform(get(detail).session(owner)).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.version").value(1));
+        if (resource.equals("diaries")) {
+            restored.andExpect(jsonPath("$.data.weatherCode").value("FOG"));
+        }
         if (!resource.equals("study-records")) {
             restored.andExpect(jsonPath("$.data.mediaIds[0]").value(Long.toString(photo)));
         }

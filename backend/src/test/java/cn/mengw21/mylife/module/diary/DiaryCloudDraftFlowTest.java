@@ -29,12 +29,13 @@ class DiaryCloudDraftFlowTest extends BaseIntegrationTest {
         var other = registerAndLogin(randomUsername(), "password123");
         var uuid = UUID.randomUUID().toString();
         var draft = "/api/v1/diary-drafts/new." + uuid;
-        var fields = Map.of("title", "在电脑上开始", "content", "草稿正文", "recordDate", "2026-12-10", "mediaIds", List.of());
+        var fields = Map.of("title", "在电脑上开始", "content", "草稿正文", "weatherCode", "CLOUDY", "recordDate", "2026-12-10", "mediaIds", List.of());
 
         mockMvc.perform(json(put(draft), desktop, Map.of("expectedRevision", 0, "fields", fields)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.revision").value(1));
         mockMvc.perform(get(draft).session(phone)).andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.fields.title").value("在电脑上开始"));
+            .andExpect(jsonPath("$.data.fields.title").value("在电脑上开始"))
+            .andExpect(jsonPath("$.data.fields.weatherCode").value("CLOUDY"));
         mockMvc.perform(get(draft).session(other)).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.revision").value(0));
         mockMvc.perform(get("/api/v1/diaries").session(desktop)).andExpect(jsonPath("$.data.total").value(0));

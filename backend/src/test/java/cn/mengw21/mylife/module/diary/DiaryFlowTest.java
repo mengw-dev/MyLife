@@ -27,6 +27,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DiaryFlowTest extends BaseIntegrationTest {
 
     @Test
+    void monthlyWeatherUsesOnlyMatchingDiariesAndOmitsConflictingValues() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "pass12345");
+        var other = registerAndLogin(randomUsername(), "pass12345");
+        String month = "/api/v1/timeline/months/2026/11";
+        String body = """
+            {"title":"天气","content":"散步","recordDate":"2026-11-06","weatherCode":"%s"}
+            """;
+        for (String code : java.util.List.of("SUNNY", "SUNNY", "LIGHT_RAIN")) {
+            mockMvc.perform(withCsrf(post("/api/v1/diaries"), fetchCsrfToken())
+                    .session(owner).contentType(MediaType.APPLICATION_JSON).content(body.formatted(code)))
+                .andExpect(status().isCreated());
+            var result = mockMvc.perform(get(month).session(owner)).andExpect(status().isOk());
+            if ("SUNNY".equals(code)) {
+                result.andExpect(jsonPath("$.data.days[0].weatherCode").value("SUNNY"));
+            } else {
+                result.andExpect(jsonPath("$.data.days[0].weatherCode").doesNotExist());
+            }
+        }
+        mockMvc.perform(get(month).session(other)).andExpect(jsonPath("$.data.days").isEmpty());
+        mockMvc.perform(withCsrf(post("/api/v1/diaries"), fetchCsrfToken())
+                .session(owner).contentType(MediaType.APPLICATION_JSON).content(body.formatted("UNKNOWN")))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("日记 CRUD + 照片关联 + 完整替换语义")
     void crudWithMedia() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
