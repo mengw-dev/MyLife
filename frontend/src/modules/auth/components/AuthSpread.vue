@@ -147,7 +147,10 @@ h1 { margin-bottom:22px; }
   .auth-spread--login:has(details[open], .is-error) .introduction { display:none; }
   .auth-spread { max-width:510px; }
   .introduction { height:clamp(155px, max(19svh, 34vw), 220px); max-height:220px; border-radius:20px; }
-  .illustration-caption { padding:44px 20px 15px; }
+  .illustration-caption {
+    padding:44px 20px 15px;
+    background:linear-gradient(15deg, #19152fe8, #211c364a 50%, transparent 75%);
+  }
   .illustration-caption p, .volume-label, .wordmark small { display:none; }
   .auth-card { padding:22px; }
 }
@@ -158,4 +161,8 @@ h1 { margin-bottom:22px; }
   .illustration-caption h2 { font-size:30px; }
   .illustration-caption p { font-size:13px; }
 }
+@media (prefers-reduced-motion:no-preference) {
+  :global(:root:not(.reduce-motion) body:has(.auth-page)) { transition:background-color 1.25s ease; }
+}
+.auth-spread:has(.auth-card input:focus) { --lake-motion:.3; }
 </style>
