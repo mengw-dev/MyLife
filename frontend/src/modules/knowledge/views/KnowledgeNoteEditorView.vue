@@ -284,7 +284,7 @@ async function resolveDraft(useRemote: boolean) {
         <ElButton :disabled="draftAction || !dirty" @click="resolveDraft(false)">另存当前输入</ElButton>
       </div>
       <ElButton v-else-if="cloud.status.value === 'local'" @click="cloud.retry">重试同步</ElButton>
-      <ElFormItem label="标题" prop="title">
+      <ElFormItem label="标题" prop="title" class="note-heading">
         <ElInput v-model="form.title" placeholder="笔记标题" />
       </ElFormItem>
       <div class="form-row">
@@ -316,7 +316,7 @@ async function resolveDraft(useRemote: boolean) {
   justify-content: space-between;
 }
 .page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-serif);
   color: var(--ink);
 }
 .head-actions {
@@ -328,7 +328,7 @@ async function resolveDraft(useRemote: boolean) {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  padding: 20px 22px;
+  padding: clamp(16px, 3vw, 38px);
 }
 .form-row {
   display: flex;
@@ -355,4 +355,13 @@ async function resolveDraft(useRemote: boolean) {
 .state-btn {
   align-self: center;
 }
+.note-heading :deep(.el-input__wrapper) {
+  background: transparent;
+  border-radius: 0;
+  box-shadow: 0 1px var(--line);
+  padding: 0 4px 8px;
+}
+.note-heading :deep(.is-focus) { box-shadow: 0 1px var(--accent); }
+.note-heading :deep(input) { font: 600 clamp(20px, 2vw, 26px)/1.4 var(--font-serif); }
+.page-head { flex-wrap: wrap; gap: 10px; }
 </style>

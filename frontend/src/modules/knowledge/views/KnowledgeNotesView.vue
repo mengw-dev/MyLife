@@ -56,6 +56,11 @@ function applyNoteFilters() {
   loadNotePage()
 }
 
+function selectCategory(id: string) {
+  query.categoryId = id
+  applyNoteFilters()
+}
+
 function onPageChange(payload: { page: number; pageSize: number }) {
   query.page = payload.page
   query.pageSize = payload.pageSize
@@ -103,48 +108,59 @@ function formatNoteDate(iso: string): string {
   <section class="page scroll-page">
     <header class="page-head">
       <h1 class="page-title">知识笔记</h1>
-      <div>
+      <div class="note-tools">
+        <RouterLink :to="PATHS.knowledgeCategories">整理分类</RouterLink>
         <ElButton v-if="cloudNoteAvailable && auth.user && !auth.user.trial" @click="router.push({ name: 'note-drafts' })">云草稿</ElButton>
         <ElButton type="primary" @click="addNote">新建笔记</ElButton>
       </div>
     </header>
 
-    <div class="filter-bar">
-      <ElInput v-model="query.keyword" aria-label="笔记关键词" placeholder="搜索笔记标题或正文" clearable class="filter-keyword" @keyup.enter="applyNoteFilters" @clear="applyNoteFilters" />
-      <ElSelect v-model="query.categoryId" placeholder="全部分类" clearable class="filter-select" @change="applyNoteFilters">
-        <ElOption v-for="opt in categoryOptions" :key="opt.id" :label="opt.name" :value="opt.id" />
-      </ElSelect>
-      <ElButton @click="applyNoteFilters">搜索</ElButton>
-    </div>
-
-    <AppLoading v-if="loading" />
-    <div v-else-if="failed" class="state">
-      <AppEmpty text="笔记加载失败" />
-      <ElButton class="state-btn" @click="loadNotePage">重试</ElButton>
-    </div>
-    <div v-else-if="notes.length === 0" class="state">
-      <AppEmpty text="没有找到笔记，换个筛选条件或新建一篇吧" />
-    </div>
-    <ul v-else class="note-list scroll-content" tabindex="0" aria-label="知识笔记列表">
-      <li v-for="note in notes" :key="note.id" class="note-item">
-        <div class="note-main">
-          <h3 class="note-title">{{ note.title }}</h3>
-          <p class="note-meta">
-            <span class="meta-cat">{{ resolveCategoryName(note.categoryId) }}</span>
-            <span class="meta-time">{{ formatNoteDate(note.updatedAt) }}</span>
-          </p>
+    <div class="notebook scroll-content">
+      <nav v-if="categoryOptions.length" class="categories" aria-label="笔记分类">
+        <button type="button" :aria-pressed="!query.categoryId" @click="selectCategory('')">全部笔记</button>
+        <button v-for="opt in categoryOptions" :key="opt.id" type="button" :aria-pressed="query.categoryId === opt.id"
+          :style="{ paddingInlineStart: 14 + Math.min(opt.depth, 6) * 14 + 'px' }"
+          @click="selectCategory(opt.id)">{{ opt.name }}</button>
+      </nav>
+      <div class="notes">
+        <div class="filter-bar">
+          <ElInput v-model="query.keyword" aria-label="笔记关键词" placeholder="搜索笔记标题或正文" clearable class="filter-keyword" @keyup.enter="applyNoteFilters" @clear="applyNoteFilters" />
+          <ElSelect v-if="categoryOptions.length" v-model="query.categoryId" placeholder="全部分类" clearable class="filter-select" @change="applyNoteFilters">
+            <ElOption v-for="opt in categoryOptions" :key="opt.id" :label="opt.name" :value="opt.id" />
+          </ElSelect>
+          <ElButton @click="applyNoteFilters">搜索</ElButton>
         </div>
-        <RecordActions @edit="editNote(note.id)" @remove="removeNote(note)" />
-      </li>
-    </ul>
 
-    <AppPagination
-      v-if="!loading && !failed && total > 0"
-      :page="query.page"
-      :page-size="query.pageSize"
-      :total="total"
-      @change="onPageChange"
-    />
+        <AppLoading v-if="loading" />
+        <div v-else-if="failed" class="state">
+          <AppEmpty text="笔记加载失败" />
+          <ElButton class="state-btn" @click="loadNotePage">重试</ElButton>
+        </div>
+        <div v-else-if="notes.length === 0" class="state">
+          <AppEmpty text="没有找到笔记，换个筛选条件或新建一篇吧" />
+        </div>
+        <ul v-else class="note-list scroll-content" tabindex="0" aria-label="知识笔记列表">
+          <li v-for="note in notes" :key="note.id" class="note-item">
+            <div class="note-main">
+              <h3 class="note-title">{{ note.title }}</h3>
+              <p class="note-meta">
+                <span class="meta-cat">{{ resolveCategoryName(note.categoryId) }}</span>
+                <span class="meta-time">{{ formatNoteDate(note.updatedAt) }}</span>
+              </p>
+            </div>
+            <RecordActions @edit="editNote(note.id)" @remove="removeNote(note)" />
+          </li>
+        </ul>
+
+        <AppPagination
+          v-if="!loading && !failed && total > 0"
+          :page="query.page"
+          :page-size="query.pageSize"
+          :total="total"
+          @change="onPageChange"
+        />
+      </div>
+    </div>
   </section>
 </template>
 
@@ -160,7 +176,7 @@ function formatNoteDate(iso: string): string {
   justify-content: space-between;
 }
 .page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-sans);
+  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-serif);
   color: var(--ink);
 }
 .filter-bar {
@@ -176,27 +192,26 @@ function formatNoteDate(iso: string): string {
 .filter-select {
   width: 160px;
 }
-.note-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-}
-.note-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  padding: 14px 18px;
+.page-head, .note-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.note-tools a { color: var(--accent-deep); font: var(--type-meta); }
+.notebook { display: flex; gap: 22px; align-items: start; }
+.notes { flex: 1; min-width: 0; }
+.categories { flex: 0 0 22%; display: grid; gap: 5px; }
+.categories button { padding: 11px 14px; text-align: left; overflow-wrap: anywhere; border-radius: var(--radius); }
+.categories button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-deep); font-weight: 600; }
+.categories button:hover { background: var(--bg-soft); }
+.note-list { margin-block: 18px; padding: 0 20px; border-radius: var(--radius-card); background: var(--surface); }
+.note-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 0; }
+.note-item + .note-item { border-top: 1px solid var(--line); }
+.note-main { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 761px) { .filter-select { display: none; } }
+@media (max-width: 760px) {
+  .categories { display: none; }
+  .filter-keyword { flex-basis: 100%; }
+  .filter-select { flex: 1; }
 }
 .note-title {
-  font-size: 15px;
+  font: 600 18px/1.5 var(--font-serif);
   font-weight: 600;
   color: var(--ink);
   margin: 0 0 6px;

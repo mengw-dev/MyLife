@@ -1,8 +1,5 @@
 <script setup lang="ts">
-/**
- * Markdown 编辑器：左侧编辑 + 右侧预览（marked 渲染）。
- */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
 
 const props = defineProps<{
@@ -14,6 +11,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
 }>()
 
+const previewing = ref(false)
 const previewHtml = computed(() => renderMarkdown(props.modelValue || ''))
 
 function onInput(event: Event) {
@@ -23,62 +21,41 @@ function onInput(event: Event) {
 
 <template>
   <div class="md-editor">
-    <div class="md-pane">
-      <div class="pane-head">编辑</div>
+    <div class="mode" role="group" aria-label="笔记模式">
+      <button type="button" :aria-pressed="!previewing" @click="previewing = false">编辑</button>
+      <button type="button" :aria-pressed="previewing" @click="previewing = true">预览</button>
+    </div>
+    <div v-show="!previewing" class="md-pane">
       <textarea :disabled="props.disabled" aria-label="笔记正文" class="md-textarea" :value="props.modelValue" placeholder="写下笔记内容" @input="onInput" />
     </div>
-    <div class="md-pane">
-      <div class="pane-head">预览</div>
-      <div class="md-preview" v-html="previewHtml" />
+    <div v-if="previewing" class="md-pane">
+      <p v-if="!modelValue.trim()">写下内容后，可以在这里预览排版。</p>
+      <div v-else class="md-preview" v-html="previewHtml" />
     </div>
   </div>
 </template>
 
 <style scoped>
-.md-editor {
-  display: grid;
-  width:100%;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 14px;
-  background: var(--surface);
-}
-.md-pane {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.pane-head {
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 8px;
-  letter-spacing: 0.04em;
-}
-.md-textarea {
+.md-editor { width: 100%; min-width: 0; }
+.mode { display: flex; gap: 24px; border-bottom: 1px solid var(--line); }
+.mode button { min-height: 40px; color: var(--muted); border-bottom: 2px solid transparent; }
+.mode button[aria-pressed="true"] { color: var(--accent-deep); border-color: currentColor; }
+.md-textarea, .md-preview {
+  display: block;
   width: 100%;
-  min-height: 380px;
-  resize: vertical;
-  border: 1px solid var(--line);
+  min-height: clamp(240px, 42dvh, 480px);
+  margin-top: 8px;
+  border: 0;
   border-radius: var(--radius);
-  background: var(--bg-soft);
+  background: transparent;
   color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: var(--reading-font-size);
-  line-height: 1.7;
-  padding: 12px;
-}
-.md-textarea:focus {
-  border-color: var(--accent);
-}
-.md-preview {
-  min-height: 380px;
+  font: var(--type-reading);
+  padding: 12px 6px;
+  overflow-wrap: anywhere;
   overflow: auto;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--bg-soft);
-  font-size: var(--reading-font-size);
-  line-height: 1.7;
-  color: var(--ink-2);
 }
+.md-textarea { resize: vertical; }
+.md-textarea:focus-visible { outline: 1px solid var(--line-strong); }
 .md-preview :deep(h1),
 .md-preview :deep(h2),
 .md-preview :deep(h3) {
@@ -118,11 +95,4 @@ function onInput(event: Event) {
   padding: 0;
 }
 .md-preview :deep(a) { color: var(--accent-deep); }
-@media (max-width: 760px) {
-  .md-editor {
-    grid-template-columns: 1fr;
-  }
-  .md-textarea { min-height:220px; }
-  .md-preview { min-height:90px; }
-}
 </style>
