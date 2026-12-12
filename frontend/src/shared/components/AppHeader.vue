@@ -54,10 +54,9 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
     <div class="header-inner">
       <div class="header-leading">
         <RouterLink class="brand" :to="home" aria-label="MyLife 私人年鉴">
-          <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
-            <rect x="1" y="1" width="34" height="34" rx="11" fill="currentColor" />
-            <path d="M9 10.5c3.5-.7 6.5.2 9 2.4 2.5-2.2 5.5-3.1 9-2.4v15c-3.5-.7-6.5.2-9 2.4-2.5-2.2-5.5-3.1-9-2.4v-15Z" fill="none" stroke="white" stroke-width="1.45" stroke-linejoin="round" />
-            <path d="M18 13v15" stroke="white" stroke-width="1.45" />
+          <svg class="brand-mark" viewBox="6 6 24 24" aria-hidden="true">
+            <path d="M9 10.5c3.5-.7 6.5.2 9 2.4 2.5-2.2 5.5-3.1 9-2.4v15c-3.5-.7-6.5.2-9 2.4-2.5-2.2-5.5-3.1-9-2.4v-15Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
+            <path d="M18 13v15" stroke="currentColor" stroke-width="1.45" />
           </svg>
           <span class="brand-copy"><strong>MyLife</strong><small>私人年鉴</small></span>
         </RouterLink>
@@ -122,11 +121,12 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
   position: sticky;
   top: 0;
   z-index: 20;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  border-bottom: 1px solid transparent;
   background: var(--header-bg);
   backdrop-filter: blur(18px) saturate(1.15);
 }
 .header-inner {
+  position: relative;
   box-sizing: border-box;
   max-width: var(--journey-width);
   min-height: var(--header-height);
@@ -145,25 +145,28 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 /* 品牌恒定最左；返回槽位在品牌右侧固定宽度，有无返回都不产生视觉空洞或位移 */
 .header-back, .header-back-slot { flex: none; width: 112px; }
 .header-back { justify-content: flex-start; margin-inline-start: 2px; }
-.brand { gap: 10px; color: var(--accent); }
-.brand-mark { width: 34px; height: 34px; flex: none; }
-.brand-copy { display: grid; line-height: 1; }
-.brand-copy strong { color: var(--ink); font: italic 650 25px/1 Georgia, serif; letter-spacing: -.8px; }
-.brand-copy small { margin-top: 5px; color: var(--muted); font: 500 9px/1 var(--font-sans); letter-spacing: .28em; }
-.header-actions { gap: clamp(2px, 1vw, 10px); font-size: 13px; }
-.top-link {
-  position: relative;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-weight: 500;
-  transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+.header-inner::after {
+  content: ""; position: absolute; inset: auto var(--journey-gutter) 0;
+  height: 1px; background: color-mix(in srgb, var(--line) 78%, transparent);
 }
-.top-link:hover { color: var(--ink); background: color-mix(in srgb, var(--surface) 72%, transparent); }
-.top-link[aria-current] { color: var(--accent-deep); background: var(--accent-soft); }
+.brand { gap: 8px; color: var(--accent); }
+.brand-mark { width: 29px; height: 29px; flex: none; }
+.brand-copy { display: flex; align-items: center; gap: 10px; }
+.brand-copy strong { color: var(--ink); font: italic 700 30px/1 Georgia, var(--font-serif); letter-spacing: -.6px; }
+.brand-copy small { color: var(--muted); font: 500 12px/1 var(--font-sans); letter-spacing: .12em; }
+.header-actions { gap: clamp(2px, 1.45vw, 22px); font-size: 15px; }
+.top-link {
+  position: relative; justify-content: center; gap: 7px; min-height: 44px;
+  padding: 8px; color: var(--ink-2); font-weight: 500;
+}
+.top-link svg { width: 19px; height: 19px; }
+.top-link:hover { color: var(--accent-deep); }
+.top-link[aria-current] { color: var(--ink); font-weight: 650; }
+.top-link[aria-current]::after {
+  content: ""; position: absolute; width: 66%; height: 3px;
+  bottom: calc((44px - var(--header-height)) / 2); background: var(--accent);
+  border-radius: 2px; z-index: 1;
+}
 .settings-link { margin-inline-start: 4px; }
 .account { position: relative; margin-inline-start: 5px; }
 .account :deep(.popover-trigger) { width: 40px; height: 40px; padding: 0; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)); border-radius: 50%; background: var(--accent-soft); color: var(--accent-deep); }
@@ -180,22 +183,23 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 .account-menu button:last-child::before { content: ''; height: 1px; background: var(--line); }
 .account-menu button:last-child { position: relative; margin-top: 10px; }
 .account-menu button:last-child::before { position: absolute; inset: -6px 0 auto; }
-@media (max-width: 680px) {
+@media (max-width: 830px) {
   .header-inner { gap: 8px; }
   .header-leading { gap: 4px; }
-  .header-back, .header-back-slot { width: 40px; }
+  .header-back { width: 40px; }
+  .header-back-slot { display: none; }
   .header-back { margin-inline-start: 0; }
   .brand-copy small { display: none; }
   .brand-copy strong { font-size: 22px; }
   .brand-mark { width: 30px; height: 30px; }
   .top-link { padding-inline: 9px; }
 }
-@media (max-width: 520px) {
+@media (max-width: 700px) {
   .top-link { gap: 0; padding-inline: 10px; font-size: 0; }
   .top-link svg { width: 18px; height: 18px; }
   .header-actions { margin-left: auto; }
 }
-@media (max-width: 390px) {
+@media (max-width: 480px) {
   .brand-copy { display: none; }
   .brand { gap: 0; }
 }

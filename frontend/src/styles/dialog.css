@@ -46,9 +46,16 @@
 /* 窄屏弹窗贴边留安全距离，避免超出视口或遮挡关闭按钮 */
 @media (max-width:560px) {
   .el-dialog.app-scroll-dialog {
-    width:calc(100vw - 24px) !important;
-    margin:12px auto !important;
+    margin:auto auto 0 !important;
+    width:100% !important;
+    border-radius:24px 24px 0 0;
+    padding-bottom:calc(16px + env(safe-area-inset-bottom));
     max-height:calc(100dvh - 24px);
   }
-  .app-scroll-dialog .el-dialog__headerbtn { width:38px; height:38px; }
+  .app-scroll-dialog::before {
+    content:''; flex:none; width:38px; height:4px; border-radius:3px;
+    background:var(--line-strong); opacity:.55; margin:-5px auto 14px;
+  }
+  .app-scroll-dialog .el-dialog__headerbtn { width:44px; height:44px; }
+  .app-scroll-dialog :is(.el-input__inner, .el-textarea__inner) { font-size:16px; }
 }

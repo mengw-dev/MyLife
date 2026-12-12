@@ -2,24 +2,13 @@
 
 /* 环境氛围：两层极淡的彩色光晕，给大面积留白提供纵深（纯背景绘制，不遮挡内容） */
 body {
-  background-image:
-    radial-gradient(58rem 34rem at 12% -8%, var(--ambient-1), transparent 62%),
-    radial-gradient(52rem 30rem at 96% 4%, var(--ambient-2), transparent 60%),
-    radial-gradient(46rem 32rem at 50% 108%, var(--ambient-3), transparent 64%),
-    radial-gradient(circle at 1px 1px, var(--paper-grain) .6px, transparent .75px);
+  --light-wash: radial-gradient(ellipse at 6% 0%, var(--ambient-1), transparent 58%),
+    radial-gradient(ellipse at 96% 85%, var(--ambient-2), transparent 48%);
+  --texture: radial-gradient(circle at 1px 1px, var(--paper-grain) .45px, transparent .7px) 0 0 / 5px 5px;
+  background: var(--light-wash), var(--texture), var(--bg);
   background-attachment: fixed;
-  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
-  background-size: auto, auto, auto, 5px 5px;
 }
-/* 平滑纸面：保留氛围光晕，去掉纸纹颗粒 */
-:root.plain-paper body {
-  background-image:
-    radial-gradient(58rem 34rem at 12% -8%, var(--ambient-1), transparent 62%),
-    radial-gradient(52rem 30rem at 96% 4%, var(--ambient-2), transparent 60%),
-    radial-gradient(46rem 32rem at 50% 108%, var(--ambient-3), transparent 64%);
-  background-repeat: no-repeat;
-  background-size: auto;
-}
+:root.plain-paper body { --texture: none; }
 
 /* ---- 微交互：按钮的抬升与按压 ---- */
 .el-button,
@@ -60,13 +49,6 @@ body {
   transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
     border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
-:root:not(.reduce-motion) .soft-card:hover,
-:root:not(.reduce-motion) .result-hit:hover,
-:root:not(.reduce-motion) .day-entry:hover,
-:root:not(.reduce-motion) .diary-card:hover,
-:root:not(.reduce-motion) .record-card:hover,
-:root:not(.reduce-motion) .event-card:hover,
-:root:not(.reduce-motion) .note-item:hover,
 :root:not(.reduce-motion) .stage-card:hover,
 :root:not(.reduce-motion) .media-card:hover {
   transform: translateY(-2px);
