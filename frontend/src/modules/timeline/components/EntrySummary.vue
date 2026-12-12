@@ -28,5 +28,9 @@ const timeline = useTimeline()
 .summary-copy { min-width:0; }
 .summary-cover { width:clamp(80px,10vw,132px); aspect-ratio:1.5; object-fit:cover; border-radius:12px; }
 .summary-snippet { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-@media(max-width:620px) { .summary-cover { display:none; } }
+@media(max-width:620px) {
+  .summary-row { flex-wrap:wrap; }
+  .summary-row:has(.summary-cover) .summary-copy { flex-basis:100%; }
+  .summary-cover { width:110px; max-width:100%; }
+}
 </style>

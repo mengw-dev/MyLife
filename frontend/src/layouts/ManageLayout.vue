@@ -93,7 +93,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 .secondary :deep(.page-head .el-button) { min-height:38px; }
 .secondary :deep(.filter-bar) { padding:0; background:transparent; border:0; }
 .secondary :deep(:is(.diary-list, .record-list, .event-list, .note-list)) {
-  display:grid; align-content:start; gap:0;
+  display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:0;
   padding:6px clamp(14px,2.3vw,32px);
   overflow-wrap:anywhere;
   background:var(--surface); border:1px solid var(--line);

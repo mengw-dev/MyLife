@@ -283,5 +283,9 @@ onMounted(async () => {
   justify-content: center;
 }
 summary {cursor:pointer;text-align:center;min-width:36px;color:var(--muted)}.card-main{min-width:0;overflow-wrap:anywhere}
-.understanding { font:var(--type-meta); color:var(--mark-study); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.understanding { font:var(--type-meta); color:var(--mark-study); max-width:100%; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; }
+@media(max-width:580px) {
+  .card-meta { flex-wrap:wrap; gap:4px 12px; }
+  .understanding { -webkit-line-clamp:2; }
+}
 </style>
