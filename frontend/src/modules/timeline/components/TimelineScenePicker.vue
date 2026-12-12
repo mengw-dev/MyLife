@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { useId } from 'vue'
-import { journeyReduced, setTimelineScene, setWeatherMotion, showWeatherMotion, timelineScene, timelineScenes } from '../composables/useJourneyPreferences'
+import {
+  journeyReduced, precipitationIntensity, precipitationLevels, setPrecipitationIntensity,
+  setTimelineScene, setWeatherMotion, showWeatherMotion, timelineScene, timelineScenes,
+} from '../composables/useJourneyPreferences'
 import JourneyScenery from './JourneyScenery.vue'
 
 const group = useId()
@@ -21,6 +24,17 @@ const group = useId()
       </span>
     </label>
   </fieldset>
+  <div class="precipitation">
+    <span :id="group + '-intensity'">雨雪强度</span>
+    <fieldset :aria-labelledby="group + '-intensity'">
+      <label v-for="level in precipitationLevels" :key="level.value">
+        <input type="radio" :name="group + '-intensity'" :checked="precipitationIntensity === level.value"
+          @change="setPrecipitationIntensity(level.value)">
+        <span>{{ level.label }}</span>
+      </label>
+    </fieldset>
+  </div>
+  <p class="intensity-hint">用于窗雨、初雪和日记照片上的雨雪。</p>
   <div class="motion-option">
     <input :id="group" type="checkbox" :checked="showWeatherMotion" :disabled="journeyReduced"
       @change="setWeatherMotion(!showWeatherMotion)">
@@ -33,7 +47,7 @@ const group = useId()
 .scene-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; padding:0; border:0; min-width:0; }
 .scene-picker label { position:relative; cursor:pointer; display:grid; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--surface); transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease); }
 .scene-picker label:hover { border-color:var(--line-strong); transform:translateY(-2px); box-shadow:var(--shadow-panel); }
-label:has(:checked) { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
+.scene-picker label:has(:checked) { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
 label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
 .sample { display:block; position:relative; isolation:isolate; height:84px; overflow:hidden; background:var(--bg); }
 .sample-route { position:absolute; width:120%; height:70%; left:-10%; top:8%; border-bottom:1.5px solid color-mix(in srgb,var(--accent) 65%,var(--line-strong)); border-radius:50%; transform:rotate(-5deg); box-shadow:0 4px 10px var(--accent-soft); }
@@ -54,4 +68,16 @@ input:checked ~ .scene-caption i { flex:0 0 auto; width:7px; height:12px; margin
 .motion-option input { accent-color:var(--accent); }
 .motion-option label { cursor:pointer; }
 .motion-option small { color:var(--muted); }
+.precipitation {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+  margin-top:18px; color:var(--ink); font:500 14px/1.5 var(--font-sans);
+}
+.precipitation fieldset { display:flex; padding:3px; margin:0; border:1px solid var(--line); border-radius:12px; background:var(--bg); }
+.precipitation label { position:relative; border-radius:9px; }
+.precipitation input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.precipitation label span { display:grid; place-items:center; min-height:36px; min-width:54px; border-radius:inherit; font-size:13px; color:var(--muted); }
+.precipitation input:checked + span { color:var(--accent-deep); background:var(--surface-raised); box-shadow:var(--shadow-panel); }
+.intensity-hint { margin:6px 0 0; color:var(--muted); font:var(--type-meta); }
+.motion-option { flex-wrap:wrap; }
+.motion-option label { flex:1; min-width:10em; }
 </style>

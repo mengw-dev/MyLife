@@ -36,3 +36,23 @@ export function setWeatherMotion(enabled: boolean) {
   weatherMotion.value = enabled
   try { localStorage.setItem(weatherMotionKey, enabled ? 'on' : 'off') } catch { /* Session only. */ }
 }
+
+export const precipitationLevels = [
+  { value: 'soft', label: '轻柔' },
+  { value: 'medium', label: '适中' },
+  { value: 'strong', label: '明显' },
+] as const
+
+type PrecipitationLevel = typeof precipitationLevels[number]['value']
+const intensityKey = 'mylife.timeline.precipitation'
+const intensity = ref<PrecipitationLevel>('medium')
+try {
+  const saved = localStorage.getItem(intensityKey)
+  intensity.value = precipitationLevels.find(option => option.value === saved)?.value ?? 'medium'
+} catch { /* Storage may be unavailable in private browsing. */ }
+
+export const precipitationIntensity = readonly(intensity)
+export function setPrecipitationIntensity(level: PrecipitationLevel) {
+  intensity.value = level
+  try { localStorage.setItem(intensityKey, level) } catch { /* Session only. */ }
+}

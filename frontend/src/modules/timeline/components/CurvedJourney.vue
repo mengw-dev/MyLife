@@ -95,7 +95,7 @@ const chapter = computed(() => {
   }
 })
 const showSceneMotion = computed(() => !props.previewLevel && !journeyReduced.value
-  && (activeLevel.value !== 'day' || timelineScene.value === 'lake'))
+  && (activeLevel.value !== 'day' || ['lake', 'rain', 'snow'].includes(timelineScene.value)))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const yearPreview = computed(() => {
   if (props.previewLevel || activeLevel.value !== 'year' || props.position.scale > 1.5
@@ -291,7 +291,9 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
           && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true"
           @animationend.self="finishedVisit = true">
           <WindowWeather v-if="/RAIN$|SNOW$|THUNDERSTORM/.test(note.memory.weatherCode)"
-            :snow="note.memory.weatherCode.endsWith('SNOW')" animated miniature />
+            :snow="note.memory.weatherCode.endsWith('SNOW')"
+            :heavy="note.memory.weatherCode.startsWith('HEAVY_') || note.memory.weatherCode === 'THUNDERSTORM'"
+            animated miniature />
           <i v-else :class="{ sunlight: ['SUNNY','RAINBOW'].includes(note.memory.weatherCode) }" />
         </span>
       </span>
