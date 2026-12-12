@@ -47,3 +47,23 @@
 @media (max-width: 760px) {
   .workspace-columns { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 日期标题与三个折角共用一条水平中线。 */
+.period-switcher {
+  display:flex; align-items:center; justify-content:center; gap:12px; margin:0 0 14px;
+}
+.period-switcher button {
+  border:0; border-radius:50%; background:none; color:var(--ink-2);
+  width:44px; height:44px; display:grid; place-items:center;
+}
+.period-switcher button:hover, .period-switcher .el-select__wrapper:hover { background:var(--accent-soft); }
+.period-switcher button svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+.period-switcher .el-select { width:164px; }
+.annual-page .period-switcher .el-select { width:122px; }
+.period-switcher .el-select__wrapper {
+  background:none; box-shadow:none; gap:7px; min-height:44px;
+  font:600 19px/1.5 var(--font-numeral); border-radius:14px;
+}
+.period-switcher .el-select__placeholder { text-align:center; color:var(--ink); }
+.period-switcher .el-select__caret { color:var(--ink-2); font-size:14px; }
+.period-switcher .el-select__wrapper.is-focused { outline:2px solid var(--accent); }

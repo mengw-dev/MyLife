@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessageBox, ElSelect, ElOption } from 'element-plus'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import { useResource } from '@/shared/composables/useResource'
@@ -68,20 +68,21 @@ function onSaved(profile: MonthProfile) {
 <template>
   <section class="monthly-page scroll-page">
     <header class="workspace-heading">
-      <h1>月度回顾</h1>
+      <ReviewNavigation active="month" />
       <RouterLink class="timeline-link" :to="'/timeline/year/' + year + '/month/' + month">
-        在时间线上查看 →
+        查看年鉴 ↗
       </RouterLink>
     </header>
-    <ReviewNavigation active="month" />
-    <div class="month-switcher">
-      <button type="button" class="quiet-button" :disabled="editor?.busy" @click="shiftMonth(-1)">‹ 上月</button>
-      <div class="month-chips" role="group" aria-label="选择月份">
-        <button v-for="m in 12" :key="m" type="button" :class="{ active: m === month }"
-          :aria-pressed="m === month" :disabled="editor?.busy"
-          @click="switchTo(`${year}-${String(m).padStart(2, '0')}`)">{{ m }} 月</button>
-      </div>
-      <button type="button" class="quiet-button" :disabled="editor?.busy" @click="shiftMonth(1)">下月 ›</button>
+    <div class="period-switcher">
+      <button type="button" aria-label="上月" :disabled="editor?.busy" @click="shiftMonth(-1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
+      </button>
+      <ElSelect aria-label="选择月份" :model-value="selected" :disabled="editor?.busy" @change="switchTo">
+        <ElOption v-for="m in 12" :key="m" :value="year + '-' + String(m).padStart(2, '0')" :label="year + ' 年 ' + m + ' 月'" />
+      </ElSelect>
+      <button type="button" aria-label="下月" :disabled="editor?.busy" @click="shiftMonth(1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>
+      </button>
     </div>
     <div class="workspace-panel monthly-panel scroll-content">
       <ResourceState :loading="loading" :error="error" label="正在读取月度回顾…" @retry="retry">
@@ -89,8 +90,8 @@ function onSaved(profile: MonthProfile) {
           <article v-if="!editing" class="review-spread">
             <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年 ${month} 月封面`"></div>
             <div class="review-body">
-              <p class="review-kicker">MONTHLY REVIEW</p>
-              <h2 class="review-period">{{ year }} 年 {{ month }} 月</h2>
+              <p class="review-kicker">月度回顾</p>
+              <h2 v-if="!hasReview" class="review-period">{{ year }} 年 {{ month }} 月</h2>
               <h3 v-if="data.title" class="review-title">{{ data.title }}</h3>
               <p v-if="data.summary" class="review-summary">{{ data.summary }}</p>
               <AppEmpty v-if="!hasReview" text="这个月还没有写下回顾" />
@@ -112,25 +113,17 @@ function onSaved(profile: MonthProfile) {
 </template>
 
 <style scoped>
-.monthly-page { max-width: 860px; margin-inline: auto; }
+.monthly-page { max-width: 1020px; margin-inline: auto; }
 .monthly-panel { padding: clamp(18px, 3vw, 32px); }
 .timeline-link { display: inline-flex; align-items: center; min-height: 24px; color: var(--accent-deep); font: var(--type-meta); }
 .timeline-link:hover { text-decoration: underline; }
-.month-switcher { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.month-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; flex: 0 1 auto; min-width: 0; }
-.month-chips button {
-  min-height: 32px; padding: 4px 10px; border: 1px solid transparent; border-radius: 999px;
-  background: transparent; color: var(--muted); font: 550 12px/1.4 var(--font-sans); cursor: pointer;
-}
-.month-chips button:hover { background: var(--bg-soft); color: var(--ink); }
-.month-chips button.active { background: var(--accent-soft); color: var(--accent-deep); border-color: var(--line); font-weight: 600; }
-.review-spread { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: clamp(16px, 2.6vw, 28px); align-items: start; }
+.review-spread { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: clamp(16px, 2.6vw, 28px); align-items: center; }
 .review-spread:not(:has(.review-cover)) { grid-template-columns: minmax(0, 1fr); }
 .review-cover img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); }
 .review-body { min-width: 0; }
-.review-kicker { margin: 0 0 6px; color: var(--warm); font: 600 9px/1.5 var(--font-sans); letter-spacing: .17em; }
+.review-kicker { margin:0 0 12px; color:var(--warm); font:600 13px/1.5 var(--font-sans); letter-spacing:.1em; }
 .review-period { margin: 0 0 10px; color: var(--ink); font: 600 clamp(28px, 3vw, 40px)/1.25 var(--font-serif); letter-spacing: -.04em; }
-.review-title { margin: 0 0 10px; color: var(--ink); font: 600 21px/1.5 var(--font-serif); }
+.review-title { margin:0 0 14px; font:600 clamp(24px,2.4vw,32px)/1.45 var(--font-serif); overflow-wrap:anywhere; }
 .review-summary { margin: 0; max-width: 40em; color: var(--ink-2); font: 400 var(--reading-font-size)/1.9 var(--font-sans); white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .review-notice { color: var(--accent-deep); font: var(--type-meta); }

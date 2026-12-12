@@ -10,7 +10,7 @@ defineProps<{ active: 'month' | 'year' }>()
 </template>
 
 <style scoped>
-.review-navigation { display: flex; gap: 4px; margin-bottom: 14px; }
+.review-navigation { display: flex; gap: 4px; padding:4px; border-radius:12px; background:var(--bg-soft); }
 a { padding: 6px 13px; border-radius: 7px; color: var(--ink-2); font: var(--type-meta); }
-a[aria-current] { background: var(--accent-soft); color: var(--accent-deep); }
+a[aria-current] { background: var(--surface-raised); box-shadow:var(--shadow-panel); color: var(--accent-deep); }
 </style>

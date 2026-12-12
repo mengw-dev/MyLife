@@ -160,27 +160,30 @@ async function confirmYearProfileDeletion() {
 <template>
   <section class="annual-page scroll-page">
     <header class="workspace-heading">
-      <h1>年度回顾</h1>
-      <RouterLink class="timeline-link" :to="{ path: '/timeline', query: { center: year + '-01-01', scale: '.65' } }">在时间线上查看 →</RouterLink>
+      <ReviewNavigation active="year" />
+      <RouterLink class="timeline-link" :to="{ path: '/timeline', query: { center: year + '-01-01', scale: '.65' } }">查看年鉴 ↗</RouterLink>
     </header>
-    <ReviewNavigation active="year" />
-    <div class="year-switcher">
-      <button type="button" class="quiet-button" :disabled="busy || uploading" @click="shiftYear(-1)">‹ 上年</button>
-      <ElSelect id="review-year" filterable :model-value="year" :disabled="busy || uploading"
+    <div class="period-switcher">
+      <button type="button" aria-label="上年" :disabled="busy || uploading" @click="shiftYear(-1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
+      </button>
+      <ElSelect id="review-year" aria-label="选择年份" filterable :model-value="year" :disabled="busy || uploading"
         placeholder="选择或输入年份" :filter-method="(term: string) => yearSearch = term"
         @visible-change="yearSearch = ''" @change="chooseYear">
         <ElOption v-for="item in availableYears" :key="item" :value="item" :label="item + ' 年'">
           <span>{{ item }} 年</span><small class="year-status">{{ savedYears.has(item) ? '✓ 已写' : '未写' }}</small>
         </ElOption>
       </ElSelect>
-      <button type="button" class="quiet-button" :disabled="busy || uploading" @click="shiftYear(1)">下年 ›</button>
+      <button type="button" aria-label="下年" :disabled="busy || uploading" @click="shiftYear(1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>
+      </button>
     </div>
     <ResourceState :loading="loading" :error="error" @retry="retry">
       <article v-if="!editing" class="review-spread workspace-panel">
         <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年封面`"></div>
         <div class="review-body">
-          <p class="review-kicker">ANNUAL REVIEW</p>
-          <h2 class="review-period">{{ year }} 年</h2>
+          <p class="review-kicker">年度回顾</p>
+          <h2 v-if="!hasReview" class="review-period">{{ year }} 年</h2>
           <h3 v-if="currentProfile?.title" class="review-title">{{ currentProfile.title }}</h3>
           <p v-if="currentProfile?.summary" class="review-summary">{{ currentProfile.summary }}</p>
           <section v-if="currentProfile?.highlights?.length" class="review-highlights" aria-label="年度精选">
@@ -234,30 +237,7 @@ async function confirmYearProfileDeletion() {
 </template>
 
 <style scoped>
-.annual-page { max-width:860px; margin-inline:auto; }
-.year-switcher { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
-.year-switcher .el-select { width:150px; }
-.review-spread { display:grid; grid-template-columns:minmax(0,220px) minmax(0,1fr); gap:clamp(16px,2.6vw,28px); align-items:start; padding:clamp(18px,3vw,32px); }
-.review-spread:not(:has(.review-cover)) { grid-template-columns:minmax(0,1fr); }
-.review-cover img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:14px; border:1px solid var(--line); }
-.review-body { min-width:0; }
-.review-kicker { margin:0 0 6px; color:var(--warm); font:600 9px/1.5 var(--font-sans); letter-spacing:.17em; }
-.review-period { margin:0 0 10px; color:var(--ink); font:600 clamp(28px,3vw,40px)/1.25 var(--font-serif); letter-spacing:-.04em; }
-.review-title { margin:0 0 10px; color:var(--ink); font:600 21px/1.5 var(--font-serif); }
-.review-summary { margin:0; max-width:40em; color:var(--ink-2); font:400 var(--reading-font-size)/1.9 var(--font-sans); white-space:pre-wrap; overflow-wrap:anywhere; }
-.review-highlights { margin-top:20px; }
-.review-empty { margin:0; color:var(--muted); font:400 15px/1.8 var(--font-sans); }
-.review-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px; }
-.review-notice { color:var(--accent-deep); font:var(--type-meta); }
-@media (max-width:640px) { .review-spread { grid-template-columns:minmax(0,1fr); } .review-cover img { aspect-ratio:16/9; } }
-.timeline-link { color:var(--accent-deep); font:var(--type-meta); padding-block:8px; }
-.timeline-link:hover { text-decoration:underline; }
-.annual-form { display:grid; gap:20px; padding:clamp(18px,3vw,32px); }
-.year-title { display:grid; grid-template-columns:135px minmax(0,1fr); gap:16px; }
-.field { display:grid; min-width:0; gap:7px; align-content:start; font:500 14px/1.5 var(--font-sans); }
-.field input,.field textarea { width:100%; box-sizing:border-box; padding:9px 12px; border:1px solid var(--line-strong); border-radius:8px; font:400 16px/1.55 var(--font-sans); color:var(--ink); background:var(--surface); }
-.field :deep(.el-select__wrapper) { min-height:45px; }
-.field textarea { min-height:7em; resize:vertical; font: var(--type-reading); }
+.annual-page { max-width:1020px; margin-inline:auto; }
 .year-status { float:right; margin-inline-start:18px; font-size:12px; color:var(--muted); }
 .cover-panel h2 { margin:0 0 8px; font:500 14px/1.5 var(--font-sans); }
 .cover-panel :deep(.attachments) { display:grid; align-content:center; align-items:center; justify-items:start; gap:3px 14px; }
