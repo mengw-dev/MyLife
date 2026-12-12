@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { fetchEntry } from '@/modules/timeline/api/timeline.api'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
+import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import { diaryApi } from '@/modules/diary/api/diary.api'
 import { studyApi } from '@/modules/study/api/study.api'
@@ -52,7 +53,7 @@ async function confirmRecordDeletion() {
     <article v-if="data" class="library-reading" tabindex="0" :aria-label="data.title || '记录正文'">
       <div class="reading-meta">
         <p class="reading-date">
-          <time :datetime="data.date">{{ data.date }}</time>
+          <time :datetime="data.date">{{ data.date }}</time><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" />
           <RecordKind :type="item.type" />
           <span v-if="data.date > todayKey()">计划</span>
         </p>

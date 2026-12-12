@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WeatherPicker from './WeatherPicker.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary-form'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -49,10 +50,11 @@ const suggestedTitle = computed(() => Array.from(form.content.trim().split(/[。
 const uploading = ref(false)
 const validation = ref('')
 
-watch(() => [form.title, form.content, form.recordDate, form.stageId, form.mediaIds.join(','), expectedVersion.value, needsVersionReview.value], () => {
+watch(() => [form.title, form.content, form.recordDate, form.weatherCode, form.stageId, form.mediaIds.join(','), expectedVersion.value, needsVersionReview.value], () => {
   if (props.locked || props.submitting) return
   const original = baseline.value
   const changed = needsVersionReview.value || form.title !== original.title || form.content !== original.content
+    || (form.weatherCode ?? null) !== (original.weatherCode ?? null)
     || form.recordDate !== original.recordDate || form.stageId !== original.stageId
     || form.mediaIds.join(',') !== original.mediaIds.join(',')
   if (changed) {
@@ -69,6 +71,7 @@ watch(() => [form.title, form.content, form.recordDate, form.stageId, form.media
   } : null)
   emit('draftChanged', changed ? {
     title: form.title, content: form.content, recordDate: form.recordDate,
+    weatherCode: form.weatherCode ?? null,
     stageId: form.stageId || null, mediaIds: [...form.mediaIds],
     baseVersion: props.mode === 'edit' ? expectedVersion.value : null,
   } : null)
@@ -84,6 +87,7 @@ function submitDiary() {
   }
   const request = {
     title, content: form.content, recordDate: form.recordDate,
+    weatherCode: form.weatherCode ?? null,
     stageId: form.stageId || null, mediaIds: [...form.mediaIds],
   }
   if (props.mode === 'create') {
@@ -104,6 +108,7 @@ function submitDiary() {
     <DiaryVersionReview v-if="needsVersionReview && initial.id" :id="initial.id" :draft-stage-id="form.stageId"
       :disabled="submitting || locked || uploading" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
+      <WeatherPicker v-model="form.weatherCode" />
       <div class="diary-heading">
         <label>标题<input v-model="form.title" :required="mode === 'edit'"  maxlength="200" :placeholder="mode === 'edit' ? '填写日记标题' : suggestedTitle || '留空时从正文生成'" ></label>
         <label>记录日期<input v-model="form.recordDate" type="date" min="1000-01-01" max="9999-12-31" required></label>

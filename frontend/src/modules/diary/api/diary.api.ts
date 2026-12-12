@@ -1,3 +1,4 @@
+import type { WeatherCode } from '@/shared/types/weather'
 import { ApiError, get, post, put, del } from '@/shared/api/http'
 import type { Diary } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
@@ -13,6 +14,7 @@ export interface DiaryQuery {
 
 /** 日记写请求体：PUT 全量替换语义 */
 export interface DiarySaveRequest {
+  weatherCode?: WeatherCode | null
   title: string
   content: string
   recordDate: string

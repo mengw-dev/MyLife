@@ -36,7 +36,7 @@ export function registerDiaryMock(): void {
       if (typeof key !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key)) {
         throw mockFail(cfg, 400, 40001, '创建请求标识须为小写 UUID')
       }
-      const fields = [request.title, request.content, request.recordDate, request.stageId ?? null, [...new Set(request.mediaIds)]]
+      const fields = [request.title, request.content, request.recordDate, request.weatherCode ?? null, request.stageId ?? null, [...new Set(request.mediaIds)]]
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(fields)))
       requestHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
       const receipt = db.diaryCreationReceipts.get(receiptKey)
@@ -53,6 +53,7 @@ export function registerDiaryMock(): void {
       title: request.title ?? '',
       content: request.content ?? '',
       recordDate: request.recordDate ?? '',
+      weatherCode: request.weatherCode ?? null,
       stageId: request.stageId ?? null,
       mediaIds: request.mediaIds ?? [],
       createdAt: now,
@@ -86,6 +87,7 @@ export function registerDiaryMock(): void {
     diary.title = request.title ?? diary.title
     diary.content = request.content ?? diary.content
     diary.recordDate = request.recordDate ?? diary.recordDate
+    diary.weatherCode = request.weatherCode ?? null
     diary.stageId = request.stageId ?? null
     diary.mediaIds = request.mediaIds ?? []
     diary.updatedAt = new Date().toISOString()

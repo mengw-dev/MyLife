@@ -8,6 +8,7 @@ import { renderMarkdown } from '@/shared/utils/markdown'
 import { mediaUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import ReadingNavigation from '../components/ReadingNavigation.vue'
 import { useTimeline } from '../composables/useTimeline'
+import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import { ENTRY_LABELS, ENTRY_TYPES, type EntryType } from '../types/timeline'
 import { useSearchReturn } from '@/modules/search/composables/useSearchReturn'
@@ -84,7 +85,7 @@ watch(loading, async busy => {
     <ResourceState :loading="loading" :error="error" label="正在读取这一页…" @retry="retry">
       <article v-if="data" class="reading-sheet">
         <span class="reading-folio" aria-hidden="true">MYLIFE · DAILY ARCHIVE</span>
-        <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time></p>
+        <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" /></p>
           <button type="button" class="quiet-button" @click="editEntry">
             编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
           </button>

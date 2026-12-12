@@ -1,3 +1,4 @@
+import { isWeatherCode } from '@/shared/types/weather'
 import type { DiaryFormInitialValues } from './types/diary-form'
 
 import { recordDraftPrefix } from '@/shared/composables/useRecordDraft'
@@ -18,7 +19,7 @@ export function forgetDraft(key: string) {
   try { sessionStorage.removeItem(key) } catch { /* No persistent storage. */ }
 }
 export type WrittenFields = Pick<DiaryFormInitialValues, 'title' | 'content' | 'recordDate' | 'mediaIds'>
-  & Partial<Pick<DiaryFormInitialValues, 'stageId'>>
+  & Partial<Pick<DiaryFormInitialValues, 'stageId' | 'weatherCode'>>
   & { expectedVersion?: number | null }
 export function readDraft(key: string): WrittenFields | undefined {
   try {
@@ -26,6 +27,7 @@ export function readDraft(key: string): WrittenFields | undefined {
     if (row && typeof row.title === 'string' && typeof row.content === 'string' && typeof row.recordDate === 'string'
         && Array.isArray(row.mediaIds) && row.mediaIds.every((v: unknown) => typeof v === 'string')) {
       return {
+        ...(row.weatherCode === null || isWeatherCode(row.weatherCode) ? { weatherCode: row.weatherCode } : {}),
         title: row.title, content: row.content, recordDate: row.recordDate, mediaIds: row.mediaIds,
         ...(typeof row.stageId === 'string' ? { stageId: row.stageId } : {}),
         ...(Number.isSafeInteger(row.expectedVersion) && row.expectedVersion >= 0
@@ -36,8 +38,8 @@ export function readDraft(key: string): WrittenFields | undefined {
 }
 export function keepDraft(key: string, value: WrittenFields) {
   try {
-    const { title, content, recordDate, mediaIds, stageId, expectedVersion } = value
-    sessionStorage.setItem(key, JSON.stringify({ title, content, recordDate, mediaIds, stageId, expectedVersion }))
+    const { title, content, recordDate, mediaIds, stageId, weatherCode, expectedVersion } = value
+    sessionStorage.setItem(key, JSON.stringify({ title, content, recordDate, mediaIds, stageId, weatherCode, expectedVersion }))
     return true
   } catch { return false }
 }

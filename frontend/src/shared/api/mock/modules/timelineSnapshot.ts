@@ -95,9 +95,12 @@ export function snapshotTimeline(snapshot: Snapshot) {
     },
     month(year: number, month: number, types?: string): TimelineMonthDetail {
       const rows = matching(`${year}-${String(month).padStart(2, '0')}`, types)
-      const days = [...new Set(rows.map(e => e.date))].sort().map(date => ({
-        date, ...statsOf(rows.filter(e => e.date === date)),
-      }))
+      const days = [...new Set(rows.map(e => e.date))].sort().map(date => {
+        const daily = rows.filter(e => e.date === date)
+        const codes = new Set(snapshot.diaries.filter(d => d.recordDate === date && d.weatherCode
+          && daily.some(e => e.type === 'diary' && e.id === d.id)).map(d => d.weatherCode))
+        return { date, ...statsOf(daily), weatherCode: codes.size === 1 ? [...codes][0] : null }
+      })
       return { year, month, title: monthProfile(year, month)?.title ?? null, days }
     },
     day(date: string, query: DayQuery = {}) {

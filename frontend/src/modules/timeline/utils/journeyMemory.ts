@@ -2,7 +2,7 @@ import { mediaThumbnailUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import { todayKey } from '@/shared/utils/date'
 import { calendar, period, type JourneyLevel } from './journeyTime'
 import type { JourneyMemory } from '../types/journey'
-import type { TimelineMonthOverview, TimelinePeriodOverview, TimelineYearOverview } from '../types/timeline'
+import type { TimelineDayOverview, TimelineMonthOverview, TimelinePeriodOverview, TimelineYearOverview } from '../types/timeline'
 
 export function buildJourneyMemory(
   day: number, level: JourneyLevel, status: JourneyMemory['status'],
@@ -34,6 +34,7 @@ export function buildJourneyMemory(
     title: status === 'loading' ? '正在找回这段回忆…' : status === 'error' ? '这段回忆暂时未能打开' : periodTitle,
     summary: status === 'error' ? error || '请稍后重试' : profile?.summary || preview?.snippet || (status === 'ready' ? '这里还没有留下记录。' : '时间刻度已展开，记录正在加载。'),
     cover,
+    weatherCode: level === 'day' ? (row as TimelineDayOverview | undefined)?.weatherCode : undefined,
     kinds: row ? [
       { type: 'diary' as const, count: row.diaryCount },
       { type: 'study' as const, count: row.studyCount },

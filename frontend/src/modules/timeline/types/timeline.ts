@@ -1,3 +1,4 @@
+import type { WeatherCode } from '@/shared/types/weather'
 import type { Pagination } from '@/shared/types/http'
 
 export interface TimelineBounds {
@@ -56,6 +57,7 @@ export interface TimelineYearDetail {
 }
 
 export interface TimelineDayOverview extends TimelinePeriodOverview {
+  weatherCode?: WeatherCode | null
   date: string
 }
 
@@ -111,6 +113,7 @@ export interface DayQuery {
 }
 
 export interface ReadingEntry {
+  weatherCode?: WeatherCode | null
   title: string
   date: string
   content: string

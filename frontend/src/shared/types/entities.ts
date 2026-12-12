@@ -1,3 +1,4 @@
+import type { WeatherCode } from '@/shared/types/weather'
 /**
  * 核心业务实体类型（与后端 docs/03 对齐；ID 一律为字符串）
  * 各模块可在 modules/<领域>/types 延伸 DTO / 视图类型，公共实体统一放这里。
@@ -44,6 +45,7 @@ export interface YearHighlight {
 }
 
 export interface Diary {
+  weatherCode?: WeatherCode | null
   id: string
   version: number
   title: string

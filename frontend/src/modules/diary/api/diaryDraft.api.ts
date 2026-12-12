@@ -1,3 +1,4 @@
+import type { WeatherCode } from '@/shared/types/weather'
 import { ApiError, del, get, put } from '@/shared/api/http'
 import { mockApiEnabled } from '@/shared/api/config'
 
@@ -7,6 +8,7 @@ export interface DiaryDraftFields {
   title: string
   content: string
   recordDate: string
+  weatherCode?: WeatherCode | null
   stageId: string | null
   mediaIds: string[]
   baseVersion: number | null

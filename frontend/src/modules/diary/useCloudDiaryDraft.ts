@@ -4,6 +4,7 @@ import { cloudDiaryAvailable, diaryDraftApi, isCloudDraftConflict, type DiaryDra
 
 function sameFields(a?: DiaryDraftFields | null, b?: DiaryDraftFields | null) {
   return !a || !b ? !a && !b : a.title === b.title && a.content === b.content && a.recordDate === b.recordDate
+    && (a.weatherCode ?? null) === (b.weatherCode ?? null)
     && (a.stageId ?? null) === (b.stageId ?? null) && (a.baseVersion ?? null) === (b.baseVersion ?? null)
     && a.mediaIds.join(',') === b.mediaIds.join(',')
 }

@@ -1,6 +1,8 @@
+import type { WeatherCode } from '@/shared/types/weather'
 import type { JourneyLevel } from '../utils/journeyTime'
 import type { TimelineEntrySummary } from './timeline'
 export interface JourneyMemory {
+  weatherCode?: WeatherCode | null
   entry?: TimelineEntrySummary
   key: string
   level: JourneyLevel
