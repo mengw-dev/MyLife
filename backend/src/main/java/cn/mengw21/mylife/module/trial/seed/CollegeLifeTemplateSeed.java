@@ -58,6 +58,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
     private final YearProfileMapper yearProfileMapper;
     private final MonthProfileMapper monthProfileMapper;
     private final CollegeLifeAlbumSeed albumSeed;
+    private final CollegeLifeWeatherSeed weatherSeed;
 
     @Value("${mylife.trial.college-life-seed-enabled:false}")
     private boolean initializeTemplate;
@@ -85,6 +86,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
             if (initializeTemplate) {
                 insertMissingYearProfiles(installedUserId);
             }
+            weatherSeed.fillMissingWeather(installedUserId);
             insertMissingMonthProfiles(installedUserId);
             albumSeed.insertMissingIllustrations(installedUserId);
             return 0;
@@ -104,6 +106,7 @@ public class CollegeLifeTemplateSeed implements ApplicationRunner {
             }
             timelineSummaries.refreshDate(userId, record.type(), record.date());
         }
+        weatherSeed.fillMissingWeather(userId);
         insertMissingYearProfiles(userId);
         insertMissingMonthProfiles(userId);
         albumSeed.insertMissingIllustrations(userId);

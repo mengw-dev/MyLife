@@ -48,6 +48,35 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
     private CollegeLifeIllustrations illustrations;
 
     @Test
+    void assignsSeasonalWeatherOnlyToMissingTemplateDiaries() {
+        runSeed();
+        long templateId = templateUserId();
+        assertEquals(0, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM diary
+            WHERE user_id = ? AND (
+                weather_code IS NULL
+                OR (weather_code IN ('HEAVY_SNOW', 'LIGHT_SNOW') AND MONTH(record_date) BETWEEN 3 AND 11)
+            )
+            """, Integer.class, templateId));
+        assertTrue(jdbc.queryForObject("""
+            SELECT COUNT(DISTINCT weather_code) FROM diary WHERE user_id = ?
+            """, Integer.class, templateId) >= 8);
+        jdbc.update("""
+            UPDATE diary SET weather_code = 'RAINBOW'
+            WHERE user_id = ? AND record_date = '2022-09-04'
+            """, templateId);
+        jdbc.update("""
+            INSERT INTO diary (user_id, title, content, record_date, created_at, updated_at)
+            VALUES (?, '同一天', '测试天气补齐', '2022-09-04', NOW(3), NOW(3))
+            """, templateId);
+        runSeed();
+        assertEquals(2, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM diary
+            WHERE user_id = ? AND record_date = '2022-09-04' AND weather_code = 'RAINBOW'
+            """, Integer.class, templateId));
+    }
+
+    @Test
     void backfillsTheTemplateAlbumAndServesTheSameImageFromBothRoutes() throws Exception {
         runSeed();
         long templateId = templateUserId();
