@@ -145,9 +145,17 @@ h1 { margin-bottom:22px; }
 .auth-spread { max-width:1180px; margin:auto; }
 @media(max-width:780px) {
   .auth-spread--login:has(details[open], .is-error) .introduction { display:none; }
-  .introduction { height:clamp(135px,19svh,195px); border-radius:20px; }
+  .auth-spread { max-width:510px; }
+  .introduction { height:clamp(155px, max(19svh, 34vw), 220px); max-height:220px; border-radius:20px; }
   .illustration-caption { padding:44px 20px 15px; }
   .illustration-caption p, .volume-label, .wordmark small { display:none; }
   .auth-card { padding:22px; }
+}
+@media (min-width:781px) and (max-width:1040px) {
+  .auth-spread--login, .auth-spread--form { grid-template-columns:minmax(0, 1fr) minmax(330px, 39vw); }
+  .introduction { height:clamp(420px, 52vw, 500px); }
+  .illustration-caption { padding:70px 22px 24px; }
+  .illustration-caption h2 { font-size:30px; }
+  .illustration-caption p { font-size:13px; }
 }
 </style>
