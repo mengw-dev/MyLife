@@ -207,12 +207,14 @@ async function confirmYearProfileDeletion() {
           level: 'year', date: year + '-01-01', title, content: summary,
           coverMediaId: cover[0], dirty: hasUnsavedChanges(),
         }" />
-        <label class="field">年度标题<input v-model="title" maxlength="120" :disabled="busy" placeholder="这一年的章节名"></label>
-        <label class="field">回顾正文<textarea v-model="summary" maxlength="10000" rows="4" :disabled="busy" placeholder="这一年，有哪些事想留下？"></textarea></label>
-        <section class="cover-panel" aria-labelledby="cover-heading">
-          <h2 id="cover-heading">年度封面</h2>
-          <AttachmentPicker v-model="cover" :limit="1" ratio="4 / 3" :disabled="busy" @uploading="uploading = $event" />
-        </section>
+        <div class="review-fields">
+          <label class="field">年度标题<input v-model="title" maxlength="120" :disabled="busy" placeholder="这一年的章节名"></label>
+          <label class="field">回顾正文<textarea v-model="summary" maxlength="10000" rows="4" :disabled="busy" placeholder="这一年，有哪些事想留下？"></textarea></label>
+          <section class="cover-panel" aria-labelledby="cover-heading">
+            <h2 id="cover-heading">年度封面</h2>
+            <AttachmentPicker v-model="cover" :limit="1" ratio="4 / 3" :disabled="busy" @uploading="uploading = $event" />
+          </section>
+        </div>
         <YearHighlightEditor v-if="highlightsAvailable" v-model="highlights" :year="year" :disabled="busy" />
         <p v-if="saveError" role="alert">{{ saveError }}</p>
         <section v-if="needsReview" class="review-conflict">
@@ -261,10 +263,6 @@ async function confirmYearProfileDeletion() {
 .field textarea { min-height:7em; resize:vertical; font: var(--type-reading); }
 .year-status { float:right; margin-inline-start:18px; font-size:12px; color:var(--muted); }
 .cover-panel h2 { margin:0 0 8px; font:500 14px/1.5 var(--font-sans); }
-.cover-panel :deep(.attachments) { display:grid; align-content:center; align-items:center; justify-items:start; gap:3px 14px; }
-.cover-panel :deep(.attachments:has(.attached-grid)) { grid-template-columns:auto minmax(0,1fr); }
-.cover-panel :deep(.attached-grid) { grid-column:1; grid-row:1 / span 3; grid-template-columns:96px; margin:0; }
-.cover-panel :deep(.attachment-hint) { margin:0; }
 .annual-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:16px; border-top:1px solid var(--line); }
 .annual-actions [role=status] { margin-right:auto; color:var(--muted); font:var(--type-meta); }
 .review-conflict p { max-height:160px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }

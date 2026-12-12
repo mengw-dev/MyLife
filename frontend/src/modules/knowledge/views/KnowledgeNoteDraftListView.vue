@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -42,6 +43,7 @@ async function discard(draft: NoteDraftSummary) {
   <section class="scroll-page">
     <header class="workspace-heading">
       <h1>笔记云草稿</h1>
+      <RouterLink v-if="cloudDiaryAvailable && available" :to="{ name: 'diary-drafts' }">日记云草稿 →</RouterLink>
       <RouterLink :to="{ name: 'manage-notes' }">返回知识笔记</RouterLink>
     </header>
     <p v-if="message" role="status">{{ message }}</p>
@@ -57,9 +59,3 @@ async function discard(draft: NoteDraftSummary) {
     </ResourceState>
   </section>
 </template>
-
-<style scoped>
-.draft-list { display: grid; gap: 8px; padding: 0; list-style: none; }
-.draft-list li { display: flex; align-items: center; gap: 8px; }
-.draft-list a { flex: 1; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
-</style>

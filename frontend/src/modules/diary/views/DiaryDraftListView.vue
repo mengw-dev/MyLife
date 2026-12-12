@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cloudNoteAvailable } from '@/modules/knowledge/api/noteDraft.api'
 import { ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import ResourceState from '@/shared/components/ResourceState.vue'
@@ -42,7 +43,9 @@ async function discard(draft: DiaryDraftSummary) {
 
 <template>
   <section class="scroll-page">
-    <header class="workspace-heading"><h1>日记云草稿</h1></header>
+    <header class="workspace-heading"><h1>日记云草稿</h1>
+      <RouterLink v-if="cloudNoteAvailable && auth.user && !auth.user.trial" :to="{ name: 'note-drafts' }">笔记云草稿 →</RouterLink>
+    </header>
     <p v-if="notice" role="status">{{ notice }}</p>
     <ResourceState :loading="loading" :error="error" @retry="retry">
       <p v-if="!drafts?.length">当前没有同步到云端的日记草稿。</p>
@@ -58,11 +61,3 @@ async function discard(draft: DiaryDraftSummary) {
     </ResourceState>
   </section>
 </template>
-
-<style scoped>
-.draft-list { list-style:none; padding:0; margin:0; display:grid; gap:8px; overflow:auto; }
-.draft-list li { display:flex; align-items:center; gap:8px; }
-.draft-list a { flex:1; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--surface); overflow-wrap:anywhere; min-width:0; }
-.draft-list a:is(:hover,:focus-visible) { border-color:var(--accent); }
-time { color:var(--muted); white-space:nowrap; }
-</style>
