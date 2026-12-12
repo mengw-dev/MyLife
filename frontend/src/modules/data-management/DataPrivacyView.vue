@@ -13,7 +13,7 @@ const contact = email && /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(
       <AppBackButton />
     </header>
     <article class="privacy-sheet">
-      <span class="privacy-kicker">PRIVACY & DATA</span>
+      <span class="privacy-kicker">MyLife　/　私人年鉴</span>
       <h1>隐私与数据</h1>
       <p class="privacy-intro">你的记录属于你。这里说明它们如何被保存、下载与删除。</p>
       <section>
@@ -21,8 +21,13 @@ const contact = email && /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(
         <p>日记、笔记、照片及其它个人记录通过你的登录账号访问。请妥善保存密码和恢复码。</p>
       </section>
       <section>
-        <h2>下载与删除</h2>
-        <p>在账号菜单的「导出记录」可以下载文字 JSON 或包含原图的 ZIP。普通账号删除的日记、笔记、学习记录和事件可在「记录库 → 整理选项 → 最近删除」保留 30 天。注销会删除账号及在线记录（包括最近删除），照片文件随后台清理。运维备份中的旧副本随站点备份保留期轮换清理。</p>
+        <h2>下载与备份</h2>
+        <p>打开账号菜单中的「导出记录」，可以按条件下载 JSON 或 Markdown 文字记录。普通账号还可以下载包含原图的完整 ZIP，并在「设置 → 个人资料」导入备份。</p>
+      </section>
+      <section>
+        <h2>删除与恢复</h2>
+        <p>普通账号删除日记、笔记、学习记录或重要事件后，30 天内可以从「记录库 → 整理选项 → 最近删除」恢复。彻底删除后无法恢复。</p>
+        <p>注销账号会删除账号和在线记录，包括最近删除中的内容。照片文件随后由后台清理。运维备份中的旧副本随站点备份保留期轮换清理。</p>
       </section>
       <section>
         <h2>临时体验</h2>
@@ -49,4 +54,5 @@ const contact = email && /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(
 .privacy-sheet h2 { margin-bottom:8px; font:600 19px/1.5 var(--font-serif); }
 .privacy-sheet section p { color:var(--muted); line-height:1.9; overflow-wrap:anywhere; }
 .privacy-sheet a { text-decoration:underline; text-underline-offset:4px; }
+.privacy-sheet section p + p { margin-top:12px; }
 </style>

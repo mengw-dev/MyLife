@@ -43,7 +43,10 @@ async function submitLogin() {
   submitting.value = true
   try {
     const valid = await formRef.value?.validate().catch(() => false)
-    if (!valid) return
+    if (!valid) {
+      formRef.value?.$el.querySelector('.is-error input')?.focus()
+      return
+    }
     await auth.login(form.username, form.password)
     const target = route.query.redirect
     const redirect = typeof target === 'string' && /^\/(timeline|manage|account|search)(?:[/?#]|$)/.test(target) ? target : PATHS.timeline

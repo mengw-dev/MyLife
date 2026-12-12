@@ -136,7 +136,7 @@ onMounted(() => {
 })
 </script>
 <template>
-  <section class="library" :class="{collapsed,detail:!!route.query.item || editor,editing:editor, unmatched:filterActive && !rows.length && !loading && !error}">
+  <section class="library" :class="{firstPage: !editor && !loading && data && !rows.length && !filterActive && page === 1, collapsed,detail:!!route.query.item || editor,editing:editor, unmatched:filterActive && !rows.length && !loading && !error}">
     <aside class="catalog" id="record-catalog" aria-label="记录目录">
       <div class="catalog-heading"><div><h1>我的记录</h1></div>
         <button ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">
@@ -198,11 +198,7 @@ onMounted(() => {
         <button type="button" class="quiet-button" @click="applyCatalogFilters('','')">清除筛选</button>
       </section>
       <section v-else-if="!editor && !loading && data && !selected" class="library-welcome">
-        <svg viewBox="0 0 120 100" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M18 22c16-5 30-1 42 10 12-11 26-15 42-10v56c-16-5-30-1-42 10-12-11-26-15-42-10V22Z" />
-          <path d="M60 32v56M30 38c8-1 14 1 20 5M30 49c8-1 14 1 20 5M70 43c6-4 12-6 20-5M70 54c6-4 12-6 20-5" />
-        </svg>
-        <span>我的第一篇日记</span>
+        <img class="first-scene" src="@/assets/reading-sample.webp" alt="">
         <h2>从今天写起</h2>
         <p>不必是盛大的时刻。一顿晚餐、一段路、一个新的想法，都值得留下。</p>
         <RouterLink class="primary-link" :to="{name:'library-new'}">写下第一篇日记</RouterLink>
@@ -357,5 +353,34 @@ button:disabled { opacity:.5; }
 @media(max-width:720px) {
   .catalog-heading h1 { font-size:22px; }
   .empty { overflow-wrap:anywhere; }
+}
+
+/* 首次使用保留整理入口，收起还没有内容的搜索、筛选和目录。 */
+.library.firstPage {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  overflow:auto;
+}
+.library.firstPage .catalog {
+  position:static;
+  display:block;
+  align-self:stretch;
+  border:none;
+  padding:0;
+  box-shadow:none;
+  background:none;
+  overflow:visible;
+}
+.firstPage .catalog > :not(.tools), .firstPage .type-field, .firstPage .sheet-nav { display:none; }
+.firstPage .tools { margin:0; justify-content:flex-end; }
+.library.firstPage .sheet { display:block; max-width:680px; }
+.firstPage .library-welcome { padding:clamp(20px,3vw,36px); min-height:0; }
+.first-scene { width:min(100%,440px); max-height:23dvh; object-fit:cover; border-radius:14px; margin-bottom:14px; }
+@media(min-width:721px) {
+  .unmatched:not(.editing) .catalog-records .empty { padding-top:36px; }
+  .unmatched:not(.editing) .catalog-records .empty :deep(.app-empty) { display:none; }
+  .unmatched:not(.editing) .catalog-records .empty::before { content:'没有匹配的记录'; color:var(--muted); font:var(--type-meta); }
 }
 </style>
