@@ -3,6 +3,7 @@ import { journeyReduced, showWeatherMotion, timelineScene } from '../composables
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ENTRY_LABELS } from '../types/timeline'
 import AppImage from '@/shared/components/AppImage.vue'
+import { weatherLabels } from '@/shared/types/weather'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import WindowWeather from './WindowWeather.vue'
 import JourneyScenery from './JourneyScenery.vue'
@@ -94,8 +95,10 @@ const yearPreview = computed(() => {
   if (memory?.status === 'ready' && memory.source !== 'empty') return memory
 })
 const stillDate = ref('')
+const finishedVisit = ref(false)
 watch(() => [props.position.center, props.position.scale, props.camera?.dragging.value], (_, __, cleanup) => {
   stillDate.value = ''
+  finishedVisit.value = false
   if (props.previewLevel || props.camera?.dragging.value || activeLevel.value !== 'day') return
   const timer = window.setTimeout(() => { stillDate.value = selectedKey.value }, 350)
   cleanup(() => window.clearTimeout(timer))
@@ -275,8 +278,9 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       @click="handleMemoryClick(note.label, $event)">
       <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha }">
         <AppImage :src="note.memory.cover" alt="" ratio="3 / 2" />
-        <span v-if="note.label.key === stillDate && note.memory.weatherCode && showWeatherMotion && !journeyReduced
-          && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true">
+        <span v-if="note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
+          && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true"
+          @animationend.self="finishedVisit = true">
           <WindowWeather v-if="/RAIN$|SNOW$|THUNDERSTORM/.test(note.memory.weatherCode)"
             :snow="note.memory.weatherCode.endsWith('SNOW')" animated miniature />
           <i v-else :class="{ sunlight: ['SUNNY','RAINBOW'].includes(note.memory.weatherCode) }" />
@@ -286,7 +290,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     </button>
     <button v-if="note.label.level === 'day'" type="button" class="node-memory day-caption"
       :data-day-caption="note.label.key" :disabled="activeLevel !== 'day'"
-      :aria-label="note.memory.label + '，' + note.memory.title + '，查看当天记录'"
+      :aria-label="[note.memory.label, note.memory.title, note.memory.weatherCode && weatherLabels[note.memory.weatherCode], '查看当天记录'].filter(Boolean).join('，')"
       :style="{ left: note.label.x + 'px', top: (routeY(note.label.day) + 17) + 'px', width: note.column + 'px', opacity: note.alpha }"
       @click="handleTickClick(note.label, $event)">
       <span class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
