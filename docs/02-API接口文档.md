@@ -289,6 +289,8 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 ## 4. 日记接口
 
+日记创建、完整更新、详情、列表、云草稿字段及归档支持可空的 weatherCode。可选值为 SUNNY、CLOUDY、OVERCAST、FOG、LIGHT_RAIN、HEAVY_RAIN、THUNDERSTORM、LIGHT_SNOW、HEAVY_SNOW、WINDY、RAINBOW。仅手动填写，省略或 null 表示未记录，完整更新时会清除原值。天气参与创建重试内容核对，未填写时沿用原摘要算法。
+
 | 方法 | 接口 | 功能 |
 | --- | --- | --- |
 | GET | /diaries | 日记分页查询 |

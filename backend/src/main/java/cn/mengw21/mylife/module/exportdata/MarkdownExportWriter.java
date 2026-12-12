@@ -44,6 +44,7 @@ final class MarkdownExportWriter {
         switch (record) {
             case DiaryVO diary -> {
                 writeHeading(diary.title(), diary.recordDate());
+                writeField("天气", diary.weatherCode() == null ? null : diary.weatherCode().label());
                 writeField("人生阶段 ID", diary.stageId());
                 writeBody(diary.content());
             }

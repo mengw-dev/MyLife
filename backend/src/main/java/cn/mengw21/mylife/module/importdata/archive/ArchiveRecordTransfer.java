@@ -113,8 +113,15 @@ class ArchiveRecordTransfer {
             if (apply) restoreTimes(Table.NOTE, userId, id, row.createdAt(), row.updatedAt());
         }
         for (var row : ordered(archive.diaries(), row -> row.id())) {
-            var request = check(new DiarySaveRequest(row.title(), row.content(), row.recordDate(),
-                stageIds.find(row.stageId()), photoIds.findAll(row.mediaIds()), null));
+            var request = check(new DiarySaveRequest(
+                row.title(),
+                row.content(),
+                row.recordDate(),
+                row.weatherCode(),
+                stageIds.find(row.stageId()),
+                photoIds.findAll(row.mediaIds()),
+                null
+            ));
             long id = apply ? diaries.create(request, null) : row.id();
             diaryIds.add(row.id(), id);
             if (apply) restoreTimes(Table.DIARY, userId, id, row.createdAt(), row.updatedAt());

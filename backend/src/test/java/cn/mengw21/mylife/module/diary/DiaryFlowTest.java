@@ -36,7 +36,7 @@ class DiaryFlowTest extends BaseIntegrationTest {
         // 创建（带照片）
         String created = mockMvc.perform(withCsrf(post("/api/v1/diaries"), csrf)
                 .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"今天的记录\",\"content\":\"今天学习了 Spring Boot。\",\"recordDate\":\"2026-11-06\",\"mediaIds\":[" + mediaId + "]}"))
+                .content("{\"title\":\"今天的记录\",\"weatherCode\":\"LIGHT_RAIN\",\"content\":\"今天学习了 Spring Boot。\",\"recordDate\":\"2026-11-06\",\"mediaIds\":[" + mediaId + "]}"))
             .andExpect(status().isCreated())
             .andReturn().getResponse().getContentAsString();
         long id = idOf(created, "$.data.id");
@@ -44,6 +44,7 @@ class DiaryFlowTest extends BaseIntegrationTest {
         // 详情：照片仍在
         mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.weatherCode").value("LIGHT_RAIN"))
             .andExpect(jsonPath("$.data.mediaIds[0]").value(String.valueOf(mediaId)));
 
         // 修改：照片清空；日期改为同一天的另一篇（同天多篇允许）
@@ -55,6 +56,7 @@ class DiaryFlowTest extends BaseIntegrationTest {
 
         mockMvc.perform(get("/api/v1/diaries/{id}", id).session(session))
             .andExpect(jsonPath("$.data.title").value("今天的记录v2"))
+            .andExpect(jsonPath("$.data.weatherCode").doesNotExist())
             .andExpect(jsonPath("$.data.mediaIds").isEmpty());
 
         mockMvc.perform(withCsrf(put("/api/v1/diaries/{id}", id), csrf)

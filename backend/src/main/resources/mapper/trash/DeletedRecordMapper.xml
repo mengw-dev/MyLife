@@ -7,9 +7,9 @@
             <when test="type.name() == 'DIARY'">
                 INSERT INTO deleted_record
                     (user_id, record_id, record_type, title, version, original_created_at, deleted_at, expires_at, body,
-                     record_date, stage_id, request_key)
+                     record_date, weather_code, stage_id, request_key)
                 SELECT r.user_id, r.id, 'DIARY', r.title, r.version, r.created_at, UTC_TIMESTAMP(3),
-                       UTC_TIMESTAMP(3) + INTERVAL 30 DAY, r.content, r.record_date, r.stage_id, receipt.request_key
+                       UTC_TIMESTAMP(3) + INTERVAL 30 DAY, r.content, r.record_date, r.weather_code, r.stage_id, receipt.request_key
                 FROM diary r
                 LEFT JOIN diary_creation_receipt receipt ON receipt.diary_id = r.id AND receipt.user_id = r.user_id
                 WHERE r.user_id = #{userId} AND r.id = #{recordId}
@@ -68,10 +68,10 @@
         <choose>
             <when test="type.name() == 'DIARY'">
                 INSERT INTO diary
-                    (id, user_id, title, version, created_at, updated_at, content, record_date, stage_id)
+                    (id, user_id, title, version, created_at, updated_at, content, record_date, weather_code, stage_id)
                 SELECT d.record_id, d.user_id, d.title, d.version + 1,
                        d.original_created_at, UTC_TIMESTAMP(3), d.body,
-                       d.record_date, stage.id
+                       d.record_date, d.weather_code, stage.id
                 FROM deleted_record d
                 LEFT JOIN life_stage stage ON stage.id = d.stage_id AND stage.user_id = d.user_id
                 WHERE d.id = #{id} AND d.user_id = #{userId}

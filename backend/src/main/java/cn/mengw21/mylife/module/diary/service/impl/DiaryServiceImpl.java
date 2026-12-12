@@ -266,6 +266,7 @@ public class DiaryServiceImpl implements DiaryService {
         diary.setTitle(request.title());
         diary.setContent(request.content());
         diary.setRecordDate(request.recordDate());
+        diary.setWeatherCode(request.weatherCode());
         diary.setStageId(request.stageId());
     }
 
@@ -315,6 +316,7 @@ public class DiaryServiceImpl implements DiaryService {
             diary.getTitle(),
             diary.getContent(),
             diary.getRecordDate(),
+            diary.getWeatherCode(),
             ownRecord ? diary.getStageId() : null,
             mediaIds,
             illustrationId,

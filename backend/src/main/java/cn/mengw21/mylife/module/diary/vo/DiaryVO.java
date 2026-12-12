@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.diary.vo;
 
+import cn.mengw21.mylife.module.diary.DiaryWeather;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -23,6 +24,7 @@ public record DiaryVO(
 
     @Schema(description = "记录日期", example = "2026-11-06")
     LocalDate recordDate,
+    DiaryWeather weatherCode,
 
     @Schema(description = "所属人生阶段 ID")
     @JsonSerialize(using = ToStringSerializer.class)

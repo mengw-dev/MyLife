@@ -23,6 +23,10 @@ public record DiaryCreationReceipt(
         if (request.mediaIds() != null) {
             request.mediaIds().stream().distinct().forEach(media::add);
         }
+        // 旧客户端未记录天气时仍可使用原创建回执重试。
+        if (request.weatherCode() != null) {
+            fields.add(request.weatherCode().name());
+        }
         try {
             var sha256 = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(sha256.digest(fields.toString().getBytes(StandardCharsets.UTF_8)));

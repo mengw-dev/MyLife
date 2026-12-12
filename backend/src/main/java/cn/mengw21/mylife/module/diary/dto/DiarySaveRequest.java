@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.diary.dto;
 
+import cn.mengw21.mylife.module.diary.DiaryWeather;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,6 +27,7 @@ public record DiarySaveRequest(
     @Schema(description = "记录日期", example = "2026-11-06")
     @NotNull(message = "记录日期不能为空")
     LocalDate recordDate,
+    DiaryWeather weatherCode,
 
     @Schema(description = "所属人生阶段 ID", example = "1")
     Long stageId,

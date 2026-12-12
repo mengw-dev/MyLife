@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.diary.entity;
 
+import cn.mengw21.mylife.module.diary.DiaryWeather;
 import cn.mengw21.mylife.common.entity.BaseEntity;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -28,6 +29,9 @@ public class Diary extends BaseEntity {
     private String content;
 
     private LocalDate recordDate;
+
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private DiaryWeather weatherCode;
 
     private Long version;
 }
