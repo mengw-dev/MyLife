@@ -99,3 +99,24 @@ test('route periods validate calendar parameters before building a camera', () =
   const legacy = time.dayNumber('2025-08-12')
   assert.equal(time.cameraForRoutePeriod('2025', undefined, legacy, 900).center, legacy)
 })
+
+test('normal zoom keeps years legible while overview links can still show a lifetime', () => {
+  for (const width of [320, 768, 1440]) {
+    const scale = time.interactiveScale(.65, .01, width)
+    assert.ok(width / scale <= 365.25 * 12 + .01)
+    assert.ok(scale * 365.25 >= 95.99)
+    const wide = width / (365 * 85)
+    assert.equal(time.interactiveScale(wide, .5, width), wide)
+    assert.equal(time.interactiveScale(wide, 1.1, width), wide * 1.1)
+  }
+})
+
+test('wide overview does not produce sharp zigzags between adjacent path samples', () => {
+  for (const width of [320, 1440]) for (const years of [12, 50, 100, 200]) {
+    const scale = width / (365.25 * years)
+    const at = x => time.pathY(time.dayNumber('2024-01-01') + x / scale, scale, 480)
+    for (let x = 12; x < width; x += 12) {
+      assert.ok(Math.abs(at(x - 12) + at(x + 12) - 2 * at(x)) < 10)
+    }
+  }
+})

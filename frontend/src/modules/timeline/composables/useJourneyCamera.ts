@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { anchoredZoom, clamp, constrain, MAX_SCALE, minScale, timeAt, type CameraPosition } from '../utils/journeyTime'
+import { anchoredZoom, clamp, constrain, interactiveScale, timeAt, type CameraPosition } from '../utils/journeyTime'
 
 interface PointerDrag {
   id: number
@@ -94,7 +94,8 @@ export function useJourneyCamera(
   }
 
   function zoomByFactor(factor: number, x = width.value / 2) {
-    const next = anchoredZoom(position.value, position.value.scale * factor, x, width.value)
+    const scale = interactiveScale(position.value.scale, factor, width.value)
+    const next = anchoredZoom(position.value, scale, x, width.value)
     animateCameraTo(next)
   }
 
@@ -116,7 +117,7 @@ export function useJourneyCamera(
     const anchor = timeAt(x, position.value, width.value)
     // 连续滚动更新同一个缩放目标，并维持指针下的日期。
     const baseScale = zooming ? targetScale : position.value.scale
-    targetScale = clamp(baseScale * Math.exp(-delta * .0035), minScale(width.value), MAX_SCALE)
+    targetScale = interactiveScale(baseScale, Math.exp(-delta * .0035), width.value)
     cancelAnimationFrame(frame)
     clearTimeout(settleTimer)
     moving.value = true

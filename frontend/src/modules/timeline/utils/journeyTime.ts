@@ -23,6 +23,12 @@ export function calendar(day: number) {
 export const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 // Global overview remains bounded to 200 years; only visible buckets/ticks are constructed.
 export const minScale = (width: number) => Math.max(.001, width / (366 * 200))
+// 日常滚轮和键盘缩放保留可读的年份间距。全览与历史链接可以更宽，放大时从原比例继续。
+export function interactiveScale(current: number, factor: number, width: number) {
+  const floor = Math.max(width / (365.25 * 12), 96 / 365.25)
+  return clamp(current * factor, Math.min(current, floor), MAX_SCALE)
+}
+
 export function constrain(camera: CameraPosition, width: number): CameraPosition {
   const scale = clamp(camera.scale, minScale(width), MAX_SCALE)
   const half = width / (2 * scale)
@@ -122,6 +128,11 @@ export function viewportCaption(camera: CameraPosition, width: number): string {
   return `${a.year} 年 ${a.month} 月 — ${b.year} 年 ${b.month} 月`
 }
 export function pathY(day: number, scale: number, height: number) {
-  return height * .48 + Math.sin(day / 170) * 24 + Math.sin(day / 17) * 18 * smooth(1, 5, scale)
+  // 缩远时用长波替代逐年起伏，避免折线采样跨过多个波峰。节点、路径、文字共享同一高度。
+  const annual = smooth(.12, .42, scale)
+  const decade = smooth(.025, .12, scale)
+  const broadWave = Math.sin(day / 5200) * (1 - decade) + Math.sin(day / 660) * decade
+  const wave = broadWave * (1 - annual) + Math.sin(day / 170) * annual
+  return height * .48 + wave * 24 + Math.sin(day / 17) * 18 * smooth(1, 5, scale)
     + Math.sin(day / 2.5) * 10 * smooth(18, 50, scale)
 }

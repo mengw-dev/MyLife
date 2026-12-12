@@ -62,12 +62,14 @@ const ticks = computed(() => {
     const meaningfulYear = tick.level === 'year' && memory.status === 'ready' && memory.source !== 'empty'
     const recordedDay = tick.level === 'day' && memory.count > 0
     const parentLabel = (level === 'day' && tick.level !== 'day') || (level === 'month' && tick.level === 'year')
-    const labelOpacity = meaningfulYear || recordedDay ? tick.opacity : tick.labelOpacity
+    const focusedYear = tick.level === 'year' && tick.key === selectedKey.value
+    const emptyYear = tick.level === 'year' && !meaningfulYear && !focusedYear
+    const labelOpacity = focusedYear || meaningfulYear || recordedDay ? tick.opacity : tick.labelOpacity
     return {
       ...tick,
       labelOpacity: parentLabel ? 0 : labelOpacity,
-      opacity: parentLabel ? 0 : tick.opacity,
-      priority: meaningfulYear || recordedDay ? 100 : tick.priority,
+      opacity: parentLabel ? 0 : emptyYear ? tick.labelOpacity : tick.opacity,
+      priority: focusedYear ? 110 : meaningfulYear || recordedDay ? 100 : tick.priority,
       x: screenX(tick.day, position, width.value),
       y: routeY(tick.day),
       memory,
@@ -259,7 +261,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       <span>{{ group.text }}</span>
     </button>
     <template v-for="tick in ticks" :key="tick.level + tick.key">
-      <button v-if="tick.x >= (previewLevel || tick.level === 'day' ? 16 : 70) && tick.x <= width - (previewLevel || tick.level === 'day' ? 16 : 70)" class="journey-node"
+      <button v-if="tick.opacity > .01 && tick.x >= (previewLevel || tick.level === 'day' ? 16 : 70) && tick.x <= width - (previewLevel || tick.level === 'day' ? 16 : 70)" class="journey-node"
         :class="[tick.level, { recorded: tick.memory.count > 0 || tick.memory.source === 'profile', milestone: tick.level !== 'year' && tick.memory.eventCount > 0, selected: tick.key === selectedKey }]"
         :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity }"
         :disabled="tick.level !== activeLevel || !hittable.has(tick.level + tick.key)" :tabindex="tick.level === activeLevel && hittable.has(tick.level + tick.key) ? 0 : -1"
