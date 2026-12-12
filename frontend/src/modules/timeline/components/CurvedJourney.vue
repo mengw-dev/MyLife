@@ -3,6 +3,7 @@ import { journeyReduced, showWeatherMotion, timelineScene } from '../composables
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ENTRY_LABELS } from '../types/timeline'
 import AppImage from '@/shared/components/AppImage.vue'
+import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import WindowWeather from './WindowWeather.vue'
 import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
@@ -289,6 +290,8 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       :style="{ left: note.label.x + 'px', top: (routeY(note.label.day) + 17) + 'px', width: note.column + 'px', opacity: note.alpha }"
       @click="handleTickClick(note.label, $event)">
       <span class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
+      <WeatherLabel v-if="note.label.key === stillDate && note.memory.weatherCode"
+        :code="note.memory.weatherCode" still class="day-weather" />
       <small v-if="note.memory.count > 1">共 {{ note.memory.count }} 条</small>
     </button>
     </template>
@@ -413,4 +416,6 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 .year-excerpt span { font:var(--type-meta); color:var(--ink-2); }
 .year-excerpt small { font:var(--type-meta); color:var(--accent-deep); }
 .year-excerpt:hover small { text-decoration:underline; }
+.day-weather { white-space: nowrap; font-size: 12px; gap: 3px; }
+.day-weather :deep(svg) { width: 16px; height: 16px; }
 </style>

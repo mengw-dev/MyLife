@@ -30,3 +30,24 @@ test('学习和事件草稿按账号、类型、日期和记录隔离，恢复�
     assert.equal(rows.has(key), false)
   }
 })
+
+test('日记草稿区分手选天气、主动清除和旧版缺省，忽略无效编码', async t => {
+  const server = await createServer({ server: { middlewareMode: true, ws: false, watch: null }, appType: 'custom' })
+  t.after(() => server.close())
+  const { readDraft, keepDraft } = await server.ssrLoadModule('/src/modules/diary/draft.ts')
+  const rows = new Map()
+  globalThis.sessionStorage = {
+    getItem: key => rows.get(key), setItem: (key, value) => rows.set(key, value),
+  }
+  t.after(() => { delete globalThis.sessionStorage })
+  const diary = { title: '窗前', content: '写了一页字。', recordDate: '2026-12-12', mediaIds: [] }
+  for (const weatherCode of ['LIGHT_RAIN', null]) {
+    const entry = { ...diary, weatherCode }
+    assert.equal(keepDraft('entry', entry), true)
+    assert.deepEqual(readDraft('entry'), entry)
+  }
+  for (const weatherCode of [undefined, 'INVALID', 'constructor']) {
+    rows.set('entry', JSON.stringify({ ...diary, weatherCode }))
+    assert.deepEqual(readDraft('entry'), diary)
+  }
+})

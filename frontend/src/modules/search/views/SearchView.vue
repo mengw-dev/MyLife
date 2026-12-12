@@ -4,7 +4,7 @@
  */
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElButton, ElInput, ElRadioButton, ElRadioGroup } from 'element-plus'
+import { ElButton, ElInput } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
 import { mediaApi } from '@/modules/media/api/media.api'
@@ -219,9 +219,12 @@ function openSearchResult(item: SearchItem) {
       </form>
     </AppDialog>
 
-    <ElRadioGroup v-model="type" class="type-filter" aria-label="搜索内容类型" @change="changeType">
-      <ElRadioButton v-for="t in typeOptions" :key="t.value" :value="t.value">{{ t.label }}</ElRadioButton>
-    </ElRadioGroup>
+    <div class="type-filter" role="radiogroup" aria-label="搜索内容类型">
+      <label v-for="t in typeOptions" :key="t.value">
+        <input v-model="type" type="radio" name="searchType" :value="t.value" @change="changeType">
+        <span>{{ t.label }}</span>
+      </label>
+    </div>
 
     <h2 class="results-heading">{{ appliedKeyword ? '搜索结果' : '按日期浏览' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
     <AppLoading v-if="loading" text="正在读取记录…" />
@@ -271,20 +274,16 @@ function openSearchResult(item: SearchItem) {
 .scope-fields { display:grid; gap:18px; }
 .filter-error { color: var(--danger); }
 @media (max-width: 540px) { .search-scope-fields { grid-template-columns: 1fr; } }
-.type-filter {
-  margin: 14px 0 4px;
-  gap:4px;
+.type-filter { display:flex; flex-wrap:wrap; gap:4px; margin:14px 0 4px; }
+.type-filter label { position:relative; cursor:pointer; }
+.type-filter input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.type-filter span {
+  display:grid; place-items:center; min-height:42px; padding:5px 12px;
+  border-bottom:2px solid transparent; color:var(--ink-2);
 }
-.type-filter :deep(.el-radio-button .el-radio-button__inner) {
-  display:grid; place-items:center; min-height:40px; padding:5px 12px;
-  border:0; border-bottom:2px solid transparent; border-radius:0; box-shadow:none;
-  background:transparent; color:var(--ink-2);
-}
-.type-filter :deep(.el-radio-button:hover .el-radio-button__inner) { background:var(--bg-soft); }
-.type-filter :deep(.el-radio-button.is-active .el-radio-button__inner) {
-  background:transparent; color:var(--accent-deep); border-color:var(--accent); font-weight:600;
-}
-.type-filter :deep(input:focus-visible + .el-radio-button__inner) { outline:2px solid var(--accent); outline-offset:2px; }
+.type-filter label:hover span { color:var(--accent-deep); }
+.type-filter :checked + span { color:var(--accent-deep); border-color:var(--accent); font-weight:600; }
+.type-filter input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
 .result-empty {
   display: flex;
   flex-direction: column;
@@ -340,7 +339,7 @@ function openSearchResult(item: SearchItem) {
 }
 @media(max-width:600px) {
   .hit-photo { width:74px; margin:22px 0 0 10px; }
-  .type-filter :deep(.el-radio-button .el-radio-button__inner) { padding-inline:6px; }
+  .type-filter span { padding-inline:6px; }
   .search-bar { gap:6px; }
   .search-bar :is(.quiet-button,.el-button) { padding-inline:10px; }
   .search-bar .el-input { min-width:0; }
