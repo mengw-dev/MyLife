@@ -53,7 +53,7 @@
 }
 
 /* 夜晚＝同一本书的夜读灯下。默认墨紫灰（低饱和深紫＋同族浅紫），
-   另提供暖炭棕与中性灰两组预设，由 data-night 切换；强调色与标记色全预设一致。 */
+   暖炭棕与中性灰同步调整环境光和交互强调色，记录类型仍使用统一标记色。 */
 :root.dark {
   color-scheme: dark;
   --bg: #2d283b;
@@ -86,6 +86,12 @@
   --ambient-3: rgba(157, 195, 173, 0.05);
 }
 :root.dark[data-night="warm"] {
+  --accent: #f2caa2;
+  --accent-deep: #f8dcb5;
+  --accent-soft: #372c25;
+  --on-accent: #372313;
+  --ambient-1: #d39c6324;
+  --ambient-2: #e0b3911c;
   --bg: #3e362c;
   --bg-soft: #484034;
   --surface: #484034;
@@ -99,6 +105,12 @@
   --line-strong: #b2a695;
 }
 :root.dark[data-night="neutral"] {
+  --accent: #cad7ee;
+  --accent-deep: #dbe6f7;
+  --accent-soft: #2b2e36;
+  --on-accent: #202533;
+  --ambient-1: #afc4e31c;
+  --ambient-2: #c9bfa413;
   --bg: #343438;
   --bg-soft: #3e3e43;
   --surface: #3e3e43;

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { onScopeDispose, ref, watch } from 'vue'
+import { useTheme } from '@/shared/composables/useTheme'
+import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { useRoute } from 'vue-router'
 import JournalLandscape from './JournalLandscape.vue'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
@@ -6,11 +9,22 @@ import AppBackButton from '@/shared/components/AppBackButton.vue'
 
 defineProps<{ title: string; layout?: 'login' }>()
 const route = useRoute()
+const { isDark, night } = useTheme()
+const changingTheme = ref(false)
+let themeTimer: ReturnType<typeof setTimeout> | undefined
+// 仅换色期间延长过渡，日常输入、聚焦和按钮反馈沿用原速度。
+watch([isDark, night], () => {
+  if (reducedMotion.value) return
+  changingTheme.value = true
+  clearTimeout(themeTimer)
+  themeTimer = setTimeout(() => { changingTheme.value = false }, 1300)
+}, { flush: 'sync' })
+onScopeDispose(() => clearTimeout(themeTimer))
 const subtitle = '使用之前保存的一次性恢复码重设密码。'
 </script>
 
 <template>
-  <main class="auth-page">
+  <main class="auth-page" :class="{ 'changing-theme': changingTheme && !reducedMotion }">
     <header class="masthead">
       <div class="masthead-leading">
         <AppBackButton v-if="route.name !== 'login'" fallback="/login" label="返回登录" />
@@ -165,4 +179,15 @@ h1 { margin-bottom:22px; }
   :global(:root:not(.reduce-motion) body:has(.auth-page)) { transition:background-color 1.25s ease; }
 }
 .auth-spread:has(.auth-card input:focus) { --lake-motion:.3; }
+@media (prefers-reduced-motion:no-preference) {
+  .changing-theme .auth-card,
+  .changing-theme .masthead,
+  .changing-theme :deep(:is(.wordmark, .wordmark small, .popover-trigger, h1, .auth-eyebrow, .auth-subtitle,
+    .el-form-item__label, .el-input__wrapper, .el-input__inner, .el-input__suffix, .el-button,
+    .auth-links a, details, summary, .trial-entry label, .trial-entry p, .trial-submit, select)) {
+    transition:background-color 1.25s ease, border-color 1.1s ease, box-shadow 1s ease,
+      color .32s ease .29s, transform var(--dur) var(--ease);
+  }
+  .changing-theme :deep(.el-input__inner::placeholder) { transition:color .32s ease .29s; }
+}
 </style>
