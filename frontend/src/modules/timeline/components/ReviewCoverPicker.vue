@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppDialog from '@/shared/components/AppDialog.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
@@ -16,8 +17,16 @@ const { data, error, loading, retry } = useResource(async () =>
   open.value ? mediaApi.list(page.value, 12) : undefined)
 const photos = computed(() => data.value?.records.filter(photo => !photo.templatePhoto) ?? [])
 
-function chooseCover(id: string) {
-  cover.value = [id]
+const candidate = ref('')
+function browseAlbum() {
+  page.value = 1
+  candidate.value = cover.value[0] ?? ''
+  open.value = true
+}
+
+function confirmCover() {
+  if (!candidate.value || !photos.value.some(photo => photo.id === candidate.value)) return
+  cover.value = [candidate.value]
   open.value = false
 }
 </script>
@@ -25,16 +34,16 @@ function chooseCover(id: string) {
 <template>
   <div class="cover-picker">
     <AttachmentPicker v-model="cover" :limit="1" ratio="4 / 3" :disabled="disabled" @uploading="emit('uploading', $event)" />
-    <button type="button" class="quiet-button" :disabled="disabled" :aria-expanded="open" @click="open = !open">
-      {{ open ? '收起相册' : '从相册选择封面' }}
+    <button type="button" class="quiet-button" :disabled="disabled" aria-haspopup="dialog" @click="browseAlbum">
+      从相册选择封面
     </button>
-    <div v-if="open" class="photo-options">
+    <AppDialog :visible="open" title="选择封面" width="720px" @close="open = false">
       <ResourceState :loading="loading" :error="error" label="正在读取相册…" @retry="retry">
         <p v-if="!photos.length">这一页没有可选照片。</p>
         <ul v-else class="photo-grid">
           <li v-for="photo in photos" :key="photo.id">
             <button type="button" class="photo-option" :disabled="disabled"
-              :aria-pressed="cover.includes(photo.id)" @click="chooseCover(photo.id)">
+              :aria-pressed="candidate === photo.id" @click="candidate = photo.id">
               <AppImage :src="mediaThumbnailUrl(photo.id)" alt="" />
               <span>{{ photo.description || photo.originalName }}</span>
             </button>
@@ -46,16 +55,21 @@ function chooseCover(id: string) {
           <button type="button" class="quiet-button" :disabled="disabled || page >= data.pages" @click="page++">下一页</button>
         </div>
       </ResourceState>
-    </div>
+      <template #footer>
+        <button type="button" class="quiet-button" @click="open = false">取消</button>
+        <button type="button" class="primary-link"
+          :disabled="disabled || loading || !!error || !photos.some(photo => photo.id === candidate)"
+          @click="confirmCover">设为封面</button>
+      </template>
+    </AppDialog>
   </div>
 </template>
 
 <style scoped>
 .cover-picker { display: grid; justify-items: start; gap: 8px; }
-.photo-options { width: 100%; min-width: 0; }
-.photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr)); gap: 8px; list-style: none; padding: 0; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr)); gap: 8px; list-style: none; padding: 0; }
 .photo-option { min-width: 0; width: 100%; display: grid; gap: 5px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
 .photo-option[aria-pressed=true] { border-color: var(--accent); }
 .photo-option span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.photo-pagination { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font: var(--type-meta); }
+.photo-pagination { margin-top: 18px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font: var(--type-meta); }
 </style>

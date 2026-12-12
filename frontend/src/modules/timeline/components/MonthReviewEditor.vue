@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, ref } from 'vue'
-import MonthCoverPicker from './MonthCoverPicker.vue'
+import ReviewCoverPicker from './ReviewCoverPicker.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { fetchMonthProfile, isReviewVersionConflict, saveMonthProfile } from '../api/timeline.api'
@@ -79,7 +79,7 @@ function acceptLatestVersion() {
       </label>
       <fieldset class="cover-panel">
         <legend>月度封面（可选）</legend>
-        <MonthCoverPicker v-model="cover" :disabled="busy" @uploading="uploading = $event" />
+        <ReviewCoverPicker v-model="cover" :disabled="busy" @uploading="uploading = $event" />
       </fieldset>
     </div>
     <p v-if="error" class="save-error" role="alert">{{ error }}</p>

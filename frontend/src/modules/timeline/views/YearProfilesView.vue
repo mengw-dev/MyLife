@@ -6,7 +6,7 @@ import type { YearHighlight, YearProfile } from '@/shared/types/entities'
 import ReviewNavigation from '../components/ReviewNavigation.vue'
 import YearHighlightEditor from '../components/YearHighlightEditor.vue'
 import YearHighlightList from '../components/YearHighlightList.vue'
-import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
+import ReviewCoverPicker from '../components/ReviewCoverPicker.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { useResource } from '@/shared/composables/useResource'
@@ -212,7 +212,7 @@ async function confirmYearProfileDeletion() {
           <label class="field">回顾正文<textarea v-model="summary" maxlength="10000" rows="4" :disabled="busy" placeholder="这一年，有哪些事想留下？"></textarea></label>
           <section class="cover-panel" aria-labelledby="cover-heading">
             <h2 id="cover-heading">年度封面</h2>
-            <AttachmentPicker v-model="cover" :limit="1" ratio="4 / 3" :disabled="busy" @uploading="uploading = $event" />
+            <ReviewCoverPicker v-model="cover" :disabled="busy" @uploading="uploading = $event" />
           </section>
         </div>
         <YearHighlightEditor v-if="highlightsAvailable" v-model="highlights" :year="year" :disabled="busy" />
