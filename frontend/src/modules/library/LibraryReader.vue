@@ -76,20 +76,17 @@ async function confirmRecordDeletion() {
         <AppImage :src="illustration" :alt="data.title + '插图'" natural />
       </a>
       <div v-if="data.mediaIds.length" class="photos"><a v-for="id in data.mediaIds" :key="id" :href="mediaUrl(id)" target="_blank" rel="noopener"><img :src="mediaThumbnailUrl(id, 'medium')" alt="查看记录原图" loading="lazy"></a></div>
-      <nav v-if="prev || next" class="reading-next" aria-label="继续读">
-        <button v-if="prev" type="button" class="quiet-button" @click="goRecord(prev)">← {{ prev.title || prev.date }}</button>
-        <RouterLink class="quiet-button" :to="{path:'/timeline/year/' + data.date.slice(0,4) + '/month/' + Number(data.date.slice(5,7))}">本月在年鉴中 ↗</RouterLink>
-        <button v-if="next" type="button" class="quiet-button" @click="goRecord(next)">{{ next.title || next.date }} →</button>
-      </nav>
-      <footer class="reading-folio">
-        <span class="folio-mark">{{ data.date }} · <RecordKind :type="item.type" /></span>
+      <nav class="reading-next" aria-label="继续读">
+        <button v-if="prev" type="button" class="quiet-button" :title="prev.title || prev.date" @click="goRecord(prev)">← 上一篇</button>
         <RouterLink :to="{path:'/timeline',query:{center:data.date,scale:'55'}}">在年鉴中查看 ↗</RouterLink>
-      </footer>
+        <RouterLink :to="{path:'/timeline/year/' + data.date.slice(0,4) + '/month/' + Number(data.date.slice(5,7))}">查看本月 ↗</RouterLink>
+        <button v-if="next" type="button" class="quiet-button" :title="next.title || next.date" @click="goRecord(next)">下一篇 →</button>
+      </nav>
     </article>
   </ResourceState>
 </template>
 <style scoped>
-/* 书页：撑满阅读区，正文与 folio 之间的留白即书页地脚 */
+
 .library-reading {
   display: flex;
   flex-direction: column;
@@ -100,8 +97,6 @@ async function confirmRecordDeletion() {
   border-radius: 24px;
   background: var(--surface);
 }
-.reading-next { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:28px; margin-bottom:20px; }
-.reading-next button { max-width:46%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .reading-header {
   padding-bottom: 14px;
   margin-bottom: 16px;
@@ -163,12 +158,21 @@ async function confirmRecordDeletion() {
 .photos a { min-width:0; display:grid; place-items:center; }
 .photos img { width:auto; max-width:100%; max-height:min(42dvh,360px); object-fit:contain; border-radius:13px; }
 .photos a:only-child img { max-height:min(56dvh,560px); }
-.reading-folio { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:auto; padding-top:14px; font:var(--type-meta); }
-.folio-mark { display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
-.reading-folio a { display:inline-flex; align-items:center; min-height:24px; color:var(--accent-deep); }
-.reading-date { flex-wrap:wrap; }
-.reading-next { justify-content:space-between; margin:18px 0 0; }
+.reading-next {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 16px;
+  padding-top:16px;
+  border-top:1px solid var(--line);
+  margin-top:28px;
+  font:var(--type-meta);
+}
 .reading-next .quiet-button { padding:4px; background:none; border:none; color:var(--muted); }
-.reading-folio { padding-top:10px; }
+.reading-next a { display:inline-flex; align-items:center; min-height:36px; }
+@media (max-width:540px) {
+  .reading-next { display:grid; grid-template-columns:1fr 1fr; justify-items:center; }
+}
 .reading-illustration { --reading-photo-height:min(43dvh,450px); }
 </style>

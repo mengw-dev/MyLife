@@ -345,7 +345,14 @@ button:disabled { opacity:.5; }
   .library:not(.editing) .catalog { align-self:stretch; }
   .catalog-records { flex:1; }
   .sheet :deep(.library-reading) { flex:1; }
-  .editing .sheet-nav:not(.catalog-open) { float:right; position:relative; z-index:1; margin:0; padding:12px 0; border:none; }
+  .editing .sheet { position:relative; }
+  .editing .sheet-nav:not(.catalog-open) {
+    position:absolute; right:0; top:8px; z-index:1;
+    margin:0; padding:0; border:none;
+  }
+  .editing .sheet-nav .desktop-only { min-height:40px; color:var(--accent-deep); }
+  .editing .sheet :deep(.back-link) { margin-right:100px; }
+
 }
 @media(max-width:720px) {
   .catalog-heading h1 { font-size:22px; }

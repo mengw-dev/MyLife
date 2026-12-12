@@ -38,7 +38,7 @@ function onInput(event: Event) {
 <style scoped>
 .md-editor { width: 100%; min-width: 0; }
 .mode { display: flex; gap: 24px; border-bottom: 1px solid var(--line); }
-.mode button { min-height: 40px; color: var(--muted); border-bottom: 2px solid transparent; }
+.mode button { border: 0; background: transparent; min-height: 40px; color: var(--muted); border-bottom: 2px solid transparent; }
 .mode button[aria-pressed="true"] { color: var(--accent-deep); border-color: currentColor; }
 .md-textarea, .md-preview {
   display: block;

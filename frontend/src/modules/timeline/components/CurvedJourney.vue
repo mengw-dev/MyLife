@@ -392,10 +392,14 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
   .journey-intro h1 { font-size:26px; }
 }
 .year-excerpt {
+  border: 0;
+  background: transparent;
+  padding: 0;
   position: absolute;
   left: 50%;
   bottom: clamp(16px, 5%, 50px);
   width: min(88%, 560px);
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   justify-items: center;
   gap: 7px;

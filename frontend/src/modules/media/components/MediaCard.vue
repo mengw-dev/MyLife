@@ -26,6 +26,9 @@ const emit = defineEmits<{
 <style scoped>
 .media-card {
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   align-self: start;
   text-align: left;
   cursor: pointer;

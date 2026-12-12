@@ -238,4 +238,7 @@ onBeforeUnmount(clearSelectedUpload)
 }
 @media (max-width: 940px) { .album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; } }
+@media (max-width: 640px) {
+  .album-search { order: 1; flex: 0 0 100%; max-width: none; }
+}
 </style>

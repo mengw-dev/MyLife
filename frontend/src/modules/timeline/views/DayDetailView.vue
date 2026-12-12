@@ -105,7 +105,7 @@ function changeRecordPage(type: EntryType, page: number) {
     <div class="day-spread"><header class="day-heading">
       <p>{{ dayHeading.year }} 年 {{ dayHeading.month }} 月　·　{{ dayHeading.weekday }}<span v-if="date > todayKey()"> · 未来日期</span></p>
       <h1><time :datetime="date" :aria-label="dayHeading.monthDay">
-        <span class="date-desktop">{{ dayHeading.number }}</span><span class="date-mobile">{{ dayHeading.monthDay }}</span>
+        {{ dayHeading.number }}
       </time></h1>
       <AppPopover title="添加记录" :width="220">
         <template #trigger>＋ 添加记录</template>
@@ -174,7 +174,7 @@ function changeRecordPage(type: EntryType, page: number) {
 .day-spread { display:grid; grid-template-columns:minmax(204px,.85fr) minmax(0,2.5fr); align-items:start; gap:clamp(18px,2.6vw,32px); padding:clamp(18px,2.8vw,36px); border:1px solid var(--line); background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--accent-soft) 16%,var(--surface))); border-radius:24px; }
 .day-heading p { font:600 14px/1.6 var(--font-sans); color:var(--warm); letter-spacing:.06em; }
 .day-heading h1 { margin:12px 0 24px; font:500 clamp(72px,8vw,104px)/1.08 var(--font-numeral); letter-spacing:-.045em; }
-.date-mobile { display:none; }
+
 .day-heading :deep(.popover-trigger) { background:var(--accent); color:var(--on-accent); border:none; min-height:44px; padding-inline:22px; border-radius:24px; font-weight:600; }
 .day-content { min-width:0; border-inline-start:1px solid var(--line); padding-inline-start:clamp(18px,3vw,34px); }
 .record-groups { display:grid; gap:20px; }
@@ -223,9 +223,7 @@ function changeRecordPage(type: EntryType, page: number) {
   .day-spread { grid-template-columns:1fr; }
   .day-heading { display:grid; grid-template-columns:1fr auto; align-items:center; gap:6px; }
   .day-heading p { font-size:12px; grid-column:1/-1; }
-  .day-heading h1 { font-size:28px; margin:0; }
-  .date-mobile { display:inline; }
-  .date-desktop { display:none; }
+  .day-heading h1 { font-size:56px; margin:0; }
   .day-heading :deep(.popover-trigger) { padding-inline:14px; }
   .day-content { border:0; padding:0; }
 

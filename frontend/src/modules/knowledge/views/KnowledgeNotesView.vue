@@ -197,7 +197,7 @@ function formatNoteDate(iso: string): string {
 .notebook { display: flex; gap: 22px; align-items: start; }
 .notes { flex: 1; min-width: 0; }
 .categories { flex: 0 0 22%; display: grid; gap: 5px; }
-.categories button { padding: 11px 14px; text-align: left; overflow-wrap: anywhere; border-radius: var(--radius); }
+.categories button { border: 0; color: var(--ink-2); background: transparent; padding: 11px 14px; text-align: left; overflow-wrap: anywhere; border-radius: var(--radius); }
 .categories button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-deep); font-weight: 600; }
 .categories button:hover { background: var(--bg-soft); }
 .note-list { margin-block: 18px; padding: 0 20px; border-radius: var(--radius-card); background: var(--surface); }
