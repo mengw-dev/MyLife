@@ -24,3 +24,15 @@ export function setTimelineScene(value: TimelineScene) {
   scene.value = value
   try { localStorage.setItem(storageKey, value) } catch { /* Keep the selection for this visit. */ }
 }
+
+const weatherMotionKey = 'mylife.timeline.weatherMotion'
+const weatherMotion = ref(true)
+try {
+  weatherMotion.value = localStorage.getItem(weatherMotionKey) !== 'off'
+} catch { /* Keep the default when storage is unavailable. */ }
+
+export const showWeatherMotion = readonly(weatherMotion)
+export function setWeatherMotion(enabled: boolean) {
+  weatherMotion.value = enabled
+  try { localStorage.setItem(weatherMotionKey, enabled ? 'on' : 'off') } catch { /* Session only. */ }
+}

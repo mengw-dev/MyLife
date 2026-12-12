@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { journeyReduced, timelineScene } from '../composables/useJourneyPreferences'
+import { journeyReduced, showWeatherMotion, timelineScene } from '../composables/useJourneyPreferences'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ENTRY_LABELS } from '../types/timeline'
 import AppImage from '@/shared/components/AppImage.vue'
@@ -86,6 +86,12 @@ const chapter = computed(() => {
 })
 const showSceneMotion = computed(() => activeLevel.value !== 'day' && !journeyReduced.value)
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
+const yearPreview = computed(() => {
+  if (props.previewLevel || activeLevel.value !== 'year' || props.position.scale > 1.5
+    || props.camera?.dragging.value || height.value < 400) return
+  const memory = ticks.value.find(tick => tick.key === selectedKey.value)?.memory
+  if (memory?.status === 'ready' && memory.source !== 'empty') return memory
+})
 const stillDate = ref('')
 watch(() => [props.position.center, props.position.scale, props.camera?.dragging.value], (_, __, cleanup) => {
   stillDate.value = ''
@@ -160,12 +166,17 @@ const memories = computed(() => {
     const below = label.level === 'month'
     const edge = label.y + (below ? 1 : -1) * (label.height / 2 + 5)
     const room = below ? height.value - edge : edge
+    // 密集日期优先保证选中照片可辨认，文字仍按原列宽排布。
+    const focusedDay = label.level === 'day' && label.key === selectedKey.value
+    const photoWidth = focusedDay && available <= 106
+      ? Math.min(138, available * 1.8, 2 * Math.min(label.x, width.value - label.x) - 6)
+      : column
     const photoSpace = label.level === 'day'
-      ? (label.key === selectedKey.value ? smooth(44, 72, column) : smooth(100, 148, column))
+      ? (focusedDay ? smooth(36, 64, photoWidth) : smooth(100, 148, column))
       : smooth(70, 120, column)
     const photoAlpha = photoSpace * smooth(82, 116, room)
     if (label.level === 'month' && memory.source !== 'profile' && photoAlpha <= .01) return []
-    return [{ label, memory, alpha, column, edge, below, photoAlpha }]
+    return [{ label, memory, alpha, column, photoWidth, edge, below, photoAlpha }]
   })
 })
 const path = computed(() => {
@@ -259,18 +270,18 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     <button v-if="note.label.level !== 'day' || (note.memory.cover && note.photoAlpha > .01)" type="button" class="node-memory"
       :class="{ below: note.below, focused: note.label.key === selectedKey }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
       :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'month' ? '，查看月度概况' : note.label.level === 'day' ? '，查看当天记录' : '，展开时间线')"
-      :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.column+'px', opacity:note.alpha }"
+      :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.photoWidth+'px', opacity:note.alpha }"
       @click="handleMemoryClick(note.label, $event)">
       <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha }">
         <AppImage :src="note.memory.cover" alt="" ratio="3 / 2" />
-        <span v-if="note.label.key === stillDate && note.memory.weatherCode && !journeyReduced
+        <span v-if="note.label.key === stillDate && note.memory.weatherCode && showWeatherMotion && !journeyReduced
           && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true">
           <WindowWeather v-if="/RAIN$|SNOW$|THUNDERSTORM/.test(note.memory.weatherCode)"
             :snow="note.memory.weatherCode.endsWith('SNOW')" animated miniature />
           <i v-else :class="{ sunlight: ['SUNNY','RAINBOW'].includes(note.memory.weatherCode) }" />
         </span>
       </span>
-      <span v-if="(note.label.level !== 'month' && note.label.level !== 'day') || note.memory.source === 'profile'" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
+      <span v-if="(note.label.level === 'year' && (yearPreview?.key !== note.label.key || !note.memory.cover)) || (note.label.level === 'month' && note.memory.source === 'profile')" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
     </button>
     <button v-if="note.label.level === 'day'" type="button" class="node-memory day-caption"
       :data-day-caption="note.label.key" :disabled="activeLevel !== 'day'"
@@ -282,6 +293,11 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     </button>
     </template>
     </section>
+    <button v-if="yearPreview" class="year-excerpt" type="button" @click="emit('inspect', yearPreview)">
+      <strong>{{ yearPreview.title }}</strong>
+      <span v-if="yearPreview.summary && yearPreview.summary !== yearPreview.title">{{ yearPreview.summary }}</span>
+      <small>{{ yearPreview.label }} · 查看年度概览 →</small>
+    </button>
   </div>
 </template>
 
@@ -304,7 +320,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
   box-shadow:inset 0 0 140px color-mix(in srgb, var(--ink) 5%, transparent);
 }
 /* 标题区移出画布改为流式头部：曲线与封面不再可能压住标题 */
-.journey-shell { display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; }
+.journey-shell { position:relative; display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; }
 .journey-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-inline:6px; }
 .journey-intro > div > span { display:block; margin-bottom:8px; color:var(--warm); font:600 10px/1.5 var(--font-sans); letter-spacing:.17em; }
 .journey-intro h1 { font:550 clamp(26px,3vw,40px)/1.2 var(--font-serif); letter-spacing:-.055em; }
@@ -375,4 +391,22 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
   .journey-intro > span { font-size:8px; }
   .journey-intro h1 { font-size:26px; }
 }
+.year-excerpt {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(16px, 5%, 50px);
+  width: min(88%, 560px);
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  transform: translateX(-50%);
+  text-align: center;
+  color: var(--ink);
+  cursor: pointer;
+}
+.year-excerpt strong, .year-excerpt span { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.year-excerpt strong { font:600 clamp(18px, 1.6vw, 23px)/1.45 var(--font-serif); }
+.year-excerpt span { font:var(--type-meta); color:var(--ink-2); }
+.year-excerpt small { font:var(--type-meta); color:var(--accent-deep); }
+.year-excerpt:hover small { text-decoration:underline; }
 </style>

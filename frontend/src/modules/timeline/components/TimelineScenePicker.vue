@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue'
-import { journeyReduced, setTimelineScene, timelineScene, timelineScenes } from '../composables/useJourneyPreferences'
+import { journeyReduced, setTimelineScene, setWeatherMotion, showWeatherMotion, timelineScene, timelineScenes } from '../composables/useJourneyPreferences'
 import JourneyScenery from './JourneyScenery.vue'
 
 const group = useId()
@@ -21,12 +21,18 @@ const group = useId()
       </span>
     </label>
   </fieldset>
+  <div class="motion-option">
+    <input :id="group" type="checkbox" :checked="showWeatherMotion" :disabled="journeyReduced"
+      @change="setWeatherMotion(!showWeatherMotion)">
+    <label :for="group">停在某一天时，在照片上短暂显示日记天气</label>
+    <small v-if="journeyReduced">减少动效已开启</small>
+  </div>
 </template>
 
 <style scoped>
 .scene-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; padding:0; border:0; min-width:0; }
-label { position:relative; cursor:pointer; display:grid; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--surface); transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease); }
-label:hover { border-color:var(--line-strong); transform:translateY(-2px); box-shadow:var(--shadow-panel); }
+.scene-picker label { position:relative; cursor:pointer; display:grid; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--surface); transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease); }
+.scene-picker label:hover { border-color:var(--line-strong); transform:translateY(-2px); box-shadow:var(--shadow-panel); }
 label:has(:checked) { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
 label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
 .sample { display:block; position:relative; isolation:isolate; height:84px; overflow:hidden; background:var(--bg); }
@@ -41,7 +47,11 @@ input:checked ~ .scene-caption { color:var(--accent-deep); background:var(--acce
 input:checked ~ .scene-caption i { flex:0 0 auto; width:7px; height:12px; margin-right:3px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
 input { position:absolute; inset:0; z-index:2; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; }
 @media (max-width:420px) { .scene-picker { gap:8px; }.sample { height:64px; }.scene-caption { padding:8px 9px; }.scene-caption small { display:none; } }
-@media (prefers-reduced-motion:reduce) { label { transition:none; } label:hover { transform:none; } }
+@media (prefers-reduced-motion:reduce) { label { transition:none; } .scene-picker label:hover { transform:none; } }
 .scene-caption { min-height:44px; }
 @media(max-width:520px) { .scene-caption small { display:none; } .sample { height:68px; } }
+.motion-option { display:flex; gap:8px; align-items:center; margin-top:16px; font:var(--type-meta); color:var(--ink-2); }
+.motion-option input { accent-color:var(--accent); }
+.motion-option label { cursor:pointer; }
+.motion-option small { color:var(--muted); }
 </style>
