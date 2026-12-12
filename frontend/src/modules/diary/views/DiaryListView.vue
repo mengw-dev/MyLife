@@ -7,9 +7,11 @@ import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 日记列表：分页 + 关键词/日期区间/阶段筛选 + 新建/编辑/删除。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElDatePicker, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
+import DateRangeFields from '@/shared/components/DateRangeFields.vue'
+import { validDateKey } from '@/shared/utils/date'
 import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
@@ -30,15 +32,24 @@ const stageOptions = ref<LifeStage[]>([])
 
 const filters = reactive({
   keyword: '',
-  range: null as string[] | null,
+  from: '',
+  to: '',
   stageId: '',
+})
+
+const range = computed({
+  get: () => filters.from && filters.to ? [filters.from, filters.to] : null,
+  set: (value: string[] | null) => {
+    filters.from = value?.[0] ?? ''
+    filters.to = value?.[1] ?? ''
+  },
 })
 
 function readFilters() {
   return {
     keyword: filters.keyword.trim() || undefined,
-    from: filters.range?.[0],
-    to: filters.range?.[1],
+    from: filters.from || undefined,
+    to: filters.to || undefined,
     stageId: filters.stageId || undefined,
   }
 }
@@ -49,6 +60,11 @@ function loadDiaryPage() {
 }
 
 function applyDiaryFilters() {
+  if ((filters.from && !validDateKey(filters.from)) || (filters.to && !validDateKey(filters.to))
+    || (filters.from && filters.to && filters.from > filters.to)) {
+    ElMessage.warning('请检查日期，开始日期须早于或等于结束日期。')
+    return
+  }
   applied.value = readFilters()
   page.value = 1
   loadDiaryPage()
@@ -56,7 +72,7 @@ function applyDiaryFilters() {
 
 function resetDiaryFilters() {
   filters.keyword = ''
-  filters.range = null
+  range.value = null
   filters.stageId = ''
   applyDiaryFilters()
 }
@@ -112,13 +128,14 @@ onMounted(async () => {
     <div class="filter-bar">
       <ElInput v-model="filters.keyword" aria-label="日记关键词" placeholder="搜索日记标题或正文" clearable class="keyword-filter" @keyup.enter="applyDiaryFilters" @clear="applyDiaryFilters" />
       <ElDatePicker
-        v-model="filters.range"
+        v-model="range"
         type="daterange"
         range-separator="至"
         start-placeholder="开始日期"
         end-placeholder="结束日期"
         value-format="YYYY-MM-DD"
       />
+      <DateRangeFields class="mobile-dates" v-model:from="filters.from" v-model:to="filters.to" />
       <ElSelect v-model="filters.stageId" aria-label="按人生阶段筛选" placeholder="全部阶段" clearable class="stage-filter">
         <ElOption v-for="s in stageOptions" :key="s.id" :label="s.name" :value="s.id" />
       </ElSelect>
@@ -138,7 +155,9 @@ onMounted(async () => {
         <img v-if="d.mediaIds?.length || d.illustrationId" class="cover-thumb" loading="lazy"
           :src="d.mediaIds?.length ? mediaThumbnailUrl(d.mediaIds[0]) : trialIllustrationUrl(d.illustrationId,'small') || undefined" alt="">
         <div class="card-main">
-          <h2 class="card-title">{{ d.title }}</h2>
+          <h2 class="card-title">
+            <RouterLink :to="PATHS.timelineDay(d.recordDate) + '/diary/' + d.id">{{ d.title }}</RouterLink>
+          </h2>
           <p class="card-meta">
             <span class="date">{{ d.recordDate }}</span><WeatherLabel v-if="d.weatherCode" :code="d.weatherCode" />
             <span v-if="d.stageId" class="stage">{{ resolveStageName(d.stageId) }}</span>
@@ -223,5 +242,14 @@ summary{cursor:pointer;text-align:center}.filter-bar>*{max-width:100%}.card-main
   .filter-bar > .el-input, .filter-bar :deep(.el-date-editor--daterange) { grid-column:1 / -1; width:100%; min-width:0; box-sizing:border-box; }
   .filter-bar > .el-select { width:100%; min-width:0; }
   .filter-bar > .el-button { margin:0; }
+}
+.mobile-dates { display:none; }
+.card-title a { color:inherit; }
+.card-title a:hover { color:var(--accent-deep); }
+.card-meta { flex-wrap:wrap; align-items:center; }
+@media(max-width:720px) {
+  .filter-bar :deep(.el-date-editor--daterange) { display:none; }
+  .filter-bar .mobile-dates { display:grid; width:100%; grid-column:1 / -1; }
+  .filter-bar .keyword-filter { width:100%; }
 }
 </style>

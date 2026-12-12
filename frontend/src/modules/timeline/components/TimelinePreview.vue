@@ -84,7 +84,7 @@ const focused = computed(() => Number.isFinite(center.value) ? memory(center.val
     <div v-if="focused" role="img" :aria-label="focused.label + '，' + focused.title">
       <CurvedJourney :position="position" :preview-level="level" :memory="memory" @resize="width = $event || width" />
     </div>
-    <p v-if="edit.level === 'day' && edit.type === 'diary' && !edit.title?.trim()" class="title-hint">
+    <p v-if="edit.level === 'day' && edit.type === 'diary' && !edit.id && !edit.title?.trim()" class="title-hint">
       留空标题时，会用正文的第一句话作为标题。
     </p>
     <p v-if="focused && loading" role="status">正在读取相邻记录…</p>

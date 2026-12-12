@@ -12,9 +12,9 @@ const to = defineModel<string>('to', { required: true })
 
 <style scoped>
 .date-range { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 8px; }
-label { display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
+label { min-width:0; display: grid; gap: 6px; font-size: 14px; color: var(--ink-2); }
 input {
-  width: 100%; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong);
+  min-width:0; width: 100%; min-height: 44px; padding: 6px 9px; border: 1px solid var(--line-strong);
   border-radius: var(--radius); background: var(--bg); color: var(--ink); font: inherit;
 }
 </style>
