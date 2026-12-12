@@ -21,11 +21,16 @@ const props = defineProps<{
 const emit = defineEmits<{ resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
-// Year covers sit above the curve. Lower the group while these upper labels dominate.
-const yearLayoutOffset = computed(() =>
-  Math.min(height.value * .1, 76) * (1 - smooth(1, 5, props.position.scale)))
+// 月份的标题和照片在曲线下方。小预览按当前月的实际曲线位置留出图文空间。
+const verticalOffset = computed(() => {
+  const { center, scale } = props.position
+  if (props.previewLevel === 'month') {
+    return height.value * .28 - pathY(center, scale, height.value)
+  }
+  return Math.min(height.value * .1, 76) * (1 - smooth(1, 5, scale))
+})
 function routeY(day: number) {
-  return pathY(day, props.position.scale, height.value) + yearLayoutOffset.value
+  return pathY(day, props.position.scale, height.value) + verticalOffset.value
 }
 let fontFamily = 'Georgia, "Times New Roman", serif'
 const context = document.createElement('canvas').getContext('2d')!
@@ -107,7 +112,7 @@ watch(() => [props.position.center, props.position.scale, props.camera?.dragging
 const labels = computed(() => {
   void metricsRevision.value
   // layoutLabels 已按中心坐标排除越界标签，这里不再二次夹住，避免与 translate(-50%) 语义冲突。
-  const laid = layoutLabels(ticks.value, props.position, width.value, height.value, measureViewport, yearLayoutOffset.value)
+  const laid = layoutLabels(ticks.value, props.position, width.value, height.value, measureViewport, verticalOffset.value)
   // 同带重叠的次要标签让位，避免日标签与注记文字互相压字
   const kept: { x: number; y: number; w: number; h: number }[] = []
   const dropped = new Set<string>()
@@ -393,6 +398,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 }
 .day-caption { transform:translateX(-50%); gap:2px; }
 .day-caption small { color:var(--muted); font:var(--type-meta); }
+.miniature[data-level="month"] .node-cover { max-width:124px; }
 .journey-viewport.miniature { min-height:350px; flex:none; cursor:default; }
 @media (max-width:420px) {
   .journey-intro > span { font-size:8px; }
