@@ -5,6 +5,7 @@ const props = withDefaults(defineProps<{
   src?: string | null
   alt?: string
   ratio?: string
+  natural?: boolean
 }>(), {
   src: null,
   alt: '',
@@ -21,7 +22,7 @@ function onError() {
 </script>
 
 <template>
-  <div class="app-image" :style="{ aspectRatio: ratio }">
+  <div class="app-image" :class="{ natural }" :style="{ aspectRatio: natural && src && !failed ? undefined : ratio }">
     <img
       v-if="src && !failed"
       :src="src"
@@ -58,4 +59,6 @@ img {
   color: var(--line-strong);
   font-size: 22px;
 }
+.app-image.natural { border:none; background:none; display:grid; place-items:center; }
+.natural img { height:auto; width:auto; max-width:100%; max-height:var(--reading-photo-height, min(56dvh,560px)); object-fit:contain; border-radius:14px; }
 </style>

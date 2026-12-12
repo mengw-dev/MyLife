@@ -84,23 +84,22 @@ watch(loading, async busy => {
     <p v-if="saved" class="save-notice" role="status">修改已保存。</p>
     <ResourceState :loading="loading" :error="error" label="正在读取这一页…" @retry="retry">
       <article v-if="data" class="reading-sheet">
-        <span class="reading-folio" aria-hidden="true">MYLIFE · DAILY ARCHIVE</span>
         <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" /></p>
           <button type="button" class="quiet-button" @click="editEntry">
             编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
           </button>
         </div>
         <h1 class="folio-title">{{ data.title }}</h1>
-        <button v-if="illustration" type="button" class="reading-illustration" aria-label="查看日记插图" @click="showPhoto(illustration)">
-          <AppImage :src="trialIllustrationUrl(data.illustrationId, 'medium')" :alt="data.title + '插图'" ratio="3 / 2" />
-        </button>
         <div v-if="data.content" class="reading-text" v-html="html" />
         <section v-if="data.understanding" class="reading-note"><h2>当时的理解</h2><p>{{ data.understanding }}</p></section>
         <section v-if="data.questions" class="reading-note"><h2>还想弄明白</h2><p>{{ data.questions }}</p></section>
+        <button v-if="illustration" type="button" class="reading-illustration" aria-label="查看日记插图" @click="showPhoto(illustration)">
+          <AppImage natural :src="trialIllustrationUrl(data.illustrationId, 'medium')" :alt="data.title + '插图'" ratio="3 / 2" />
+        </button>
         <div v-if="data.mediaIds.length" class="reading-photos">
           <template v-for="media in data.mediaIds" :key="media">
             <button class="reading-photo" type="button" aria-label="查看原图" @click="showPhoto(mediaUrl(media))">
-              <AppImage :src="timeline.cover(media, data.mediaIds.length <= 2 ? 'medium' : 'small')" alt="这条记录的照片" />
+              <AppImage natural :src="timeline.cover(media, data.mediaIds.length <= 2 ? 'medium' : 'small')" alt="这条记录的照片" />
             </button>
           </template>
         </div>
@@ -142,8 +141,7 @@ watch(loading, async busy => {
 .reading-illustration {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 2;
-  max-height: min(40dvh, 340px);
+
   padding: 0;
   margin: 8px 0 20px;
   border: 0;
@@ -151,15 +149,15 @@ watch(loading, async busy => {
   background: var(--surface);
   overflow: hidden;
 }
-.reading-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 20px 0; }
+.reading-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,175px), 1fr)); gap: 10px; margin: 20px 0; }
 .reading-photo { border: 0; background: none; padding: 0; min-width: 0; }
-.reading-photo :deep(.app-image) { max-height: 240px; }
+.reading-photo:not(:only-child) { --reading-photo-height: min(42dvh,360px); }
 .full-photo { max-height: 70dvh; width: 100%; object-fit: contain; }
 .reading-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
 .save-notice { color:var(--accent-deep); margin-bottom:10px; }
-.entry-kind { display:flex; align-items:center; gap:10px; font:13px/1.5 var(--font-sans); color:var(--muted); }
+.entry-kind { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font:13px/1.5 var(--font-sans); color:var(--muted); }
 .reading-note { margin-top:26px; padding:18px 20px; border:1px solid var(--line); border-inline-start:3px solid var(--accent); border-radius:0 12px 12px 0; background:color-mix(in srgb,var(--accent-soft) 28%,var(--surface)); }
-.reading-photo:only-child { width:min(100%,480px); }
+.reading-photo:only-child { width:100%; }
 .reading-sheet .folio-title { max-width:19em; margin:18px 0 22px; font-weight:600; font-size:clamp(28px,3.4vw,40px); }
 @media (max-width:560px) { .reading-sheet { padding:24px 20px; border-radius:20px; } .reading-sheet::before { left:20px; } }
 </style>

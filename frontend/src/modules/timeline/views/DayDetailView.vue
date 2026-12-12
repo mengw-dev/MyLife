@@ -31,7 +31,7 @@ let restoreScroll: number | undefined
 const date = computed(() => String(route.params.date))
 const dayHeading = computed(() => {
   const day = parseDateKey(date.value)
-  return { monthDay: `${day.getMonth() + 1}月${day.getDate()}日`, year: day.getFullYear(),
+  return { number: String(day.getDate()).padStart(2, '0'), month: day.getMonth() + 1, monthDay: `${day.getMonth() + 1}月${day.getDate()}日`, year: day.getFullYear(),
     weekday: day.toLocaleDateString('zh-CN', { weekday: 'long' }) }
 })
 const { data, error, loading, retry } = timeline.load(() => timeline.day(date.value))
@@ -103,9 +103,10 @@ function changeRecordPage(type: EntryType, page: number) {
       <button type="button" :disabled="date === '9999-12-31'" @click="navigateByDays(1)">后一天 ›</button>
     </ReadingNavigation>
     <div class="day-spread"><header class="day-heading">
-      <span class="day-kicker">DAILY CHAPTER</span>
-      <p>{{ dayHeading.year }} 年 · {{ dayHeading.weekday }}<span v-if="date > todayKey()"> · 未来日期</span></p>
-      <h1><time :datetime="date">{{ dayHeading.monthDay }}</time></h1>
+      <p>{{ dayHeading.year }} 年 {{ dayHeading.month }} 月　·　{{ dayHeading.weekday }}<span v-if="date > todayKey()"> · 未来日期</span></p>
+      <h1><time :datetime="date" :aria-label="dayHeading.monthDay">
+        <span class="date-desktop">{{ dayHeading.number }}</span><span class="date-mobile">{{ dayHeading.monthDay }}</span>
+      </time></h1>
       <AppPopover title="添加记录" :width="220">
         <template #trigger>＋ 添加记录</template>
         <template #default="{ close }">
@@ -159,9 +160,8 @@ function changeRecordPage(type: EntryType, page: number) {
   align-items: start;
   gap: 12px;
   margin-top: 6px;
-  padding: 0 10px 8px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  padding: 0 0 15px;
+  border-bottom: 1px solid var(--line);
 }
 .day-page .record-group .day-entry:is(:hover, :has(:focus-visible)) {
   border-color: var(--accent);
@@ -169,16 +169,17 @@ function changeRecordPage(type: EntryType, page: number) {
   box-shadow: none;
   transform: none;
 }
-.edit-entry { margin-top:10px; }
-.day-page { width: 100%; max-width: 1040px; }
-.day-spread { display:grid; grid-template-columns:minmax(165px,.7fr) minmax(0,2.5fr); align-items:start; gap:clamp(18px,2.6vw,32px); padding:clamp(18px,2.8vw,36px); border:1px solid var(--line); background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--accent-soft) 16%,var(--surface))); border-radius:24px; }
-.day-kicker { display:block; margin-bottom:14px; color:var(--warm); font:600 9px/1.5 var(--font-sans); letter-spacing:.17em; }
-.day-heading p { font:var(--type-meta); color:var(--muted); }
-.day-heading h1 { margin:8px 0 20px; color:var(--ink); font:550 clamp(32px,3.4vw,44px)/1.2 var(--font-serif); letter-spacing:-.055em; }
+.edit-entry { margin-top:6px; border-color:transparent; background:none; padding-inline:6px; color:var(--muted); }
+.day-page { width: 100%; max-width: 1170px; }
+.day-spread { display:grid; grid-template-columns:minmax(204px,.85fr) minmax(0,2.5fr); align-items:start; gap:clamp(18px,2.6vw,32px); padding:clamp(18px,2.8vw,36px); border:1px solid var(--line); background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--accent-soft) 16%,var(--surface))); border-radius:24px; }
+.day-heading p { font:600 14px/1.6 var(--font-sans); color:var(--warm); letter-spacing:.06em; }
+.day-heading h1 { margin:12px 0 24px; font:500 clamp(72px,8vw,104px)/1.08 var(--font-numeral); letter-spacing:-.045em; }
+.date-mobile { display:none; }
+.day-heading :deep(.popover-trigger) { background:var(--accent); color:var(--on-accent); border:none; min-height:44px; padding-inline:22px; border-radius:24px; font-weight:600; }
 .day-content { min-width:0; border-inline-start:1px solid var(--line); padding-inline-start:clamp(18px,3vw,34px); }
 .record-groups { display:grid; gap:20px; }
 .day-content :deep(.timeline-filter) { margin-bottom:24px; }
-.record-group h2 { display:flex; align-items:center; gap:9px; padding-block:4px 9px; border-bottom:1px solid var(--line); }
+.record-group h2 { display:flex; align-items:center; gap:9px; padding-top:6px; }
 .record-group h2 :deep(.kind) { font-size:15px; gap:6px; }
 .record-group small { font:var(--type-meta); color:var(--muted); }
 .record-group :deep(.summary-row) { border:0; padding:14px 0 4px; }
@@ -220,8 +221,13 @@ function changeRecordPage(type: EntryType, page: number) {
 }
 @media(max-width:680px) {
   .day-spread { grid-template-columns:1fr; }
-  .day-heading { border-bottom:1px solid var(--line); padding-bottom:16px; }
+  .day-heading { display:grid; grid-template-columns:1fr auto; align-items:center; gap:6px; }
+  .day-heading p { font-size:12px; grid-column:1/-1; }
+  .day-heading h1 { font-size:28px; margin:0; }
+  .date-mobile { display:inline; }
+  .date-desktop { display:none; }
+  .day-heading :deep(.popover-trigger) { padding-inline:14px; }
   .day-content { border:0; padding:0; }
-  .day-heading h1 { margin-bottom:12px; }
+
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ENTRY_LABELS, type TimelineEntrySummary } from '../types/timeline'
 import { useTimeline } from '../composables/useTimeline'
+import { mediaThumbnailUrl, trialIllustrationUrl } from '@/shared/utils/media'
 defineProps<{ entry: TimelineEntrySummary; showDate?: boolean }>()
 const timeline = useTimeline()
 </script>
@@ -10,9 +11,11 @@ const timeline = useTimeline()
     <div class="summary-copy">
       <p v-if="showDate" class="folio-kicker">{{ entry.date.slice(5).replace('-', ' / ') }}</p>
       <h3>{{ entry.title || ENTRY_LABELS[entry.type] }}</h3>
-      <p v-if="entry.snippet" class="summary-snippet">{{ entry.snippet }}</p>
+      <p v-if="entry.snippet && entry.snippet.trim() !== entry.title" class="summary-snippet">{{ entry.snippet }}</p>
     </div>
-    <span aria-hidden="true" class="summary-arrow">↗</span>
+    <img v-if="entry.coverMediaId || entry.illustrationId" class="summary-cover" loading="lazy" alt=""
+      :src="entry.coverMediaId ? mediaThumbnailUrl(entry.coverMediaId) : trialIllustrationUrl(entry.illustrationId, 'small') || undefined">
+    <span v-else aria-hidden="true" class="summary-arrow">↗</span>
   </RouterLink>
 </template>
 
@@ -22,4 +25,8 @@ const timeline = useTimeline()
 .summary-copy h3 { font-size: 17px; }
 .summary-snippet { margin-top: 5px; color: var(--muted); line-height: 1.65; }
 .summary-arrow { color: var(--accent-deep); }
+.summary-copy { min-width:0; }
+.summary-cover { width:clamp(80px,10vw,132px); aspect-ratio:1.5; object-fit:cover; border-radius:12px; }
+.summary-snippet { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+@media(max-width:620px) { .summary-cover { display:none; } }
 </style>

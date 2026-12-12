@@ -73,7 +73,7 @@ async function confirmRecordDeletion() {
         rel="noopener"
         aria-label="查看日记插图原图（新标签页）"
       >
-        <AppImage :src="illustration" :alt="data.title + '插图'" ratio="16 / 9" />
+        <AppImage :src="illustration" :alt="data.title + '插图'" natural />
       </a>
       <div v-if="data.mediaIds.length" class="photos"><a v-for="id in data.mediaIds" :key="id" :href="mediaUrl(id)" target="_blank" rel="noopener"><img :src="mediaThumbnailUrl(id, 'medium')" alt="查看记录原图" loading="lazy"></a></div>
       <nav v-if="prev || next" class="reading-next" aria-label="继续读">
@@ -159,15 +159,10 @@ async function confirmRecordDeletion() {
   margin-top: 22px;
   border-radius: var(--radius);
 }
-.reading-illustration :deep(.app-image) {
-  max-height: min(36dvh, 300px);
-}
-/* 照片作为受控预览：统一比例裁切、限制高度，点击看原图，不抢占正文首屏 */
-.photos { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-top:16px; }
-.photos a { min-width:0; max-width:100%; }
-.photos img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; }
-.photos a:only-child { grid-column:1 / -1; max-width:380px; }
-.photos a:only-child img { max-height:260px; }
+.photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:14px; margin-top:18px; }
+.photos a { min-width:0; display:grid; place-items:center; }
+.photos img { width:auto; max-width:100%; max-height:min(42dvh,360px); object-fit:contain; border-radius:13px; }
+.photos a:only-child img { max-height:min(56dvh,560px); }
 .reading-folio { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:auto; padding-top:14px; font:var(--type-meta); }
 .folio-mark { display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
 .reading-folio a { display:inline-flex; align-items:center; min-height:24px; color:var(--accent-deep); }
