@@ -180,14 +180,17 @@ h1 { margin-bottom:22px; }
 }
 .auth-spread:has(.auth-card input:focus) { --lake-motion:.3; }
 @media (prefers-reduced-motion:no-preference) {
+  /* 字色在底色越过中间亮度时快速交接，避免灰底上长时间停着灰字。 */
+  .changing-theme { --ink-delay:.235s; }
+  :root.dark .changing-theme { --ink-delay:.44s; }
   .changing-theme .auth-card,
   .changing-theme .masthead,
   .changing-theme :deep(:is(.wordmark, .wordmark small, .popover-trigger, h1, .auth-eyebrow, .auth-subtitle,
     .el-form-item__label, .el-input__wrapper, .el-input__inner, .el-input__suffix, .el-button,
     .auth-links a, details, summary, .trial-entry label, .trial-entry p, .trial-submit, select)) {
     transition:background-color 1.25s ease, border-color 1.1s ease, box-shadow 1s ease,
-      color .32s ease .29s, transform var(--dur) var(--ease);
+      color .065s ease var(--ink-delay), transform var(--dur) var(--ease);
   }
-  .changing-theme :deep(.el-input__inner::placeholder) { transition:color .32s ease .29s; }
+  .changing-theme :deep(.el-input__inner::placeholder) { transition:color .065s ease var(--ink-delay); }
 }
 </style>
