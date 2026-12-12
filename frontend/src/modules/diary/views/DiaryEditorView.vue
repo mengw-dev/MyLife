@@ -200,8 +200,7 @@ function retryCreation() {
   <section class="editor-page scroll-page">
     <button type="button" class="back-link quiet-button" :disabled="state === 'saving'" @click="cancel">{{ back || savedId || route.query.item ? "← 返回阅读" : "← 返回记录目录" }}</button>
 
-    <p class="folio-kicker">WRITE IT DOWN</p>
-    <h1 class="folio-title">{{ isEdit ? '编辑日记' : '写下一天' }}</h1>
+    <h1 class="editor-title">{{ isEdit ? '编辑日记' : '写下一天' }}</h1>
     <ResourceState :loading="loading" :error="error" label="正在读取日记…" @retry="retry">
       <div v-if="message" class="save-notice" :data-state="state" role="status">
         <p>{{ message }}</p>
@@ -238,7 +237,8 @@ function retryCreation() {
 
 <style scoped>
 .editor-page { max-width: 860px; margin: auto; }
-.back-link { align-self:flex-start; margin-bottom:12px; color:var(--accent-deep); }
+.editor-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.back-link { background:none; border:0; padding-inline:0; align-self:flex-start; margin-bottom:12px; color:var(--accent-deep); }
 .save-notice { padding: 12px 15px; margin-bottom: 12px; background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: var(--radius); }
 .save-notice[data-state="uncertain"], .save-notice[data-state="idle"] { color: var(--warning); background: var(--surface); }
 .notice-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

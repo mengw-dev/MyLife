@@ -108,16 +108,18 @@ function submitDiary() {
     <DiaryVersionReview v-if="needsVersionReview && initial.id" :id="initial.id" :draft-stage-id="form.stageId"
       :disabled="submitting || locked || uploading" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
-      <WeatherPicker v-model="form.weatherCode" />
       <div class="diary-heading">
-        <label>标题<input v-model="form.title" :required="mode === 'edit'"  maxlength="200" :placeholder="mode === 'edit' ? '填写日记标题' : suggestedTitle || '留空时从正文生成'" ></label>
-        <label>记录日期<input v-model="form.recordDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
+        <input v-model="form.recordDate" aria-label="记录日期" type="date" min="1000-01-01" max="9999-12-31" required>
+        <WeatherPicker v-model="form.weatherCode" />
       </div>
-      <label class="writing-field">正文<textarea ref="bodyInput" v-model="form.content" required maxlength="100000" rows="6" placeholder="写下一件你愿意在以后想起的事。"></textarea></label>
+      <input v-model="form.title" class="writing-title" aria-label="日记标题" :required="mode === 'edit'" maxlength="200"
+        :placeholder="mode === 'edit' ? '填写日记标题' : suggestedTitle || '标题（选填）'">
+      <textarea ref="bodyInput" v-model="form.content" aria-label="正文" required maxlength="100000" rows="6"
+        placeholder="写下今天想记住的事…" />
       <details class="photo-field"><summary class="disclosure-row">照片<span v-if="form.mediaIds.length">{{ form.mediaIds.length }} 张</span></summary>
         <AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked" @uploading="busy => { uploading = busy; emit('uploading', busy) }" />
       </details>
-      <LifeStageSelect v-model="form.stageId" class="stage-field" :disabled="submitting || locked" />
+      <LifeStageSelect v-model="form.stageId" class="stage-field" empty-label="未选择" :disabled="submitting || locked" />
     </fieldset>
     <p v-if="draftNote && !locked" class="kept-note" role="status">{{draftNote}}</p>
     <p v-if="validation" class="validation" role="alert">{{ validation }}</p>
@@ -131,20 +133,32 @@ function submitDiary() {
 <style scoped>
 .diary-form { padding:clamp(22px,3.5vw,38px); border:1px solid var(--line); border-radius:24px; background:var(--surface); }
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
-.diary-heading { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,auto); align-items:end; gap:18px; }
-label { display:grid; gap:7px; color:var(--muted); font-size:12px; font-weight:550; letter-spacing:.04em; min-width:0; }
-input, textarea { width:100%; padding:12px 13px; border:1px solid var(--line); background:var(--bg); border-radius:var(--radius); font:16px/1.7 var(--font-sans); color:var(--ink); }
-.diary-heading label:first-child input { padding:10px 0 13px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; font:600 clamp(22px,3vw,30px)/1.45 var(--font-serif); letter-spacing:-.025em; }
-.diary-heading label:first-child input:focus { border-color:var(--accent); outline:0; box-shadow:0 3px 0 -1px var(--accent-soft); }
-textarea { resize:vertical; line-height:1.95; }
-.writing-field, .photo-field, .stage-field { margin-top:24px; }
-.writing-field textarea { min-height:clamp(280px,40vh,440px); padding:20px; background:color-mix(in srgb,var(--bg) 65%,var(--surface)); }
+.diary-heading { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+input, textarea { max-width:100%; border:0; padding:0; background:none; color:var(--ink); }
+input[type=date] { color:var(--warm); min-height:44px; font:600 15px/1.5 var(--font-sans); }
+.writing-title { width:100%; padding:10px 0 16px; border-bottom:1px solid var(--line); font:600 clamp(23px,2.4vw,30px)/1.45 var(--font-serif); }
+.writing-title:focus { border-color:var(--accent); outline:0; }
+textarea { display:block; width:100%; min-height:clamp(210px,31dvh,460px); margin:16px 0; resize:vertical; font:var(--type-reading); caret-color:var(--accent); }
+textarea:focus { outline:0; box-shadow:none; }
+textarea:focus-visible { outline:1px solid var(--line); outline-offset:6px; }
+.stage-field { float:right; max-width:64%; }
+.stage-field :deep(label) { display:flex; align-items:center; font:var(--type-meta); white-space:nowrap; }
+.stage-field :deep(select) { border:none; min-width:0; background:transparent; width:auto; max-width:13em; color:var(--ink-2); }
+.photo-field:not([open]) { float:left; }
+.photo-field[open] { margin-bottom:14px; }
+.photo-field summary { justify-content:flex-start; width:fit-content; }
+.photo-field summary::before { content:''; width:14px; height:10px; border:1px solid; border-radius:3px; background:linear-gradient(135deg,transparent 55%,currentColor 56% 62%,transparent 63%); }
+.form-actions .quiet-button { border-color:transparent; background:none; }
 .kept-note { margin-top: 10px; color: var(--muted); font-size: 12px; }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 21px; }
 .validation { margin-top: 10px; color: var(--danger); }
-@media (max-width: 620px) { .diary-heading { grid-template-columns: 1fr; } }
-.photo-field { padding:0 12px; background:var(--bg); border-radius:var(--radius); }
+@media (max-width:620px) {
+  .diary-form { padding:16px; border-radius:18px; }
+  .stage-field { float:none; max-width:100%; clear:both; }
+  .stage-field :deep(label) { justify-content:space-between; }
+  textarea { min-height:32dvh; }
+}
 .photo-field summary span { color:var(--muted); font:var(--type-meta); }
 .photo-field[open] { padding-bottom:12px; }
-.form-actions { position:sticky; bottom:0; margin:22px -8px -8px; padding:12px 8px 8px; z-index:1; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(10px); }
+.form-actions { position:sticky; bottom:0; margin:10px -8px -8px; padding:12px 8px 8px; z-index:1; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(10px); }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { Diary } from '@/shared/types/entities'
+import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { diaryApi } from '../api/diary.api'
@@ -35,7 +36,7 @@ async function loadSavedVersion() {
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="latest">
       <div class="saved-version" tabindex="0" aria-label="已保存的日记">
-        <p class="saved-meta">已保存版本 · {{ latest.recordDate }}</p>
+        <p class="saved-meta">已保存版本 · {{ latest.recordDate }} <WeatherLabel v-if="latest.weatherCode" :code="latest.weatherCode" /></p>
         <h3>{{ latest.title }}</h3>
         <p class="saved-content">{{ latest.content }}</p>
         <p v-if="(latest.stageId || '') !== draftStageId" class="saved-meta">已保存版本的人生阶段与草稿不同。</p>

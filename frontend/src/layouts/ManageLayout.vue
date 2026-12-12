@@ -44,7 +44,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
   <div class="manage-shell">
     <AppHeader managing />
     <div class="manage-layout" :class="{ organizing:organizeList }">
-      <nav class="workspace-nav" aria-label="记录库工作区">
+      <nav v-if="!diaryEditor" class="workspace-nav" aria-label="记录库工作区">
         <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
       </nav>
@@ -126,9 +126,9 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 @media (min-width:1200px) {
   .manage-columns:has(.preview-rail) { flex-direction:row; align-items:stretch; }
   .manage-columns:has(.preview-rail) .manage-main { flex:1; min-width:0; }
-  .preview-rail { display:flex; flex-direction:column; gap:10px; flex:none; align-self:start; width:360px; max-height:100%; min-height:0; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+  .preview-rail { display:flex; flex-direction:column; gap:10px; flex:none; align-self:start; width:clamp(305px,25vw,360px); box-shadow:var(--shadow-card); max-height:100%; min-height:0; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
   .manage-main.editor-scroll { overflow:auto; overscroll-behavior-y:contain; scrollbar-gutter:stable; }
-  .preview-rail-title { margin:0; color:var(--muted); font:600 12px/1.5 var(--font-sans); letter-spacing:.08em; }
+  .preview-rail-title { margin:0; color:var(--warm); font:600 13px/1.5 var(--font-sans); letter-spacing:.08em; }
   .manage-columns:has(.preview-rail) .preview-tools { display:none; }
 }
 @media (min-width:721px) and (min-height:620px) {
@@ -152,5 +152,8 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
     flex:1;
     min-height:0;
   }
+}
+@media(min-width:1200px) {
+  .manage-columns:has(.editor-scroll) .preview-rail { margin-top:60px; max-height:calc(100% - 60px); padding:24px; border-radius:var(--radius-card); }
 }
 </style>
