@@ -58,7 +58,7 @@ const focusedLabel = computed(() => {
   if (level.value === 'month') return `${at.year} 年 ${at.month} 月`
   return `${at.month} 月 ${at.day} 日`
 })
-const focusedSummaryLabel = computed(() => level.value === 'year' ? '查看年度概括' : level.value === 'month' ? '查看月度概括' : '阅读当日概括')
+const focusedSummaryLabel = computed(() => level.value === 'year' ? '查看年度概览' : level.value === 'month' ? '查看月度概览' : '查看当日记录')
 function openFocusedSummary() {
   const center = camera.position.value.center
   if (level.value === 'day') { void router.push(timeline.dayLink(dateKey(center))); return }
@@ -145,26 +145,29 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 
 <template>
   <div class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
-    <CurvedJourney :camera="camera" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview" />
+    <CurvedJourney :camera="camera" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
+      <template #tools>
+        <div class="journey-actions">
+          <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
+          <JourneyOptions :visible="options" :types="timeline.types.value" :stage-id="timeline.stageId.value" :current-date="dateKey(camera.position.value.center)"
+            :busy="destinationBusy" :error="destinationError" :event-year="data.getPeriodPreview(settled.center,'year').eventCount ? currentYear : undefined"
+            @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="timeline.filterStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
+            @events="options = false; events = true">
+            <JourneyHelp :camera="camera" />
+            <details>
+              <summary>时间线场景</summary>
+              <TimelineScenePicker />
+            </details>
+          </JourneyOptions>
+        </div>
+      </template>
+    </CurvedJourney>
     <footer class="journey-footer">
       <p class="journey-context"><strong>{{ focusedLabel }}</strong>
         <span v-if="!gestureSeen" class="journey-gesture">拖动穿行 · 滚轮缩放</span>
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
         <button type="button" class="parent-view" @click="openFocusedSummary">{{ focusedSummaryLabel }}</button>
       </p>
-      <div class="journey-actions">
-        <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
-        <JourneyOptions :visible="options" :types="timeline.types.value" :stage-id="timeline.stageId.value" :current-date="dateKey(camera.position.value.center)"
-          :busy="destinationBusy" :error="destinationError" :event-year="data.getPeriodPreview(settled.center,'year').eventCount ? currentYear : undefined"
-          @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="timeline.filterStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
-          @events="options = false; events = true">
-          <JourneyHelp :camera="camera" />
-          <details>
-            <summary>时间线场景</summary>
-            <TimelineScenePicker />
-          </details>
-        </JourneyOptions>
-      </div>
     </footer>
     <AppDialog v-if="chosen" :visible="true" width="560px" :title="chosen.label" :before-close="closeMemory" @close="selected = null">
       <JourneyMemory ref="memoryPanel" :key="chosen.key" :memory="chosen" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
@@ -190,8 +193,8 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 .journey-footer { justify-content:space-between; padding:10px 2px 16px; color:var(--muted); font-size:12px; }
 .parent-view { margin-inline-start:8px; min-height:36px; border:1px solid var(--line); color:var(--ink-2); background:var(--surface); border-radius:999px; padding:7px 12px; font:550 12px/1.4 var(--font-sans); }
 .parent-view:hover { background:var(--accent-soft); color:var(--accent-deep); }
-.journey-context { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:0; font-variant-numeric:tabular-nums; }
-.journey-context strong { color:var(--ink-2); font:550 13px/1.5 var(--font-sans); }
+.journey-context { flex:1; display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:0; font-variant-numeric:tabular-nums; }
+.journey-context strong { margin-right:auto; color:var(--ink-2); font:550 13px/1.5 var(--font-sans); }
 .journey-gesture { padding-inline-start:9px; border-inline-start:1px solid var(--line); letter-spacing:.04em; }
 .journey-actions :deep(.popover-trigger) { min-height:40px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink-2); background:var(--surface); font:550 12px/1.4 var(--font-sans); }
 .journey-actions :deep(.popover-trigger:hover) { color:var(--accent-deep); background:var(--accent-soft); }

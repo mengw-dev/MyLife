@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { journeyReduced, timelineScene } from '../composables/useJourneyPreferences'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ENTRY_LABELS } from '../types/timeline'
 import AppImage from '@/shared/components/AppImage.vue'
+import WindowWeather from './WindowWeather.vue'
 import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
 import type { JourneyMemory } from '../types/journey'
@@ -68,26 +69,31 @@ const ticks = computed(() => {
 const chapter = computed(() => {
   const date = calendar(props.position.center)
   if (activeLevel.value === 'year') return {
-    eyebrow: 'MY PRIVATE ALMANAC',
+    eyebrow: '我的年鉴',
     title: '岁月有迹',
     description: '把平凡的日子，走成自己的年鉴。',
-    watermark: String(date.year),
   }
   if (activeLevel.value === 'month') return {
-    eyebrow: `${date.year} 年 · 年度章节`,
+    eyebrow: `${date.year} 年`,
     title: '这一年的片段',
     description: '靠近时间，看看这一年里发生过什么。',
-    watermark: String(date.year),
   }
   return {
-    eyebrow: `${date.year} 年 ${date.month} 月 · 月份长廊`,
+    eyebrow: `${date.year} 年 ${date.month} 月`,
     title: '日常的微光',
     description: '每一天，都值得被认真看见。',
-    watermark: String(date.month).padStart(2, '0'),
   }
 })
 const showSceneMotion = computed(() => activeLevel.value !== 'day' && !journeyReduced.value)
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
+const stillDate = ref('')
+watch(() => [props.position.center, props.position.scale, props.camera?.dragging.value], (_, __, cleanup) => {
+  stillDate.value = ''
+  if (props.previewLevel || props.camera?.dragging.value || activeLevel.value !== 'day') return
+  const timer = window.setTimeout(() => { stillDate.value = selectedKey.value }, 350)
+  cleanup(() => window.clearTimeout(timer))
+}, { immediate: true })
+
 const labels = computed(() => {
   void metricsRevision.value
   // layoutLabels 已按中心坐标排除越界标签，这里不再二次夹住，避免与 translate(-50%) 语义冲突。
@@ -210,13 +216,13 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
   <div class="journey-shell">
     <header v-if="!previewLevel" class="journey-intro">
       <div><span>{{ chapter.eyebrow }}</span><h1>{{ chapter.title }}</h1></div>
-      <span class="journey-watermark" aria-hidden="true">{{ chapter.watermark }}</span>
+      <slot name="tools" />
     </header>
     <section ref="viewport" class="journey-viewport" :class="{ dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
     @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
-    <div v-if="!previewLevel" class="journey-compass" aria-hidden="true"><i /><span>TIME FLOWS BOTH WAYS</span><i /></div>
+
     <JourneyScenery :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion" />
     <svg class="journey-route" aria-hidden="true"><path :d="path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="path" pathLength="1" />
@@ -242,21 +248,28 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
         <span v-if="tick.level === 'day' && tick.memory.kinds.length" class="kind-marks">
           <i v-for="kind in tick.memory.kinds" :key="kind.type" :class="kind.type" />
         </span>
-        <span v-else class="node-dot" />
+        <span class="node-dot" />
       </button>
     </template>
-    <button v-for="label in labels" :key="label.level + label.key" type="button" class="journey-label"
+    <button v-for="label in labels" :key="label.level + label.key" type="button" class="journey-label" :class="{ current: label.key === selectedKey }"
       :disabled="label.level !== activeLevel || label.labelOpacity < .2" tabindex="-1"
       :data-label-time="label.key" :data-label-level="label.level" @click="handleTickClick(label, $event)"
       :style="{ left:label.x+'px', top:label.y+'px', width:label.width+'px', fontSize:label.fontSize+'px', opacity:label.labelOpacity }">{{ label.label }}</button>
     <template v-for="note in memories" :key="note.label.key">
     <button v-if="note.label.level !== 'day' || (note.memory.cover && note.photoAlpha > .01)" type="button" class="node-memory"
-      :class="{ below: note.below, 'focused-year': note.label.level === 'year' && note.label.key === selectedKey }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
+      :class="{ below: note.below, focused: note.label.key === selectedKey }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
       :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'month' ? '，查看月度概况' : note.label.level === 'day' ? '，查看当天记录' : '，展开时间线')"
       :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.column+'px', opacity:note.alpha }"
       @click="handleMemoryClick(note.label, $event)">
-      <AppImage v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{opacity:note.photoAlpha}"
-        :src="note.memory.cover" alt="" ratio="4 / 3" />
+      <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha }">
+        <AppImage :src="note.memory.cover" alt="" ratio="3 / 2" />
+        <span v-if="note.label.key === stillDate && note.memory.weatherCode && !journeyReduced
+          && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true">
+          <WindowWeather v-if="/RAIN$|SNOW$|THUNDERSTORM/.test(note.memory.weatherCode)"
+            :snow="note.memory.weatherCode.endsWith('SNOW')" animated miniature />
+          <i v-else :class="{ sunlight: ['SUNNY','RAINBOW'].includes(note.memory.weatherCode) }" />
+        </span>
+      </span>
       <span v-if="(note.label.level !== 'month' && note.label.level !== 'day') || note.memory.source === 'profile'" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
     </button>
     <button v-if="note.label.level === 'day'" type="button" class="node-memory day-caption"
@@ -292,13 +305,9 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 }
 /* 标题区移出画布改为流式头部：曲线与封面不再可能压住标题 */
 .journey-shell { display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; }
-.journey-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-inline:6px; pointer-events:none; }
+.journey-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-inline:6px; }
 .journey-intro > div > span { display:block; margin-bottom:8px; color:var(--warm); font:600 10px/1.5 var(--font-sans); letter-spacing:.17em; }
 .journey-intro h1 { font:550 clamp(26px,3vw,40px)/1.2 var(--font-serif); letter-spacing:-.055em; }
-.journey-watermark { color:transparent; -webkit-text-stroke:1px color-mix(in srgb, var(--accent) 13%, transparent); font:400 clamp(40px,6vw,72px)/1 var(--font-numeral); letter-spacing:-.07em; pointer-events:none; }
-.journey-compass { position:absolute; z-index:2; left:50%; bottom:clamp(20px,4vh,38px); transform:translateX(-50%); display:flex; align-items:center; gap:12px; color:var(--muted); opacity:.52; pointer-events:none; }
-.journey-compass i { width:34px; height:1px; background:var(--line-strong); }
-.journey-compass span { font:500 8px/1 var(--font-sans); letter-spacing:.19em; white-space:nowrap; }
 .dragging { cursor:grabbing; }
 .journey-route { position:absolute; z-index:1; inset:0; width:100%; height:100%; pointer-events:none; fill:none; }
 .route-line { stroke:color-mix(in srgb, var(--accent) 48%, var(--line-strong)); stroke-width:1.8; opacity:.68; stroke-linecap:round; }
@@ -326,14 +335,21 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 .journey-label { transform: translate(-50%, -50%); min-height: 26px; padding: 2px 0; font-family: var(--font-numeral); font-weight: 400; line-height: 1.3; white-space: nowrap; text-align: center; }
 .node-memory { transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .node-memory.below { transform: translateX(-50%); flex-direction: column-reverse; }
-.node-cover { width:min(82px,85%); overflow:hidden; border:3px solid var(--surface); border-radius:11px; box-shadow:var(--shadow-panel); pointer-events:none; }
-@media (min-width:600px) and (min-height:600px) { .focused-year .node-cover { width:min(120px,88%); } }
+.node-cover { position:relative; width:min(96px,84%); overflow:hidden; border:1px solid var(--line-strong); border-radius:11px; box-shadow:var(--shadow-panel); pointer-events:none; }
+.node-cover :deep(.app-image) { border:none; }
+.focused .node-cover { width:min(142px,98%); border-color:var(--warm); box-shadow:var(--shadow-card); }
+.weather-glass { position:absolute; inset:0; animation:weather-visit 5s both; }
+.weather-glass > i { display:block; height:100%; background:linear-gradient(140deg,#eae9ff88,transparent 54%); }
+.weather-glass .sunlight { background:radial-gradient(ellipse at top left,#ffdb86aa,transparent 70%); }
+@keyframes weather-visit { 0%,100% { opacity:0; } 15%,75% { opacity:1; } }
+.journey-label.current { color:var(--warm); font-weight:650; }
+
 .period-heading { position:absolute; z-index:3; padding:4px 0; background:none; border:0; color:var(--ink-2); font:500 15px/1.45 var(--font-serif); white-space:nowrap; }
-.kind-marks { display:inline-flex; gap:4px; align-items:center; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:var(--bg); border-radius:8px; padding:2px 3px; }
+.kind-marks { display:inline-flex; gap:4px; align-items:center; position:absolute; bottom:calc(50% + 14px); left:50%; transform:translateX(-50%); }
 .kind-marks i { display:block; width:6px; height:6px; background:currentColor; }
 .kind-marks .diary { border-radius:50%; }
 .kind-marks .event { transform:rotate(45deg); }
-.selected .kind-marks { box-shadow:0 0 0 3px var(--accent-soft); }
+
 .diary { color:var(--mark-diary); }
 .study { color:var(--mark-study); }
 .event { color:var(--mark-event); }
@@ -342,14 +358,15 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 .node-title { max-width: 100%; font: 400 13px/1.5 var(--font-sans); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .node-memory:hover .node-title { color: var(--accent-deep); text-decoration: underline; }
 .journey-label:disabled, .node-memory:disabled, .journey-node:disabled { pointer-events: none; }
-.selected.recorded .node-dot { box-shadow:0 0 0 7px var(--accent-soft); border-color:var(--accent); }
+.journey-node.selected .node-dot {
+  inset:16px; background:var(--warm); border:0; border-radius:50%; transform:none;
+  box-shadow:0 0 0 4px var(--surface),0 0 0 5px var(--warm),0 0 16px var(--warm);
+}
 @media (max-width:680px), (max-height:700px) {
   .journey-viewport { border-radius:20px; }
   .journey-intro { top:24px; left:22px; }
   .journey-intro h1 { font-size:30px; }
   .journey-intro p { display:none; }
-  .journey-watermark { top:24px; right:20px; font-size:58px; }
-  .journey-compass { bottom:18px; }
 }
 .day-caption { transform:translateX(-50%); gap:2px; }
 .day-caption small { color:var(--muted); font:var(--type-meta); }
@@ -357,8 +374,5 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 @media (max-width:420px) {
   .journey-intro > span { font-size:8px; }
   .journey-intro h1 { font-size:26px; }
-  .journey-watermark { opacity:.65; font-size:44px; }
-  .journey-compass i { width:18px; }
-  .journey-compass span { font-size:7px; }
 }
 </style>
