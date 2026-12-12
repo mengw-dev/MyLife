@@ -31,6 +31,20 @@ public interface TimelineReadMapper {
     ) {
     }
 
+    record DayWeather(
+        int dayOfMonth,
+        String weatherCode
+    ) {
+    }
+
+    List<DayWeather> selectDayWeather(
+        @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
+        @Param("stageId") Long stageId,
+        @Param("start") LocalDate start,
+        @Param("end") LocalDate end
+    );
+
     long countRecords(
         @Param("types") Set<String> types,
         @Param("userId") long userId,

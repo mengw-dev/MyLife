@@ -479,4 +479,16 @@
             </otherwise>
         </choose>
     </select>
+    <!-- 一次取整月。仅当该日可见日记已填写的天气一致时，才在日期上展示。 -->
+    <select id="selectDayWeather" resultType="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper$DayWeather">
+        <bind name="type" value="'diary'"/>
+        SELECT DAYOFMONTH(source_record.record_date) AS day_of_month,
+               MIN(source_record.weather_code) AS weather_code
+        <include refid="visibleRecordSource"/>
+          AND source_record.record_date BETWEEN #{start} AND #{end}
+          AND source_record.weather_code IS NOT NULL
+        <include refid="selectedStage"/>
+        GROUP BY source_record.record_date
+        HAVING COUNT(DISTINCT source_record.weather_code) = 1
+    </select>
 </mapper>

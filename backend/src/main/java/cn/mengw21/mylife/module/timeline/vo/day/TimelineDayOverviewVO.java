@@ -12,6 +12,7 @@ public record TimelineDayOverviewVO(
     long studyCount,
     long eventCount,
     boolean hasRecords,
+    String weatherCode,
     TimelineEntrySummaryVO preview
 ) {
 }

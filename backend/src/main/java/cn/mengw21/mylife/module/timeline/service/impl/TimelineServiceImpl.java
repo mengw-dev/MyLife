@@ -246,6 +246,14 @@ public class TimelineServiceImpl implements TimelineService {
         if (stageId == null && selectedTypes.contains(EntryType.DIARY)) {
             previews.putAll(loadIllustratedPreviews(userId, start, end).dayPreviews());
         }
+        Map<Integer, String> weatherByDay = new HashMap<>();
+        if (selectedTypes.contains(EntryType.DIARY)) {
+            for (var row : mapper.selectDayWeather(
+                userId, CurrentUser.getTrialTemplateUserId(), stageId, start, end
+            )) {
+                weatherByDay.put(row.dayOfMonth(), row.weatherCode());
+            }
+        }
         var days = IntStream.rangeClosed(1, yearMonth.lengthOfMonth())
             .mapToObj(day -> {
                 var count = readBucketCounts(buckets.counts(), day);
@@ -255,6 +263,7 @@ public class TimelineServiceImpl implements TimelineService {
                     count.studyCount(),
                     count.eventCount(),
                     count.hasRecords(),
+                    weatherByDay.get(day),
                     previews.get(day)
                 );
             })
