@@ -151,7 +151,7 @@ onBeforeUnmount(clearSelectedUpload)
     </div>
     <AppEmpty v-else-if="records.length === 0" text="还没有照片，点击右上角上传第一张吧" />
     <template v-else>
-      <div class="media-grid-fallback scroll-content" tabindex="0" aria-label="相册照片">
+      <div class="album-grid scroll-content" tabindex="0" aria-label="相册照片">
         <MediaCard v-for="m in records" :key="m.id" :media="m" @select="detail = $event" />
       </div>
       <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
@@ -230,4 +230,12 @@ onBeforeUnmount(clearSelectedUpload)
 .upload-body label { margin-bottom:-8px; color:var(--ink-2); font:var(--type-meta); }
 .upload-body input[type=date] { padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); }
 .upload-error { margin-top:6px; color:var(--danger); font:var(--type-meta); overflow-wrap:anywhere; }
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 14px 20px;
+}
+@media (max-width: 940px) { .album-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; } }
 </style>

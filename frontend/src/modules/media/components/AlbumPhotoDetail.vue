@@ -85,7 +85,7 @@ async function confirmRemoval() {
 </script>
 
 <template>
-  <AppDialog :visible="!!media" :busy="busy" title="照片详情" @close="emit('close')">
+  <AppDialog :visible="!!media" :busy="busy" title="照片详情" width="950px" @close="emit('close')">
     <div v-if="media" class="detail-body">
       <img
         v-if="!imageFailed"
@@ -203,5 +203,16 @@ async function confirmRemoval() {
 .description-error {
   color: var(--danger);
   overflow-wrap: anywhere;
+}
+@media (min-width: 810px) {
+  .detail-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(255px, 32%);
+    gap: 16px 26px;
+    align-content: center;
+  }
+  .detail-img, .detail-error { grid-row: 1 / span 2; align-self: center; max-height: 66dvh; }
+  .detail-meta { align-self: end; }
+  .description-editor { min-width: 0; }
 }
 </style>
