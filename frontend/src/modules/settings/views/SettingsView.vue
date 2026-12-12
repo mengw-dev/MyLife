@@ -292,7 +292,7 @@ async function deleteAccount() {
 .night-options :checked + span { color:var(--accent-deep); background:var(--accent-soft); font-weight:600; }
 .night-options :focus-visible + span { outline:2px solid var(--accent); }
 .exit-action { color:var(--danger); border-color:color-mix(in srgb,var(--danger) 45%,var(--line)); }
-@media (min-width:600px) { .chapter-body :deep(.scene-picker) { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (min-width:600px) { .chapter-body :deep(.scene-picker) { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 .identity { display:flex; align-items:center; gap:16px; margin:0 0 12px; padding:4px 0; overflow-wrap:anywhere; }
 .profile-avatar { --account-avatar-size: 44px; }
 .identity strong { font:600 19px/1.4 var(--font-sans); }

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import type { TimelineScene } from '../composables/useJourneyPreferences'
+import WindowWeather from './WindowWeather.vue'
 import lakeDay from '@/assets/scenes/lake-day.jpg'
 import lakeNight from '@/assets/scenes/lake-night.jpg'
 
 const props = withDefaults(defineProps<{
-  scene: 'plain' | 'lake' | 'ribbon' | 'fireflies'
+  scene: TimelineScene
   level: 'year' | 'month' | 'day'
   animated?: boolean
 }>(), { animated: false })
@@ -51,6 +53,10 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
       <span class="aurora aurora-two" />
       <span class="aurora aurora-three" />
       <span class="ribbon-flow" />
+    </template>
+    <template v-else-if="scene === 'rain' || scene === 'snow'">
+      <img class="distant" :src="lakeDay" alt="">
+      <WindowWeather :animated="animated" :snow="scene === 'snow'" />
     </template>
     <template v-else>
       <span class="night-haze" />
@@ -136,4 +142,9 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
 @media (forced-colors: active) {
   .journey-scenery { display: none; }
 }
+.scene-rain { background:linear-gradient(135deg,#6b88a464,transparent),var(--bg-soft); }
+.scene-snow { background:linear-gradient(160deg,#91aecb66,transparent),var(--surface); }
+.distant { width:100%; height:100%; object-fit:cover; opacity:.33; filter:grayscale(.75) blur(5px); }
+.scene-rain .distant { filter:grayscale(.6) blur(16px); }
+:root.dark .distant { opacity:.14; }
 </style>

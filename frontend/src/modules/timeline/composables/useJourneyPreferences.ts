@@ -6,10 +6,12 @@ export const timelineScenes = [
   { value: 'plain', label: '纸间', description: '温暖纸色与安静星光' },
   { value: 'lake', label: '湖畔', description: '远山、湖面与柔软水纹' },
   { value: 'ribbon', label: '流光', description: '随岁月缓缓流动的极光' },
+  { value: 'rain', label: '窗雨', description: '细雨沿着窗玻璃滑落' },
+  { value: 'snow', label: '初雪', description: '远近不同的轻盈雪片' },
   { value: 'fireflies', label: '浮萤', description: '散落在日常里的微光' },
 ] as const
 
-type TimelineScene = typeof timelineScenes[number]['value']
+export type TimelineScene = typeof timelineScenes[number]['value']
 const storageKey = 'mylife.timeline.scene'
 const scene = ref<TimelineScene>('plain')
 try {

@@ -12,7 +12,7 @@ const group = useId()
       <input type="radio" :name="group" :checked="timelineScene === scene.value"
         @change="setTimelineScene(scene.value)">
       <span class="sample">
-        <JourneyScenery :scene="scene.value" level="year" :animated="!journeyReduced" />
+        <JourneyScenery :scene="scene.value" level="year" :animated="!journeyReduced && timelineScene === scene.value" />
         <span class="sample-route" aria-hidden="true" />
       </span>
       <span class="scene-caption">
@@ -42,4 +42,6 @@ input:checked ~ .scene-caption i { flex:0 0 auto; width:7px; height:12px; margin
 input { position:absolute; inset:0; z-index:2; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; }
 @media (max-width:420px) { .scene-picker { gap:8px; }.sample { height:64px; }.scene-caption { padding:8px 9px; }.scene-caption small { display:none; } }
 @media (prefers-reduced-motion:reduce) { label { transition:none; } label:hover { transform:none; } }
+.scene-caption { min-height:44px; }
+@media(max-width:520px) { .scene-caption small { display:none; } .sample { height:68px; } }
 </style>
