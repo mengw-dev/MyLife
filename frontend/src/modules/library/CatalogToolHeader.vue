@@ -3,7 +3,7 @@ defineProps<{ title: string; count?: string }>()
 </script>
 <template>
   <header class="tool-heading">
-    <div class="heading-text"><div><small>FROM YOUR RECORDS</small><h1>{{ title }}</h1></div><span v-if="count">{{ count }}</span></div>
+    <div class="heading-text"><div><h1>{{ title }}</h1></div><span v-if="count">{{ count }}</span></div>
     <slot />
   </header>
 </template>
@@ -17,7 +17,7 @@ h1 { margin:0; color:var(--ink); font:600 clamp(25px,2.4vw,34px)/1.25 var(--font
 @media (max-width:560px) {
   .tool-heading { gap:8px; margin-bottom:10px; }
   .heading-text { flex:1 1 min-content; }
-  h1 { white-space:nowrap; }
+  h1 { overflow-wrap:anywhere; }
   .heading-text span { white-space:nowrap; }
 }
 @media (max-width:360px) {

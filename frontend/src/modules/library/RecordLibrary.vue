@@ -136,9 +136,12 @@ onMounted(() => {
 })
 </script>
 <template>
-  <section class="library" :class="{collapsed,detail:!!route.query.item || editor,editing:editor}">
+  <section class="library" :class="{collapsed,detail:!!route.query.item || editor,editing:editor, unmatched:filterActive && !rows.length && !loading && !error}">
+    <Teleport v-if="!editor" to="#catalog-actions">
+      <RouterLink class="primary-link" :to="{name:'library-new',query:route.query}">＋ 写日记</RouterLink>
+    </Teleport>
     <aside class="catalog" id="record-catalog" aria-label="记录目录">
-      <div class="catalog-heading"><div><span class="catalog-eyebrow">RECORD LIBRARY</span><h1>我的记录</h1></div>
+      <div class="catalog-heading"><div><h1>我的记录</h1></div>
         <button ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14m6-10-3 3 3 3"/></svg>
         </button><RouterLink v-if="!editor" class="primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink></div>
@@ -173,12 +176,12 @@ onMounted(() => {
             <div :id="'month-'+key" v-show="!closedMonths.has(key)">
               <button v-for="item in items" :key="itemKey(item)" class="row" :aria-pressed="!!selected && itemKey(selected)===itemKey(item)" @click="selectRecord(item)">
                 <time :datetime="item.date">{{ item.date.slice(8) }}</time>
-                <span><b>{{ item.title || ENTRY_LABELS[item.type] }} <em v-if="item.date > todayKey()">计划</em></b><small><RecordKind :type="item.type" /> <span class="row-snippet">{{ item.snippet }}</span></small></span>
+                <span><b>{{ item.title || ENTRY_LABELS[item.type] }} <em v-if="item.date > todayKey()">计划</em></b><small><RecordKind :type="item.type" /></small></span>
               </button>
             </div>
           </section>
-          <div v-if="!rows.length" class="empty"><AppEmpty :text="filterActive ? '没有符合条件的记录' : page > 1 ? '这一页已没有记录' : '还没有记录'" />
-            <button v-if="filterActive || page>1" class="quiet-button" @click="applyCatalogFilters('','')">{{ filterActive ? '清除筛选' : '回到首页' }}</button>
+          <div v-if="!rows.length" class="empty"><AppEmpty :text="filterActive ? (keyword ? '没有找到“' + keyword + '”' : '没有符合条件的记录') : page > 1 ? '这一页已没有记录' : '还没有记录'" />
+            <button v-if="filterActive || page>1" class="quiet-button catalog-reset" @click="applyCatalogFilters('','')">{{ filterActive ? '清除筛选' : '回到首页' }}</button>
             <RouterLink v-else :to="{name:'library-new'}">写下第一篇日记</RouterLink></div>
         </div>
         <nav v-if="data && data.pages>1" class="pages"><button :disabled="page<=1" @click="changePage(page-1)">上一页</button><span>{{ page }} / {{ data.pages }}</span><button :disabled="page>=data.pages" @click="changePage(page+1)">下一页</button></nav>
@@ -189,13 +192,21 @@ onMounted(() => {
         <button class="mobile-back" @click="returnToCatalog">← 目录</button>
         <RouterLink v-if="!editor && collapsed" class="desktop-only primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink>
       </div>
-      <section v-if="!editor && !loading && data && !selected" class="library-welcome">
+      <section v-if="!editor && !loading && data && !selected && filterActive" class="library-welcome no-match">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+        </svg>
+        <h2>{{ keyword ? '没有找到“' + keyword + '”' : '没有符合条件的记录' }}</h2>
+        <p>换个关键词，或清除筛选后再找找。</p>
+        <button type="button" class="quiet-button" @click="applyCatalogFilters('','')">清除筛选</button>
+      </section>
+      <section v-else-if="!editor && !loading && data && !selected" class="library-welcome">
         <svg viewBox="0 0 120 100" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
           <path d="M18 22c16-5 30-1 42 10 12-11 26-15 42-10v56c-16-5-30-1-42 10-12-11-26-15-42-10V22Z" />
           <path d="M60 32v56M30 38c8-1 14 1 20 5M30 49c8-1 14 1 20 5M70 43c6-4 12-6 20-5M70 54c6-4 12-6 20-5" />
         </svg>
-        <span>THE FIRST PAGE</span>
-        <h2>从第一页开始</h2>
+        <span>我的第一篇日记</span>
+        <h2>从今天写起</h2>
         <p>不必是盛大的时刻。一顿晚餐、一段路、一个新的想法，都值得留下。</p>
         <RouterLink class="primary-link" :to="{name:'library-new'}">写下第一篇日记</RouterLink>
       </section>
@@ -248,8 +259,8 @@ button:disabled { opacity:.5; }
   transform: none;
 }
 .catalog .month .row[aria-pressed=true] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-left:3px solid var(--accent);
+  background:color-mix(in srgb,var(--accent) 10%,var(--surface));
 }
 .row > span { min-width:0; }
 .row b,.row small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -318,5 +329,29 @@ button:disabled { opacity:.5; }
   .catalog-fold { display:none; }
   .row { padding:10px 8px; }
   .row time { font-size:18px; }
+}
+.catalog { border-radius:var(--radius-card); padding:clamp(14px,1.5vw,22px); }
+.month-toggle { color:var(--warm); font-size:14px; letter-spacing:.05em; }
+.catalog .row { align-items:center; gap:12px; }
+.catalog .row time { font-size:19px; }
+.no-match { overflow-wrap:anywhere; }
+.no-match svg { width:36px; margin-bottom:8px; }
+.no-match h2 { font-size:clamp(21px,2vw,28px); }
+@media(min-width:721px) {
+  .library:not(.editing) .catalog-heading { align-items:center; }
+  .catalog-heading h1 { font-size:19px; }
+  .catalog-heading .primary-link, .sheet-nav .primary-link { display:none; }
+  .library.unmatched:not(.editing) { align-items:stretch; flex:none; grid-template-rows:auto; }
+  .unmatched .no-match { flex:1; min-height:clamp(345px,48dvh,460px); }
+  .unmatched:not(.editing) .catalog-reset { display:none; }
+  .unmatched .empty { overflow-wrap:anywhere; }
+  .library:not(.editing) .catalog { align-self:stretch; }
+  .catalog-records { flex:1; }
+  .sheet :deep(.library-reading) { flex:1; }
+  .editing .sheet-nav:not(.catalog-open) { float:right; position:relative; z-index:1; margin:0; padding:12px 0; border:none; }
+}
+@media(max-width:720px) {
+  .catalog-heading h1 { font-size:22px; }
+  .empty { overflow-wrap:anywhere; }
 }
 </style>

@@ -125,7 +125,7 @@ async function confirmRecordDeletion() {
 .reading-header h2 {
   margin: 14px 0 0;
   color: var(--ink);
-  font: 600 clamp(26px, 2.6vw, 38px)/1.25 var(--font-serif);
+  font: 600 clamp(23px, 2.25vw, 34px)/1.25 var(--font-serif);
   overflow-wrap: anywhere;
 }
 .prose,
@@ -166,4 +166,9 @@ async function confirmRecordDeletion() {
 .reading-folio { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:auto; padding-top:14px; font:var(--type-meta); }
 .folio-mark { display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
 .reading-folio a { display:inline-flex; align-items:center; min-height:24px; color:var(--accent-deep); }
+.reading-date { flex-wrap:wrap; }
+.reading-next { justify-content:space-between; margin:18px 0 0; }
+.reading-next .quiet-button { padding:4px; background:none; border:none; color:var(--muted); }
+.reading-folio { padding-top:10px; }
+.reading-illustration { --reading-photo-height:min(43dvh,450px); }
 </style>

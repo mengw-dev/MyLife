@@ -44,9 +44,10 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
   <div class="manage-shell">
     <AppHeader managing />
     <div class="manage-layout" :class="{ organizing:organizeList }">
-      <nav v-if="!diaryEditor" class="workspace-nav" aria-label="记录库工作区">
+      <nav v-if="route.name === 'library' || route.name === 'diary-drafts'" class="workspace-nav" aria-label="记录库工作区">
         <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
+        <div id="catalog-actions"></div>
       </nav>
       <div class="manage-columns">
       <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList, 'editor-scroll': diaryEditor }">
@@ -75,9 +76,15 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 
 <style scoped>
 .manage-main.secondary { width:100%; max-width:1120px; margin:0 auto; }
-.workspace-nav { display:flex; flex-wrap:wrap; gap:4px; width:fit-content; padding:4px; border:1px solid var(--line); border-radius:999px; background:color-mix(in srgb,var(--bg-soft) 74%,transparent); margin-bottom:14px; }
-.workspace-nav a { display:inline-flex; align-items:center; padding:8px 15px; min-height:40px; border-radius:999px; color:var(--muted); font:550 13px/1.4 var(--font-sans); }
-.workspace-nav a[aria-current] { color:var(--accent-deep); background:var(--surface); box-shadow:var(--shadow-panel); }
+.workspace-nav { display:flex; align-items:center; gap:clamp(14px,2vw,28px); margin-bottom:16px; }
+.workspace-nav > a { display:inline-flex; align-items:center; min-height:44px; border-bottom:2px solid transparent; color:var(--muted); font:500 15px/1.4 var(--font-sans); }
+.workspace-nav > a[aria-current] { color:var(--accent-deep); border-color:var(--accent); font-weight:650; }
+#catalog-actions { margin-left:auto; display:flex; align-items:center; gap:12px; }
+@media (max-width:720px) {
+  .workspace-nav { gap:16px; margin-bottom:12px; }
+  .workspace-nav > a { font-size:14px; }
+  #catalog-actions { display:none; }
+}
 .workspace-nav a:hover { color:var(--ink); }
 .secondary :deep(.page-head) { padding-bottom:14px; border-bottom:1px solid var(--line); align-items:center; flex-wrap:wrap; }
 .secondary :deep(.page-head .page-title) { font:600 clamp(28px,3.2vw,38px)/1.3 var(--font-serif); letter-spacing:-.035em; }
