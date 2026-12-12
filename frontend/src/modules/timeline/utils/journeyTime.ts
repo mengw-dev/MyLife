@@ -79,7 +79,7 @@ export function visibleTicks(camera: CameraPosition, width: number): TimeTick[] 
   const yearAlpha = 1 - smooth(1.4, 3.2, camera.scale)
   for (let y = first.year; y <= last.year; y++) {
     const tier = y % 20 === 0 ? 20 : y % 10 === 0 ? 10 : y % 5 === 0 ? 5 : 1
-    const density = smooth(55, 115, camera.scale * 365 * tier)
+    const density = smooth(48, 94, camera.scale * 365 * tier)
     ticks.push({ key: String(y), day: Date.UTC(y, 0, 1) / DAY_MS, level: 'year', label: `${y} 年`, opacity: yearAlpha, labelOpacity: yearAlpha * density, priority: tier })
     if (monthAlpha > 0) for (let m = 1; m <= 12; m++) {
       const day = Date.UTC(y, m - 1, 1) / DAY_MS
@@ -103,7 +103,9 @@ export function layoutLabels(ticks: TimeTick[], camera: CameraPosition, width: n
   const placed: TickLabel[] = []
   for (const tick of [...ticks].sort((a, b) => b.priority - a.priority || a.day - b.day)) {
     if (tick.labelOpacity <= .001) continue
-    const fontSize = tick.level === 'year' ? 28 : tick.level === 'month' ? 20 : 17
+    const fontSize = tick.level === 'year'
+      ? clamp(camera.scale * 365 * .19, 18, 28)
+      : tick.level === 'month' ? 20 : 17
     const lane = tick.level === 'year' ? -62 : tick.level === 'month' ? 46 : -38
     const label: TickLabel = { ...tick, x: screenX(tick.day, camera, width), y: pathY(tick.day, camera.scale, height) + verticalOffset + lane,
       width: measure(tick.label, fontSize), height: fontSize * 1.3, fontSize }

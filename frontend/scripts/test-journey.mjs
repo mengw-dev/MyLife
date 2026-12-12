@@ -120,3 +120,14 @@ test('wide overview does not produce sharp zigzags between adjacent path samples
     }
   }
 })
+
+test('adjacent years keep readable labels at the ordinary zoom limit', () => {
+  for (const width of [320, 390, 1024, 1360, 1520]) {
+    const camera = { center: time.dayNumber('2024-01-01'), scale: time.interactiveScale(.65, .01, width) }
+    const ticks = time.visibleTicks(camera, width)
+    const labels = time.layoutLabels(ticks, camera, width, 480, estimateLabelWidth)
+    for (const year of ['2023','2024','2025']) {
+      assert.ok(labels.find(label => label.key === year)?.labelOpacity > .95, width + '/' + year)
+    }
+  }
+})

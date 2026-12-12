@@ -186,7 +186,7 @@ const memories = computed(() => {
       : column
     const photoSpace = label.level === 'day'
       ? (focusedDay ? smooth(36, 64, photoWidth) : smooth(100, 148, column))
-      : smooth(70, 120, column)
+      : label.level === 'year' ? smooth(54, 82, column) : smooth(70, 120, column)
     const photoAlpha = photoSpace * smooth(82, 116, room)
     if (label.level === 'month' && memory.source !== 'profile' && photoAlpha <= .01) return []
     return [{ label, memory, alpha, column, photoWidth, edge, below, photoAlpha }]
@@ -262,7 +262,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       <span>{{ group.text }}</span>
     </button>
     <template v-for="tick in ticks" :key="tick.level + tick.key">
-      <button v-if="tick.opacity > .01 && tick.x >= (previewLevel || tick.level === 'day' ? 16 : 70) && tick.x <= width - (previewLevel || tick.level === 'day' ? 16 : 70)" class="journey-node"
+      <button v-if="tick.opacity > .01 && tick.x >= (previewLevel || tick.level === 'day' ? 16 : tick.level === 'year' ? 25 : 70) && tick.x <= width - (previewLevel || tick.level === 'day' ? 16 : tick.level === 'year' ? 25 : 70)" class="journey-node"
         :class="[tick.level, { recorded: tick.memory.count > 0 || tick.memory.source === 'profile', milestone: tick.level !== 'year' && tick.memory.eventCount > 0, selected: tick.key === selectedKey }]"
         :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity }"
         :disabled="tick.level !== activeLevel || !hittable.has(tick.level + tick.key)" :tabindex="tick.level === activeLevel && hittable.has(tick.level + tick.key) ? 0 : -1"
