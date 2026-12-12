@@ -94,7 +94,8 @@ const chapter = computed(() => {
     description: '每一天，都值得被认真看见。',
   }
 })
-const showSceneMotion = computed(() => activeLevel.value !== 'day' && !journeyReduced.value)
+const showSceneMotion = computed(() => !props.previewLevel && !journeyReduced.value
+  && (activeLevel.value !== 'day' || timelineScene.value === 'lake'))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const yearPreview = computed(() => {
   if (props.previewLevel || activeLevel.value !== 'year' || props.position.scale > 1.5
