@@ -51,7 +51,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
           <RouterLink class="primary-link" :to="{name:'library-new',query:route.query}">＋ 写日记</RouterLink>
         </div>
       </nav>
-      <div class="manage-columns">
+      <div class="manage-columns" :class="{ 'review-editing': edit && wide && edit.level !== 'day' }">
       <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList, 'editor-scroll': diaryEditor }">
         <div v-if="edit && !wide" class="preview-tools">
           <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
@@ -168,5 +168,16 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 }
 @media(min-width:1200px) {
   .manage-columns:has(.editor-scroll) .preview-rail { margin-top:60px; max-height:calc(100% - 60px); padding:24px; border-radius:var(--radius-card); }
+}
+@media (min-width:1200px) {
+  .review-editing { --review-tools-height: 104px; }
+  .review-editing :deep(.workspace-heading) { min-height:44px; margin-bottom:8px; }
+  .review-editing :deep(.period-switcher) { min-height:44px; margin-bottom:8px; }
+  .review-editing .preview-rail {
+    margin-top:var(--review-tools-height);
+    max-height:calc(100% - var(--review-tools-height));
+    padding:20px;
+    border-radius:var(--radius-card);
+  }
 }
 </style>

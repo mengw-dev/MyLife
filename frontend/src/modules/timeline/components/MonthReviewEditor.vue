@@ -24,7 +24,7 @@ const dirty = computed(() => title.value !== (props.profile.title ?? '') || summ
 defineExpose({ busy, dirty })
 
 async function saveReview() {
-  if (busy.value || needsReview.value) return
+  if (busy.value || !dirty.value || needsReview.value) return
   saving.value = true
   error.value = ''
   try {
@@ -70,7 +70,7 @@ function acceptLatestVersion() {
       level: 'month', date: profile.year + '-' + String(profile.month).padStart(2, '0') + '-01',
       title, content: summary, coverMediaId: cover[0], dirty,
     }" />
-    <div class="review-fields">
+    <div class="review-fields" :class="{ 'has-cover': cover.length > 0 }">
       <label>月度标题
         <input v-model="title" maxlength="120" :disabled="saving" placeholder="用一句话概括这个月">
       </label>
@@ -94,9 +94,9 @@ function acceptLatestVersion() {
       <button v-else class="quiet-button" type="button" @click="readLatest">重新读取最新回顾</button>
     </section>
     <footer>
-      <button type="submit" class="primary-link" :disabled="busy || !dirty || needsReview">{{ busy ? '处理中…' : '保存回顾' }}</button>
-      <button v-if="cancellable" type="button" class="quiet-button" :disabled="busy" @click="emit('cancel')">取消</button>
       <slot name="status" />
+      <button v-if="cancellable" type="button" class="quiet-button" :disabled="busy" @click="emit('cancel')">取消</button>
+      <button type="submit" class="primary-link" :disabled="busy || !dirty || needsReview">{{ busy ? '处理中…' : '保存回顾' }}</button>
     </footer>
   </form>
 </template>
@@ -108,7 +108,8 @@ input, textarea { width: 100%; box-sizing: border-box; padding: 9px 12px; border
 textarea { min-height: 7em; resize: vertical; }
 fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 legend { margin-bottom: 8px; font: 500 14px/1.5 var(--font-sans); }
-footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
+footer :slotted([role=status]) { margin-right:auto; }
+footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
 .save-error { color: var(--danger); margin: 0; }
 .review-conflict p { max-height:160px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
 .conflict-cover { width:105px; margin-block:8px; }

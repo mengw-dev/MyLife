@@ -207,7 +207,7 @@ async function confirmYearProfileDeletion() {
           level: 'year', date: year + '-01-01', title, content: summary,
           coverMediaId: cover[0], dirty: hasUnsavedChanges(),
         }" />
-        <div class="review-fields">
+        <div class="review-fields" :class="{ 'has-cover': cover.length > 0 }">
           <label class="field">年度标题<input v-model="title" maxlength="120" :disabled="busy" placeholder="这一年的章节名"></label>
           <label class="field">回顾正文<textarea v-model="summary" maxlength="10000" rows="4" :disabled="busy" placeholder="这一年，有哪些事想留下？"></textarea></label>
           <section class="cover-panel" aria-labelledby="cover-heading">

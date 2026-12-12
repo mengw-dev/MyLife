@@ -32,7 +32,7 @@ function confirmCover() {
 </script>
 
 <template>
-  <div class="cover-picker">
+  <div class="cover-picker" :class="{ empty: !cover.length }">
     <AttachmentPicker v-model="cover" :limit="1" ratio="4 / 3" :disabled="disabled" @uploading="emit('uploading', $event)" />
     <button type="button" class="quiet-button" :disabled="disabled" aria-haspopup="dialog" @click="browseAlbum">
       从相册选择封面
@@ -72,4 +72,18 @@ function confirmCover() {
 .photo-option[aria-pressed=true] { border-color: var(--accent); }
 .photo-option span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .photo-pagination { margin-top: 18px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font: var(--type-meta); }
+.empty {
+  display:flex;
+  align-items:center;
+  gap:10px 16px;
+  flex-wrap:wrap;
+}
+.empty :deep(.attachments) { display:contents; }
+.empty :deep(.attachment-hint), .empty :deep(.attachment-error) {
+  order:1;
+  margin:0;
+  font:var(--type-meta);
+  color:var(--muted);
+}
+.empty :deep(.attachment-error) { flex-basis:100%; color:var(--danger); }
 </style>
