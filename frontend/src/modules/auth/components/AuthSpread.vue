@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
-import journalIllustration from '../assets/riverside-journal-v2.webp'
-import nightIllustration from '../assets/riverside-journal-v2-night.webp'
+import JournalLandscape from './JournalLandscape.vue'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
 import AppBackButton from '@/shared/components/AppBackButton.vue'
 
@@ -26,9 +25,7 @@ const subtitle = '使用之前保存的一次性恢复码重设密码。'
     </header>
     <div class="auth-spread" :class="{ 'auth-spread--login': layout === 'login', 'auth-spread--form': layout !== 'login' }">
       <section class="introduction" aria-labelledby="product-title">
-        <img class="spread-day" :src="journalIllustration" width="1600" height="1600" alt="河边的柳树下，一位骑行者停好自行车，坐在岸边写日记。">
-        <img class="spread-night" :src="nightIllustration" width="1600" height="1600" alt="" aria-hidden="true">
-        <span class="shore-lights" aria-hidden="true"><i v-for="n in 7" :key="n" :style="{ left: (n * 13) + '%', animationDelay: -n * 1.7 + 's' }" /></span>
+        <JournalLandscape />
         <div class="illustration-caption">
           <span class="volume-label">MY PRIVATE ALMANAC</span>
           <h2 id="product-title">你的私人年鉴</h2>
@@ -81,32 +78,14 @@ const subtitle = '使用之前保存的一次性恢复码重设密码。'
   background: #3e3650;
   box-shadow: var(--shadow-float);
 }
-.shore-lights { position:absolute; inset:58% 0 auto; pointer-events:none; }
-.shore-lights i { position:absolute; width:3px; height:2px; background:#ffe2ac; border-radius:50%; box-shadow:0 0 7px 2px #ffcb7e77; opacity:.5; }
-.shore-lights i:nth-child(odd) { top:4px; }
-@media(prefers-reduced-motion:no-preference) {
-  :root:not(.reduce-motion) .shore-lights i { animation:glimmer 5s ease-in-out infinite alternate; }
-}
-@keyframes glimmer { from { opacity:.15; } to { opacity:.95; } }
-.introduction > img,
-.illustration-caption { grid-area: 1 / 1; }
-.introduction img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-}
-/* 昼/夜同源同构图：叠放渐隐，切换主题像同一场景入夜，而非换一张画 */
-.spread-night { opacity: 0; transition: opacity .9s var(--ease); }
-:root.dark .spread-night { opacity: 1; }
 .illustration-caption {
+  grid-area: 1 / 1;
   align-self: end;
   z-index: 2;
+  pointer-events: none;
   padding: 110px clamp(26px, 3.4vw, 48px) clamp(30px, 4vw, 48px);
   color: white;
-  background: linear-gradient(transparent, rgb(30 26 40 / 36%) 35%, rgb(30 26 40 / 88%));
+  background: linear-gradient(transparent, rgb(24 22 44 / 32%) 35%, rgb(20 17 38 / 84%));
 }
 .volume-label { display: block; margin-bottom: 13px; color: rgb(255 255 255 / 72%); font: 500 10px/1.5 var(--font-sans); letter-spacing: .12em; }
 .illustration-caption h2 { margin: 0 0 12px; color: inherit; font: 550 clamp(34px, 3.5vw, 52px)/1.22 var(--font-serif); letter-spacing: -.045em; }
@@ -164,11 +143,9 @@ h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-
 }
 h1 { margin-bottom:22px; }
 .auth-spread { max-width:1180px; margin:auto; }
-:root.dark .spread-night { filter:brightness(1.18); }
 @media(max-width:780px) {
   .auth-spread--login:has(details[open], .is-error) .introduction { display:none; }
   .introduction { height:clamp(135px,19svh,195px); border-radius:20px; }
-  .introduction img { object-position:50% 59%; }
   .illustration-caption { padding:44px 20px 15px; }
   .illustration-caption p, .volume-label, .wordmark small { display:none; }
   .auth-card { padding:22px; }
