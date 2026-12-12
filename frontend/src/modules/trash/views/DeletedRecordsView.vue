@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppPopover from '@/shared/components/AppPopover.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -45,7 +46,7 @@ async function act(record: DeletedRecord, restore: boolean) {
     } else {
       try {
         await ElMessageBox.confirm('彻底删除「' + (record.title || labels[record.recordType]) + '」后无法恢复。',
-          '彻底删除记录', { confirmButtonText: '彻底删除', cancelButtonText: '取消', type: 'warning' })
+          '彻底删除记录', { confirmButtonClass: 'danger-confirm', confirmButtonText: '彻底删除', cancelButtonText: '取消', type: 'warning' })
       } catch { return }
       await deletedRecordApi.remove(record.id)
       ElMessage.success('已彻底删除')
@@ -77,7 +78,12 @@ onMounted(load)
         </div>
         <div class="actions">
           <button class="quiet-button" type="button" :disabled="busy" @click="act(row, true)">恢复</button>
-          <button class="quiet-button danger" type="button" :disabled="busy" @click="act(row, false)">彻底删除</button>
+          <AppPopover title="记录操作" :width="164" compact>
+            <template #trigger>更多</template>
+            <template #default="{ close }">
+              <button class="quiet-button danger" type="button" :disabled="busy" @click="close(); act(row, false)">彻底删除</button>
+            </template>
+          </AppPopover>
         </div>
       </li>
     </ul>
@@ -92,5 +98,5 @@ onMounted(load)
 .trash-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px 0; border-bottom:1px solid var(--line); }
 .trash-list h2 { margin:4px 0; overflow-wrap:anywhere; font:var(--type-subtitle); }
 .actions { display:flex; gap:8px; }
-.danger { color:var(--danger); }
+.danger { width:100%; min-height:44px; border:0; color:var(--danger); }
 </style>

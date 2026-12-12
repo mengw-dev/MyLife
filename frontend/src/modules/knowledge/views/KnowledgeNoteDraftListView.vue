@@ -3,6 +3,7 @@ import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import DraftActions from '@/shared/components/DraftActions.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { cloudNoteAvailable, noteDraftApi, type NoteDraftSummary } from '../api/noteDraft.api'
@@ -22,7 +23,9 @@ function draftLocation(key: string) {
 
 async function discard(draft: NoteDraftSummary) {
   try {
-    await ElMessageBox.confirm('删除这份云草稿？已保存的笔记仍可打开。', '删除笔记草稿')
+    await ElMessageBox.confirm('删除这份云草稿？已保存的笔记仍可打开。', '删除笔记草稿', {
+      confirmButtonText: '删除草稿', cancelButtonText: '取消', confirmButtonClass: 'danger-confirm',
+    })
   } catch { return }
 
   activeKey.value = draft.key
@@ -52,8 +55,14 @@ async function discard(draft: NoteDraftSummary) {
       <p v-if="!drafts?.length">当前没有同步到云端的笔记草稿。</p>
       <ul v-else class="draft-list">
         <li v-for="draft in drafts" :key="draft.key">
-          <RouterLink :to="draftLocation(draft.key)">{{ draft.title || '未命名笔记' }}</RouterLink>
-          <button class="quiet-button" type="button" :disabled="!!activeKey" @click="discard(draft)">删除草稿</button>
+          <RouterLink :to="draftLocation(draft.key)">
+            <span>
+              <strong>{{ draft.title || '未命名笔记' }}</strong>
+              <time :datetime="draft.updatedAt">更新于 {{ new Date(draft.updatedAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }) }}</time>
+            </span>
+            <span>继续写 →</span>
+          </RouterLink>
+          <DraftActions :busy="!!activeKey" @discard="discard(draft)" />
         </li>
       </ul>
     </ResourceState>

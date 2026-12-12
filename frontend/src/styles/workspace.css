@@ -102,3 +102,9 @@
   overflow-wrap: anywhere;
 }
 .draft-list a:hover { color: var(--accent-deep); }
+
+.draft-list a { align-items:center; }
+.draft-list a > span:first-child { display:grid; gap:4px; color:var(--ink); }
+.draft-list strong { font:600 18px/1.5 var(--font-serif); }
+.draft-list time { color:var(--muted); font:var(--type-meta); }
+.draft-list small { color:var(--warm); font:var(--type-meta); }

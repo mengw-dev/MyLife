@@ -2,6 +2,7 @@
 import { cloudNoteAvailable } from '@/modules/knowledge/api/noteDraft.api'
 import { ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
+import DraftActions from '@/shared/components/DraftActions.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { useAuthStore } from '@/stores/auth'
@@ -24,7 +25,7 @@ function draftLocation(key: string) {
 async function discard(draft: DiaryDraftSummary) {
   try {
     await ElMessageBox.confirm('删除这份云草稿？如果日记已正式保存，仍可以在年鉴中找到。', '删除草稿', {
-      confirmButtonText: '删除草稿', cancelButtonText: '取消',
+      confirmButtonClass: 'danger-confirm', confirmButtonText: '删除草稿', cancelButtonText: '取消',
     })
   } catch { return }
   busy.value = true
@@ -52,10 +53,14 @@ async function discard(draft: DiaryDraftSummary) {
       <ul v-else class="draft-list">
         <li v-for="draft in drafts" :key="draft.key">
           <RouterLink :to="draftLocation(draft.key)">
-            <span>{{ draft.title || '未命名日记' }}</span>
-            <time :datetime="draft.recordDate">{{ draft.recordDate }}</time>
+            <span>
+              <small>{{ draft.recordDate }}</small>
+              <strong>{{ draft.title || '未命名日记' }}</strong>
+              <time :datetime="draft.updatedAt">更新于 {{ new Date(draft.updatedAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }) }}</time>
+            </span>
+            <span>继续写 →</span>
           </RouterLink>
-          <button class="quiet-button" type="button" :disabled="busy" @click="discard(draft)">删除草稿</button>
+          <DraftActions :busy="busy" @discard="discard(draft)" />
         </li>
       </ul>
     </ResourceState>
