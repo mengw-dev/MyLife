@@ -32,8 +32,8 @@ function confirmCover() {
 </script>
 
 <template>
-  <div class="cover-picker" :class="{ empty: !cover.length }">
-    <AttachmentPicker v-model="cover" :limit="1" ratio="4 / 3" :disabled="disabled" @uploading="emit('uploading', $event)" />
+  <div class="cover-picker">
+    <AttachmentPicker v-model="cover" :limit="1" ratio="3 / 2" :disabled="disabled" @uploading="emit('uploading', $event)" />
     <button type="button" class="quiet-button" :disabled="disabled" aria-haspopup="dialog" @click="browseAlbum">
       从相册选择封面
     </button>
@@ -66,24 +66,29 @@ function confirmCover() {
 </template>
 
 <style scoped>
-.cover-picker { display: grid; justify-items: start; gap: 8px; }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr)); gap: 8px; list-style: none; padding: 0; }
 .photo-option { min-width: 0; width: 100%; display: grid; gap: 5px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
 .photo-option[aria-pressed=true] { border-color: var(--accent); }
 .photo-option span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .photo-pagination { margin-top: 18px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font: var(--type-meta); }
-.empty {
+.cover-picker {
   display:flex;
   align-items:center;
   gap:10px 16px;
   flex-wrap:wrap;
 }
-.empty :deep(.attachments) { display:contents; }
-.empty :deep(.attachment-hint), .empty :deep(.attachment-error) {
+.cover-picker :deep(.attachments) { display:contents; }
+.cover-picker :deep(.attached-grid) {
+  flex:0 0 100%;
+  grid-template-columns:minmax(0, 1fr);
+  margin:0;
+}
+.cover-picker :deep(.remove-photo) { top:8px; right:8px; width:34px; height:34px; }
+.cover-picker :deep(.attachment-hint), .cover-picker :deep(.attachment-error) {
   order:1;
   margin:0;
   font:var(--type-meta);
   color:var(--muted);
 }
-.empty :deep(.attachment-error) { flex-basis:100%; color:var(--danger); }
+.cover-picker :deep(.attachment-error) { flex-basis:100%; color:var(--danger); }
 </style>

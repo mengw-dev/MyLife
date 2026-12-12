@@ -87,6 +87,9 @@ const focused = computed(() => Number.isFinite(center.value) ? memory(center.val
     <p v-if="edit.level === 'day' && edit.type === 'diary' && !edit.id && !edit.title?.trim()" class="title-hint">
       留空标题时，会用正文的第一句话作为标题。
     </p>
+    <p v-if="edit.level === 'month' && !edit.coverMediaId && focused?.cover" class="title-hint">
+      未指定封面，年鉴会显示本月记录里的照片。
+    </p>
     <p v-if="focused && loading" role="status">正在读取相邻记录…</p>
     <p v-else-if="error" role="alert">暂时无法读取时间线。<button type="button" class="quiet-button" @click="retry">重试</button></p>
   </figure>
