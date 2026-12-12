@@ -16,12 +16,12 @@
         root.classList.toggle('dark', dark);
         root.dataset.night = night === 'warm' || night === 'neutral' ? night : 'plum';
         root.style.background = dark
-          ? (root.dataset.night === 'warm' ? '#3e362c' : root.dataset.night === 'neutral' ? '#343438' : '#3a3348')
-          : '#f5f4f0';
+          ? (root.dataset.night === 'warm' ? '#3e362c' : root.dataset.night === 'neutral' ? '#343438' : '#2d283b')
+          : '#f5f1eb';
       })();
     </script>
-    <meta name="theme-color" content="#f5f4f0" />
-    <style>html { background: #f5f4f0; } html.dark { background: #3a3348; }</style>
+    <meta name="theme-color" content="#f5f1eb" />
+    <style>html { background: #f5f1eb; } html.dark { background: #2d283b; }</style>
   </head>
   <body>
     <div id="app"></div>

@@ -8,7 +8,19 @@ body {
   background: var(--light-wash), var(--texture), var(--bg);
   background-attachment: fixed;
 }
-:root.plain-paper body { --texture: none; }
+:root.plain-paper body { --texture:none; }
+:root[data-paper="linen"] body, .texture-sample.linen {
+  --texture: repeating-linear-gradient(88deg,var(--paper-grain) 0 1px,transparent 1px 4px),
+    repeating-linear-gradient(2deg,var(--paper-grain) 0 1px,transparent 1px 3px);
+}
+:root[data-paper="velvet"] body, .texture-sample.velvet {
+  --texture: linear-gradient(115deg,transparent 8%,var(--ambient-1) 25%,transparent 47%,var(--ambient-2) 78%,transparent 90%),
+    repeating-linear-gradient(128deg,transparent 0 2px,var(--paper-grain) 2px 3px);
+}
+.texture-sample { --paper-grain:color-mix(in srgb,var(--ink) 18%,transparent); background:var(--texture),var(--bg); }
+.texture-sample.plain { --texture:none; }
+.texture-sample.grain { --texture:radial-gradient(var(--paper-grain) 1px,transparent 1px) 0 0 / 4px 4px; }
+
 
 /* ---- 微交互：按钮的抬升与按压 ---- */
 .el-button,

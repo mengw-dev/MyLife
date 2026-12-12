@@ -51,7 +51,6 @@ function saveOpeningPosition() {
         <button v-for="size in sizes" :key="size.value" type="button" class="quiet-button"
           :aria-pressed="readingSize === size.value" @click="setReadingSize(size.value)">{{ size.label }}</button>
       </div>
-      <p class="reading-example">读到一段旧文字，想起当时的自己。</p>
     </fieldset>
     <form class="opening-preference" @submit.prevent="saveOpeningPosition">
       <label>年鉴打开位置
@@ -76,7 +75,9 @@ fieldset { border: 0; padding: 0; margin: 0; }
 legend, label { font-size: 14px; font-weight: 600; color: var(--ink); }
 .size-options { display: flex; gap: 6px; margin-block: 8px; }
 .size-options button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-deep); }
-.reading-example { margin: 0; color: var(--ink-2); font: var(--type-reading); }
+fieldset { min-width:0; }
+.size-options { flex-wrap:wrap; }
+.opening-preference { border-top:1px solid var(--line); padding-top:16px; }
 .opening-preference { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
 .opening-preference label { display: grid; gap: 6px; }
 select, input { min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; }
