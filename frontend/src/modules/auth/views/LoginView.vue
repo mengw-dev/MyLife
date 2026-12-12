@@ -29,6 +29,7 @@ onMounted(() => {
   }).catch(() => { registrationOpen.value = false })
   void authApi.trialTemplates().then(status => {
     trials.value = status
+    selectedTemplate.value = status.templates[0]?.key ?? null
   }).catch(() => { trials.value = null })
 })
 
@@ -80,11 +81,11 @@ async function submitTrial() {
       @submit.prevent="submitLogin"
     >
       <ElFormItem label="用户名" prop="username">
-        <ElInput v-model="form.username" autocomplete="username" aria-required="true" />
+        <ElInput v-model="form.username" placeholder="请输入用户名" autocomplete="username" aria-required="true" />
       </ElFormItem>
       <ElFormItem label="密码" prop="password">
         <ElInput
-          v-model="form.password"
+          v-model="form.password" placeholder="请输入密码"
           type="password"
           show-password
           autocomplete="current-password"
@@ -101,11 +102,13 @@ async function submitTrial() {
       <RouterLink v-if="registrationOpen" :to="{ path: PATHS.register, query: { redirect: route.query.redirect } }">创建账号</RouterLink>
     </nav>
 
-    <form v-if="trials?.enabled && trials.templates.length" class="trial-entry" @submit.prevent="submitTrial">
-      <label for="trial-template">体验模板</label>
+    <details v-if="trials?.enabled && trials.templates.length">
+      <summary class="disclosure-row">体验示例年鉴</summary>
+      <form class="trial-entry" @submit.prevent="submitTrial">
+
       <div class="trial-select">
         <select
-          id="trial-template"
+          id="trial-template" aria-label="体验模板"
           v-model="selectedTemplate"
           :class="{ 'is-placeholder': selectedTemplate === null }"
           :disabled="startingTrial || submitting"
@@ -127,7 +130,8 @@ async function submitTrial() {
         开始体验
       </ElButton>
       <p id="trial-lifetime">退出或长时间无操作后，本次体验数据会被清除。</p>
-    </form>
+      </form>
+    </details>
   </AuthSpread>
 </template>
 
@@ -143,9 +147,7 @@ async function submitTrial() {
 .trial-entry {
   display: grid;
   gap: 10px;
-  margin-top: 24px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
+  grid-template-columns:minmax(0,1fr) auto; align-items:center;
 }
 
 .trial-entry label {
@@ -217,10 +219,12 @@ async function submitTrial() {
   background: var(--bg-soft);
 }
 
-.trial-entry p {
+.trial-entry p { grid-column:1/-1;
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
 }
+details { border-top:1px solid var(--line); margin-top:16px; padding-top:8px; }
+.trial-entry .trial-submit { margin:0; width:auto; }
 </style>

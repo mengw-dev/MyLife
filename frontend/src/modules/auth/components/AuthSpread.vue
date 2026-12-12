@@ -1,18 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import journalIllustration from '../assets/riverside-journal-v2.webp'
 import nightIllustration from '../assets/riverside-journal-v2-night.webp'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
 import AppBackButton from '@/shared/components/AppBackButton.vue'
 
-const props = defineProps<{ title: string; layout?: 'login' }>()
+defineProps<{ title: string; layout?: 'login' }>()
 const route = useRoute()
-const subtitle = computed(() => {
-  if (props.title === '登录') return '继续书写，也继续回看。'
-  if (props.title === '创建账号') return '为每一个值得记住的日子，留一页。'
-  return '找回通往那些日子的钥匙。'
-})
+const subtitle = '使用之前保存的一次性恢复码重设密码。'
 </script>
 
 <template>
@@ -21,8 +16,10 @@ const subtitle = computed(() => {
       <div class="masthead-leading">
         <AppBackButton v-if="route.name !== 'login'" fallback="/login" label="返回登录" />
         <RouterLink to="/" class="wordmark" aria-label="MyLife 首页">
-          <span class="wordmark-symbol" aria-hidden="true">M</span>
-          <span>MyLife</span>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 20 20" fill="none" stroke="var(--accent)" stroke-width="1.35" stroke-linejoin="round">
+            <path d="M2 4c3-1 5 0 8 2 3-2 5-3 8-2v11c-3-1-5 0-8 2-3-2-5-3-8-2Zm8 2v11"/>
+          </svg>
+          <span>MyLife</span><small>私人年鉴</small>
         </RouterLink>
       </div>
       <ThemeSelect />
@@ -31,9 +28,9 @@ const subtitle = computed(() => {
       <section class="introduction" aria-labelledby="product-title">
         <img class="spread-day" :src="journalIllustration" width="1600" height="1600" alt="河边的柳树下，一位骑行者停好自行车，坐在岸边写日记。">
         <img class="spread-night" :src="nightIllustration" width="1600" height="1600" alt="" aria-hidden="true">
-        <div class="introduction-topline" aria-hidden="true"><span>MY PRIVATE ALMANAC</span><i /></div>
+        <span class="shore-lights" aria-hidden="true"><i v-for="n in 7" :key="n" :style="{ left: (n * 13) + '%', animationDelay: -n * 1.7 + 's' }" /></span>
         <div class="illustration-caption">
-          <span class="volume-label">VOL. 01 · 每一个平凡的日子</span>
+          <span class="volume-label">MY PRIVATE ALMANAC</span>
           <h2 id="product-title">你的私人年鉴</h2>
           <p>把日常、所学与重要时刻，写成可以慢慢回看的人生。</p>
         </div>
@@ -41,7 +38,7 @@ const subtitle = computed(() => {
       <section class="auth-card">
         <p class="auth-eyebrow">{{ title === '登录' ? '欢迎回来' : title === '创建账号' ? '新的篇章' : '账号帮助' }}</p>
         <h1>{{ title }}</h1>
-        <p class="auth-subtitle">{{ subtitle }}</p>
+        <p v-if="title === '找回密码'" class="auth-subtitle">{{ subtitle }}</p>
         <slot />
       </section>
     </div>
@@ -63,12 +60,12 @@ const subtitle = computed(() => {
 }
 .masthead-leading { display: flex; align-items: center; gap: 12px; }
 .wordmark { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); font: italic 650 29px/1.2 Georgia, serif; letter-spacing: -.8px; }
-.wordmark-symbol { display: none; }
+.wordmark small { font:500 12px var(--font-sans); color:var(--muted); letter-spacing:.12em; }
 .masthead :deep(.popover-trigger) { background: transparent; border-color: var(--line); font-size: 13px; }
 .auth-spread {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
-  gap: clamp(40px, 7vw, 120px);
+  gap: clamp(24px, 3.6vw, 56px);
   align-items: center;
   min-height: calc(100svh - var(--header-height) - 40px);
   padding-block: clamp(16px, 3vh, 40px);
@@ -76,24 +73,22 @@ const subtitle = computed(() => {
 .introduction {
   position: relative;
   display: grid;
-  height: clamp(360px, 62svh, 620px);
+  grid-template-rows:minmax(0,1fr);
+  height: clamp(430px, 65svh, 610px);
   overflow: hidden;
   isolation: isolate;
-  border-radius: 28px 28px 84px 28px;
+  border-radius: 24px;
   background: #3e3650;
   box-shadow: var(--shadow-float);
 }
-.introduction::after {
-  content: '';
-  position: absolute;
-  inset: 12px;
-  z-index: 1;
-  border: 1px solid rgb(255 255 255 / 28%);
-  border-radius: 19px 19px 72px 19px;
-  pointer-events: none;
+.shore-lights { position:absolute; inset:58% 0 auto; pointer-events:none; }
+.shore-lights i { position:absolute; width:3px; height:2px; background:#ffe2ac; border-radius:50%; box-shadow:0 0 7px 2px #ffcb7e77; opacity:.5; }
+.shore-lights i:nth-child(odd) { top:4px; }
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.reduce-motion) .shore-lights i { animation:glimmer 5s ease-in-out infinite alternate; }
 }
+@keyframes glimmer { from { opacity:.15; } to { opacity:.95; } }
 .introduction > img,
-.introduction-topline,
 .illustration-caption { grid-area: 1 / 1; }
 .introduction img {
   display: block;
@@ -103,22 +98,9 @@ const subtitle = computed(() => {
   aspect-ratio: 3 / 2;
   object-fit: cover;
 }
-:root:not(.reduce-motion) .introduction img { animation: ml-ken-burns 26s ease-in-out infinite alternate; }
 /* 昼/夜同源同构图：叠放渐隐，切换主题像同一场景入夜，而非换一张画 */
 .spread-night { opacity: 0; transition: opacity .9s var(--ease); }
 :root.dark .spread-night { opacity: 1; }
-.introduction-topline {
-  z-index: 2;
-  align-self: start;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 30px 34px;
-  color: rgb(255 255 255 / 86%);
-  font: 550 10px/1.4 var(--font-sans);
-  letter-spacing: .2em;
-}
-.introduction-topline i { width: 38px; height: 1px; background: currentColor; opacity: .55; }
 .illustration-caption {
   align-self: end;
   z-index: 2;
@@ -140,23 +122,13 @@ const subtitle = computed(() => {
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
-.auth-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: clamp(30px, 3.4vw, 44px);
-  width: 42px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--accent);
-}
 .auth-eyebrow { margin-bottom: 12px; color: var(--warm); font: 600 11px/1.5 var(--font-sans); letter-spacing: .18em; }
 h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-spacing: -.04em; }
 .auth-subtitle { margin: 10px 0 20px; color: var(--muted); font: 400 14px/1.75 var(--font-sans); }
 .auth-card :deep(.submit-btn) { width: 100%; min-height: 46px; margin-top: 6px; }
 .auth-card :deep(.el-input__wrapper) { min-height: 46px; background: var(--bg); }
 .auth-card :deep(.el-form-item__label) { margin-bottom: 7px; font-weight: 550; }
-.auth-card :deep(.auth-links) { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 24px; margin-top: 18px; color: var(--muted); font-size: 14px; }
+.auth-card :deep(.auth-links) { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 24px; margin-top: 18px; color: var(--muted); font-size: 14px; }
 .auth-card :deep(.auth-links a) { display: inline-flex; align-items: center; min-height: 32px; }
 .auth-card :deep(.auth-links a:hover) { text-decoration: underline; text-underline-offset: 4px; }
 :root:not(.reduce-motion) .introduction { animation: ml-rise-in .55s var(--ease-out) both; }
@@ -171,7 +143,7 @@ h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-
   .illustration-caption { padding: 48px 24px 20px; }
   .illustration-caption h2 { font-size: 26px; margin-bottom: 6px; }
   .illustration-caption p { font-size: 13px; }
-  .introduction-topline { padding: 18px 22px; }
+
 }
 /* 极矮手机：表单优先、隐藏插画，保证登录一屏可达；键盘弹出时仍允许自然滚动 */
 @media (max-width: 780px) and (max-height: 620px) {
@@ -189,5 +161,16 @@ h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-
   .auth-card { padding: 28px 22px; border-radius: 20px; }
   .introduction { min-height: 0; }
   .volume-label { font-size: 9px; }
+}
+h1 { margin-bottom:22px; }
+.auth-spread { max-width:1180px; margin:auto; }
+:root.dark .spread-night { filter:brightness(1.18); }
+@media(max-width:780px) {
+  .auth-spread--login:has(details[open], .is-error) .introduction { display:none; }
+  .introduction { height:clamp(135px,19svh,195px); border-radius:20px; }
+  .introduction img { object-position:50% 59%; }
+  .illustration-caption { padding:44px 20px 15px; }
+  .illustration-caption p, .volume-label, .wordmark small { display:none; }
+  .auth-card { padding:22px; }
 }
 </style>
