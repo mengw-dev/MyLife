@@ -131,3 +131,11 @@ test('adjacent years keep readable labels at the ordinary zoom limit', () => {
     }
   }
 })
+
+test('overview includes both year markers even when the first diary starts in September', () => {
+  for (const width of [320, 390, 1360]) {
+    const camera = time.overviewCamera(time.dayNumber('2022-09-04'), time.dayNumber('2026-06-24'), width)
+    assert.ok(time.screenX(time.dayNumber('2022-01-01'), camera, width) >= 50)
+    assert.ok(time.screenX(time.dayNumber('2026-01-01'), camera, width) <= width - 50)
+  }
+})

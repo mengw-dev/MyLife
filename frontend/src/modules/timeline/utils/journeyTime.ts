@@ -47,6 +47,19 @@ export function period(day: number, level: JourneyLevel) {
   const end = level === 'year' ? Date.UTC(year + 1, 0, 1) / DAY_MS : level === 'month' ? Date.UTC(year, month, 1) / DAY_MS : start + 1
   return { start, end, key: dateKey(start).slice(0, level === 'year' ? 4 : level === 'month' ? 7 : 10) }
 }
+// 全览按节点位置取景。首条记录可能在年底，而它的年度节点在年初。
+export function overviewCamera(first: number, last: number, width: number): CameraPosition {
+  const scale = width / Math.max(420, (last - first + 1) * 1.18)
+  const level = detailLevel(scale)
+  const start = period(first, level).start
+  const end = period(last, level).start
+  const margin = Math.min(level === 'year' ? 82 : 56, width * .16)
+  return {
+    center: (start + end) / 2,
+    scale: Math.min(scale, (width - 2 * margin) / Math.max(1, end - start)),
+  }
+}
+
 /** Frame the clicked calendar period with half a tick of breathing room at either end. */
 export function insidePeriod(day: number, level: 'year' | 'month', width: number): CameraPosition {
   const { start, end } = period(day, level)

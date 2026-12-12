@@ -17,7 +17,7 @@ import { useJourneyLocation } from '../composables/useJourneyLocation'
 import { journeyReduced } from '../composables/useJourneyPreferences'
 import { useTimeline } from '../composables/useTimeline'
 import { useTimelineStore } from '../stores/timeline'
-import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
+import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
 
 const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = useTimelineStore(), timeline = useTimeline()
 const width = ref(900), options = ref(false), events = ref(false)
@@ -134,7 +134,7 @@ async function navigateToOverviewOrRecent(kind: 'all' | 'recent') {
       const first = dayNumber(bounds.firstDate), last = dayNumber(bounds.lastDate)
       if (last - first > 366 * 199) { destinationError.value = '资料跨度超过200年，请用日期定位分段浏览。'; return }
       options.value = false; pushOnSettle = true
-      camera.animateCameraTo({ center:(first+last)/2, scale:width.value/Math.max(420,(last-first+1)*1.18) })
+      camera.animateCameraTo(overviewCamera(first, last, width.value))
     }
   } catch (cause) {
     if (request === destinationSequence && requestScope === scope.value) destinationError.value = cause instanceof Error ? cause.message : '暂时无法定位记录，请重试。'
