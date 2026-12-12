@@ -45,7 +45,7 @@ label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:3px;
 .scene-caption small { color:var(--muted); font:400 10px/1.4 var(--font-sans); }
 input:checked ~ .scene-caption { color:var(--accent-deep); background:var(--accent-soft); }
 input:checked ~ .scene-caption i { flex:0 0 auto; width:7px; height:12px; margin-right:3px; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
-input { position:absolute; inset:0; z-index:2; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; }
+.scene-picker input { position:absolute; inset:0; z-index:2; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; }
 @media (max-width:420px) { .scene-picker { gap:8px; }.sample { height:64px; }.scene-caption { padding:8px 9px; }.scene-caption small { display:none; } }
 @media (prefers-reduced-motion:reduce) { label { transition:none; } .scene-picker label:hover { transform:none; } }
 .scene-caption { min-height:44px; }
