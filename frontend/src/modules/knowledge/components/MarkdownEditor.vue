@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
 
 const props = defineProps<{
   disabled?: boolean
+  previewing: boolean
   modelValue: string
 }>()
 
@@ -11,7 +12,6 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
 }>()
 
-const previewing = ref(false)
 const previewHtml = computed(() => renderMarkdown(props.modelValue || ''))
 
 function onInput(event: Event) {
@@ -21,15 +21,11 @@ function onInput(event: Event) {
 
 <template>
   <div class="md-editor">
-    <div class="mode" role="group" aria-label="笔记模式">
-      <button type="button" :aria-pressed="!previewing" @click="previewing = false">编辑</button>
-      <button type="button" :aria-pressed="previewing" @click="previewing = true">预览</button>
-    </div>
     <div v-show="!previewing" class="md-pane">
-      <textarea :disabled="props.disabled" aria-label="笔记正文" class="md-textarea" :value="props.modelValue" placeholder="写下笔记内容" @input="onInput" />
+      <textarea :disabled="props.disabled" aria-label="笔记正文" class="md-textarea" :value="props.modelValue" placeholder="写下你的想法…" @input="onInput" />
     </div>
     <div v-if="previewing" class="md-pane">
-      <p v-if="!modelValue.trim()">写下内容后，可以在这里预览排版。</p>
+      <p v-if="!modelValue.trim()" class="md-preview">写下内容后，可以在这里预览排版。</p>
       <div v-else class="md-preview" v-html="previewHtml" />
     </div>
   </div>
@@ -37,24 +33,25 @@ function onInput(event: Event) {
 
 <style scoped>
 .md-editor { width: 100%; min-width: 0; }
-.mode { display: flex; gap: 24px; border-bottom: 1px solid var(--line); }
-.mode button { border: 0; background: transparent; min-height: 40px; color: var(--muted); border-bottom: 2px solid transparent; }
-.mode button[aria-pressed="true"] { color: var(--accent-deep); border-color: currentColor; }
 .md-textarea, .md-preview {
   display: block;
   width: 100%;
-  min-height: clamp(240px, 42dvh, 480px);
-  margin-top: 8px;
+  min-height: clamp(188px, 100dvh - 462px, 480px);
+  margin: 0;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
   font: var(--type-reading);
-  padding: 12px 6px;
+  padding: 14px 4px;
   overflow-wrap: anywhere;
   overflow: auto;
 }
 .md-textarea { resize: vertical; }
+.md-textarea::placeholder { color: var(--muted); opacity: 1; }
+@media (max-width: 640px) {
+  .md-textarea, .md-preview { min-height: clamp(220px, 38dvh, 380px); }
+}
 .md-textarea:focus-visible { outline: 1px solid var(--line-strong); }
 .md-preview :deep(h1),
 .md-preview :deep(h2),

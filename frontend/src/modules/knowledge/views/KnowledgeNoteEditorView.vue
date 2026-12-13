@@ -16,7 +16,6 @@ import { useCloudNoteDraft } from '../useCloudNoteDraft'
 import KnowledgeNoteVersionReview from '../components/KnowledgeNoteVersionReview.vue'
 import MarkdownEditor from '@/modules/knowledge/components/MarkdownEditor.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { PATHS } from '@/shared/constants/paths'
@@ -41,6 +40,8 @@ const isEdit = computed(() => noteId !== '')
 const loading = ref(true)
 const loadFailed = ref(false)
 const categoryOptions = ref<FlatCategory[]>([])
+const creatingCategory = ref(false)
+const previewing = ref(false)
 const formRef = ref<FormInstance>()
 const form = reactive({ title: '', categoryId: '', contentMarkdown: '' })
 const mediaIds = ref<string[]>([])
@@ -54,8 +55,36 @@ const draftAction = ref(false)
 const draftMessage = ref('')
 
 const rules: FormRules = {
-  title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
+  title: [{ required: true, whitespace: true, message: '请输入标题', trigger: 'blur' }],
   categoryId: [{ required: true, message: '请选择分类', trigger: 'change' }],
+}
+
+async function createRootCategory() {
+  if (saving.value || creatingCategory.value || createUncertain.value) return
+  creatingCategory.value = true
+  try {
+    const answer = await ElMessageBox.prompt('新分类会保存在知识分类中。', '新建分类', {
+      inputPlaceholder: '例如，摄影构图',
+      inputValidator: value => !!value?.trim() && value.trim().length <= 100 || '请输入 1 至 100 个字符',
+      confirmButtonText: '创建并选用',
+      cancelButtonText: '取消',
+    }).catch(() => null)
+    if (!answer || auth.generation !== sessionGeneration) return
+    const name = answer.value.trim()
+    const { id } = await knowledgeApi.createCategory({ name, parentId: null, sortOrder: 0 })
+    if (auth.generation !== sessionGeneration) return
+    categoryOptions.value.push({ id, name, depth: 0 })
+    form.categoryId = id
+    formRef.value?.clearValidate('categoryId')
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.writeUncertain && auth.generation === sessionGeneration) {
+      ElMessage.warning('分类创建结果待确认，请先核对分类列表。')
+      const categories = await knowledgeApi.getCategoryTree().catch(() => null)
+      if (categories && auth.generation === sessionGeneration) categoryOptions.value = flatCategories(categories)
+    }
+  } finally {
+    creatingCategory.value = false
+  }
 }
 
 type NoteFields = Omit<NoteEditDraft, 'expectedVersion'>
@@ -250,11 +279,11 @@ async function resolveDraft(useRemote: boolean) {
 
 <template>
   <section class="page scroll-page">
-    <header class="page-head">
+    <header class="writing-head">
       <h1 class="page-title">{{ isEdit ? '编辑笔记' : '新建笔记' }}</h1>
       <div class="head-actions">
         <ElButton :disabled="saving || uploading" @click="cancelNoteEditing">{{ createUncertain ? '返回列表核对' : searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
-        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading || createUncertain || needsVersionReview || draftConflict" @click="saveNote">保存</ElButton>
+        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading || creatingCategory || createUncertain || needsVersionReview || draftConflict" @click="saveNote">保存笔记</ElButton>
       </div>
     </header>
 
@@ -264,10 +293,10 @@ async function resolveDraft(useRemote: boolean) {
     </div>
     <AppLoading v-if="loading" />
     <div v-else-if="loadFailed" class="state">
-      <AppEmpty text="笔记加载失败" />
+      <p role="alert">暂时无法读取笔记</p>
       <ElButton class="state-btn" @click="loadNoteEditor">重试</ElButton>
     </div>
-    <ElForm v-else ref="formRef" :disabled="saving || createUncertain" :model="form" :rules="rules" label-position="top" class="editor-form scroll-content" tabindex="0" aria-label="笔记内容">
+    <ElForm v-else ref="formRef" :disabled="saving || createUncertain" :model="form" :rules="rules" label-position="top" class="note-paper scroll-content" aria-label="笔记内容" @submit.prevent>
       <KnowledgeNoteVersionReview v-if="needsVersionReview" :id="noteId" :categories="categoryOptions"
         :disabled="saving || uploading"
         @reviewed="reviewNote($event)" @use-saved="reviewNote($event, true)" />
@@ -284,22 +313,28 @@ async function resolveDraft(useRemote: boolean) {
         <ElButton :disabled="draftAction || !dirty" @click="resolveDraft(false)">另存当前输入</ElButton>
       </div>
       <ElButton v-else-if="cloud.status.value === 'local'" @click="cloud.retry">重试同步</ElButton>
-      <ElFormItem label="标题" prop="title" class="note-heading">
-        <ElInput v-model="form.title" placeholder="笔记标题" />
-      </ElFormItem>
-      <div class="form-row">
-        <ElFormItem label="所属分类" prop="categoryId" class="form-cat">
-          <ElSelect v-model="form.categoryId" placeholder="选择分类">
+      <div class="writing-tools">
+        <ElFormItem prop="categoryId" class="form-cat">
+          <ElSelect v-if="categoryOptions.length" v-model="form.categoryId" aria-label="所属分类（必填）" placeholder="选择分类">
             <ElOption v-for="opt in categoryOptions" :key="opt.id" :label="`${'　'.repeat(opt.depth)}${opt.name}`" :value="opt.id" />
+            <template #footer>
+              <button type="button" class="add-category" :disabled="creatingCategory || saving || createUncertain" @click="createRootCategory">＋ 新建分类</button>
+            </template>
           </ElSelect>
+          <button v-else type="button" class="add-category" :disabled="creatingCategory || saving || createUncertain" @click="createRootCategory">＋ 新建分类</button>
         </ElFormItem>
+        <div class="mode" role="group" aria-label="笔记模式">
+          <button type="button" :aria-pressed="!previewing" @click="previewing = false">编辑</button>
+          <button type="button" :aria-pressed="previewing" @click="previewing = true">预览</button>
+        </div>
       </div>
-      <ElFormItem label="内容">
-        <MarkdownEditor v-model="form.contentMarkdown" :disabled="saving || createUncertain" />
+      <ElFormItem prop="title" class="note-heading">
+        <ElInput v-model="form.title" placeholder="笔记标题" aria-label="笔记标题（必填）" />
       </ElFormItem>
-      <ElFormItem label="照片附件">
+      <MarkdownEditor v-model="form.contentMarkdown" :previewing="previewing" :disabled="saving || createUncertain" />
+      <div class="note-footer">
         <AttachmentPicker v-model="mediaIds" :disabled="saving || createUncertain" @uploading="uploading = $event" />
-      </ElFormItem>
+      </div>
     </ElForm>
   </section>
 </template>
@@ -308,35 +343,59 @@ async function resolveDraft(useRemote: boolean) {
 .page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  max-width: 920px;
+  margin: 0 auto;
 }
-.page-head {
+.writing-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .page-title {
-  font: 600 clamp(24px, 3vw, 32px)/1.4 var(--font-serif);
+  font: 600 clamp(20px, 2.3vw, 28px)/1.4 var(--font-serif);
   color: var(--ink);
 }
 .head-actions {
   display: flex;
   gap: 8px;
 }
-.editor-form {
+.head-actions :deep(.el-button + .el-button) { margin-left: 0; }
+.note-paper {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  padding: clamp(16px, 3vw, 38px);
+  padding: clamp(16px, 2vw, 26px) clamp(16px, 4vw, 46px);
+  scrollbar-gutter: auto;
 }
-.form-row {
+.writing-tools {
   display: flex;
-  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 20px;
 }
 .form-cat {
-  flex: 1;
+  min-width: 0;
+  flex: 0 1 220px;
+  margin: 0;
 }
+.form-cat :deep(.el-select__wrapper) { min-height: 40px; background: var(--bg); box-shadow: none; }
+.form-cat :deep(.el-select__wrapper.is-focused) { box-shadow: inset 0 0 0 1px var(--accent); }
+.add-category, .mode button {
+  background: transparent; color: var(--accent-deep); border: none;
+  padding: 0 12px; border-radius: 9px; font: var(--type-meta); min-height: 38px;
+}
+.mode { display: flex; flex: none; padding: 3px; border-radius: 12px; background: var(--bg); }
+.mode button { color: var(--muted); }
+.mode button[aria-pressed=true], .add-category:hover { color: var(--accent-deep); background: var(--accent-soft); }
+.note-heading { margin: 0 0 8px; }
+.note-heading.is-error { margin-bottom: 20px; }
+.note-footer { padding-top: 12px; border-top: 1px solid var(--line); }
+.note-footer :deep(.attachments) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.note-footer :deep(.attached-grid) { width: 100%; }
+.note-paper > p { margin-bottom: 12px; color: var(--muted); }
 .draft-actions {
   margin-block: 12px;
 }
@@ -362,6 +421,10 @@ async function resolveDraft(useRemote: boolean) {
   padding: 0 4px 8px;
 }
 .note-heading :deep(.is-focus) { box-shadow: 0 1px var(--accent); }
-.note-heading :deep(input) { font: 600 clamp(20px, 2vw, 26px)/1.4 var(--font-serif); }
-.page-head { flex-wrap: wrap; gap: 10px; }
+.note-heading :deep(input) { font: 600 clamp(23px, 2.4vw, 30px)/1.4 var(--font-serif); height: 1.5em; }
+.writing-head { flex-wrap: wrap; gap: 10px; }
+@media (max-width: 480px) {
+  .mode button, .add-category { padding-inline: 9px; }
+  .head-actions :deep(.el-button) { padding-inline: 10px; }
+}
 </style>
