@@ -13,6 +13,7 @@ import cn.mengw21.mylife.module.trash.mapper.DeletedRecordMapper;
 import cn.mengw21.mylife.module.trash.model.DeletedRecordReference;
 import cn.mengw21.mylife.module.trash.model.DeletedRecordType;
 import cn.mengw21.mylife.module.trash.vo.DeletedRecordVO;
+import cn.mengw21.mylife.module.trash.vo.RestoreResultVO;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -55,11 +56,12 @@ public class DeletedRecordService {
     }
 
     @Transactional
-    public void restore(long id) {
+    public RestoreResultVO restore(long id) {
         long userId = accountWriteLock.lockCurrentUser();
         DeletedRecordReference record = lockAvailableRecord(userId, id);
         DeletedRecordType type = record.recordType();
         long recordId = record.recordId();
+        RestoreResultVO result = mapper.findRestoreChanges(userId, id);
         if (type == DeletedRecordType.NOTE) {
             mapper.ensureRecoveryCategory(userId, id);
         }
@@ -83,6 +85,7 @@ public class DeletedRecordService {
             timeline.refreshDate(userId, EntryType.valueOf(type.name()), record.recordDate());
         }
         mapper.deleteArchive(userId, id);
+        return result;
     }
 
     @Transactional

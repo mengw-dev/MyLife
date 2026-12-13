@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Folder } from '@element-plus/icons-vue'
-import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
+import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 知识笔记列表：分页 + 关键字/分类筛选 + 增删改入口。
@@ -18,7 +18,7 @@ import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import type { KnowledgeNote } from '@/shared/types/entities'
 import { PATHS } from '@/shared/constants/paths'
-import { toDateKey } from '@/shared/utils/date'
+import { timestampDate } from '@/shared/utils/date'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -109,7 +109,7 @@ function resolveCategoryName(id: string): string {
 }
 
 function formatNoteDate(iso: string): string {
-  return toDateKey(new Date(iso))
+  return timestampDate(iso)
 }
 </script>
 

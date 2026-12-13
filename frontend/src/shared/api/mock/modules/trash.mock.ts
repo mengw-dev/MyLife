@@ -59,7 +59,12 @@ function restore({ snapshot, references }: Entry, remaining: Entry[]) {
   const now = new Date().toISOString()
   row.version = (row.version ?? 0) + 1
   row.updatedAt = now
-  if ('mediaIds' in row) row.mediaIds = row.mediaIds.filter(id => mockDb.medias.some(media => media.id === id))
+  const result = { missingMediaCount: 0, categoryChanged: false }
+  if ('mediaIds' in row) {
+    const previous = row.mediaIds.length
+    row.mediaIds = row.mediaIds.filter(id => mockDb.medias.some(media => media.id === id))
+    result.missingMediaCount = previous - row.mediaIds.length
+  }
   if ('stageId' in row && !mockDb.stages.some(stage => stage.id === row.stageId)) row.stageId = null
   switch (snapshot.type) {
     case 'diary':
@@ -96,6 +101,7 @@ function restore({ snapshot, references }: Entry, remaining: Entry[]) {
           mockDb.categories.push(category)
         }
         snapshot.row.categoryId = category.id
+        result.categoryChanged = true
       }
       mockDb.notes.push(snapshot.row)
       for (const record of mockDb.records) {
@@ -108,6 +114,7 @@ function restore({ snapshot, references }: Entry, remaining: Entry[]) {
       break
     }
   }
+  return result
 }
 
 function takeRecord(id: string, config: InternalAxiosRequestConfig) {
@@ -122,8 +129,7 @@ export function registerTrashMock() {
     return ok(paginate(rows.map(row => row.summary), q, config))
   })
   registerMock('POST', '/deleted-records/:id/restore', (p, _b, _q, config) => {
-    restore(takeRecord(p.id!, config), available(requireMockUser(config)))
-    return ok(null)
+    return ok(restore(takeRecord(p.id!, config), available(requireMockUser(config))))
   })
   registerMock('DELETE', '/deleted-records/:id', (p, _b, _q, config) => {
     takeRecord(p.id!, config)

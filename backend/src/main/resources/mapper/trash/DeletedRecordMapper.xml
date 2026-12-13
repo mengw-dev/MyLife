@@ -2,6 +2,19 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.mengw21.mylife.module.trash.mapper.DeletedRecordMapper">
 
+    <select id="findRestoreChanges" resultType="cn.mengw21.mylife.module.trash.vo.RestoreResultVO">
+        SELECT (
+            SELECT COUNT(*)
+            FROM deleted_record_link link
+            LEFT JOIN media_file photo ON photo.id = link.target_id AND photo.user_id = d.user_id
+            WHERE link.deleted_id = d.id AND link.link_type = 'media' AND photo.id IS NULL
+        ) AS missingMediaCount,
+        (d.record_type = 'NOTE' AND category.id IS NULL) AS categoryChanged
+        FROM deleted_record d
+        LEFT JOIN knowledge_category category ON category.id = d.category_id AND category.user_id = d.user_id
+        WHERE d.user_id = #{userId} AND d.id = #{id}
+    </select>
+
     <insert id="archiveRecord">
         <choose>
             <when test="type.name() == 'DIARY'">

@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.trash.mapper;
 import cn.mengw21.mylife.module.trash.model.DeletedRecordReference;
 import cn.mengw21.mylife.module.trash.model.DeletedRecordType;
 import cn.mengw21.mylife.module.trash.vo.DeletedRecordVO;
+import cn.mengw21.mylife.module.trash.vo.RestoreResultVO;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -27,6 +28,8 @@ public interface DeletedRecordMapper {
     IPage<DeletedRecordVO> pageRecords(@Param("page") IPage<DeletedRecordVO> page, @Param("userId") long userId);
 
     DeletedRecordReference lockAvailableRecord(@Param("userId") long userId, @Param("id") long id);
+
+    RestoreResultVO findRestoreChanges(@Param("userId") long userId, @Param("id") long id);
 
     int restoreRecord(
         @Param("userId") long userId,

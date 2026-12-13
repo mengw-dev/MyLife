@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.module.trash.service.DeletedRecordService;
 import cn.mengw21.mylife.module.trash.vo.DeletedRecordVO;
+import cn.mengw21.mylife.module.trash.vo.RestoreResultVO;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -36,9 +37,8 @@ public class DeletedRecordController {
 
     @Operation(summary = "恢复记录和仍有效的关联")
     @PostMapping("/{id}/restore")
-    public ApiResponse<Void> restore(@PathVariable long id) {
-        service.restore(id);
-        return ApiResponse.success(null);
+    public ApiResponse<RestoreResultVO> restore(@PathVariable long id) {
+        return ApiResponse.success(service.restore(id));
     }
 
     @Operation(summary = "彻底删除一条已删除记录")

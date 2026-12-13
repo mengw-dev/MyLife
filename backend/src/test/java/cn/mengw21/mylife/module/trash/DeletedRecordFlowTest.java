@@ -59,7 +59,10 @@ class DeletedRecordFlowTest extends BaseIntegrationTest {
             long category = jdbc.queryForObject("SELECT id FROM knowledge_category WHERE user_id = ?", Long.class, currentUserId(owner));
             perform(owner, delete(ROOT + "knowledge/categories/" + category), 200);
         }
-        perform(owner, post(TRASH + "/" + removed + "/restore"), 200);
+        mockMvc.perform(withCsrf(post(TRASH + "/" + removed + "/restore"), fetchCsrfToken()).session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.missingMediaCount").value(0))
+            .andExpect(jsonPath("$.data.categoryChanged").value(resource.equals("knowledge/notes")));
         var restored = mockMvc.perform(get(detail).session(owner)).andExpect(status().isOk())
             .andExpect(jsonPath("$.data.version").value(1));
         if (resource.equals("diaries")) {
@@ -77,6 +80,19 @@ class DeletedRecordFlowTest extends BaseIntegrationTest {
         long again = remove(owner, detail);
         perform(owner, delete(TRASH + "/" + again), 200);
         perform(owner, post(TRASH + "/" + again + "/restore"), 404);
+    }
+
+    @Test
+    void reportsMissingPhotoOnRestore() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "pass12345");
+        long photo = uploadPng(owner);
+        long id = create(owner, "diaries", diaryJson("2026-08-01", List.of(photo)), UUID.randomUUID().toString());
+        long removed = remove(owner, ROOT + "diaries/" + id);
+        perform(owner, delete(ROOT + "media/" + photo), 200);
+        mockMvc.perform(withCsrf(post(TRASH + "/" + removed + "/restore"), fetchCsrfToken()).session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.missingMediaCount").value(1))
+            .andExpect(jsonPath("$.data.categoryChanged").value(false));
     }
 
     @Test

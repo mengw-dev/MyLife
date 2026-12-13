@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayTimestamp } from '@/shared/utils/date'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import { onMounted, ref } from 'vue'
@@ -7,7 +8,7 @@ import { ApiError } from '@/shared/api/http'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
-import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
+import CatalogToolHeader from '@/shared/components/CatalogToolHeader.vue'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { deletedRecordApi, type DeletedRecord } from '../api/deleted-record.api'
@@ -18,10 +19,6 @@ const { records, total, loading, failed, loadPage } = useLatestPage<DeletedRecor
 const page = ref(1)
 const pageSize = ref(20)
 const busy = ref(false)
-const formatDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
-function displayDate(value: string) {
-  return formatDate.format(new Date(/Z$|[+-]\d\d:\d\d$/.test(value) ? value : value + 'Z'))
-}
 async function load() {
   await loadPage(() => deletedRecordApi.list(page.value, pageSize.value))
   const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value))
@@ -40,9 +37,13 @@ async function act(record: DeletedRecord, restore: boolean) {
   busy.value = true
   try {
     if (restore) {
-      await deletedRecordApi.restore(record.id)
+      const result = await deletedRecordApi.restore(record.id)
       timeline.invalidateTimelineData()
-      ElMessage.success('记录已恢复')
+      const changes = []
+      if (result?.missingMediaCount) changes.push(`有 ${result.missingMediaCount} 张照片已不存在`)
+      if (result?.categoryChanged) changes.push('原分类已不存在，笔记已移至「已恢复笔记」')
+      if (changes.length) ElMessage.warning('记录已恢复，' + changes.join('；'))
+      else ElMessage.success('记录已恢复')
     } else {
       try {
         await ElMessageBox.confirm('彻底删除「' + (record.title || labels[record.recordType]) + '」后无法恢复。',
@@ -75,7 +76,7 @@ onMounted(load)
         <div><span v-if="row.recordType === 'note'" class="kind">知识笔记</span>
           <RecordKind v-else :type="row.recordType" />
           <h2>{{ row.title || '无标题' }}</h2>
-          <p>{{ displayDate(row.deletedAt) }} 删除 · {{ displayDate(row.expiresAt) }} 到期</p>
+          <p>{{ displayTimestamp(row.deletedAt) }} 删除 · {{ displayTimestamp(row.expiresAt) }} 到期</p>
         </div>
         <div class="actions">
           <button class="quiet-button" type="button" :disabled="busy" @click="act(row, true)">恢复</button>

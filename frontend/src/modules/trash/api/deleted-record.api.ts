@@ -11,6 +11,6 @@ export interface DeletedRecord {
 
 export const deletedRecordApi = {
   list: (page: number, pageSize: number) => get<PageResponse<DeletedRecord>>('/deleted-records', { page, pageSize }, { quiet: true }),
-  restore: (id: string) => post<null>('/deleted-records/' + id + '/restore'),
+  restore: (id: string) => post<{ missingMediaCount: number; categoryChanged: boolean }>('/deleted-records/' + id + '/restore'),
   remove: (id: string) => del<null>('/deleted-records/' + id),
 }

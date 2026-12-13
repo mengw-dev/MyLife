@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Flag } from '@element-plus/icons-vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
-import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
-import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
+import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
+import CatalogToolHeader from '@/shared/components/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { onMounted, ref, shallowRef } from 'vue'

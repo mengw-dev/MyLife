@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Reading } from '@element-plus/icons-vue'
-import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
+import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
 import type { StudyRecordFormInitialValues, StudyRecordFormSubmission } from '../types/study-record-form'
-import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
+import CatalogToolHeader from '@/shared/components/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 学习记录列表：分页 + 新建/编辑弹窗 + 删除确认。

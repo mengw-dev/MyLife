@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { mediaThumbnailUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
-import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
-import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
+import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
+import CatalogToolHeader from '@/shared/components/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 日记列表：分页 + 关键词/日期区间/阶段筛选 + 新建/编辑/删除。

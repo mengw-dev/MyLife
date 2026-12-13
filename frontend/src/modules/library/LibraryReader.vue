@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
+import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchEntry } from '@/modules/timeline/api/timeline.api'
