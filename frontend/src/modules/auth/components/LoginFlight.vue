@@ -3,7 +3,7 @@ defineProps<{ night: boolean }>()
 </script>
 
 <template>
-  <div class="login-flight" aria-hidden="true">
+  <div :key="night ? 'night' : 'day'" class="login-flight" :class="{ night }" aria-hidden="true">
     <template v-if="night">
       <i v-for="index in 3" :key="index" class="firefly" />
     </template>
@@ -24,6 +24,9 @@ defineProps<{ night: boolean }>()
 /* 以两栏之间的空隙为锚点，窄屏沿题图右下角飞出，避开表单。 */
 .login-flight {
   position: absolute;
+  --cycle: 23s;
+  --light: #ffc46375;
+  --reflected: #d18a374d;
   z-index: 3;
   top: 41%;
   right: calc(430px + min(1.8vw, 28px));
@@ -33,10 +36,49 @@ defineProps<{ night: boolean }>()
 :global(.auth-spread:has(input:focus, details[open], .is-error) .login-flight) {
   opacity: 0;
 }
+.login-flight.night {
+  --light: #ffda8052;
+  --reflected: #ffcc6d6b;
+}
+/* 与飞行共用周期。窗光穿过插画边缘，靠近纸页时才出现窄窄的反光。 */
+.login-flight::before, .login-flight::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+.login-flight::before {
+  inset: -160px auto auto -175px;
+  width: 210px;
+  height: 265px;
+  background: radial-gradient(ellipse, var(--light), transparent 67%);
+  animation: spill var(--cycle) ease-in-out infinite;
+}
+.login-flight::after {
+  top: -155px;
+  left: calc(min(1.8vw, 28px) - 35px);
+  width: 70px;
+  height: 200px;
+  background: radial-gradient(ellipse, var(--reflected), transparent 70%),
+    radial-gradient(ellipse 2px 46% at center, #fff4c7ab, transparent);
+  animation: reflection var(--cycle) ease-in-out infinite;
+}
+@keyframes spill {
+  0% { opacity: .2; transform: translate(-65px, 58px) scale(.7); }
+  7% { opacity: .8; transform: translate(-12px, 24px); }
+  15% { opacity: 1; transform: translate(50px, -22px); }
+  23% { opacity: .52; transform: translate(14px, -62px); }
+  29%, 100% { opacity: 0; transform: translate(-46px, -78px) scale(.85); }
+}
+@keyframes reflection {
+  0%, 6% { opacity: 0; transform: translateY(48px) scaleY(.5); }
+  15% { opacity: 1; transform: translateY(0); }
+  24%, 100% { opacity: 0; transform: translateY(-54px) scaleY(.65); }
+}
 .firefly, .butterfly {
   position: absolute;
   opacity: 0;
-  animation: flight 23s linear infinite;
+  animation: flight var(--cycle) linear infinite;
 }
 .butterfly {
   width: 29px;
@@ -74,9 +116,14 @@ defineProps<{ night: boolean }>()
 }
 @media (max-width: 780px) {
   .login-flight {
-    right: 13%;
-    top: calc(14px + clamp(155px, max(19svh, 34vw), 220px));
-    transform: scale(.78) rotate(-27deg);
+    right: 16%;
+    top: calc(32px + clamp(155px, max(19svh, 34vw), 220px));
+    transform: scale(.9) rotate(4deg);
+  }
+  .login-flight::after {
+    top: -97px;
+    left: -68px;
+    rotate: 86deg;
   }
 }
 @media (max-width: 780px) and (max-height: 620px), (prefers-reduced-motion: reduce) {
