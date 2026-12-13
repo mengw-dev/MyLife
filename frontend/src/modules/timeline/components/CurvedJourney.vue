@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { journeyReduced, showWeatherMotion, timelineScene } from '../composables/useJourneyPreferences'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useJourneyEffects } from '../composables/useJourneyEffects'
 import { ENTRY_LABELS } from '../types/timeline'
 import AppImage from '@/shared/components/AppImage.vue'
 import { weatherLabels } from '@/shared/types/weather'
@@ -22,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{ resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
+const { opening, shift, resting, skipOpening } = useJourneyEffects(() => props.position, !!props.previewLevel)
 // 月份图文排在曲线下方，年份在上方。让预览中心按图文方向留出空间。
 const verticalOffset = computed(() => {
   const { center, scale } = props.position
@@ -200,7 +202,7 @@ const memories = computed(() => {
     return [{ label, memory, alpha, column, photoWidth, edge, below, photoAlpha }]
   })
 })
-const path = computed(() => {
+const route = computed(() => {
   const camera = props.position
   const start = props.range ? Math.max(-24, screenX(props.range.firstDay, camera, width.value)) : -24
   const end = props.range
@@ -209,8 +211,11 @@ const path = computed(() => {
   const point = (x: number) => `${x},${routeY(timeAt(x, camera, width.value)).toFixed(2)}`
   let d = 'M' + point(start)
   for (let x = start + 12; x < end; x += 12) d += ' L' + point(x)
-  return d + ' L' + point(end)
+  return { path: d + ' L' + point(end), start, length: Math.max(1, end - start) }
 })
+function entryDelay(x: number) {
+  return opening.value ? ((x - route.value.start) / route.value.length) + 's' : undefined
+}
 function handleTickClick(tick: TimeTick, e: MouseEvent) {
   if (props.camera?.shouldSuppressClick(e)) return
   viewport.value?.focus({ preventScroll: true })
@@ -255,19 +260,21 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       <div><span>{{ chapter.eyebrow }}</span><h1>{{ chapter.title }}</h1></div>
       <slot name="tools" />
     </header>
-    <section ref="viewport" class="journey-viewport" :class="{ dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
+    <section ref="viewport" class="journey-viewport" :class="{ opening, resting, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
+    @wheel.passive="skipOpening" @keydown.capture="skipOpening" @pointerdown.capture="skipOpening"
     @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
 
     <slot name="scenery">
-      <JourneyScenery :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion" />
+      <JourneyScenery :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion"
+        :style="{ '--pan': shift + 'px' }" />
     </slot>
-    <svg class="journey-route" aria-hidden="true"><path :d="path" class="route-glow" pathLength="1" />
-      <path class="route-line" :d="path" pathLength="1" />
+    <svg class="journey-route" aria-hidden="true"><path :d="route.path" class="route-glow" pathLength="1" />
+      <path class="route-line" :d="route.path" pathLength="1" />
       <g v-if="showSceneMotion && timelineScene === 'ribbon'" class="route-light">
-        <path :d="path" class="light-halo" />
-        <path :d="path" class="light-core" />
+        <path :d="route.path" class="light-halo" pathLength="1" />
+        <path :d="route.path" class="light-core" pathLength="1" />
       </g>
       <line v-for="group in headings" :key="group.day" :x1="group.boundary" :x2="group.boundary"
         :y1="routeY(group.day)-5" :y2="routeY(group.day)+10" stroke="var(--line-strong)" /></svg>
@@ -279,7 +286,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     <template v-for="tick in ticks" :key="tick.level + tick.key">
       <button v-if="tick.opacity > .01 && tick.x >= tick.nodeInset && tick.x <= width - tick.nodeInset" class="journey-node"
         :class="[tick.level, { recorded: tick.memory.count > 0 || tick.memory.source === 'profile', milestone: tick.level !== 'year' && tick.memory.eventCount > 0, selected: tick.key === selectedKey }]"
-        :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity }"
+        :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity, '--arrival': entryDelay(tick.x) }"
         :disabled="tick.level !== activeLevel || !hittable.has(tick.level + tick.key)" :tabindex="tick.level === activeLevel && hittable.has(tick.level + tick.key) ? 0 : -1"
         :aria-pressed="tick.key === selectedKey"
         :aria-label="`${tick.memory.label}，${tick.memory.title}，${tick.level === 'day' ? tick.memory.kinds.map(k => ENTRY_LABELS[k.type] + k.count + '条').join('，') : ''}，${tick.level === 'day' ? '选择这一天' : '走近这段时间'}`"
@@ -300,7 +307,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'month' ? '，查看月度概况' : note.label.level === 'day' ? '，查看当天记录' : '，展开时间线')"
       :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.photoWidth+'px', opacity:note.alpha }"
       @click="handleMemoryClick(note.label, $event)">
-      <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha }">
+      <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha, '--arrival': entryDelay(note.label.x) }">
         <AppImage :src="note.memory.cover" alt="" ratio="3 / 2" />
         <span v-if="note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
           && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true"
@@ -361,15 +368,51 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 .journey-route { position:absolute; z-index:1; inset:0; width:100%; height:100%; pointer-events:none; fill:none; }
 .route-line { stroke:color-mix(in srgb, var(--accent) 48%, var(--line-strong)); stroke-width:1.8; opacity:.68; stroke-linecap:round; }
 .route-glow { stroke:var(--accent); stroke-width:9; stroke-opacity:.09; stroke-linecap:round; }
-:root:not(.reduce-motion) .route-line { stroke-dasharray:1; animation:ml-route-draw 1.5s var(--ease-out) both; }
+@media (prefers-reduced-motion: no-preference) {
+  .opening :is(.route-glow, .route-line) {
+    stroke-dasharray: 1;
+    animation: ml-route-draw 1s linear both;
+  }
+  .opening .node-dot { animation: node-arrive .36s var(--ease-out) var(--arrival) backwards; }
+  .opening .node-cover { animation: photo-rise .42s var(--ease-out) var(--arrival) backwards; }
+  .resting .selected .node-dot::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border: 1px solid var(--warm);
+    border-radius: inherit;
+    animation: ripple .85s ease-out both;
+  }
+  .resting .focused .node-cover { animation: photo-settle .48s var(--ease-out) backwards; }
+}
+@keyframes node-arrive {
+  from { scale: .2; opacity: 0; }
+  65% { scale: 1.24; }
+}
+@keyframes photo-rise {
+  from { translate: 0 7px; scale: .96; opacity: 0; }
+}
+@keyframes photo-settle { from { translate: 0 3px; } }
+@keyframes ripple {
+  from { scale: .84; opacity: .8; }
+  to { scale: 2.25; opacity: 0; }
+}
 :root.dark .route-line { opacity:.72; }
 :root.dark .route-glow { stroke-opacity:.16; }
 
 .route-light { stroke:var(--accent); stroke-linecap:round; }
-.route-light path { animation:route-breathe 8s ease-in-out infinite alternate; }
+.opening .route-light, .dragging .route-light { opacity: 0; }
+.route-light path {
+  stroke-dasharray: .115 1.1;
+  animation: thread 9s ease-in-out infinite;
+}
 .light-core { stroke-width:1.8; }
 .light-halo { stroke-width:5; stroke-opacity:.13; }
-@keyframes route-breathe { from { opacity:.37; } to { opacity:.78; } }
+@keyframes thread {
+  0% { stroke-dashoffset: .12; opacity: 0; }
+  12%, 60% { opacity: .93; }
+  75%, 100% { stroke-dashoffset: -1; opacity: 0; }
+}
 [data-level="month"] .route-light { opacity:.65; }
 @media (forced-colors:active), (prefers-reduced-motion:reduce) {
   .route-light { display:none; }

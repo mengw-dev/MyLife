@@ -165,7 +165,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
       </template>
     </CurvedJourney>
     <footer class="journey-footer">
-      <p class="journey-context"><strong>{{ focusedLabel }}</strong>
+      <p class="journey-context"><strong :key="currentYear" class="focused-period">{{ focusedLabel }}</strong>
         <span v-if="!gestureSeen" class="journey-gesture">拖动穿行 · 滚轮缩放</span>
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
         <button type="button" class="parent-view" @click="openFocusedSummary">{{ focusedSummaryLabel }}</button>
@@ -179,6 +179,8 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 </template>
 
 <style scoped>
+:root:not(.reduce-motion) .focused-period { animation: year-turn .38s ease-out; }
+@keyframes year-turn { from { opacity: .36; translate: 0 4px; } }
 .journey-page {
   box-sizing: border-box;
   width: 100%;

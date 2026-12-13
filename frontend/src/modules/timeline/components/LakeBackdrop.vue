@@ -49,6 +49,8 @@ img {
   height:100%;
   object-fit:cover;
   object-position:50% 60%;
+  transform: translateX(calc(var(--pan, 0px) * .4)) scale(1.06);
+  transition: transform .45s ease-out;
   opacity:.44;
   filter:saturate(.55);
 }
@@ -78,6 +80,8 @@ img {
 .haze {
   position:absolute;
   inset:48% -20% 20%;
+  translate: var(--pan, 0px) 0;
+  transition: translate .35s ease-out;
   background:radial-gradient(ellipse at 36% 52%,var(--mist),transparent 48%),
     radial-gradient(ellipse at 84% 66%,var(--mist),transparent 32%);
   opacity:.42;
