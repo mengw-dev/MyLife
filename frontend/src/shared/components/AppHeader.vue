@@ -2,6 +2,7 @@
 import { defineAsyncComponent, computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useSearchReturn } from '@/modules/search/composables/useSearchReturn'
 import { useSessionExit } from '@/modules/auth/composables/useSessionExit'
 import AppPopover from './AppPopover.vue'
 import AccountAvatar from './AccountAvatar.vue'
@@ -29,7 +30,13 @@ const catalogReturnPath = computed(() => {
 })
 const isCatalogTool = computed(() => catalogToolRoutes.has(String(route.name)))
 const showBack = computed(() => auth.isLoggedIn && !localBackRoutes.has(String(route.name)))
-const backLabel = computed(() => isCatalogTool.value && catalogReturnPath.value ? '返回目录' : '返回上一页')
+const searchReturn = useSearchReturn()
+const albumSearchReturn = computed(() => route.name === 'manage-albums' && searchReturn.value
+  ? router.resolve(searchReturn.value).fullPath : undefined)
+const backLabel = computed(() => {
+  if (albumSearchReturn.value) return '返回搜索结果'
+  return isCatalogTool.value && catalogReturnPath.value ? '返回目录' : '返回上一页'
+})
 const backFallback = computed(() => isCatalogTool.value ? '/manage/library' : '/timeline')
 
 const ExportDialog = defineAsyncComponent(() => import('@/modules/data-management/ExportDialog.vue'))
@@ -64,7 +71,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
           v-if="showBack"
           class="header-back"
           :label="backLabel"
-          :to="isCatalogTool ? catalogReturnPath || undefined : undefined"
+          :to="isCatalogTool ? catalogReturnPath || undefined : albumSearchReturn"
           :fallback="backFallback"
         />
         <span v-else class="header-back-slot" aria-hidden="true"></span>

@@ -159,19 +159,20 @@ function splitTextAtKeyword(text: string, keyword: string): string[] {
 }
 
 function openSearchResult(item: SearchItem) {
-  if (item.type === 'media') {
-    void router.push({ name: 'manage-albums', query: { photo: item.id } })
-    return
-  }
-  const target = item.type === 'note'
-    ? PATHS.noteEdit(item.id)
-    : `/timeline/day/${item.date}/${item.type}/${encodeURIComponent(item.id)}`
   try {
     sessionStorage.setItem(scrollKey.value, JSON.stringify({
       path: route.fullPath, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
     }))
   } catch { /* The query still restores the search results. */ }
-  void router.push({ path: target, query: { fromSearch: route.fullPath } })
+  const fromSearch = route.fullPath
+  if (item.type === 'media') {
+    void router.push({ name: 'manage-albums', query: { photo: item.id, fromSearch } })
+    return
+  }
+  const target = item.type === 'note'
+    ? PATHS.noteEdit(item.id)
+    : `/timeline/day/${item.date}/${item.type}/${encodeURIComponent(item.id)}`
+  void router.push({ path: target, query: { fromSearch } })
 }
 </script>
 

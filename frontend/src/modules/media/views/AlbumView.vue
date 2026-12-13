@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Upload } from '@element-plus/icons-vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput, ElMessage } from 'element-plus'
 import { mediaApi } from '../api/media.api'
 import type { MediaFile } from '@/shared/types/entities'
@@ -17,6 +17,7 @@ import { validDateKey } from '@/shared/utils/date'
 import { ApiError } from '@/shared/api/http'
 
 const route = useRoute()
+const router = useRouter()
 const { records, total, loading, failed: error, loadPage } = useLatestPage<MediaFile>()
 const page = ref(1)
 const pageSize = ref(12)
@@ -36,8 +37,15 @@ const uploadUncertain = ref(false)
 
 const detail = ref<MediaFile | null>(null)
 
-function loadMediaPage() {
-  return loadPage(() => mediaApi.list(page.value, pageSize.value, appliedKeyword.value || undefined))
+async function loadMediaPage() {
+  const requested = page.value
+  await loadPage(() => mediaApi.list(requested, pageSize.value, appliedKeyword.value || undefined))
+  if (loading.value || error.value || page.value !== requested) return
+  const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value))
+  if (requested > lastPage) {
+    page.value = lastPage
+    if (total.value > 0) await loadMediaPage()
+  }
 }
 
 function searchAlbum() {
@@ -46,11 +54,29 @@ function searchAlbum() {
   void loadMediaPage()
 }
 
-async function openLinkedPhoto() {
-  const id = route.query.photo
-  if (typeof id !== 'string' || !id) return
-  try { detail.value = await mediaApi.detail(id) } catch { /* 链接照片不可见时停留在相册列表。 */ }
+function closePhoto() {
+  detail.value = null
+  if (route.name === 'manage-albums' && route.query.photo !== undefined) {
+    void router.replace({ name: 'manage-albums', query: { ...route.query, photo: undefined } })
+  }
 }
+
+watch(() => route.query.photo, async (id, _previous, onCleanup) => {
+  detail.value = null
+  if (route.name !== 'manage-albums' || id === undefined) return
+  if (typeof id !== 'string' || !/^[1-9]\d{0,18}$/.test(id)) {
+    closePhoto()
+    return
+  }
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const photo = await mediaApi.detail(id)
+    if (current && !detail.value) detail.value = photo
+  } catch {
+    if (current && !detail.value) closePhoto()
+  }
+}, { immediate: true })
 
 function onPageChange(payload: { page: number; pageSize: number }) {
   page.value = payload.page
@@ -121,17 +147,16 @@ async function submitUpload() {
 }
 
 function updatePhoto(media: MediaFile) {
-  detail.value = media
-  records.value = records.value.map((record) => record.id === media.id ? media : record)
-}
-
-function onPhotoRemoved() {
-  detail.value = null
-  if (records.value.length === 1 && page.value > 1) page.value -= 1
+  if (detail.value?.id === media.id) detail.value = media
   void loadMediaPage()
 }
 
-onMounted(() => { void loadMediaPage(); void openLinkedPhoto() })
+function onPhotoRemoved() {
+  closePhoto()
+  void loadMediaPage()
+}
+
+onMounted(loadMediaPage)
 onBeforeUnmount(clearSelectedUpload)
 </script>
 
@@ -166,7 +191,7 @@ onBeforeUnmount(clearSelectedUpload)
 
     <AlbumPhotoDetail
       :media="detail"
-      @close="detail = null"
+      @close="closePhoto"
       @updated="updatePhoto"
       @removed="onPhotoRemoved"
     />
