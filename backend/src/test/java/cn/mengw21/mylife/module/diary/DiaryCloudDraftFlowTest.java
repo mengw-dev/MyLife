@@ -100,6 +100,28 @@ class DiaryCloudDraftFlowTest extends BaseIntegrationTest {
             .andExpect(status().isConflict());
     }
 
+    @Test
+    void activeDiaryAndNoteDraftsKeepTheirPhotosUntilDiscarded() throws Exception {
+        var user = registerAndLogin(randomUsername(), "password123");
+        long photo = uploadPng(user);
+        String photoPath = "/api/v1/media/" + photo;
+        String diary = "/api/v1/diary-drafts/new." + UUID.randomUUID();
+        String note = "/api/v1/knowledge/note-drafts/new." + UUID.randomUUID();
+        var diaryFields = Map.of("title", "草稿", "content", "片段", "recordDate", "2026-04-01", "mediaIds", List.of(photo));
+        var noteFields = Map.of("title", "随笔", "contentMarkdown", "内容", "mediaIds", List.of(photo));
+        mockMvc.perform(json(put(diary), user, Map.of("expectedRevision", 0, "fields", diaryFields)))
+            .andExpect(status().isOk());
+        mockMvc.perform(withCsrf(delete(photoPath), fetchCsrfToken()).session(user)).andExpect(status().isConflict());
+        mockMvc.perform(json(put(note), user, Map.of("expectedRevision", 0, "fields", noteFields)))
+            .andExpect(status().isOk());
+        mockMvc.perform(withCsrf(delete(diary).param("expectedRevision", "1"), fetchCsrfToken()).session(user))
+            .andExpect(status().isOk());
+        mockMvc.perform(withCsrf(delete(photoPath), fetchCsrfToken()).session(user)).andExpect(status().isConflict());
+        mockMvc.perform(withCsrf(delete(note).param("expectedRevision", "1"), fetchCsrfToken()).session(user))
+            .andExpect(status().isOk());
+        mockMvc.perform(withCsrf(delete(photoPath), fetchCsrfToken()).session(user)).andExpect(status().isOk());
+    }
+
     private MockHttpSession login(String username) throws Exception {
         return (MockHttpSession) mockMvc.perform(withCsrf(post("/api/v1/auth/login"), fetchCsrfToken())
                 .contentType(MediaType.APPLICATION_JSON)

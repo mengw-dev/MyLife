@@ -5,18 +5,13 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
-import cn.mengw21.mylife.module.diary.entity.DiaryMediaLink;
-import cn.mengw21.mylife.module.diary.mapper.DiaryMediaLinkMapper;
-import cn.mengw21.mylife.module.event.entity.EventMediaLink;
-import cn.mengw21.mylife.module.event.mapper.EventMediaLinkMapper;
-import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMediaLink;
-import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaLinkMapper;
 import cn.mengw21.mylife.module.media.dto.MediaMetadataUpdateRequest;
 import cn.mengw21.mylife.module.media.entity.MediaFile;
 import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
 import cn.mengw21.mylife.module.media.mapper.TrialMediaOverrideMapper;
 import cn.mengw21.mylife.module.media.service.MediaContent;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
+import cn.mengw21.mylife.module.media.service.MediaReferenceGuard;
 import cn.mengw21.mylife.module.media.service.MediaService;
 import cn.mengw21.mylife.module.media.service.MediaStorageService;
 import cn.mengw21.mylife.module.media.service.thumbnail.MediaThumbnailRenderer;
@@ -24,14 +19,7 @@ import cn.mengw21.mylife.module.media.service.thumbnail.ThumbnailSize;
 import cn.mengw21.mylife.module.media.service.upload.MediaUploadValidator;
 import cn.mengw21.mylife.module.media.service.upload.ValidatedMediaUpload;
 import cn.mengw21.mylife.module.media.vo.MediaVO;
-import cn.mengw21.mylife.module.monthprofile.mapper.MonthProfileMapper;
-import cn.mengw21.mylife.module.stage.entity.LifeStage;
-import cn.mengw21.mylife.module.stage.entity.LifeStageMediaLink;
-import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
-import cn.mengw21.mylife.module.stage.mapper.LifeStageMediaLinkMapper;
 import cn.mengw21.mylife.module.trial.illustration.CollegeLifeIllustrations;
-import cn.mengw21.mylife.module.yearprofile.entity.YearProfile;
-import cn.mengw21.mylife.module.yearprofile.mapper.YearProfileMapper;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -58,13 +46,7 @@ public class MediaServiceImpl implements MediaService {
     private final MediaStorageService mediaStorageService;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final AccountWriteLock accountWriteLock;
-    private final DiaryMediaLinkMapper diaryMediaLinkMapper;
-    private final LifeStageMediaLinkMapper lifeStageMediaLinkMapper;
-    private final KnowledgeNoteMediaLinkMapper knowledgeNoteMediaLinkMapper;
-    private final EventMediaLinkMapper eventMediaLinkMapper;
-    private final LifeStageMapper lifeStageMapper;
-    private final YearProfileMapper yearProfileMapper;
-    private final MonthProfileMapper monthProfileMapper;
+    private final MediaReferenceGuard mediaReferenceGuard;
 
     @Value("${mylife.media-quota-bytes:268435456}")
     private long mediaQuotaBytes;
@@ -211,29 +193,13 @@ public class MediaServiceImpl implements MediaService {
         }
 
         mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, id);
-        requireMediaUnreferenced(id);
+        mediaReferenceGuard.requireMediaUnreferenced(id);
+        if (mediaFileMapper.hasCloudDraftReference(userId, id)) {
+            throw new BusinessException(ApiResponse.CONFLICT, "照片仍在日记或笔记云草稿中，请先移除引用或处理草稿");
+        }
 
         mediaFileMapper.deleteById(media.getId());
         mediaStorageService.deleteAfterCommit(media.getStorageKey());
-    }
-
-    private void requireMediaUnreferenced(Long mediaId) {
-        long referenceCount = diaryMediaLinkMapper.selectCount(
-            Wrappers.<DiaryMediaLink>lambdaQuery().eq(DiaryMediaLink::getMediaId, mediaId)
-        ) + lifeStageMediaLinkMapper.selectCount(
-            Wrappers.<LifeStageMediaLink>lambdaQuery().eq(LifeStageMediaLink::getMediaId, mediaId)
-        ) + knowledgeNoteMediaLinkMapper.selectCount(
-            Wrappers.<KnowledgeNoteMediaLink>lambdaQuery().eq(KnowledgeNoteMediaLink::getMediaId, mediaId)
-        ) + eventMediaLinkMapper.selectCount(
-            Wrappers.<EventMediaLink>lambdaQuery().eq(EventMediaLink::getMediaId, mediaId)
-        ) + lifeStageMapper.selectCount(
-            Wrappers.<LifeStage>lambdaQuery().eq(LifeStage::getCoverMediaId, mediaId)
-        ) + yearProfileMapper.selectCount(
-            Wrappers.<YearProfile>lambdaQuery().eq(YearProfile::getCoverMediaId, mediaId)
-        );
-        if (referenceCount > 0 || monthProfileMapper.hasCoverReference(mediaId)) {
-            throw new BusinessException(ApiResponse.CONFLICT, "照片仍被引用，无法删除");
-        }
     }
 
     private MediaFile requireVisibleMediaFile(long userId, Long id) {

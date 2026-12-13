@@ -1,4 +1,6 @@
-package cn.mengw21.mylife.module.auth.service.account;
+package cn.mengw21.mylife.module.cleanup;
+
+import cn.mengw21.mylife.module.auth.service.account.UserCleanupService;
 
 import cn.mengw21.mylife.module.exportdata.archive.jobs.AccountArchiveJobs;
 import cn.mengw21.mylife.module.diary.entity.Diary;
