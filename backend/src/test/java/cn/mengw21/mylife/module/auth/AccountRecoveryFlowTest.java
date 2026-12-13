@@ -1,6 +1,8 @@
 package cn.mengw21.mylife.module.auth;
 
+import cn.mengw21.mylife.security.LoginAttemptLimiter;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -14,7 +16,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -22,6 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AccountRecoveryFlowTest extends BaseIntegrationTest {
+
+    @Autowired LoginAttemptLimiter loginAttempts;
 
     private static final String OLD_PASSWORD = "OldPassword123";
     private static final String NEW_PASSWORD = "NewPassword456";
@@ -42,8 +48,13 @@ class AccountRecoveryFlowTest extends BaseIntegrationTest {
         String first = issueCode(session);
         String second = issueCode(session);
         assertNotEquals(first, second);
+        for (int i = 0; i < 5; i++) {
+            loginAttempts.recordFailure(username);
+        }
         assertEquals(400, reset(username, first));
+        assertTrue(loginAttempts.isBlocked(username));
         assertEquals(200, reset(username, second));
+        assertFalse(loginAttempts.isBlocked(username));
         assertEquals(400, reset(username, second));
         mockMvc.perform(get("/api/v1/auth/me").session(session)).andExpect(status().isUnauthorized());
         expectLogin(username, OLD_PASSWORD, 401);

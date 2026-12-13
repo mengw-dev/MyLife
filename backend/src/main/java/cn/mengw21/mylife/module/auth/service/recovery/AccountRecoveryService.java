@@ -10,11 +10,14 @@ import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.auth.service.BcryptPasswordPolicy;
 import cn.mengw21.mylife.module.auth.service.LoginSessionService;
 import cn.mengw21.mylife.security.CurrentUser;
+import cn.mengw21.mylife.security.LoginAttemptLimiter;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -34,6 +37,7 @@ public class AccountRecoveryService {
     private final AccountWriteLock accountWriteLock;
     private final LoginSessionService sessions;
     private final PasswordEncoder passwords;
+    private final LoginAttemptLimiter loginAttempts;
 
     @Transactional
     public String issueRecoveryCode(String password) {
@@ -80,6 +84,13 @@ public class AccountRecoveryService {
         );
         recoveryCodes.deleteCode(userId);
         sessions.expireAccountSessionsAfterCommit(userId);
+        String username = user.getUsername();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                loginAttempts.reset(username);
+            }
+        });
     }
 
     private static boolean canRecover(User user) {

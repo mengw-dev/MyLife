@@ -19,7 +19,8 @@ const http = axios.create({
 let generation = 0
 let session = new AbortController()
 let csrfPending: Promise<string> | null = null
-let onUnauthorized = () => {}
+let requestUserId: string | undefined
+let onUnauthorized: (reason: 'expired' | 'changed') => void = () => {}
 const safeMethods = new Set(['get', 'head', 'options'])
 
 export function cancelRequestsForPreviousSession() {
@@ -29,7 +30,11 @@ export function cancelRequestsForPreviousSession() {
   csrfPending = null
 }
 
-export function setUnauthorizedHandler(handler: () => void) {
+export function setRequestUser(userId?: string) {
+  requestUserId = userId
+}
+
+export function setUnauthorizedHandler(handler: typeof onUnauthorized) {
   onUnauthorized = handler
 }
 
@@ -59,6 +64,8 @@ function ensureCsrfToken() {
 
 http.interceptors.request.use(async (config) => {
   config.mylifeGeneration = generation
+  // 浏览器 Cookie 跨标签共享；让服务端在业务处理前核对当前页面所属账号。
+  if (requestUserId) config.headers.set('X-MyLife-User-Id', requestUserId)
   config.signal = config.signal ? AbortSignal.any([config.signal as AbortSignal, session.signal]) : session.signal
   if (!mockApiEnabled && !safeMethods.has((config.method ?? 'get').toLowerCase())) {
     try {
@@ -67,9 +74,10 @@ http.interceptors.request.use(async (config) => {
     } catch (error) {
       if (axios.isCancel(error)) throw error
       const serviceUnavailable = axios.isAxiosError(error) && (!error.response || error.response.status >= 500)
-      throw new ApiError(40302, serviceUnavailable
-        ? '暂时无法连接服务，请稍后重试'
-        : '安全验证未完成，请刷新页面后重试')
+      rejectResponseFromPreviousSession(config)
+      const message = serviceUnavailable ? '暂时无法连接服务，请稍后重试' : '安全验证未完成，请刷新页面后重试'
+      if (!config.quiet) ElMessage.error(message)
+      throw new ApiError(40302, message)
     }
   }
   return config
@@ -94,10 +102,7 @@ http.interceptors.response.use(
   },
   async (error) => {
     if (axios.isCancel(error)) throw error
-    if (error instanceof ApiError) {
-      ElMessage.error(error.message)
-      throw error
-    }
+    if (error instanceof ApiError) throw error
     const config: AxiosRequestConfig | undefined = error?.config
     rejectResponseFromPreviousSession(config)
     const status: number | undefined = error?.response?.status
@@ -111,7 +116,8 @@ http.interceptors.response.use(
     const isMe = config?.url === '/auth/me'
     const isLogin = config?.url === '/auth/login'
     if (!config?.quiet && !isMe) ElMessage.error(message)
-    if (status === 401 && !isMe && !isLogin) onUnauthorized()
+    if (status === 401 && !isMe && !isLogin) onUnauthorized('expired')
+    if (status === 409 && body?.code === 40909) onUnauthorized('changed')
     throw new ApiError(body?.code ?? status ?? -1, message, status)
   },
 )

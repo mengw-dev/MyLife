@@ -1,14 +1,17 @@
 import { isWeatherCode } from '@/shared/types/weather'
 import type { DiaryFormInitialValues } from './types/diary-form'
 
+import { noteDraftPrefix } from '@/modules/knowledge/noteDraft'
 import { recordDraftPrefix } from '@/shared/composables/useRecordDraft'
 
 const prefix = 'mylife.diaryDraft.'
 export function draftKey(userId: string, record: string) { return prefix + userId + '.' + record }
-export function clearSessionDraftsAndPositions() {
+const draftPrefixes = [prefix, recordDraftPrefix, noteDraftPrefix]
+export function clearSessionDraftsAndPositions(keepDraftsFor?: string) {
   try {
     for (const key of Object.keys(sessionStorage)) {
-      if ([prefix, recordDraftPrefix, 'mylife.noteDraft.', 'mylife.library.', 'mylife.searchPosition.'].some(start => key.startsWith(start))) {
+      if (keepDraftsFor && draftPrefixes.some(start => key.startsWith(start + keepDraftsFor + '.'))) continue
+      if ([...draftPrefixes, 'mylife.library.', 'mylife.searchPosition.'].some(start => key.startsWith(start))) {
         sessionStorage.removeItem(key)
       }
     }

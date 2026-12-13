@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.entity.BaseEntity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 
@@ -22,6 +23,7 @@ public class User extends BaseEntity {
     private String username;
 
     /** BCrypt 密文，任何接口都不允许返回 */
+    @ToString.Exclude
     private String passwordHash;
 
     private String nickname;

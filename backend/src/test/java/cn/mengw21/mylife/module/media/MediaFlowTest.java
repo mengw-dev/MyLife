@@ -100,7 +100,9 @@ class MediaFlowTest extends BaseIntegrationTest {
         Files.createDirectory(path);
         var obstruction = Files.writeString(path.resolve("obstruction.txt"), "temporary test file");
 
-        mockMvc.perform(withCsrf(delete("/api/v1/account"), fetchCsrfToken()).session(session))
+        mockMvc.perform(withCsrf(delete("/api/v1/account")
+                .contentType("application/json")
+                .content("{\"password\":\"pass12345\"}"), fetchCsrfToken()).session(session))
             .andExpect(status().isOk());
         assertTrue(Files.exists(obstruction));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM pending_media_deletion WHERE storage_key = ?", Integer.class, key));
@@ -338,8 +340,8 @@ class MediaFlowTest extends BaseIntegrationTest {
                     .andReturn().getResponse().getStatus();
             });
             start.countDown();
-            int created = attach.get();
-            int deleted = remove.get();
+            int created = attach.get(15, java.util.concurrent.TimeUnit.SECONDS);
+            int deleted = remove.get(15, java.util.concurrent.TimeUnit.SECONDS);
             assertTrue((created == 201 && deleted == 409) || (created == 404 && deleted == 200),
                 "attach=" + created + ", delete=" + deleted);
         }

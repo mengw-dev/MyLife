@@ -25,12 +25,17 @@ test('模拟账号各自持有记录，注销账号后凭据失效', async () =>
   await mockClient.post('/diaries', { title: '账号自己的日记', content: '验证隔离', recordDate: '2025-01-02' })
   const ownerPage = await mockClient.get('/diaries')
   assert.ok(ownerPage.data.data.total > 0)
+  await assert.rejects(mockClient.get('/diaries', { headers: { 'X-MyLife-User-Id': 'not-the-owner' } }),
+    error => error.status === 409 && error.response.data.code === 40909)
   await mockClient.post('/auth/logout')
   await mockClient.post('/auth/register', account)
   await mockClient.post('/auth/login', account)
   const emptyPage = await mockClient.get('/diaries')
   assert.equal(emptyPage.data.data.total, 0)
-  await mockClient.delete('/account')
+  await assert.rejects(mockClient.delete('/account'), { status: 400 })
+  await assert.rejects(mockClient.delete('/account', { data: { password: 'wrong' } }), { status: 400 })
+  assert.equal((await mockClient.get('/auth/me')).data.data.username, account.username)
+  await mockClient.delete('/account', { data: { password } })
   await assert.rejects(mockClient.post('/auth/login', account), { status: 401 })
   await mockClient.post('/auth/login', owner)
   const restoredPage = await mockClient.get('/diaries')
@@ -47,6 +52,55 @@ test('开发 Mock 年度回顾返回保存结果，删除后列表同步', async
   assert.deepEqual((await mockClient.get('/year-profiles')).data.data.find(row => row.year === 2099), saved)
   await mockClient.delete('/year-profiles/2099')
   assert.equal((await mockClient.get('/year-profiles')).data.data.some(row => row.year === 2099), false)
+})
+
+test('被动过期保留同账号草稿和重试凭据，换号、退出或结束体验时清理', async t => {
+  const store = useAuthStore(createPinia())
+  const owner = { id: '7', username: 'author' }
+  const diary = 'mylife.diaryDraft.7.edit.1'
+  const note = 'mylife.noteDraft.7.new.abc'
+  const retry = 'mylife.recordDraft.7.study.new.2026-10-01:pending-create'
+  const other = 'mylife.diaryDraft.70.edit.1'
+  const position = 'mylife.searchPosition.7'
+  const storage = { removeItem(key) { delete this[key] }, theme: 'light' }
+  globalThis.sessionStorage = storage
+  t.after(() => { delete globalThis.sessionStorage })
+  store.setSession(owner)
+  Object.assign(storage, { [diary]: 'D', [note]: 'N', [other]: 'other', [retry]: 'R', [position]: 'P' })
+  store.setSession(null, 'expired')
+  assert.equal(storage[other], undefined)
+  assert.equal(storage[position], undefined)
+  store.setSession(owner)
+  assert.deepEqual([storage[diary], storage[note], storage[retry]], ['D', 'N', 'R'])
+  store.setSession({ id: '70' })
+  assert.deepEqual([storage[diary], storage[note], storage[retry]], [undefined, undefined, undefined])
+  storage[other] = 'D'
+  store.setSession(null)
+  assert.equal(storage[other], undefined)
+  store.setSession({ ...owner, trial: true })
+  storage[diary] = 'D'
+  store.setSession(null, 'expired')
+  assert.equal(storage[diary], undefined)
+  assert.equal(storage.theme, 'light')
+})
+
+test('切换会话后忽略先前恢复请求，业务请求只带当前账号标识', async t => {
+  const { get } = await server.ssrLoadModule('/src/shared/api/http.ts')
+  const store = useAuthStore(createPinia())
+  let resume
+  t.mock.method(authApi, 'me', () => new Promise(resolve => { resume = resolve }))
+  const old = store.init()
+  store.setSession({ id: '22' })
+  resume({ id: '11' })
+  await old
+  assert.equal(store.user.id, '22')
+  const readHeader = () => get('/diaries', undefined, {
+    adapter: async config => ({ config, data: { code: 0, data: config.headers.get('X-MyLife-User-Id') } }),
+  })
+  assert.equal(await readHeader(), '22')
+  store.setSession(null, 'changed')
+  assert.equal(store.initialized, false)
+  assert.equal(await readHeader(), undefined)
 })
 
 after(() => server?.close())

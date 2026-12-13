@@ -80,7 +80,9 @@ class LifeStageFlowTest extends BaseIntegrationTest {
                 assertTrue(beforePhotoLock.await(10, SECONDS));
                 var deletion = executor.submit(() -> {
                     deletionStarted.countDown();
-                    return mockMvc.perform(withCsrf(delete("/api/v1/account"), csrf).session(session))
+                    return mockMvc.perform(withCsrf(delete("/api/v1/account")
+                            .contentType("application/json")
+                            .content("{\"password\":\"pass12345\"}"), csrf).session(session))
                         .andExpect(status().isOk()).andReturn();
                 });
                 assertTrue(deletionStarted.await(10, SECONDS));

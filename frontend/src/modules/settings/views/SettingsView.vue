@@ -10,6 +10,7 @@ import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox } from '
 import type { FormInstance, FormRules } from 'element-plus'
 import { validatePasswordLength } from '@/modules/auth/utils/password'
 import { useSessionExit } from '@/modules/auth/composables/useSessionExit'
+import { mockApiEnabled } from '@/shared/api/config'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/modules/auth/api/auth.api'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -99,10 +100,11 @@ function clearSession() { auth.setSession(null) }
 
 async function changePassword() {
   if (changing.value) return
-  const valid = await pwdFormRef.value?.validate().catch(() => false)
-  if (!valid) return
   changing.value = true
+  const generation = auth.generation
   try {
+    const valid = await pwdFormRef.value?.validate().catch(() => false)
+    if (!valid || auth.generation !== generation) return
     await authApi.changePassword({ oldPassword: pwdForm.oldPassword, newPassword: pwdForm.newPassword })
     ElMessage.success('密码已修改，请重新登录')
     await clearSession()
@@ -114,7 +116,11 @@ async function changePassword() {
   }
 }
 
+const deleting = ref(false)
 async function deleteAccount() {
+  if (deleting.value || !auth.user || auth.user.trial) return
+  const generation = auth.generation
+  deleting.value = true
   try {
     await ElMessageBox.confirm('注销会永久删除全部记录、照片和最近删除中的内容。请先确认需要的资料已备份。', '注销账号', {
       type: 'warning',
@@ -122,26 +128,25 @@ async function deleteAccount() {
       confirmButtonClass: 'danger-outline',
       cancelButtonText: '取消',
     })
-  } catch {
-    return
-  }
-  try {
-    await ElMessageBox.confirm('注销后无法再用此账号登录，也无法找回原有记录和照片。', '最后确认', {
+    if (generation !== auth.generation) return
+    const { value } = await ElMessageBox.prompt('注销后无法找回原有记录和照片。请输入当前密码确认。', '最后确认', {
       type: 'error',
+      inputType: 'password',
+      inputPlaceholder: '当前密码',
+      inputValidator: password => !!password || '请输入当前密码',
       confirmButtonText: '确认注销账号',
       confirmButtonClass: 'danger-confirm',
       cancelButtonText: '取消',
     })
-  } catch {
-    return
-  }
-  try {
-    await authApi.deleteAccount()
+    if (generation !== auth.generation) return
+    await authApi.deleteAccount(value)
     ElMessage.success('账号已注销')
     await clearSession()
-    router.replace(PATHS.login)
+    await router.replace(PATHS.login)
   } catch {
-    // 错误提示由拦截器统一处理
+    // 取消不请求；请求失败由拦截器提示，不自动重试注销。
+  } finally {
+    deleting.value = false
   }
 }
 </script>
@@ -223,7 +228,7 @@ async function deleteAccount() {
             <div v-if="!auth.user?.trial" class="security-row danger-zone">
               <Warning class="setting-icon" aria-hidden="true" />
               <div><h3>注销账号</h3><p>永久删除账号、记录和照片。如需保留，请先<RouterLink :to="{ query: { dialog: 'export' } }">导出记录</RouterLink>。</p></div>
-              <button type="button" class="delete-action" aria-label="注销账号" @click="deleteAccount">注销</button>
+              <button type="button" class="delete-action" aria-label="注销账号" :disabled="deleting" @click="deleteAccount">注销</button>
             </div>
           </div>
         </section>
@@ -249,7 +254,7 @@ async function deleteAccount() {
                 <p>{{ auth.user?.trial ? '退出或长时间无操作后，系统会清除本次体验数据。' : '退出后需重新输入密码才能进入。' }}</p></div>
               <ElButton :loading="exiting" class="exit-action" @click="exitSession">{{ auth.user?.trial ? '退出体验' : '退出登录' }}</ElButton>
             </div>
-              <template v-if="auth.user && !auth.user.trial && accountArchiveAvailable">
+              <template v-if="auth.user && !auth.user.trial && !mockApiEnabled">
                 <DeviceSessions v-if="chapter === 'sessions'" />
               </template>
           </div>

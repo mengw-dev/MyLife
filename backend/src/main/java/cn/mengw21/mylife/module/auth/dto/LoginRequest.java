@@ -16,4 +16,8 @@ public record LoginRequest(
     @NotBlank(message = "密码不能为空")
     String password
 ) {
+    @Override
+    public String toString() {
+        return "LoginRequest[redacted]";
+    }
 }

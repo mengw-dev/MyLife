@@ -2,6 +2,7 @@ package cn.mengw21.mylife.module.auth.controller;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.module.auth.dto.ChangePasswordRequest;
+import cn.mengw21.mylife.module.auth.dto.DeleteAccountRequest;
 import cn.mengw21.mylife.module.auth.dto.NicknameRequest;
 import cn.mengw21.mylife.module.auth.service.account.AccountService;
 import cn.mengw21.mylife.module.auth.vo.UserVO;
@@ -44,10 +45,14 @@ public class AccountController {
     }
 
     /** 注销账号（登录后） */
-    @Operation(summary = "注销账号", description = "清理当前用户的全部个人数据与媒体文件后删除账号，并使会话失效")
+    @Operation(summary = "注销账号", description = "校验当前密码后清理当前用户的全部个人数据与媒体文件后删除账号，并使会话失效")
     @DeleteMapping("/account")
-    public ApiResponse<Void> deleteAccount(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
-        accountService.deleteAccount(httpRequest, httpResponse);
+    public ApiResponse<Void> deleteAccount(
+        @Valid @RequestBody DeleteAccountRequest request,
+        HttpServletRequest httpRequest,
+        HttpServletResponse httpResponse
+    ) {
+        accountService.deleteAccount(request.password(), httpRequest, httpResponse);
         return ApiResponse.success("账号已注销", null);
     }
 }

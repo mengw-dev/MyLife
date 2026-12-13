@@ -102,8 +102,12 @@ export function registerAuthMock(): void {
     return ok(toUserVO(user))
   })
 
-  registerMock('DELETE', '/account', (_p, _b, _q, cfg) => {
+  registerMock('DELETE', '/account', (_p, body, _q, cfg) => {
     const id = requireMockUser(cfg)
+    const { password } = (body ?? {}) as { password?: unknown }
+    if (typeof password !== 'string' || !password || mockPasswords.get(id) !== password) {
+      throw mockFail(cfg, 400, 40001, '请核对当前密码')
+    }
     clearDeletedRecords(id)
     deleteMockAccount(id)
     recoveryCodes.delete(id)

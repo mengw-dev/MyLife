@@ -4,6 +4,8 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.module.auth.service.LoginSessionService;
 import cn.mengw21.mylife.module.trial.security.TrialSessionFilter;
 import cn.mengw21.mylife.module.trial.service.TrialLifecycleService;
+import cn.mengw21.mylife.security.CurrentUser;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -73,7 +75,7 @@ public class SecurityConfig {
         LoginSessionService loginSessionService
     ) throws Exception {
         http
-            // 跨域：交给 CorsConfig 中的规则处理
+            // 本地开发使用 CorsConfig；生产没有任何跨域白名单。
             .cors(Customizer.withDefaults())
 
             // CSRF：Cookie 模式（前端从 XSRF-TOKEN Cookie 取值，放到 X-XSRF-TOKEN 请求头）
@@ -95,6 +97,19 @@ public class SecurityConfig {
                     .expiredSessionStrategy(event -> writeSecurityErrorResponse(event.getResponse(), 401,
                         ApiResponse.UNAUTHORIZED, "会话已失效，请重新登录"));
             })
+
+            // 只比对页面捕获的账号提示；身份和权限始终由会话决定。
+            .addFilterBefore((request, response, chain) -> {
+                var httpRequest = (HttpServletRequest) request;
+                String expected = httpRequest.getHeader("X-MyLife-User-Id");
+                Long actual = CurrentUser.getUserId();
+                if (expected != null && actual != null && !actual.toString().equals(expected)) {
+                    writeSecurityErrorResponse((HttpServletResponse) response, 409,
+                        ApiResponse.SESSION_USER_CHANGED, "登录账号已切换，请重新打开页面");
+                    return;
+                }
+                chain.doFilter(request, response);
+            }, AuthorizationFilter.class)
 
             .addFilterBefore(
                 new TrialSessionFilter(trialLifecycleService, loginSessionService),

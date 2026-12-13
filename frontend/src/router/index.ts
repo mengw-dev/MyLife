@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { routes } from './routes'
 import { setupGuards } from './guards'
 import { setUnauthorizedHandler } from '@/shared/api/http'
+import { observeSessionChanges } from '@/modules/auth/sessionChange'
+import { ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -16,14 +18,22 @@ const router = createRouter({
 })
 
 setupGuards(router)
-setUnauthorizedHandler(() => {
+function invalidateSession(reason: 'expired' | 'changed') {
   const auth = useAuthStore()
-  if (!auth.isLoggedIn) return
-  auth.setSession(null)
+  if (reason === 'expired' && !auth.isLoggedIn) return
   const current = router.currentRoute.value
-  if (!current.meta.public) {
-    void router.replace({ path: '/login', query: { redirect: current.fullPath } })
-  }
-})
+  auth.setSession(null, reason)
+  ElMessageBox.close()
+  if (current.meta.public) return
+  // 仅同账号过期允许回原位置；跨标签切换后不沿用旧账号的编辑链接。
+  void router.replace({
+    path: '/login',
+    force: true,
+    query: reason === 'expired' ? { redirect: current.fullPath } : {},
+  })
+}
+
+setUnauthorizedHandler(invalidateSession)
+observeSessionChanges(() => invalidateSession('changed'))
 
 export default router

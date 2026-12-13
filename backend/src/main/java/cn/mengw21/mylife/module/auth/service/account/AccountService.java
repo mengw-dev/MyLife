@@ -68,8 +68,20 @@ public class AccountService {
     }
 
     @Transactional
-    public void deleteAccount(HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+    public void deleteAccount(
+        String password,
+        HttpServletRequest httpRequest,
+        HttpServletResponse httpResponse
+    ) {
         long userId = accountWriteLock.lockCurrentUser();
+        User user = requireUserById(userId);
+        if (user.getTrialTemplateUserId() != null || user.getTrialTemplateKey() != null) {
+            throw new BusinessException(ApiResponse.FORBIDDEN, "体验账号和模板账号不能自行注销");
+        }
+        if (BcryptPasswordPolicy.exceedsMaximumBytes(password)
+            || !passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw new BusinessException(ApiResponse.PARAM_ERROR, "当前密码错误");
+        }
 
         // 先按外键依赖删除业务数据，照片文件在提交之后清理
         userCleanupService.deleteUserOwnedData(userId);

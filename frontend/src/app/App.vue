@@ -30,11 +30,14 @@ async function retrySession() {
 <template>
   <ElConfigProvider :locale="zhCn">
     <SessionUnavailable
-      v-if="auth.restoreFailed || retrying"
+      v-if="!route.meta.public && (auth.restoreFailed || retrying)"
       :retrying="retrying"
       :retry-failed="retryFailed"
       @retry="retrySession"
     />
-    <RouterView v-else :key="auth.generation" />
+    <RouterView
+      v-else-if="route.meta.public || auth.isLoggedIn || ['login', 'register', 'recover-password'].includes(String(route.name))"
+      :key="auth.generation"
+    />
   </ElConfigProvider>
 </template>

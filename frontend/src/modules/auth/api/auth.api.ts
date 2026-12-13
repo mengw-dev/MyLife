@@ -42,5 +42,5 @@ export const authApi = {
   issueRecoveryCode: (password: string) => post<{ recoveryCode: string }>('/account/recovery-code', { password }),
   resetPassword: (payload: ResetPasswordRequest) => post<null>('/auth/password/reset', payload),
   updateNickname: (nickname: string) => put<User>('/account/nickname', { nickname }),
-  deleteAccount: () => del<null>('/account'),
+  deleteAccount: (password: string) => del<null>('/account', { data: { password } }),
 }

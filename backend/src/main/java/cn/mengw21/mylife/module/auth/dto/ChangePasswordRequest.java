@@ -22,4 +22,8 @@ public record ChangePasswordRequest(
     @Size(min = 8, max = 64, message = "新密码长度需为 8-64 位")
     String newPassword
 ) {
+    @Override
+    public String toString() {
+        return "ChangePasswordRequest[redacted]";
+    }
 }

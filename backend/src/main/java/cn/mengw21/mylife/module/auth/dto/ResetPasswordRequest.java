@@ -9,4 +9,8 @@ public record ResetPasswordRequest(
     @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String recoveryCode,
     @NotBlank @Size(min = 8, max = 64) String newPassword
 ) {
+    @Override
+    public String toString() {
+        return "ResetPasswordRequest[redacted]";
+    }
 }

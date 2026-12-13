@@ -1,7 +1,8 @@
 import { clearSessionDraftsAndPositions } from '@/modules/diary/draft'
 import { defineStore } from 'pinia'
 import { authApi } from '@/modules/auth/api/auth.api'
-import { ApiError, cancelRequestsForPreviousSession } from '@/shared/api/http'
+import { announceSessionChange } from '@/modules/auth/sessionChange'
+import { ApiError, cancelRequestsForPreviousSession, setRequestUser } from '@/shared/api/http'
 import { usePreviewStore } from './preview'
 import type { User } from '@/shared/types/entities'
 
@@ -17,10 +18,12 @@ export const useAuthStore = defineStore('auth', {
     async init() {
       if (this.initialized) return
       const generation = this.generation
-      restoring ??= authApi.me()
+      if (restoring) return restoring
+      const pending = authApi.me()
         .then((user) => {
           if (this.generation !== generation) return
           this.user = user
+          setRequestUser(user.id)
           this.initialized = true
           this.restoreFailed = false
         })
@@ -34,17 +37,23 @@ export const useAuthStore = defineStore('auth', {
             this.restoreFailed = true
           }
         })
-        .finally(() => { restoring = undefined })
-      await restoring
+        .finally(() => { if (restoring === pending) restoring = undefined })
+      restoring = pending
+      await pending
     },
-    setSession(user: User | null) {
-      clearSessionDraftsAndPositions()
+    setSession(user: User | null, reason: 'explicit' | 'expired' | 'changed' = 'explicit') {
+      // 被动过期不能删除未同步的唯一副本；重新登录仅保留同一正式账号的草稿。
+      const owner = reason === 'expired' ? this.user : user
+      clearSessionDraftsAndPositions(owner && !owner.trial ? owner.id : undefined)
+      restoring = undefined
       cancelRequestsForPreviousSession()
+      setRequestUser(user?.id)
       usePreviewStore().$reset()
       this.generation++
       this.user = user
-      this.initialized = true
+      this.initialized = reason !== 'changed'
       this.restoreFailed = false
+      if (reason === 'explicit') announceSessionChange()
     },
     async login(username: string, password: string) {
       const user = await authApi.login({ username, password })

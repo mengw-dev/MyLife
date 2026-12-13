@@ -45,4 +45,9 @@ public record RegisterRequest(
     public RegisterRequest(String username, String password, String nickname, String email) {
         this(username, password, nickname, email, null);
     }
+
+    @Override
+    public String toString() {
+        return "RegisterRequest[redacted]";
+    }
 }

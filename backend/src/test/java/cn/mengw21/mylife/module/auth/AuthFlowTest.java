@@ -55,6 +55,25 @@ class AuthFlowTest extends BaseIntegrationTest {
     @MockitoSpyBean AuthenticationManager authenticationManager;
 
     @Test
+    void stalePageCannotWriteToTheReplacementSession() throws Exception {
+        var session = registerAndLogin(randomUsername(), "pass12345");
+        long current = currentUserId(session);
+        mockMvc.perform(withCsrf(put("/api/v1/account/nickname"), fetchCsrfToken())
+                .session(session)
+                .header("X-MyLife-User-Id", Long.toString(current + 1))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"nickname":"旧窗口"}
+                    """))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value(40909));
+        mockMvc.perform(get("/api/v1/auth/me").session(session)
+                .header("X-MyLife-User-Id", Long.toString(current)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value(Long.toString(current)));
+    }
+
+    @Test
     void loginCannotEstablishSessionFromAnOutdatedPasswordSnapshot() throws Exception {
         String username = randomUsername();
         var session = registerAndLogin(username, "pass12345");
@@ -102,6 +121,8 @@ class AuthFlowTest extends BaseIntegrationTest {
         var csrf = fetchCsrfToken();
         var request = deleteAccount
             ? delete("/api/v1/account")
+                .contentType("application/json")
+                .content("{\"password\":\"pass12345\"}")
             : put("/api/v1/auth/password").contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"oldPassword":"pass12345","newPassword":"newpass12345"}
@@ -347,9 +368,21 @@ class AuthFlowTest extends BaseIntegrationTest {
             .andExpect(status().isCreated());
         uploadPng(session);
 
-        // 注销账号
         csrf = fetchCsrfToken();
-        mockMvc.perform(withCsrf(delete("/api/v1/account"), csrf).session(session))
+        mockMvc.perform(withCsrf(delete("/api/v1/account"), csrf).session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"incorrect\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(40001));
+        mockMvc.perform(get("/api/v1/auth/me").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.username").value(username));
+
+        // 正确的当前密码才允许清理账号。
+        csrf = fetchCsrfToken();
+        mockMvc.perform(withCsrf(delete("/api/v1/account")
+                .contentType("application/json")
+                .content("{\"password\":\"pass12345\"}"), csrf).session(session))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.code").value(0));
 

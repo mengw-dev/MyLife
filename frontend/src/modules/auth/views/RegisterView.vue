@@ -21,13 +21,15 @@ const submitting = ref(false)
 const registration = ref<{ enabled: boolean; inviteRequired: boolean } | null>(null)
 const registrationFailed = ref(false)
 
-onMounted(async () => {
+async function loadRegistration() {
+  registrationFailed.value = false
   try {
     registration.value = await authApi.registrationStatus()
   } catch {
     registrationFailed.value = true
   }
-})
+}
+onMounted(loadRegistration)
 
 const rules: FormRules = {
   inviteCode: [{ required: true, message: '请输入邀请码', trigger: 'blur' }],
@@ -66,7 +68,9 @@ async function submitRegistration() {
 
 <template>
   <AuthSpread title="创建账号">
-      <p v-if="registrationFailed" role="alert">暂时无法检查注册状态，请刷新后重试。</p>
+      <p v-if="registrationFailed" role="alert">
+        暂时无法检查注册状态。<ElButton @click="loadRegistration">重试</ElButton>
+      </p>
       <p v-else-if="!registration" role="status">正在检查注册状态…</p>
       <p v-else-if="!registration.enabled" role="status">注册暂未开放。</p>
       <ElForm v-else ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="submitRegistration">
