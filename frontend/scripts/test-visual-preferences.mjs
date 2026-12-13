@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createServer } from 'vite'
+
+async function loadPreferences(t, storage) {
+  const globals = {
+    localStorage: storage,
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    document: { createElement: () => ({}), documentElement: { classList: { toggle() {} } } },
+  }
+  for (const [key, value] of Object.entries(globals)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { value, configurable: true })
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous)
+      else delete globalThis[key]
+    })
+  }
+  const server = await createServer({
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    appType: 'custom',
+  })
+  t.after(() => server.close())
+  const timeline = await server.ssrLoadModule('/src/modules/timeline/composables/useJourneyPreferences.ts')
+  const reading = await server.ssrLoadModule('/src/shared/composables/useReadingLight.ts')
+  return { timeline, reading }
+}
+
+test('湖畔四季、日记预览、照片天气和页边光影分别保存', async t => {
+  const stored = new Map([
+    ['mylife.timeline.scene', 'stars'],
+    ['mylife.timeline.seasonalLake', 'off'],
+    ['mylife.readingLight', 'lamp'],
+  ])
+  const { timeline, reading } = await loadPreferences(t, {
+    getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+  })
+  assert.equal(timeline.timelineScene.value, 'stars')
+  assert.equal(timeline.seasonalLake.value, false)
+  assert.equal(reading.readingLight.value, 'lamp')
+  timeline.setPreviewWeather(false)
+  timeline.setSeasonalLake(true)
+  timeline.setTimelineScene('city')
+  reading.setReadingLight('off')
+  assert.equal(stored.get('mylife.timeline.previewWeather'), 'off')
+  assert.equal(stored.get('mylife.timeline.seasonalLake'), 'on')
+  assert.equal(stored.get('mylife.timeline.scene'), 'city')
+  assert.equal(stored.get('mylife.readingLight'), 'off')
+  assert.equal(timeline.showWeatherMotion.value, true)
+})
+
+test('禁止本地存储时仍可在本次访问切换场景与光影', async t => {
+  function deny() { throw new Error('存储不可用') }
+  const { timeline, reading } = await loadPreferences(t, { getItem: deny, setItem: deny })
+  assert.equal(timeline.timelineScene.value, 'plain')
+  assert.equal(reading.readingLight.value, 'auto')
+  timeline.setTimelineScene('lake')
+  timeline.setSeasonalLake(false)
+  reading.setReadingLight('window')
+  assert.equal(timeline.timelineScene.value, 'lake')
+  assert.equal(timeline.seasonalLake.value, false)
+  assert.equal(reading.readingLight.value, 'window')
+})
