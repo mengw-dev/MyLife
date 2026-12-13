@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { journeyReduced, showWeatherMotion, timelineScene } from '../composables/useJourneyPreferences'
+import { journeyReduced, sceneMotionActive, showWeatherMotion, timelineScene } from '../composables/useJourneyPreferences'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useJourneyEffects } from '../composables/useJourneyEffects'
 import { ENTRY_LABELS } from '../types/timeline'
@@ -111,7 +111,7 @@ const chapter = computed(() => {
     description: '每一天，都值得被认真看见。',
   }
 })
-const showSceneMotion = computed(() => !props.previewLevel && !journeyReduced.value
+const showSceneMotion = computed(() => !props.previewLevel && sceneMotionActive.value
   && (activeLevel.value !== 'day' || ['lake', 'steps', 'rain', 'snow'].includes(timelineScene.value)))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const yearPreview = computed(() => {
@@ -278,7 +278,8 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 
     <slot name="scenery">
       <JourneyScenery :month="calendar(position.center).month" :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion"
-        :position="timelineScene === 'steps' ? position : undefined" :style="{ '--pan': shift + 'px' }" />
+        :position="showSceneMotion && timelineScene === 'steps' ? position : undefined"
+        :style="showSceneMotion ? { '--pan': shift + 'px' } : undefined" />
     </slot>
     <svg class="journey-route" aria-hidden="true"><path :d="route.path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="route.path" pathLength="1" />

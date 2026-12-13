@@ -21,6 +21,7 @@ import AccountAvatar from '@/shared/components/AccountAvatar.vue'
 import AppearanceFields from '@/shared/components/AppearanceFields.vue'
 import { readingLight, readingLights, setReadingLight } from '@/shared/composables/useReadingLight'
 import { useTheme } from '@/shared/composables/useTheme'
+import SceneMotionSwitch from '@/modules/timeline/components/scenery/SceneMotionSwitch.vue'
 import TimelineScenePicker from '@/modules/timeline/components/TimelineScenePicker.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import samplePhoto from '@/assets/reading-sample.webp'
@@ -215,7 +216,7 @@ async function deleteAccount() {
         </section>
         <section v-show="chapter === 'scene'" class="settings-panel" aria-label="时间线场景">
           <div class="chapter-body">
-            <p class="panel-hint">只改变时间线的氛围背景，不影响记录内容。</p>
+            <SceneMotionSwitch class="background-motion" />
             <TimelineScenePicker v-if="chapter === 'scene'" />
           </div>
         </section>
@@ -308,6 +309,7 @@ async function deleteAccount() {
 .preview-hint { margin:0; color:var(--muted); font:400 12px/1.6 var(--font-sans); }
 .settings-chapters { display:flex; flex-direction:column; gap:14px; min-width:0; }
 .settings-panel { padding:clamp(16px,2vw,24px); border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.background-motion { margin-bottom: 10px; }
 .panel-hint { margin:0 0 16px; color:var(--muted); font:400 13px/1.6 var(--font-sans); }
 @media (max-width: 900px) {
   .settings-layout { grid-template-columns:1fr; }

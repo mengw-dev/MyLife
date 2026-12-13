@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Reading } from '@element-plus/icons-vue'
 import TimelineScenePicker from '../components/TimelineScenePicker.vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import type { LifeStage } from '@/shared/types/entities'
@@ -16,7 +16,7 @@ import JourneyHelp from '../components/JourneyHelp.vue'
 import { useJourneyCamera } from '../composables/useJourneyCamera'
 import { useJourneyData } from '../composables/useJourneyData'
 import { useJourneyLocation } from '../composables/useJourneyLocation'
-import { journeyReduced } from '../composables/useJourneyPreferences'
+import { journeyReduced, takeSceneMotionHint } from '../composables/useJourneyPreferences'
 import { useTimeline } from '../composables/useTimeline'
 import { useTimelineStore } from '../stores/timeline'
 import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
@@ -87,6 +87,16 @@ function openFocusedSummary() {
   if (level.value === 'day') { void router.push(timeline.dayLink(dateKey(center))); return }
   showPeriodPreview({ day: period(center, level.value === 'year' ? 'year' : 'month').start, level: level.value === 'year' ? 'year' : 'month' })
 }
+const motionHint = ref(false)
+let hintTimer: number | undefined
+onMounted(() => {
+  if (!takeSceneMotionHint()) return
+  motionHint.value = true
+  hintTimer = window.setTimeout(() => { motionHint.value = false }, 7000)
+})
+watch([options, journeyReduced, chosen], () => { motionHint.value = false })
+onBeforeUnmount(() => clearTimeout(hintTimer))
+
 const gestureSeen = ref(readGestureSeen())
 function readGestureSeen() {
   try { return localStorage.getItem('mylife.gestureSeen') === '1' } catch { return false }
@@ -182,6 +192,10 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
               <TimelineScenePicker />
             </details>
           </JourneyOptions>
+          <div v-if="motionHint" class="motion-hint">
+            <span role="status">可在「浏览选项」中关闭动态背景</span>
+            <button type="button" aria-label="关闭动态背景提示" @click="motionHint = false">×</button>
+          </div>
         </div>
       </template>
     </CurvedJourney>
@@ -221,6 +235,34 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 .journey-context { flex:1; display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:0; font-variant-numeric:tabular-nums; }
 .journey-context strong { margin-right:auto; color:var(--ink-2); font:550 13px/1.5 var(--font-sans); }
 .journey-gesture { padding-inline-start:9px; border-inline-start:1px solid var(--line); letter-spacing:.04em; }
+.journey-actions { position: relative; }
+.motion-hint {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 10px) 0 auto auto;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100vw - 64px);
+  padding-left: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink-2);
+  font: 500 13px/1.6 var(--font-sans);
+  pointer-events: none;
+}
+.motion-hint button {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  color: var(--muted);
+}
+.motion-hint button:hover { color: var(--ink); }
 .journey-actions :deep(.popover-trigger) { min-height:40px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink-2); background:var(--surface); font:550 12px/1.4 var(--font-sans); }
 .journey-actions :deep(.popover-trigger:hover) { color:var(--accent-deep); background:var(--accent-soft); }
 @media (max-width:600px) { .journey-footer,.journey-actions { gap:5px; } .journey-gesture { display:none; } .journey-footer { padding-bottom:14px; } }

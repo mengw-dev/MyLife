@@ -1,6 +1,7 @@
-import { readonly, ref } from 'vue'
+import { computed, readonly, ref } from 'vue'
+import { reducedMotion as journeyReduced } from '@/shared/composables/useMotionPreference'
 
-export { reducedMotion as journeyReduced } from '@/shared/composables/useMotionPreference'
+export { journeyReduced }
 
 export const timelineScenes = [
   { value: 'steps', label: '花下石阶', description: '随月份换季，滑动时风过枝头' },
@@ -39,6 +40,23 @@ function booleanPreference(key: string) {
     try { localStorage.setItem(key, value ? 'on' : 'off') } catch { /* 仅当前页面生效。 */ }
   }
   return { enabled: readonly(enabled), set }
+}
+
+// 全局减少动效临时优先，保留用户单独选择的背景偏好。
+const motionKey = 'mylife.timeline.sceneMotion'
+const sceneMotion = booleanPreference(motionKey)
+export const sceneMotionActive = computed(() => sceneMotion.enabled.value && !journeyReduced.value)
+export const setSceneMotion = sceneMotion.set
+
+let hintShown = false
+export function takeSceneMotionHint() {
+  if (hintShown || !sceneMotionActive.value) return false
+  hintShown = true
+  try {
+    if (localStorage.getItem(motionKey) || localStorage.getItem('mylife.timeline.motionHintSeen')) return false
+    localStorage.setItem('mylife.timeline.motionHintSeen', '1')
+  } catch { /* 仅在本次访问提示一次。 */ }
+  return true
 }
 
 export const { enabled: showWeatherMotion, set: setWeatherMotion } =

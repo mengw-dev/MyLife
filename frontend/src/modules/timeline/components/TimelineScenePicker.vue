@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import {
-  journeyReduced, precipitationIntensity, precipitationLevels, setPrecipitationIntensity,
+  journeyReduced, precipitationIntensity, precipitationLevels, sceneMotionActive, setPrecipitationIntensity,
   seasonalLake, setSeasonalLake, setTimelineScene, setWeatherMotion, showWeatherMotion, timelineScene, timelineScenes,
 } from '../composables/useJourneyPreferences'
 import JourneyScenery from './JourneyScenery.vue'
@@ -15,7 +15,7 @@ const group = useId()
       <input type="radio" :name="group" :checked="timelineScene === scene.value"
         @change="setTimelineScene(scene.value)">
       <span class="sample">
-        <JourneyScenery :scene="scene.value" level="year" :animated="!journeyReduced && timelineScene === scene.value" />
+        <JourneyScenery :scene="scene.value" level="year" :animated="sceneMotionActive && timelineScene === scene.value" />
         <span class="sample-route" aria-hidden="true" />
       </span>
       <span class="scene-caption">

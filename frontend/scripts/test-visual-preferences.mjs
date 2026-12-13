@@ -46,11 +46,52 @@ test('湖畔四季、日记预览、照片天气和页边光影分别保存', as
   assert.equal(timeline.showWeatherMotion.value, true)
 })
 
+test('动态背景提示仅出现一次，关闭后保留场景、换季和照片天气', async t => {
+  const stored = new Map()
+  const { timeline } = await loadPreferences(t, {
+    getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+  })
+  assert.equal(timeline.sceneMotionActive.value, true)
+  assert.equal(timeline.takeSceneMotionHint(), true)
+  assert.equal(timeline.takeSceneMotionHint(), false)
+  assert.equal(stored.get('mylife.timeline.motionHintSeen'), '1')
+  timeline.setSceneMotion(false)
+  timeline.setTimelineScene('steps')
+  assert.equal(timeline.sceneMotionActive.value, false)
+  assert.equal(stored.get('mylife.timeline.sceneMotion'), 'off')
+  assert.equal(timeline.timelineScene.value, 'steps')
+  assert.equal(timeline.showWeatherMotion.value, true)
+  assert.equal(timeline.showPreviewWeather.value, true)
+  assert.equal(timeline.seasonalLake.value, true)
+})
+
+test('动态背景读取已存选择并尊重全局减少动效', async t => {
+  const stored = new Map([['mylife.timeline.sceneMotion', 'off']])
+  const { timeline } = await loadPreferences(t, {
+    getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+  })
+  assert.equal(timeline.sceneMotionActive.value, false)
+  assert.equal(timeline.takeSceneMotionHint(), false)
+  timeline.setSceneMotion(true)
+  timeline.journeyReduced.value = true
+  assert.equal(timeline.sceneMotionActive.value, false)
+  assert.equal(stored.get('mylife.timeline.sceneMotion'), 'on')
+  timeline.journeyReduced.value = false
+  assert.equal(timeline.sceneMotionActive.value, true)
+  assert.equal(timeline.takeSceneMotionHint(), false)
+})
+
 test('禁止本地存储时仍可在本次访问切换场景与光影', async t => {
   function deny() { throw new Error('存储不可用') }
   const { timeline, reading } = await loadPreferences(t, { getItem: deny, setItem: deny })
   assert.equal(timeline.timelineScene.value, 'plain')
   assert.equal(reading.readingLight.value, 'auto')
+  assert.equal(timeline.takeSceneMotionHint(), true)
+  assert.equal(timeline.takeSceneMotionHint(), false)
+  timeline.setSceneMotion(false)
+  assert.equal(timeline.sceneMotionActive.value, false)
   timeline.setTimelineScene('lake')
   timeline.setSeasonalLake(false)
   reading.setReadingLight('window')

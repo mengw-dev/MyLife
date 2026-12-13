@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useTheme } from '@/shared/composables/useTheme'
-import { journeyReduced } from '../../../composables/useJourneyPreferences'
 import type { CameraPosition } from '../../../utils/journeyTime'
 import { seasonForMonth } from './wind'
 import { animateHillside } from './animateHillside'
@@ -56,7 +55,7 @@ watch([canvas, stage], ([surface, element], _, cleanup) => {
 
 <template>
   <span ref="stage" class="steps" :data-season="season">
-    <Transition name="season" :css="!journeyReduced">
+    <Transition name="season" :css="animated">
       <span :key="displayed" class="painting" :style="{ backgroundImage: 'url(' + displayed + ')' }">
         <span class="canopy" />
       </span>

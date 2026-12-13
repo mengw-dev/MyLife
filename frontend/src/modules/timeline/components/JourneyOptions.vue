@@ -2,6 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import type { LifeStage } from '@/shared/types/entities'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
+import SceneMotionSwitch from './scenery/SceneMotionSwitch.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import CalendarMonth from '@/shared/components/CalendarMonth.vue'
 import { todayKey } from '@/shared/utils/date'
@@ -32,6 +33,7 @@ async function togglePicker() {
       </div>
     </div>
     <div v-else class="journey-options">
+      <SceneMotionSwitch />
       <fieldset><legend>内容类型</legend><div class="segments">
         <button type="button" :aria-pressed="!types" @click="emit('filter', undefined)">全部</button>
         <button v-for="type in ENTRY_TYPES" :key="type" type="button" :aria-pressed="types?.split(',').includes(type) ?? false" @click="emit('filter', type)"><RecordKind :type="type" /></button>
@@ -49,7 +51,7 @@ async function togglePicker() {
   </AppPopover>
 </template>
 <style scoped>
-.journey-options { display:grid; gap:22px; }fieldset { min-width:0; margin:0; padding:0; border:0; }legend,label { font-size:12px; color:var(--muted); margin-bottom:9px; display:block; }
+.journey-options { display:grid; gap:18px; }fieldset { min-width:0; margin:0; padding:0; border:0; }legend,label { font-size:12px; color:var(--muted); margin-bottom:9px; display:block; }
 .segments { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:var(--bg); padding:4px; border-radius:9px; gap:2px; }.segments button { min-height:36px; padding:5px 3px; border:0; border-radius:7px; background:none; font:500 12px var(--font-sans); color:var(--muted); white-space:nowrap; }.segments button[aria-pressed=true] { color:var(--accent-deep); background:var(--accent-soft); }
 .pick-date, .picker-actions { display:flex; align-items:center; justify-content:space-between; gap:6px; }
 .pick-date { padding:10px 14px; border-radius:12px; background:var(--bg); color:var(--ink-2); border:1px solid var(--line); font-size:14px; }
