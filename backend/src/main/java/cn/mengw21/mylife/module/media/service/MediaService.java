@@ -27,7 +27,14 @@ public interface MediaService {
     /**
      * 分页读取相册。体验相册先展示访客上传的照片，再展示模板插图。
      */
-    PageResponse<MediaVO> page(long pageNo, long pageSize, String keyword);
+    default PageResponse<MediaVO> page(long pageNo, long pageSize, String keyword) {
+        return page(pageNo, pageSize, keyword, false);
+    }
+
+    PageResponse<MediaVO> page(long pageNo, long pageSize, String keyword, boolean ownedOnly);
+
+    /** 预检使用当前可用量；写入方在账号锁内再次校验。 */
+    void requireAvailableSpace(long additionalBytes);
 
     /** 照片详情 */
     MediaVO getDetail(Long id);

@@ -50,7 +50,7 @@ public class CollegeLifeIllustrations {
         return Optional.of(catalog);
     }
 
-    public Resource requnireContent(LocalDate illustrationId) {
+    public Resource requireCurrentTrialContent(LocalDate illustrationId) {
         if (findForCurrentTrial().filter(available -> available.contains(illustrationId)).isEmpty()) {
             throw new BusinessException(ApiResponse.NOT_FOUND, "插图不存在");
         }

@@ -31,9 +31,9 @@ public class TrialIllustrationController {
         @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate id,
         @RequestParam(required = false) String size
     ) {
-        Resource content = illustrations.requnireContent(id);
+        Resource content = illustrations.requireCurrentTrialContent(id);
         var original = new MediaContent(content, "image/webp", id + ".webp");
-        var image = size == null ? original : thumbnails.render(original, ThumbnailSize.parse(size));
+        var image = size == null ? original : thumbnails.renderIllustration(id, original, ThumbnailSize.parse(size));
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(image.mimeType()))
             .cacheControl(CacheControl.noStore())

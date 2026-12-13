@@ -2,11 +2,13 @@ package cn.mengw21.mylife.module.media.service.thumbnail;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.module.media.entity.MediaFile;
 import cn.mengw21.mylife.module.media.service.MediaContent;
+import cn.mengw21.mylife.module.media.service.MediaDecodeBudget;
+import lombok.RequiredArgsConstructor;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 import javax.imageio.ImageIO;
@@ -17,16 +19,16 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.time.Duration;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
+import java.time.LocalDate;
+import java.util.function.Supplier;
 
 @Component
+@RequiredArgsConstructor
 public class MediaThumbnailRenderer {
 
-    private static final long MAX_PIXELS = 20_000_000;
-    private final Semaphore decoders = new Semaphore(4);
+    private final MediaDecodeBudget decodeBudget;
 
-    // 上传文件使用唯一存储路径，模板资源随应用发布；调用方每次先核实当前会话和原件。
+    // 调用方每次先校验可见性。缓存只使用不可变来源标识，不依赖存储适配器的 Resource 相等语义。
     private final Cache<ThumbnailKey, EncodedThumbnail> thumbnails = Caffeine.newBuilder()
         .maximumWeight(24 * 1024 * 1024)
         .weigher((ThumbnailKey key, EncodedThumbnail value) -> value.bytes().length + 256)
@@ -34,7 +36,10 @@ public class MediaThumbnailRenderer {
         .build();
 
     private record ThumbnailKey(
-        Resource source,
+        Long ownerId,
+        Long mediaId,
+        String storageKey,
+        LocalDate illustrationDate,
         ThumbnailSize size
     ) {
     }
@@ -48,14 +53,20 @@ public class MediaThumbnailRenderer {
         }
     }
 
-    public MediaContent render(MediaContent original, ThumbnailSize size) {
-        var key = new ThumbnailKey(original.resource(), size);
+    public MediaContent renderPhoto(MediaFile photo, ThumbnailSize size, Supplier<MediaContent> original) {
+        var key = new ThumbnailKey(
+            photo.getUserId(), photo.getId(), photo.getStorageKey(), photo.getTemplateIllustrationDate(), size
+        );
+        return thumbnails.get(key, ignored -> encode(original.get(), size)).asContent();
+    }
+
+    public MediaContent renderIllustration(LocalDate date, MediaContent original, ThumbnailSize size) {
+        var key = new ThumbnailKey(null, null, null, date, size);
         return thumbnails.get(key, ignored -> encode(original, size)).asContent();
     }
 
     private EncodedThumbnail encode(MediaContent original, ThumbnailSize size) {
-        acquireDecoder();
-        try {
+        try (var lease = decodeBudget.acquireThumbnail()) {
             BufferedImage image = readFirstFrame(original, size.maxEdge());
             boolean transparent = image.getColorModel().hasAlpha();
             String format = transparent ? "png" : "jpeg";
@@ -66,20 +77,7 @@ public class MediaThumbnailRenderer {
             throw new BusinessException(ApiResponse.NOT_FOUND, "照片文件不存在");
         } catch (IOException cause) {
             throw new BusinessException(ApiResponse.SYSTEM_ERROR, "暂时无法生成缩略图");
-        } finally {
-            decoders.release();
         }
-    }
-
-    private void acquireDecoder() {
-        try {
-            if (decoders.tryAcquire(3, TimeUnit.SECONDS)) {
-                return;
-            }
-        } catch (InterruptedException cause) {
-            Thread.currentThread().interrupt();
-        }
-        throw new BusinessException(ApiResponse.CONFLICT, "正在生成其他缩略图，请稍后重试");
     }
 
     private BufferedImage readFirstFrame(MediaContent original, int maxEdge) throws IOException {
@@ -94,7 +92,7 @@ public class MediaThumbnailRenderer {
                 reader.setInput(imageInput, true, true);
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
-                if ((long) width * height > MAX_PIXELS) {
+                if ((long) width * height > MediaDecodeBudget.MAX_PIXELS) {
                     throw new IOException("Image exceeds the thumbnail decoder limit");
                 }
                 // Subsampling bounds the intermediate image before the final proportional resize.

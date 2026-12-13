@@ -44,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -76,9 +77,7 @@ public class MediaServiceImpl implements MediaService {
         byte[] bytes = upload.bytes();
 
         long userId = accountWriteLock.lockCurrentUser();
-        if (mediaFileMapper.sumOwnedMediaBytes(userId) > mediaQuotaBytes - bytes.length) {
-            throw new BusinessException(ApiResponse.PAYLOAD_TOO_LARGE, "照片存储空间已用完");
-        }
+        requireAvailableSpace(userId, bytes.length);
         String storageKey = mediaStorageService.storeUpload(bytes, userId, upload.extension());
 
         MediaFile media = new MediaFile();
@@ -98,10 +97,22 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public PageResponse<MediaVO> page(long pageNo, long pageSize, String keyword) {
+    public void requireAvailableSpace(long additionalBytes) {
+        requireAvailableSpace(CurrentUser.requireUserId(), additionalBytes);
+    }
+
+    private void requireAvailableSpace(long userId, long additionalBytes) {
+        if (additionalBytes < 0 || (additionalBytes > 0
+            && mediaFileMapper.sumOwnedMediaBytes(userId) > mediaQuotaBytes - additionalBytes)) {
+            throw new BusinessException(ApiResponse.PAYLOAD_TOO_LARGE, "照片存储空间不足");
+        }
+    }
+
+    @Override
+    public PageResponse<MediaVO> page(long pageNo, long pageSize, String keyword, boolean ownedOnly) {
         long userId = CurrentUser.requireUserId();
         String term = keyword == null ? "" : keyword.strip();
-        Long templateUserId = findTrialAlbumTemplateId();
+        Long templateUserId = ownedOnly ? null : findTrialAlbumTemplateId();
         if (templateUserId != null) {
             Page<MediaFile> page = new Page<>(pageNo, pageSize);
             page.setOptimizeJoinOfCountSql(false);
@@ -111,9 +122,9 @@ public class MediaServiceImpl implements MediaService {
             .eq(MediaFile::getUserId, userId);
         if (!term.isEmpty()) {
             query.and(wrapper -> wrapper
-                .like(MediaFile::getOriginalName, term)
+                .apply("LOCATE({0}, original_name) > 0", term)
                 .or()
-                .like(MediaFile::getDescription, term));
+                .apply("LOCATE({0}, description) > 0", term));
         }
         query.orderByDesc(MediaFile::getCreatedAt).orderByDesc(MediaFile::getId);
         IPage<MediaFile> result = mediaFileMapper.selectPage(new Page<>(pageNo, pageSize), query);
@@ -132,6 +143,11 @@ public class MediaServiceImpl implements MediaService {
         RecordDates.validateRange(takenDate, null);
         long userId = accountWriteLock.lockCurrentUser();
         MediaFile media = requireVisibleMediaFile(userId, id);
+        var expected = request.getExpected();
+        if (expected != null && (!Objects.equals(expected.description(), media.getDescription())
+            || !Objects.equals(expected.takenDate(), media.getTakenDate()))) {
+            throw new BusinessException(ApiResponse.CONFLICT, "照片资料已更改，请重新打开后核对");
+        }
         String description = request.getDescription();
         String normalizedDescription = description == null || description.isBlank() ? null : description.strip();
         if (media.getUserId() != userId) {
@@ -161,7 +177,7 @@ public class MediaServiceImpl implements MediaService {
     @Override
     public MediaContent getThumbnail(Long id, ThumbnailSize size) {
         MediaFile media = requireVisibleMediaFile(CurrentUser.requireUserId(), id);
-        return mediaThumbnailRenderer.render(resolveOriginalContent(media), size);
+        return mediaThumbnailRenderer.renderPhoto(media, size, () -> resolveOriginalContent(media));
     }
 
     private MediaContent resolveOriginalContent(MediaFile media) {
@@ -169,10 +185,16 @@ public class MediaServiceImpl implements MediaService {
             return new MediaContent(
                 collegeLifeIllustrations.requirePackagedContent(media.getTemplateIllustrationDate()),
                 media.getMimeType(),
-                media.getOriginalName()
+                media.getOriginalName(),
+                media.getSha256()
             );
         }
-        return new MediaContent(mediaStorageService.open(media.getStorageKey()), media.getMimeType(), media.getOriginalName());
+        return new MediaContent(
+            mediaStorageService.open(media.getStorageKey()),
+            media.getMimeType(),
+            media.getOriginalName(),
+            media.getSha256()
+        );
     }
 
     @Override

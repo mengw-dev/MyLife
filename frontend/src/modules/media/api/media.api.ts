@@ -17,11 +17,14 @@ export interface MockMediaUploadRequest {
 export interface MediaMetadataUpdateRequest {
   description: string | null
   takenDate?: string | null
+  expected?: Pick<MediaFile, 'description' | 'takenDate'>
 }
 
 export const mediaApi = {
-  list: (page: number, pageSize: number, q?: string) =>
-    get<PageResponse<MediaFile>>(BASE, { page, pageSize, q: q || undefined }, { quiet: true }),
+  list: (page: number, pageSize: number, q?: string, ownedOnly?: boolean) =>
+    get<PageResponse<MediaFile>>(BASE, {
+      page, pageSize, q: q || undefined, ownedOnly: ownedOnly || undefined,
+    }, { quiet: true }),
 
   detail: (id: string) => get<MediaFile>(`${BASE}/${id}`),
 

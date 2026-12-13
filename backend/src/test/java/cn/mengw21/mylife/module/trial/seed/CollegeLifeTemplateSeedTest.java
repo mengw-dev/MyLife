@@ -105,6 +105,11 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.records[0].templatePhoto").value(true));
 
+        mockMvc.perform(get("/api/v1/media").param("ownedOnly", "true").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].id").value(Long.toString(privateId)));
+
         byte[] albumImage = mockMvc.perform(get("/api/v1/media/{id}/content", originalId).session(guest))
             .andExpect(status().isOk())
             .andExpect(content().contentType("image/webp"))

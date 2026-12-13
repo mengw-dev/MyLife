@@ -25,9 +25,9 @@
         )
         <if test="_parameter.containsKey('keyword') and keyword != null and keyword != ''">
             AND (
-                media.original_name LIKE CONCAT('%', #{keyword}, '%')
-                OR CASE WHEN personal.template_media_id IS NOT NULL THEN personal.description
-                        ELSE media.description END LIKE CONCAT('%', #{keyword}, '%')
+                LOCATE(#{keyword}, media.original_name) > 0
+                OR LOCATE(#{keyword}, CASE WHEN personal.template_media_id IS NOT NULL
+                    THEN personal.description ELSE media.description END) > 0
             )
         </if>
     </sql>

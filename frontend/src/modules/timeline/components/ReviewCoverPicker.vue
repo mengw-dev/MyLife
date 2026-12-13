@@ -15,7 +15,7 @@ const cover = defineModel<string[]>({ required: true })
 const open = ref(false)
 const page = ref(1)
 const { data, error, loading, retry } = useResource(async () =>
-  open.value ? mediaApi.list(page.value, 12) : undefined)
+  open.value ? mediaApi.list(page.value, 12, undefined, true) : undefined)
 const photos = computed(() => data.value?.records.filter(photo => !photo.templatePhoto) ?? [])
 
 const candidate = ref('')
@@ -40,7 +40,7 @@ function confirmCover() {
     </button>
     <AppDialog :icon="Picture" :visible="open" title="选择封面" width="720px" @close="open = false">
       <ResourceState :loading="loading" :error="error" label="正在读取相册…" @retry="retry">
-        <p v-if="!photos.length">这一页没有可选照片。</p>
+        <p v-if="!photos.length">相册中还没有自己上传的照片。</p>
         <ul v-else class="photo-grid">
           <li v-for="photo in photos" :key="photo.id">
             <button type="button" class="photo-option" :disabled="disabled"

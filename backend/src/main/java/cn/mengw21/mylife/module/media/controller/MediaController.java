@@ -76,9 +76,11 @@ public class MediaController {
         @Min(1)
         @Max(MAX_PAGE_SIZE)
         long pageSize,
-        @Parameter(description = "按文件名或描述关键词过滤") @RequestParam(required = false) @Size(max = 100) String q
+        @Parameter(description = "按文件名或描述关键词过滤") @RequestParam(required = false) @Size(max = 100) String q,
+        @Parameter(description = "仅列出本人上传的照片，不包含体验模板插图")
+        @RequestParam(defaultValue = "false") boolean ownedOnly
     ) {
-        return ApiResponse.success(mediaService.page(page, pageSize, q));
+        return ApiResponse.success(mediaService.page(page, pageSize, q, ownedOnly));
     }
 
     /** 照片详情 */

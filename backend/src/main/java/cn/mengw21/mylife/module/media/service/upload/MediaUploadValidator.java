@@ -2,6 +2,8 @@ package cn.mengw21.mylife.module.media.service.upload;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.module.media.service.MediaDecodeBudget;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -14,14 +16,16 @@ import java.util.Map;
 import java.util.Set;
 
 @Component
+@RequiredArgsConstructor
 public class MediaUploadValidator {
+
+    private final MediaDecodeBudget decodeBudget;
 
     /** 允许的扩展名白名单（PRD 9：JPEG、PNG、WebP、GIF） */
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif");
 
     /** 单张最大体积（字节），与 spring.servlet.multipart.max-file-size 保持一致 */
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
-    private static final long MAX_PIXELS = 20_000_000;
     private static final int MAX_ORIGINAL_NAME_LENGTH = 255;
 
     /**
@@ -146,7 +150,8 @@ public class MediaUploadValidator {
     }
 
     private ImageDimensions readValidatedImageDimensions(byte[] bytes) {
-        try (var in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+        try (var lease = decodeBudget.acquireUpload();
+             var in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
                 throw new BusinessException(ApiResponse.UNSUPPORTED_MEDIA_TYPE, "照片无法解码");
@@ -156,7 +161,7 @@ public class MediaUploadValidator {
                 reader.setInput(in, true, true);
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
-                if (width < 1 || height < 1 || (long) width * height > MAX_PIXELS) {
+                if (width < 1 || height < 1 || (long) width * height > MediaDecodeBudget.MAX_PIXELS) {
                     throw new BusinessException(ApiResponse.PAYLOAD_TOO_LARGE, "照片像素超过 2000 万");
                 }
                 reader.read(0);

@@ -8,6 +8,7 @@ import { validDateKey } from '@/shared/utils/date'
 import { formatFileSize } from '@/shared/utils/media'
 import { useAuthStore } from '@/stores/auth'
 import { mediaApi } from '../api/media.api'
+import { ApiError } from '@/shared/api/http'
 
 const props = defineProps<{ media: MediaFile | null }>()
 const emit = defineEmits<{
@@ -18,6 +19,10 @@ const emit = defineEmits<{
 
 const auth = useAuthStore()
 const editing = ref(false)
+type PhotoFields = Pick<MediaFile, 'description' | 'takenDate'>
+const original = ref<PhotoFields>()
+const conflict = ref(false)
+const latest = ref<PhotoFields>()
 const description = ref('')
 const takenDate = ref('')
 const error = ref('')
@@ -27,19 +32,58 @@ const borrowed = computed(() => Boolean(props.media?.templatePhoto && auth.user?
 
 watch(() => props.media?.id, () => {
   editing.value = false
+  original.value = undefined
+  conflict.value = false
+  latest.value = undefined
   error.value = ''
   imageFailed.value = false
 })
 
+function photoFields(media: MediaFile): PhotoFields {
+  return { description: media.description ?? null, takenDate: media.takenDate ?? null }
+}
+
 function beginEdit() {
-  description.value = props.media?.description ?? ''
-  takenDate.value = props.media?.takenDate ?? ''
+  if (!props.media) return
+  original.value = photoFields(props.media)
+  conflict.value = false
+  latest.value = undefined
+  description.value = original.value.description ?? ''
+  takenDate.value = original.value.takenDate ?? ''
   error.value = ''
   editing.value = true
 }
 
+async function reviewLatest() {
+  const id = props.media?.id
+  if (!id || busy.value) return
+  busy.value = true
+  try {
+    const media = await mediaApi.detail(id)
+    if (id !== props.media?.id) return
+    latest.value = photoFields(media)
+    error.value = ''
+    emit('updated', media)
+  } catch {
+    if (id === props.media?.id) error.value = '无法读取最新资料，你的输入仍在。请重试。'
+  } finally {
+    busy.value = false
+  }
+}
+
+function acceptLatest() {
+  if (!latest.value || !original.value) return
+  // 没有编辑过的字段沿用其他设备保存的内容。
+  if (description.value === (original.value.description ?? '')) description.value = latest.value.description ?? ''
+  if (takenDate.value === (original.value.takenDate ?? '')) takenDate.value = latest.value.takenDate ?? ''
+  original.value = latest.value
+  latest.value = undefined
+  conflict.value = false
+}
+
 async function saveMetadata() {
-  if (!props.media || busy.value) return
+  const id = props.media?.id
+  if (!id || busy.value || conflict.value || !original.value) return
   if (takenDate.value && !validDateKey(takenDate.value)) {
     error.value = '请填写有效的拍摄日期。'
     return
@@ -47,14 +91,20 @@ async function saveMetadata() {
   busy.value = true
   error.value = ''
   try {
-    emit('updated', await mediaApi.updateMetadata(props.media.id, {
+    const media = await mediaApi.updateMetadata(id, {
       description: description.value.trim() || null,
       takenDate: takenDate.value || null,
-    }))
+      expected: original.value,
+    })
+    if (id !== props.media?.id) return
+    emit('updated', media)
     editing.value = false
     ElMessage.success('照片资料已保存')
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '保存照片资料失败，请重试。'
+    if (id !== props.media?.id) return
+    conflict.value = cause instanceof ApiError && (cause.status === 409 || cause.code === 40901)
+    error.value = conflict.value ? '照片资料有更新，你的输入已保留。请先核对最新资料。'
+      : cause instanceof Error ? cause.message : '保存照片资料失败，请重试。'
   } finally {
     busy.value = false
   }
@@ -135,12 +185,19 @@ async function confirmRemoval() {
         <input id="album-photo-date" v-model="takenDate" type="date" min="1000-01-01" max="9999-12-31" :disabled="busy">
         <p v-if="borrowed" class="field-hint">照片资料的修改只在本次体验的相册里生效。</p>
         <p v-if="error" class="description-error" role="alert">{{ error }}</p>
+        <ElButton v-if="conflict && !latest" :loading="busy" @click="reviewLatest">查看最新资料</ElButton>
+        <div v-if="latest" class="photo-review" role="status">
+          <p>最新描述：{{ latest.description || '无' }}</p>
+          <p>最新拍摄日期：{{ latest.takenDate || '未填写' }}</p>
+          <p>继续编辑会保留你的改动，其他字段采用最新内容。</p>
+          <ElButton @click="acceptLatest">已核对，继续编辑</ElButton>
+        </div>
       </div>
     </div>
     <template #footer>
       <template v-if="media && editing">
         <ElButton :disabled="busy" @click="editing = false">取消修改</ElButton>
-        <ElButton type="primary" :loading="busy" @click="saveMetadata">保存照片资料</ElButton>
+        <ElButton type="primary" :disabled="conflict" :loading="busy && !conflict" @click="saveMetadata">保存照片资料</ElButton>
       </template>
       <template v-else-if="media">
         <ElButton :disabled="busy" @click="emit('close')">关闭</ElButton>
@@ -202,6 +259,7 @@ async function confirmRemoval() {
   gap: 6px;
 }
 .description-editor input { padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); }
+.photo-review { display: grid; gap: 8px; overflow-wrap: anywhere; color: var(--ink-2); }
 .description-error {
   color: var(--danger);
   overflow-wrap: anywhere;
