@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReadingLight from '@/shared/components/ReadingLight.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppHeader from '@/shared/components/AppHeader.vue'
@@ -13,6 +14,7 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
 
 <template>
   <div class="main-shell" :class="{ immersive, 'content-shell': route.meta.dayWorkspace || route.name === 'search' || route.name === 'account-settings' }">
+  <ReadingLight v-if="!immersive" />
   <AppHeader />
   <main id="main-content" class="main-body">
     <RouterView v-slot="{ Component, route: current }">
@@ -25,6 +27,7 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
 </template>
 
 <style scoped>
+.main-shell { isolation: isolate; }
 .main-body { min-height: calc(100dvh - var(--header-height)); }
 .main-shell.immersive { display:grid; grid-template-rows:auto minmax(0,1fr); min-height:100dvh; }
 .immersive .main-body { display:flex; min-height:0; }

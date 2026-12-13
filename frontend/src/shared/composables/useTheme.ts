@@ -2,7 +2,7 @@ import { readonly, ref } from 'vue'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type NightTint = 'plum' | 'warm' | 'neutral'
-export type PaperFeel = 'grain' | 'plain' | 'linen' | 'velvet'
+export type PaperFeel = 'grain' | 'plain' | 'linen' | 'velvet' | 'xuan'
 const key = 'mylife.theme'
 const nightKey = 'mylife.night'
 const paperKey = 'mylife.paper'
@@ -17,7 +17,7 @@ try {
   const savedNight = localStorage.getItem(nightKey)
   if (savedNight === 'warm' || savedNight === 'neutral') night.value = savedNight
   const savedPaper = localStorage.getItem(paperKey)
-  if (savedPaper === 'plain' || savedPaper === 'linen' || savedPaper === 'velvet') paper.value = savedPaper
+  if (savedPaper === 'plain' || savedPaper === 'linen' || savedPaper === 'velvet' || savedPaper === 'xuan') paper.value = savedPaper
 } catch { /* Use the system preference. */ }
 
 const nightBackground: Record<NightTint, string> = { plum: '#2d283b', warm: '#3e362c', neutral: '#343438' }

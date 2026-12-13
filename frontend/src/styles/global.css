@@ -17,6 +17,14 @@ body {
   --texture: linear-gradient(115deg,transparent 8%,var(--ambient-1) 25%,transparent 47%,var(--ambient-2) 78%,transparent 90%),
     repeating-linear-gradient(128deg,transparent 0 2px,var(--paper-grain) 2px 3px);
 }
+/* 不同间距的短纤维错开平铺，避免长直线穿过文字。 */
+:root[data-paper="xuan"] body, .texture-sample.xuan {
+  --texture:
+    radial-gradient(ellipse 6px 1px at 33% 41%, var(--paper-grain), transparent) 0 0 / 27px 21px,
+    radial-gradient(ellipse 1px 4px at 71% 16%, var(--paper-grain), transparent) 0 0 / 19px 31px,
+    radial-gradient(ellipse 3px 2px at 18% 76%, var(--paper-grain), transparent) 0 0 / 13px 17px,
+    radial-gradient(ellipse at 40% 32%, color-mix(in srgb, var(--warm) 5%, transparent), transparent 65%) 0 0 / 173px 149px;
+}
 .texture-sample { --paper-grain:color-mix(in srgb,var(--ink) 18%,transparent); background:var(--texture),var(--bg); }
 .texture-sample.plain { --texture:none; }
 .texture-sample.grain { --texture:radial-gradient(var(--paper-grain) 1px,transparent 1px) 0 0 / 4px 4px; }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReadingLight from '@/shared/components/ReadingLight.vue'
 import '@/styles/workspace.css'
 import { computed, onScopeDispose, provide, ref, shallowRef, watch, type ComputedRef } from 'vue'
 import { useRoute } from 'vue-router'
@@ -42,6 +43,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 
 <template>
   <div class="manage-shell">
+    <ReadingLight />
     <AppHeader managing />
     <div class="manage-layout" :class="{ organizing:organizeList }">
       <nav v-show="route.name === 'library' || route.name === 'diary-drafts'" class="workspace-nav" aria-label="记录库工作区">
@@ -77,6 +79,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 </template>
 
 <style scoped>
+.manage-shell { isolation: isolate; }
 .manage-main.secondary { width:100%; max-width:1120px; margin:0 auto; }
 .workspace-nav { display:flex; align-items:center; gap:clamp(14px,2vw,28px); margin-bottom:16px; }
 .workspace-nav > a { display:inline-flex; align-items:center; min-height:44px; border-bottom:2px solid transparent; color:var(--muted); font:500 15px/1.4 var(--font-sans); }

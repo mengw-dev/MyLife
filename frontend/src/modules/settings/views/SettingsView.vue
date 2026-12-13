@@ -19,6 +19,7 @@ import DeviceSessions from '@/modules/settings/components/DeviceSessions.vue'
 import { accountArchiveAvailable } from '@/modules/data-management/api/data.api'
 import AccountAvatar from '@/shared/components/AccountAvatar.vue'
 import AppearanceFields from '@/shared/components/AppearanceFields.vue'
+import { readingLight, readingLights, setReadingLight } from '@/shared/composables/useReadingLight'
 import { useTheme } from '@/shared/composables/useTheme'
 import TimelineScenePicker from '@/modules/timeline/components/TimelineScenePicker.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
@@ -37,7 +38,7 @@ const sections = computed(() => [
   ...(accountArchiveAvailable && auth.user && !auth.user.trial ? [{ id: 'archive', title: '个人资料' }] : []),
   { id: 'sessions', title: auth.user?.trial ? '体验会话' : '登录设备' },
 ])
-const papers = { grain: '书纸', plain: '平滑', linen: '亚麻', velvet: '丝绒' } as const
+const papers = { grain: '书纸', plain: '平滑', linen: '亚麻', velvet: '丝绒', xuan: '宣纸' } as const
 const importOpen = ref(false)
 const router = useRouter()
 const { exitSession, exiting } = useSessionExit()
@@ -197,6 +198,15 @@ async function deleteAccount() {
                 <label v-for="option in nightOptions" :key="option.value">
                   <input type="radio" name="night-tint" :value="option.value" :checked="night === option.value" @change="setNight(option.value)">
                   <span>{{ option.label }}</span>
+                </label>
+              </fieldset>
+            </div>
+            <div class="pref-row">
+              <h3>页边光影</h3>
+              <fieldset class="night-options" aria-label="页边光影">
+                <label v-for="(label, key) in readingLights" :key="key">
+                  <input type="radio" name="reading-light" :checked="readingLight === key" @change="setReadingLight(key)">
+                  <span>{{ label }}</span>
                 </label>
               </fieldset>
             </div>
@@ -368,9 +378,12 @@ async function deleteAccount() {
   .preview-body { grid-column: 1 / -1; margin-top: 8px; }
   .workspace-heading nav { gap:0 14px; }
   .workspace-heading nav button { font-size:13px; }
+  .night-options[aria-label="页边光影"] { flex-wrap: wrap; }
+  .night-options[aria-label="页边光影"] span { padding-inline: 9px; }
   .materials { width:100%; }
   .materials label { flex:1; }
   .materials span { padding-inline:3px; }
+  .texture-sample { width: min(38px, 9vw); }
 }
 .danger-zone h3 { color:var(--danger); }
 .danger-zone a { text-decoration:underline; }
