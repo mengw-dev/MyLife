@@ -6,6 +6,7 @@ import cn.mengw21.mylife.module.trial.dto.StartTrialRequest;
 import cn.mengw21.mylife.module.trial.service.TrialLoginService;
 import cn.mengw21.mylife.module.trial.service.TrialTemplateService;
 import cn.mengw21.mylife.module.trial.vo.TrialTemplatesVO;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -24,11 +25,13 @@ public class TrialController {
     private final TrialTemplateService templates;
     private final TrialLoginService trialLoginService;
 
+    @SecurityRequirements
     @GetMapping("/templates")
     public ApiResponse<TrialTemplatesVO> listTemplates() {
         return ApiResponse.success(templates.listAvailableTemplates());
     }
 
+    @SecurityRequirements
     @PostMapping("/session")
     public ApiResponse<UserVO> startTrial(
         @Valid @RequestBody(required = false) StartTrialRequest request,

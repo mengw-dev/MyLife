@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Size;
  * @param username 登录名，4-20 位字母、数字或下划线
  * @param password 密码，8-64 位
  * @param nickname 昵称，可选
- * @param email    邮箱，可选（系统扩展字段，V1 仅存储不使用）
+ * @param email    旧客户端可传邮箱，仍校验格式，但注册不再保存
  * @param inviteCode 邀请码，受控注册时必填
  */
 @Schema(description = "用户注册请求")
@@ -32,7 +32,7 @@ public record RegisterRequest(
     @Size(max = 64, message = "昵称最长 64 字")
     String nickname,
 
-    @Schema(description = "邮箱（扩展字段，可选）", example = "test@example.com")
+    @Schema(description = "仅兼容旧注册请求，不再保存", deprecated = true)
     @Email(message = "邮箱格式不正确")
     @Size(max = 100, message = "邮箱最长 100 字")
     String email,

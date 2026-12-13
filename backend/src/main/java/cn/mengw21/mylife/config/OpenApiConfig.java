@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
  * <p>
  * 接口文档页：{@code /swagger-ui.html}、契约 JSON：{@code /v3/api-docs}。
  * 认证方式声明为 Session Cookie（{@code MYLIFE_SESSION}），与 SecurityConfig 一致。
- * 所有 Controller 使用 {@code @Tag / @Operation} 注解补充分组与描述。
+ * 各入口可使用 {@code @Tag / @Operation} 注解补充分组与描述。
  */
 @Configuration
 public class OpenApiConfig {
@@ -31,7 +31,7 @@ public class OpenApiConfig {
             .info(new Info()
                 .title("MyLife API")
                 .description("MyLife 个人生活与知识成长记录系统接口契约（V1.0）。"
-                    + "业务数据接口使用 Session Cookie 认证；健康检查、注册状态、注册、登录和 CSRF 令牌支持匿名访问。")
+                    + "业务数据接口使用 Session Cookie 认证；注册、登录、密码重设、CSRF 令牌、注册状态和体验入口允许匿名访问。")
                 .version("1.0")
                 .contact(new Contact().name("MyLife Team")))
             .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME))

@@ -209,10 +209,14 @@ class AuthFlowTest extends BaseIntegrationTest {
         CsrfToken csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(post("/api/v1/auth/register"), csrf)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsBytes(new RegisterRequest(username, password, "测试昵称", null))))
+                .content(objectMapper.writeValueAsBytes(new RegisterRequest(username, password, "测试昵称", "legacy@example.invalid"))))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.code").value(0))
             .andExpect(jsonPath("$.data.id").isString());
+
+        assertEquals(1, jdbc.queryForObject(
+            "SELECT COUNT(*) FROM t_user WHERE username = ? AND email IS NULL", Integer.class, username
+        ));
 
         // 2. 重复注册 → 409 + 40901
         csrf = fetchCsrfToken();

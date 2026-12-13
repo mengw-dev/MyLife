@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 /**
  * 全局统一响应封装（对齐《02-API接口文档》1.5 统一响应格式）
  * <p>
- * 所有 Controller 返回值都用 {@code ApiResponse<T>} 包装：
+ * 普通 JSON 业务响应使用 {@code ApiResponse<T>} 包装，图片和资料包下载等二进制响应除外：
  * <pre>
  * {
  *   "code": 0,             // 0 = 成功，非 0 = 业务错误码

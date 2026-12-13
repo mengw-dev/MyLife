@@ -7,6 +7,9 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -24,6 +27,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WebInfrastructureFlowTest extends BaseIntegrationTest {
 
     @Test
+    void openApiDistinguishesAnonymousOperationsFromSessionEndpoints() throws Exception {
+        var spec = mockMvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsByteArray();
+        var document = objectMapper.readTree(spec);
+        assertThat(document.path("security").get(0).has("session")).isTrue();
+        var paths = document.path("paths");
+        for (String endpoint : List.of(
+            "get auth/csrf", "get auth/registration", "get trial/templates",
+            "post auth/register", "post auth/login", "post auth/password/reset", "post trial/session"
+        )) {
+            String[] operation = endpoint.split(" ");
+            var security = paths.path("/api/v1/" + operation[1]).path(operation[0]).path("security");
+            assertThat(security.isArray() && security.isEmpty())
+                .as(endpoint).isTrue();
+        }
+        var currentUser = paths.path("/api/v1/auth/me").path("get");
+        assertThat(currentUser.isObject()).isTrue();
+        assertThat(currentUser.has("security")).isFalse();
+    }
+
+    @Test
     @DisplayName("Spring 上下文加载成功")
     void contextLoads() {
     }
@@ -31,7 +56,7 @@ class WebInfrastructureFlowTest extends BaseIntegrationTest {
     @Test
     @DisplayName("未登录访问受保护接口返回 401 JSON（code=40101）")
     void unauthenticatedRequestReturns401Json() throws Exception {
-        mockMvc.perform(get("/api/v1/health/me"))
+        mockMvc.perform(get("/api/v1/auth/me"))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value(40101))
             .andExpect(jsonPath("$.message").value("未登录或登录已过期"));

@@ -98,7 +98,7 @@ public class AuthServiceImpl implements AuthService {
         user.setUsername(request.username());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setNickname(request.nickname());
-        user.setEmail(request.email());
+        // 兼容旧版注册参数；没有业务用途的邮箱不再写入数据库。
         user.setStatus(User.STATUS_ACTIVE);
         userMapper.insert(user);
 

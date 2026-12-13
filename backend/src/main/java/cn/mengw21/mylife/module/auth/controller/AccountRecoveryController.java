@@ -4,6 +4,7 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.module.auth.dto.IssueRecoveryCodeRequest;
 import cn.mengw21.mylife.module.auth.dto.ResetPasswordRequest;
 import cn.mengw21.mylife.module.auth.service.recovery.AccountRecoveryService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -30,6 +31,7 @@ public class AccountRecoveryController {
             .body(ApiResponse.success(Map.of("recoveryCode", recovery.issueRecoveryCode(request.password()))));
     }
 
+    @SecurityRequirements
     @PostMapping("/auth/password/reset")
     public ApiResponse<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         recovery.resetPassword(request);

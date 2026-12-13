@@ -28,7 +28,8 @@ public class User extends BaseEntity {
 
     private String nickname;
 
-    /** 邮箱（扩展字段） */
+    /** 旧数据兼容字段，新账号不再采集。 */
+    @ToString.Exclude
     private String email;
 
     /** 用户状态：1 正常 / 0 注销或停用 */

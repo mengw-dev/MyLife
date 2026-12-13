@@ -6,6 +6,7 @@ import cn.mengw21.mylife.module.auth.dto.RegisterRequest;
 import cn.mengw21.mylife.module.auth.service.AuthService;
 import cn.mengw21.mylife.module.auth.vo.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,6 +31,7 @@ public class AuthController {
     private final AuthService authService;
 
     @Operation(summary = "查询注册是否开放")
+    @SecurityRequirements
     @GetMapping("/registration")
     public ApiResponse<Map<String, Boolean>> registration() {
         return ApiResponse.success(Map.of(
@@ -40,6 +42,7 @@ public class AuthController {
 
     /** 用户注册（匿名） */
     @Operation(summary = "用户注册", description = "创建新账号，用户名全局唯一，密码 BCrypt 加密存储")
+    @SecurityRequirements
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<UserVO> register(@Valid @RequestBody RegisterRequest request) {
@@ -48,6 +51,7 @@ public class AuthController {
 
     /** 用户登录（匿名，成功后 Session 生效） */
     @Operation(summary = "用户登录", description = "Session Cookie 认证，成功后返回当前用户信息")
+    @SecurityRequirements
     @PostMapping("/login")
     public ApiResponse<UserVO> login(
         @Valid @RequestBody LoginRequest request,
