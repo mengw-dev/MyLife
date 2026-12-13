@@ -48,6 +48,7 @@ async function copyCode() {
 
 <template>
   <div>
+    <Key class="setting-icon" aria-hidden="true" />
     <div><h3>密码恢复码</h3><p>提前保存一次性恢复码，忘记密码时可用它重设。</p></div>
     <button type="button" class="workspace-action" @click="visible = true">生成恢复码</button>
     <AppDialog :icon="Key" :visible="visible" :busy="busy" title="密码恢复码" width="460px" @close="close">
@@ -56,7 +57,10 @@ async function copyCode() {
         <label class="recovery-field">当前密码
           <ElInput v-model="password" type="password" show-password autocomplete="current-password" :disabled="busy" />
         </label>
-        <ElButton native-type="submit" type="primary" :loading="busy" :disabled="!password">生成</ElButton>
+        <div class="dialog-actions">
+          <ElButton :disabled="busy" @click="close">取消</ElButton>
+          <ElButton native-type="submit" type="primary" :loading="busy" :disabled="!password">生成恢复码</ElButton>
+        </div>
       </form>
       <div v-else>
         <p>请现在保存恢复码。重设密码或修改密码后，此恢复码会失效。</p>

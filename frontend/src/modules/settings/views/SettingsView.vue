@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EditPen, Lock } from '@element-plus/icons-vue'
+import { Download, EditPen, Lock, Monitor, Upload, Warning } from '@element-plus/icons-vue'
 import '@/styles/workspace.css'
 /**
  * 个人设置：账号信息 + 修改密码 + 注销账号。
@@ -214,11 +214,15 @@ async function deleteAccount() {
               </div>
               <button type="button" class="workspace-action edit-name" @click="openNicknameEditor">修改昵称</button>
             </div>
-            <div v-if="!auth.user?.trial" class="security-row"><div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
+            <div v-if="!auth.user?.trial" class="security-row">
+              <Lock class="setting-icon" aria-hidden="true" />
+              <div><h3>登录密码</h3><p>更改后需重新登录。</p></div>
               <button type="button" class="workspace-action" @click="passwordOpen = true">修改密码</button>
             </div>
             <RecoveryCodeSetting v-if="!auth.user?.trial" class="security-row" />
-            <div v-if="!auth.user?.trial" class="security-row danger-zone"><div><h3>注销账号</h3><p>永久删除账号、记录和照片。如需保留，请先<RouterLink :to="{ query: { dialog: 'export' } }">导出记录</RouterLink>。</p></div>
+            <div v-if="!auth.user?.trial" class="security-row danger-zone">
+              <Warning class="setting-icon" aria-hidden="true" />
+              <div><h3>注销账号</h3><p>永久删除账号、记录和照片。如需保留，请先<RouterLink :to="{ query: { dialog: 'export' } }">导出记录</RouterLink>。</p></div>
               <button type="button" class="delete-action" aria-label="注销账号" @click="deleteAccount">注销</button>
             </div>
           </div>
@@ -226,10 +230,12 @@ async function deleteAccount() {
         <section v-if="accountArchiveAvailable && auth.user && !auth.user.trial" v-show="chapter === 'archive'" class="settings-panel" aria-label="个人资料">
           <div class="chapter-body">
             <div class="security-row">
+              <Download class="setting-icon" aria-hidden="true" />
               <div><h3>导出记录</h3><p>选择部分文字，或备份包含原图的完整 ZIP。</p></div>
               <RouterLink class="quiet-button" :to="{ query: { dialog: 'export' } }">导出记录</RouterLink>
             </div>
             <div class="security-row">
+              <Upload class="setting-icon" aria-hidden="true" />
               <div><h3>导入个人资料</h3><p>选择 MyLife 备份，核对记录后再确认导入。</p></div>
               <button class="quiet-button" type="button" @click="importOpen = true">选择备份</button>
             </div>
@@ -238,6 +244,7 @@ async function deleteAccount() {
         <section v-show="chapter === 'sessions'" class="settings-panel" aria-label="登录设备">
           <div class="chapter-body">
             <div class="security-row">
+              <Monitor class="setting-icon" aria-hidden="true" />
               <div><h3>{{ auth.user?.trial ? '本次体验' : '当前登录' }}</h3>
                 <p>{{ auth.user?.trial ? '退出或长时间无操作后，系统会清除本次体验数据。' : '退出后需重新输入密码才能进入。' }}</p></div>
               <ElButton :loading="exiting" class="exit-action" @click="exitSession">{{ auth.user?.trial ? '退出体验' : '退出登录' }}</ElButton>
@@ -309,8 +316,17 @@ async function deleteAccount() {
 .identity p,.security-row p { margin:4px 0 0; font:14px/1.5 var(--font-sans); color:var(--muted); }
 .identity > div { flex:1 1 9rem; min-width:0; }
 .identity p { display:flex; flex-wrap:wrap; gap:2px 14px; }
-.security-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding-block:10px; }
-.security-row + .security-row { border-top:1px solid var(--line); margin-top:8px; padding-top:18px; }
+.security-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; border-top: 1px solid var(--line); padding-block: 18px; gap: 14px; }
+.security-row:first-child { border-top: none; }
+.security-row :deep(.setting-icon) { width: 22px; color: var(--accent-deep); }
+.security-row.danger-zone .setting-icon { color: var(--danger); }
+.security-row > :deep(div) { flex: 1 1 135px; min-width: 0; }
+.security-row :deep(:is(.workspace-action, .quiet-button)), .edit-name {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 9px 16px;
+  min-height: 40px;
+}
 .security-row h3 { font:500 15px/1.4 var(--font-sans); }
 .delete-action { color:var(--danger); border:1px solid color-mix(in srgb,var(--danger) 50%,var(--line)); border-radius:8px; background:transparent; padding:8px 12px; cursor:pointer; }
 .dialog-actions { display:flex; justify-content:flex-end; }
@@ -332,6 +348,19 @@ async function deleteAccount() {
 .texture-sample { width:38px; height:22px; border-radius:5px; border:1px solid var(--line); }
 @media(max-width:720px) {
   .settings-layout { gap:14px; }
+  .security-row :deep(.setting-icon) { display: none; }
+  .security-row { gap: 10px; }
+  .preview-page {
+    display: grid;
+    grid-template-columns: 28% minmax(0, 1fr);
+    gap: 5px 14px;
+    align-items: center;
+  }
+  .preview-scene { grid-row: 1 / 4; height: 100%; min-height: 88px; margin: 0; }
+  .preview-eyebrow { margin: 0; }
+  .preview-page h2 { margin: 0; font-size: 19px; }
+  .preview-meta { grid-area: 3 / 2; margin: 0; flex-wrap: wrap; gap: 3px 6px; }
+  .preview-body { grid-column: 1 / -1; margin-top: 8px; }
   .workspace-heading nav { gap:0 14px; }
   .workspace-heading nav button { font-size:13px; }
   .materials { width:100%; }
