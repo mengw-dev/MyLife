@@ -28,7 +28,7 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 .\mvnw.cmd spring-boot:run
 ```
 
-开发环境首次启动会准备「大学四年」体验年鉴。打开前端的登录页并点击「体验大学四年」，即可浏览 2022 年 9 月至 2026 年 6 月的日记、学习记录和重要事件。[体验配置](backend/README.md#启用体验账号)
+开发环境首次启动会准备「大学四年」体验年鉴。在登录页选择「一名普通计算机专业学生的大学四年」或「随机选择」，再点「开始体验」，即可浏览 2022 年 9 月至 2026 年 6 月的日记、学习记录和重要事件。[体验配置](backend/README.md#启用体验账号)
 
 后端监听本机的 8080 端口。前端默认通过本机开发代理请求后端。已有 MyLife 账号可以直接登录。首次在**本机开发环境**创建账号时，在启动后端前加上 `$env:MYLIFE_REGISTRATION_ENABLED = 'true'`。创建后移除该设置并重启后端，账号仍可使用。
 
@@ -42,8 +42,8 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 | --- | --- |
 | [frontend](frontend/README.md) | Vue 3、TypeScript、Vite、Pinia、Element Plus |
 | [backend](backend/README.md) | Java 21、Spring Boot、Session、MySQL 8、Flyway |
-| [产品与开发文档](docs/mylife-docs/index.html) | 设计、接口、AI 改造任务书、首版验收 |
-| [首版改造交付记录](docs/implementation/首版改造交付记录.md) | 本次变更、真实验证、运行与已知边界 |
+| [产品与开发文档](docs/mylife-docs/index.html) | 现行接口、数据库、验收路径和历史设计 |
+| [首版改造交付记录](docs/implementation/首版改造交付记录.md) | 首版历史证据，不能代替现版验收 |
 | [连续时间线阶段交付](docs/implementation/沉浸时间线与心路交付记录.md) | 该阶段的连续镜头、模块边界、范围查询与验证记录 |
 | [记录关联筛选与照片导出](docs/implementation/2026-12-01-记录关联筛选与照片导出.md) | 阶段筛选、拍摄日期、缩略图和按范围导出的变更与验证 |
 | [月度回顾与阅读偏好](docs/implementation/2026-12-01-月度回顾与阅读偏好.md) | 月度正文与封面、回顾入口和本机阅读偏好 |
@@ -60,4 +60,4 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 
 域名与 HTTPS、版本升级、数据库和照片备份、隔离恢复和监测见 [部署手册](deploy/README.md)。
 
-[MIT 许可证](LICENSE)
+[项目 MIT 许可证](LICENSE) · [阅读版第三方字体与 OFL 许可](docs/mylife-docs/_shared/fonts/README.md)

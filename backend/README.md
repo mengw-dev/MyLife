@@ -86,7 +86,7 @@ timeline/
 └── util/             预览摘要规范化
 ```
 
-SQL 继续位于 `src/main/resources/mapper/timeline`，其 namespace、结果类型和跨文件 SQL 引用与 Java 包名同步。`entity/TimelineDailySummary` 承载汇总表的一行完整数据，Service 组装实体后交给 Mapper 写入；Mapper 内的 `DailySummary` record 只承接重算得到的数量和预览 ID。组合主键继续由自定义 SQL 处理，实体不继承含独立 ID 和审计时间的 `BaseEntity`。GET 接口沿用路径及查询参数，当前不额外建立请求 DTO。目录重构保持接口 JSON 字段、空值规则、摘要规范化、预览顺序和事务行为。
+SQL 继续位于 `src/main/resources/mapper/timeline`，其 namespace、结果类型和跨文件 SQL 引用与 Java 包名同步。`entity/TimelineDailySummary` 承载汇总表的一行完整数据，Service 组装实体后交给 Mapper 写入；Mapper 内的 `CalculatedDailySummary` record 只承接重算得到的数量和预览 ID。组合主键继续由自定义 SQL 处理，实体不继承含独立 ID 和审计时间的 `BaseEntity`。GET 接口沿用路径及查询参数，当前不额外建立请求 DTO。目录重构保持接口 JSON 字段、空值规则、摘要规范化、预览顺序和事务行为。
 
 ### 时间线响应对象关系
 
@@ -125,6 +125,6 @@ Controller、Service、Mapper 等包按技术职责组织，当前文件数量�
 
 `months` 固定包含 12 个月；月概况不嵌入日期集合，展开月份后由月份详情的 `days` 提供日期概况，空月保留年月且 `days=[]`。日期概况不嵌入记录列表，打开日期时另行请求日期详情。`TimelineEntrySummaryVO` 用于预览和列表，完整正文由业务模块的详情接口提供。
 
-年、月、日节点统一使用 `Overview`，展开后使用 `Detail`。月份图文继续来自 `TimelineMonthOverviewVO.preview`，不增加月份资料表。此次接口变更的原因、兼容性和验证记录见 [月份详情统一记录](../docs/implementation/2026-11-27-时间线月份详情统一记录.md)；长期规范见开发规范 §4.5 与 §13.1。
+年、月、日节点统一使用 `Overview`，展开后使用 `Detail`。月份标题、回顾正文和封面由 `month_profile` 保存（Flyway V16、V17）。月份概况提供标题、封面 ID 与正文存在标记；读完整回顾走月度资料接口。`TimelineMonthOverviewVO.preview` 是从可见记录派生的代表片段，不代替月度资料。此次接口变更的原因、兼容性和验证记录见 [月份详情统一记录](../docs/implementation/2026-11-27-时间线月份详情统一记录.md)；长期规范见开发规范 §4.5 与 §13.1。
 
 `TimelineCountsVO` 仅包含三类数量；`TimelineDayPaginationVO` 包含三组 `TimelinePaginationVO`。`TimelineBoundsVO` 提供导航日期边界，`TimelineLibraryItemVO` 用于记录库和搜索结果。
