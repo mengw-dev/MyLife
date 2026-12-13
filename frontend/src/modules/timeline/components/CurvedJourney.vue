@@ -9,6 +9,7 @@ import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import WindowWeather from './WindowWeather.vue'
 import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
+import type { LifeStage } from '@/shared/types/entities'
 import type { JourneyMemory } from '../types/journey'
 import { calendar, detailLevel, layoutLabels, pathY, period, screenX, smooth, timeAt, visibleTicks, type TimeTick, type CameraPosition, type JourneyRange } from '../utils/journeyTime'
 import { neighboringPeriods } from '../utils/preview'
@@ -17,6 +18,7 @@ const props = defineProps<{
   camera?: ReturnType<typeof useJourneyCamera>
   range?: JourneyRange
   position: CameraPosition
+  stageChapter?: LifeStage
   previewLevel?: TimeTick['level']
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
 }>()
@@ -87,6 +89,11 @@ const ticks = computed(() => {
   })
 })
 const chapter = computed(() => {
+  const stage = props.stageChapter
+  if (stage) return {
+    eyebrow: `${stage.startDate.replaceAll('-', '.')} — ${stage.endDate?.replaceAll('-', '.') ?? '至今'}`,
+    title: stage.name,
+  }
   const date = calendar(props.position.center)
   if (activeLevel.value === 'year') return {
     eyebrow: '我的年鉴',
@@ -257,7 +264,10 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 <template>
   <div class="journey-shell">
     <header v-if="!previewLevel" class="journey-intro">
-      <div><span>{{ chapter.eyebrow }}</span><h1>{{ chapter.title }}</h1></div>
+      <div :key="stageChapter?.id" class="chapter-title">
+        <span>{{ chapter.eyebrow }}</span>
+        <h1>{{ chapter.title }}</h1>
+      </div>
       <slot name="tools" />
     </header>
     <section ref="viewport" class="journey-viewport" :class="{ opening, resting, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
@@ -362,6 +372,12 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 /* 标题区移出画布改为流式头部：曲线与封面不再可能压住标题 */
 .journey-shell { position:relative; display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; }
 .journey-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-inline:6px; }
+.chapter-title { min-width: 0; }
+.chapter-title > :is(span, h1) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.reduce-motion) .chapter-title { animation: turn-chapter .4s ease-out; }
+}
+@keyframes turn-chapter { from { opacity: .15; translate: 0 5px; } }
 .journey-intro > div > span { display:block; margin-bottom:8px; color:var(--warm); font:600 10px/1.5 var(--font-sans); letter-spacing:.17em; }
 .journey-intro h1 { font:550 clamp(26px,3vw,40px)/1.2 var(--font-serif); letter-spacing:-.055em; }
 .dragging { cursor:grabbing; }

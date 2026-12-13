@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { LifeStage } from '@/shared/types/entities'
 import { useResource } from '@/shared/composables/useResource'
 import { useAuthStore } from '@/stores/auth'
 import { lifeStageApi } from '../api/life-stage.api'
 
 withDefaults(defineProps<{ emptyLabel?: string; disabled?: boolean }>(), { emptyLabel: '不关联阶段' })
+const emit = defineEmits<{ select: [stage?: LifeStage] }>()
 const model = defineModel<string>({ required: true })
 const auth = useAuthStore()
 const { data, error, loading, retry } = useResource(() => {
@@ -16,7 +18,11 @@ const { data, error, loading, retry } = useResource(() => {
   <div class="stage-select">
     <label>
       <span>人生阶段</span>
-      <select v-model="model" :disabled="disabled || loading || !!error">
+      <select
+        v-model="model"
+        :disabled="disabled || loading || !!error"
+        @change="emit('select', data?.find(stage => stage.id === model))"
+      >
         <option value="">{{ emptyLabel }}</option>
         <option v-if="model && !data?.some(stage => stage.id === model)" :value="model">
           {{ loading || error ? '已选阶段' : '原阶段已不可用' }}

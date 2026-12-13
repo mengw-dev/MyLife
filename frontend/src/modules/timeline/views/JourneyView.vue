@@ -4,6 +4,7 @@ import TimelineScenePicker from '../components/TimelineScenePicker.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import type { LifeStage } from '@/shared/types/entities'
 import { todayKey } from '@/shared/utils/date'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -22,6 +23,26 @@ import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera
 
 const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = useTimelineStore(), timeline = useTimeline()
 const width = ref(900), options = ref(false), events = ref(false)
+// 只在用户主动选择阶段并合上菜单后展示，拖动年鉴时不推测记录所属阶段。
+const pickedStage = ref<LifeStage>()
+const stageChapter = ref<LifeStage>()
+
+function selectStage(stage?: LifeStage) {
+  pickedStage.value = stage
+  timeline.filterStage(stage?.id ?? '')
+}
+
+watch([options, journeyReduced, timeline.stageId], ([open, reduced, id], _, onCleanup) => {
+  stageChapter.value = undefined
+  if (open) return
+  const stage = pickedStage.value
+  pickedStage.value = undefined
+  if (reduced || !stage || stage.id !== id) return
+  stageChapter.value = stage
+  const timer = setTimeout(() => { stageChapter.value = undefined }, 2800)
+  onCleanup(() => clearTimeout(timer))
+})
+
 const destinationBusy = ref(false), destinationError = ref('')
 let destinationSequence = 0
 const scope = computed(() => `${auth.user?.id}.${auth.generation}.${timeline.types.value || 'all'}.${timeline.stageId.value || 'all'}.${store.revision}`)
@@ -147,13 +168,13 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 
 <template>
   <div class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
-    <CurvedJourney :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
+    <CurvedJourney :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
       <template #tools>
         <div class="journey-actions">
           <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
           <JourneyOptions :visible="options" :range="range" :types="timeline.types.value" :stage-id="timeline.stageId.value" :current-date="dateKey(camera.position.value.center)"
             :busy="destinationBusy" :error="destinationError" :event-year="data.getPeriodPreview(settled.center,'year').eventCount ? currentYear : undefined"
-            @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="timeline.filterStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
+            @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="selectStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
             @events="options = false; events = true">
             <JourneyHelp :camera="camera" />
             <details>

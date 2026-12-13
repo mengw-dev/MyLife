@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
+import type { LifeStage } from '@/shared/types/entities'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import CalendarMonth from '@/shared/components/CalendarMonth.vue'
@@ -8,7 +9,7 @@ import type { JourneyRange } from '../utils/journeyTime'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import { ENTRY_TYPES } from '../types/timeline'
 const props = defineProps<{ visible: boolean; range: JourneyRange; types?: string; stageId?: string; currentDate: string; busy: boolean; error: string; eventYear?: number }>()
-const emit = defineEmits<{ 'update:visible': [value: boolean]; filter: [types?: string]; stage: [stageId: string]; locate: [date: string]; overview: []; recent: []; events: [] }>()
+const emit = defineEmits<{ 'update:visible': [value: boolean]; filter: [types?: string]; stage: [stage?: LifeStage]; locate: [date: string]; overview: []; recent: []; events: [] }>()
 const month = ref('')
 const toggle = ref<HTMLButtonElement>()
 watch(() => props.visible, () => { month.value = '' })
@@ -36,7 +37,7 @@ async function togglePicker() {
         <button v-for="type in ENTRY_TYPES" :key="type" type="button" :aria-pressed="types?.split(',').includes(type) ?? false" @click="emit('filter', type)"><RecordKind :type="type" /></button>
       </div></fieldset>
       <LifeStageSelect v-if="visible" :model-value="stageId ?? ''" empty-label="全部阶段"
-        @update:model-value="emit('stage', $event)" />
+        @select="emit('stage', $event)" />
       <button ref="toggle" type="button" class="pick-date" :disabled="busy" @click="togglePicker">
         <span>定位日期</span><strong>{{ currentDate.replaceAll('-', ' / ') }}</strong><span aria-hidden="true">›</span>
       </button>
