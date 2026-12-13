@@ -1,6 +1,5 @@
 package cn.mengw21.mylife.module.importdata.archive;
 
-import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.media.service.MediaService;
@@ -24,6 +23,9 @@ import java.util.zip.ZipFile;
 @Service
 @RequiredArgsConstructor
 public class ArchiveImportService {
+
+    // 与 40901（繁忙、可原样重试）区分；仅预检依据已变化时要求重新确认。
+    private static final int PREVIEW_CHANGED = 40910;
 
     private final AccountWriteLock accounts;
     private final ArchivePackageReader packages;
@@ -60,7 +62,7 @@ public class ArchiveImportService {
 
         var conflicts = findExistingPeriods(archive.manifest());
         if (!confirmKey(userId, archive.fingerprint(), conflicts).equals(confirmation)) {
-            throw new BusinessException(ApiResponse.CONFLICT, "资料包或已存在的回顾发生变化，请重新检查后确认");
+            throw new BusinessException(PREVIEW_CHANGED, "资料包或已存在的回顾发生变化，请重新检查后确认");
         }
         requirePhotoSpace(archive.manifest());
         var counts = records.transfer(file, archive.manifest(), userId, true, conflicts);
@@ -81,10 +83,10 @@ public class ArchiveImportService {
     private Set<String> findExistingPeriods(ArchiveManifest manifest) {
         Set<String> existing = new HashSet<>();
         years.list().forEach(row -> existing.add(String.valueOf(row.year())));
-        months.listOwnedNonEmptyProfiles().forEach(row -> existing.add(ArchiveRecordTransfer.monthKey(row)));
+        months.listOwnedNonEmptyProfiles().forEach(row -> existing.add(ArchiveRecordTransfer.monthKey(row.year(), row.month())));
         Set<String> conflicts = new TreeSet<>();
         manifest.yearProfiles().forEach(row -> conflicts.add(String.valueOf(row.year())));
-        manifest.monthProfiles().forEach(row -> conflicts.add(ArchiveRecordTransfer.monthKey(row)));
+        manifest.monthProfiles().forEach(row -> conflicts.add(ArchiveRecordTransfer.monthKey(row.year(), row.month())));
         conflicts.retainAll(existing);
         return conflicts;
     }

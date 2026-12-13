@@ -4,7 +4,6 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.ArchiveLimits;
-import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.knowledge.category.vo.KnowledgeCategoryVO;
 import cn.mengw21.mylife.module.diary.service.DiaryService;
 import cn.mengw21.mylife.module.event.service.ImportantEventService;
@@ -21,6 +20,7 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -39,6 +39,7 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -49,7 +50,6 @@ public class AccountArchiveService {
 
     private static final int PAGE_SIZE = 100;
 
-    private final AccountWriteLock accountWriteLock;
     private final ObjectMapper json;
     private final DiaryService diaries;
     private final StudyRecordService studies;
@@ -61,14 +61,15 @@ public class AccountArchiveService {
     private final KnowledgeNoteService notes;
     private final MediaService media;
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, rollbackFor = Exception.class)
     public Path createAccountArchive() throws IOException {
         if (CurrentUser.getTrialTemplateUserId() != null) {
             throw new BusinessException(ApiResponse.FORBIDDEN, "体验账号不能下载完整资料");
         }
 
-        // 持有账号行锁直到归档完成，避免照片被删除，或关系与原图来自不同的写入时点。
-        accountWriteLock.lockCurrentUser();
+        // 整包共享 InnoDB 只读一致性快照，不在读取原图时持有账号写锁。
+        // 私有原图只新增、不覆盖；并发移除会使读取失败，禁止交付半包或跳过缺失文件。
+        CurrentUser.requireUserId();
         var photos = new ArrayList<MediaVO>();
         readPages(page -> media.page(page, PAGE_SIZE, null), photos::add);
         if (photos.stream().anyMatch(row -> row.sizeBytes() <= 0 || row.sizeBytes() > ArchiveLimits.MAX_PHOTO_BYTES)
@@ -106,22 +107,30 @@ public class AccountArchiveService {
             out.writeStartObject();
             out.writeNumberField("schemaVersion", 2);
             out.writeStringField("exportedAt", Instant.now().toString());
-            writeRecordPages(out, "diaries", page -> diaries.page(page, PAGE_SIZE, null, null, null, null));
-            writeRecordPages(out, "studyRecords", page -> studies.page(page, PAGE_SIZE, null, null, null, null, null));
-            writeRecordPages(out, "events", page -> events.page(page, PAGE_SIZE, null, null, null));
-            writeRecordPages(out, "knowledgeNotes", page -> notes.page(page, PAGE_SIZE, null, null));
-            out.writeObjectField("yearProfiles", checkedRows(years.list()));
-            out.writeObjectField("monthProfiles", checkedRows(months.listOwnedNonEmptyProfiles()));
-            out.writeObjectField("lifeStages", checkedRows(stages.listWithMediaLinks()));
+            writeRecordPages(out, "diaries",
+                page -> diaries.page(page, PAGE_SIZE, null, null, null, null), ArchiveRowMapping::diary);
+            writeRecordPages(out, "studyRecords",
+                page -> studies.page(page, PAGE_SIZE, null, null, null, null, null), ArchiveRowMapping::studyRecord);
+            writeRecordPages(out, "events",
+                page -> events.page(page, PAGE_SIZE, null, null, null), ArchiveRowMapping::importantEvent);
+            writeRecordPages(out, "knowledgeNotes",
+                page -> notes.page(page, PAGE_SIZE, null, null), ArchiveRowMapping::knowledgeNote);
+            out.writeObjectField("yearProfiles",
+                checkedRows(years.list()).stream().map(ArchiveRowMapping::yearProfile).toList());
+            out.writeObjectField("monthProfiles",
+                checkedRows(months.listOwnedNonEmptyProfiles()).stream().map(ArchiveRowMapping::monthProfile).toList());
+            out.writeObjectField("lifeStages",
+                checkedRows(stages.listWithMediaLinks()).stream().map(ArchiveRowMapping::lifeStage).toList());
             var tree = categories.tree();
             checkCategoryCount(tree, 0);
-            out.writeObjectField("knowledgeCategories", tree);
+            out.writeObjectField("knowledgeCategories",
+                tree.stream().map(ArchiveRowMapping::knowledgeCategory).toList());
             out.writeArrayFieldStart("photos");
             for (MediaVO photo : photos) {
                 out.writeStartObject();
                 out.writeStringField("path", photoPath(photo));
                 out.writeStringField("sha256", checksums.get(photo.id()));
-                out.writeObjectField("metadata", photo);
+                out.writeObjectField("metadata", ArchiveRowMapping.media(photo));
                 out.writeEndObject();
             }
             out.writeEndArray();
@@ -151,13 +160,14 @@ public class AccountArchiveService {
         return total;
     }
 
-    private void writeRecordPages(
+    private <T> void writeRecordPages(
         JsonGenerator out,
         String field,
-        LongFunction<? extends PageResponse<?>> load
+        LongFunction<PageResponse<T>> load,
+        Function<T, ?> snapshot
     ) throws IOException {
         out.writeArrayFieldStart(field);
-        readPages(load, out::writeObject);
+        readPages(load, row -> out.writeObject(snapshot.apply(row)));
         out.writeEndArray();
     }
 

@@ -8,14 +8,13 @@ import cn.mengw21.mylife.module.event.dto.ImportantEventSaveRequest;
 import cn.mengw21.mylife.module.event.service.ImportantEventService;
 import cn.mengw21.mylife.module.knowledge.category.dto.KnowledgeCategorySaveRequest;
 import cn.mengw21.mylife.module.knowledge.category.service.KnowledgeCategoryService;
-import cn.mengw21.mylife.module.knowledge.category.vo.KnowledgeCategoryVO;
+import cn.mengw21.mylife.module.archive.ArchiveRows;
 import cn.mengw21.mylife.module.knowledge.note.dto.KnowledgeNoteSaveRequest;
 import cn.mengw21.mylife.module.knowledge.note.service.KnowledgeNoteService;
 import cn.mengw21.mylife.module.media.service.MediaService;
 import cn.mengw21.mylife.module.media.service.upload.MediaUploadValidator;
 import cn.mengw21.mylife.module.monthprofile.dto.MonthProfileSaveRequest;
 import cn.mengw21.mylife.module.monthprofile.service.MonthProfileService;
-import cn.mengw21.mylife.module.monthprofile.vo.MonthProfileVO;
 import cn.mengw21.mylife.module.stage.dto.LifeStageMediaRequest;
 import cn.mengw21.mylife.module.stage.dto.LifeStageSaveRequest;
 import cn.mengw21.mylife.module.stage.service.LifeStageService;
@@ -166,7 +165,7 @@ class ArchiveRecordTransfer {
             "monthProfiles", archive.monthProfiles().size());
     }
 
-    private void transferCategories(List<KnowledgeCategoryVO> rows, Long parent, int depth, IdMap ids, boolean apply) {
+    private void transferCategories(List<ArchiveRows.KnowledgeCategory> rows, Long parent, int depth, IdMap ids, boolean apply) {
         if (rows == null) return;
         if (!rows.isEmpty() && depth > 21) {
             throw invalid("知识分类超过 21 层");
@@ -214,7 +213,7 @@ class ArchiveRecordTransfer {
         }
         for (var row : archive.monthProfiles()) {
             validatePeriod(row.year(), row.month());
-            String key = monthKey(row);
+            String key = monthKey(row.year(), row.month());
             if (!periods.add(key)) throw invalid("资料包含有重复的月度回顾");
             var request = new MonthProfileSaveRequest();
             request.setTitle(row.title());
@@ -225,8 +224,8 @@ class ArchiveRecordTransfer {
         }
     }
 
-    static String monthKey(MonthProfileVO row) {
-        return "%04d-%02d".formatted(row.year(), row.month());
+    static String monthKey(int year, int month) {
+        return "%04d-%02d".formatted(year, month);
     }
 
     private void validatePeriod(Integer year, Integer month) {

@@ -1,4 +1,4 @@
-import { get, post } from '@/shared/api/http'
+import { ApiError, get, post } from '@/shared/api/http'
 import { apiBaseUrl, mockApiEnabled } from '@/shared/api/config'
 
 export const accountArchiveAvailable = !mockApiEnabled
@@ -19,7 +19,7 @@ export interface ArchiveImportOverview {
 }
 
 export type ExportFormat = 'markdown' | 'json'
-export type ExportSection = 'diaries' | 'studyRecords' | 'events' | 'yearProfiles' | 'knowledge' | 'stages'
+export type ExportSection = 'diaries' | 'studyRecords' | 'events' | 'yearProfiles' | 'monthProfiles' | 'knowledge' | 'stages'
 
 export interface ExportRequest {
   format: ExportFormat
@@ -63,13 +63,23 @@ export const dataApi = {
   createArchiveJob: () => post<ArchiveJob>('/exports/archive/jobs', {}, { quiet: true }),
   archiveJobUrl: (id: string) => apiBaseUrl + '/exports/archive/jobs/' + encodeURIComponent(id) + '/file',
   inspectArchive(file: File) {
-    return post<ArchiveImportOverview>('/imports/archive/inspect', file, {
+    return post<ArchiveImportOverview>('/imports/archive/inspect?reuse=true', file, {
       headers: { 'Content-Type': 'application/zip' },
       quiet: true,
       timeout: 180000,
     })
   },
-  importArchive(file: File, confirmation: string) {
+  async importArchive(file: File, confirmation: string) {
+    try {
+      return await post<ArchiveImportOverview>('/imports/archive/apply-inspected', {}, {
+        headers: { 'X-Archive-Confirmation': confirmation },
+        quiet: true,
+        timeout: 180000,
+      })
+    } catch (cause) {
+      // 只有句柄过期、跨实例或旧服务没有该入口时才重新上传；业务失败不能盲目重放。
+      if (!(cause instanceof ApiError) || cause.status !== 404) throw cause
+    }
     return post<ArchiveImportOverview>('/imports/archive', file, {
       headers: { 'Content-Type': 'application/zip', 'X-Archive-Confirmation': confirmation },
       quiet: true,
@@ -77,7 +87,7 @@ export const dataApi = {
     })
   },
   async downloadAccountArchive(): Promise<void> {
-    const archive = await post<Blob>('/exports/archive', {}, { responseType: 'blob' })
+    const archive = await post<Blob>('/exports/archive', {}, { responseType: 'blob', timeout: 180000 })
     downloadBlob(archive, 'mylife-archive.zip')
   },
   /** 普通导出 */

@@ -120,6 +120,33 @@ class AccountArchiveFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void previewCanBeConsumedOnceByItsOwnerAndLegacyUploadRemainsIdempotent() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "password123");
+        var other = registerAndLogin(randomUsername(), "password123");
+        createDiary(other, "2026-11-30", List.of());
+        byte[] payload = export(other);
+        String path = "/api/v1/imports/archive";
+        var checked = mockMvc.perform(withCsrf(post(path + "/inspect").param("reuse", "true"), fetchCsrfToken())
+                .session(owner).contentType("application/zip").content(payload))
+            .andExpect(status().isOk()).andReturn();
+        String key = objectMapper.readTree(checked.getResponse().getContentAsByteArray())
+            .at("/data/confirmation").asText();
+        mockMvc.perform(withCsrf(post(path + "/apply-inspected"), fetchCsrfToken()).session(other)
+                .header("X-Archive-Confirmation", key))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(withCsrf(post(path + "/apply-inspected"), fetchCsrfToken()).session(owner)
+                .header("X-Archive-Confirmation", key))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.imported").value(true));
+        mockMvc.perform(withCsrf(post(path + "/apply-inspected"), fetchCsrfToken()).session(owner)
+                .header("X-Archive-Confirmation", key))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(withCsrf(post(path), fetchCsrfToken()).session(owner)
+                .header("X-Archive-Confirmation", key).contentType("application/zip").content(payload))
+            .andExpect(status().isOk());
+        assertEquals(1, archiveEntries(export(owner)).path("diaries").size());
+    }
+
+    @Test
     void restoresContentAndLinksOnceWithoutOverwritingExistingReviews() throws Exception {
         var source = registerAndLogin(randomUsername(), "password123");
         var target = registerAndLogin(randomUsername(), "password123");

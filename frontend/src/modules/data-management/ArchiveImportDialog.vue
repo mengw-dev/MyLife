@@ -55,7 +55,7 @@ async function importArchive() {
     overview.value = await dataApi.importArchive(file.value, confirmation)
     timeline.invalidateTimelineData()
   } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 409) overview.value = undefined
+    if (cause instanceof ApiError && cause.code === 40910) overview.value = undefined
     error.value = cause instanceof Error ? cause.message : '暂时无法确认结果，可以重新检查同一份资料包。'
   } finally {
     busy.value = undefined
