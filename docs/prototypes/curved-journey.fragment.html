@@ -188,8 +188,11 @@
  });
  jump.addEventListener('change',()=>{if(!busy)go(Number(jump.value));});
  viewport.addEventListener('pointerdown',e=>{if(busy||!e.isPrimary||e.button!==0)return;stop();drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastT:performance.now(),startOffset:state.offset,v:0,moved:false};});
+ // 超过拖动阈值后才捕获指针；此前离开轨道不能等一个不会回来的 pointerup。
+ viewport.addEventListener('pointerleave',e=>{if(drag&&!drag.moved&&e.pointerId===drag.id)drag=null;});
  viewport.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
+  if(e.pointerType==='mouse'&&!(e.buttons&1)){endDrag(e,true);return;}
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!drag.moved){if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>8){drag=null;return;}if(Math.abs(dx)<7)return;drag.moved=true;viewport.setPointerCapture(e.pointerId);viewport.classList.add('dragging');}
   const now=performance.now(),dt=Math.max(1,now-drag.lastT),v=-(e.clientX-drag.lastX)/dt;drag.v=clamp(.4*drag.v+.6*v,-2,2);drag.lastX=e.clientX;drag.lastT=now;state.offset=clamp(drag.startOffset-dx,0,max());draw();

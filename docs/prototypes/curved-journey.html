@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-visualize-standalone>
+<html lang="zh-CN" data-visualize-standalone>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com https://persistent.oaistatic.com/plugins/visualize/charts/; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Curved Journey.fragment</title>
+<title>MyLife · 曲折时间长廊交互原型</title>
 <style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
 
 </head>
@@ -2033,8 +2033,11 @@ html&gt;body{padding:0}&lt;/style&gt;
  });
  jump.addEventListener(&#x27;change&#x27;,()=&gt;{if(!busy)go(Number(jump.value));});
  viewport.addEventListener(&#x27;pointerdown&#x27;,e=&gt;{if(busy||!e.isPrimary||e.button!==0)return;stop();drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastT:performance.now(),startOffset:state.offset,v:0,moved:false};});
+ // 超过拖动阈值后才捕获指针；此前离开轨道不能等一个不会回来的 pointerup。
+ viewport.addEventListener(&#x27;pointerleave&#x27;,e=&gt;{if(drag&amp;&amp;!drag.moved&amp;&amp;e.pointerId===drag.id)drag=null;});
  viewport.addEventListener(&#x27;pointermove&#x27;,e=&gt;{
   if(!drag||e.pointerId!==drag.id)return;
+  if(e.pointerType===&#x27;mouse&#x27;&amp;&amp;!(e.buttons&amp;1)){endDrag(e,true);return;}
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!drag.moved){if(Math.abs(dy)&gt;Math.abs(dx)&amp;&amp;Math.abs(dy)&gt;8){drag=null;return;}if(Math.abs(dx)&lt;7)return;drag.moved=true;viewport.setPointerCapture(e.pointerId);viewport.classList.add(&#x27;dragging&#x27;);}
   const now=performance.now(),dt=Math.max(1,now-drag.lastT),v=-(e.clientX-drag.lastX)/dt;drag.v=clamp(.4*drag.v+.6*v,-2,2);drag.lastX=e.clientX;drag.lastT=now;state.offset=clamp(drag.startOffset-dx,0,max());draw();
