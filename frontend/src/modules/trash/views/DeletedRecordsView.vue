@@ -5,7 +5,7 @@ import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ApiError } from '@/shared/api/http'
 import AppPagination from '@/shared/components/AppPagination.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
@@ -64,11 +64,12 @@ onMounted(load)
 
 <template>
   <section class="trash-page scroll-page">
-    <CatalogToolHeader title="最近删除" :count="total + ' 条记录'" />
-    <p class="retention">删除后保留 30 天，到期自动清理。</p>
+    <CatalogToolHeader title="最近删除" :count="total ? total + ' 条记录' : undefined" />
+    <p v-if="records.length" class="retention">删除后保留 30 天，到期自动清理。</p>
     <AppLoading v-if="loading" text="正在读取最近删除的记录…" />
     <div v-else-if="failed" role="alert">暂时无法读取记录。<button class="quiet-button" @click="load">重试</button></div>
-    <AppEmpty v-else-if="!records.length" text="最近没有删除的记录" />
+    <CollectionEmpty v-else-if="!records.length" title="最近没有删除的记录"
+      description="删除的记录会在这里保留 30 天，到期自动清理。" />
     <ul v-else class="trash-list scroll-content">
       <li v-for="row in records" :key="row.id">
         <div><span v-if="row.recordType === 'note'" class="kind">知识笔记</span>

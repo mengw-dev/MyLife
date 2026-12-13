@@ -7,7 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { onMounted, ref, shallowRef } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { ApiError } from '@/shared/api/http'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
@@ -181,8 +181,8 @@ onMounted(async () => {
 
 <template>
   <div class="list-page scroll-page">
-    <CatalogToolHeader title="重要事件" :count="total + ' 个事件'">
-      <ElButton type="primary" @click="openCreate()">新建事件</ElButton>
+    <CatalogToolHeader title="重要事件" :count="total ? total + ' 个事件' : undefined">
+      <ElButton v-if="events.length || error" type="primary" @click="openCreate()">新建事件</ElButton>
     </CatalogToolHeader>
 
     <AppLoading v-if="loading" text="正在加载事件…" />
@@ -190,7 +190,8 @@ onMounted(async () => {
       <p>加载失败，请稍后重试</p>
       <ElButton @click="loadEventPage">重试</ElButton>
     </div>
-    <AppEmpty v-else-if="!events.length" text="还没有重要事件，标记一个值得纪念的时刻" />
+    <CollectionEmpty v-else-if="!events.length" illustration="flag" title="标记第一个重要时刻"
+      description="一次出发，一场告别，或一个终于实现的愿望。" action="新建事件" @action="openCreate()" />
     <div v-else class="event-list scroll-content" tabindex="0" aria-label="重要事件列表">
       <article v-for="event in events" :key="event.id" class="event-card">
         <img v-if="event.mediaIds?.length" class="cover-thumb" loading="lazy" :src="mediaThumbnailUrl(event.mediaIds[0])" alt="">

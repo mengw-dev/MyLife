@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElInput, ElMessage } from 'element-plus'
 import { mediaApi } from '../api/media.api'
 import type { MediaFile } from '@/shared/types/entities'
 import { photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
 import AppLoading from '@/shared/components/AppLoading.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -20,6 +20,8 @@ const { records, total, loading, failed: error, loadPage } = useLatestPage<Media
 const page = ref(1)
 const pageSize = ref(12)
 const keyword = ref('')
+const appliedKeyword = ref('')
+const firstPhoto = computed(() => !loading.value && !error.value && total.value === 0 && !appliedKeyword.value)
 
 const uploadOpen = ref(false)
 const uploadFile = ref<File | null>(null)
@@ -34,10 +36,11 @@ const uploadUncertain = ref(false)
 const detail = ref<MediaFile | null>(null)
 
 function loadMediaPage() {
-  return loadPage(() => mediaApi.list(page.value, pageSize.value, keyword.value.trim() || undefined))
+  return loadPage(() => mediaApi.list(page.value, pageSize.value, appliedKeyword.value || undefined))
 }
 
 function searchAlbum() {
+  appliedKeyword.value = keyword.value.trim()
   page.value = 1
   void loadMediaPage()
 }
@@ -137,19 +140,22 @@ onBeforeUnmount(clearSelectedUpload)
       <div>
         <h1 class="page-title">相册</h1>
       </div>
-      <form class="album-search" @submit.prevent="searchAlbum">
+      <form v-if="!firstPhoto" class="album-search" @submit.prevent="searchAlbum">
         <ElInput v-model="keyword" clearable maxlength="100" placeholder="按文件名或描述找照片" aria-label="搜索照片" @clear="searchAlbum" />
         <ElButton native-type="submit">搜索</ElButton>
       </form>
-      <ElButton type="primary" @click="openUpload">上传照片</ElButton>
+      <ElButton v-if="!firstPhoto" type="primary" @click="openUpload">上传照片</ElButton>
     </header>
 
     <AppLoading v-if="loading" text="正在加载照片…" />
     <div v-else-if="error" class="album-message">
-      <AppEmpty text="照片加载失败，请稍后重试" />
+      <p role="alert">暂时无法读取照片</p>
       <ElButton @click="loadMediaPage">重新加载</ElButton>
     </div>
-    <AppEmpty v-else-if="records.length === 0" text="还没有照片，点击右上角上传第一张吧" />
+    <CollectionEmpty v-else-if="firstPhoto" title="放入第一张照片" illustration="photo"
+      description="从一张想留在年鉴里的照片开始。" action="上传照片" @action="openUpload" />
+    <CollectionEmpty v-else-if="records.length === 0" filtered :title="'没有找到「' + appliedKeyword + '」相关的照片'"
+      description="试试文件名或照片描述中的其他词。" action="查看全部照片" @action="keyword = ''; searchAlbum()" />
     <template v-else>
       <div class="album-grid scroll-content" tabindex="0" aria-label="相册照片">
         <MediaCard v-for="m in records" :key="m.id" :media="m" @select="detail = $event" />

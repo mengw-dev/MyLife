@@ -2,7 +2,7 @@
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ResourceState from '@/shared/components/ResourceState.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import { parseDateKey, toDateKey, todayKey } from '@/shared/utils/date'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
@@ -123,7 +123,8 @@ function changeRecordPage(type: EntryType, page: number) {
     <ResourceState :loading="loading" :error="error" label="正在打开这一天…" @retry="retry">
       <template v-if="data">
         <section v-if="isEmpty" class="empty-day">
-          <AppEmpty :text="timeline.types.value || timeline.stageId.value ? '当前筛选下没有记录' : '这一天还没有记录'" />
+          <CollectionEmpty v-if="timeline.types.value || timeline.stageId.value" compact filtered title="当前筛选下没有记录" />
+          <CollectionEmpty v-else compact title="这一天还没有记录" />
           <button v-if="timeline.types.value" type="button" class="quiet-button" @click="timeline.filter()">查看全部类型</button>
           <button v-if="timeline.stageId.value" type="button" class="quiet-button" @click="timeline.filterStage('')">查看全部阶段</button>
         </section>
@@ -188,7 +189,7 @@ function changeRecordPage(type: EntryType, page: number) {
 .record-group :deep(h3) { font:var(--type-subtitle); }
 .record-group :deep(.summary-snippet) { margin-top:6px; font:var(--type-body); color:var(--ink-2); }
 .empty-day { display:grid; justify-items:center; padding-block:24px; }
-.empty-day :deep(.app-empty) { padding-block:26px 20px; }
+.empty-day :deep(.collection-empty) { padding-block:26px 20px; }
 @media (min-width:681px) and (min-height:620px) {
   .day-page {
     display:flex;

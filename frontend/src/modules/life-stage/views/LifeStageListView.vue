@@ -8,7 +8,7 @@ import { ElButton, ElDatePicker, ElForm, ElFormItem, ElInput, ElInputNumber, ElM
 import type { FormInstance, FormRules } from 'element-plus'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
@@ -192,9 +192,9 @@ onMounted(loadLifeStages)
     <header class="page-head">
       <div>
         <h1 class="page-title">人生阶段</h1>
-        <p class="page-sub">共 {{ list.length }} 个阶段</p>
+        <p v-if="list.length" class="page-sub">共 {{ list.length }} 个阶段</p>
       </div>
-      <ElButton type="primary" @click="openCreate">新建阶段</ElButton>
+      <ElButton v-if="list.length || error" type="primary" @click="openCreate">新建阶段</ElButton>
     </header>
 
     <AppLoading v-if="loading" text="正在加载阶段…" />
@@ -202,7 +202,8 @@ onMounted(loadLifeStages)
       <p>加载失败，请稍后重试</p>
       <ElButton @click="loadLifeStages">重试</ElButton>
     </div>
-    <AppEmpty v-else-if="!list.length" text="还没有人生阶段，先划分一段光阴吧" />
+    <CollectionEmpty v-else-if="!list.length" illustration="flag" title="给一段时光起个名字"
+      description="比如大学四年，或来到新城市的第一年。" action="新建阶段" @action="openCreate" />
     <div v-else class="stage-grid scroll-content" tabindex="0" aria-label="人生阶段">
       <article v-for="s in list" :key="s.id" class="stage-card">
         <AppImage

@@ -10,7 +10,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { onMounted, ref, shallowRef } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { ApiError } from '@/shared/api/http'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
@@ -180,8 +180,8 @@ onMounted(async () => {
 
 <template>
   <div class="list-page scroll-page">
-    <CatalogToolHeader title="学习记录" :count="total + ' 条记录'">
-      <ElButton type="primary" @click="openCreate()">新建学习记录</ElButton>
+    <CatalogToolHeader title="学习记录" :count="total ? total + ' 条记录' : undefined">
+      <ElButton v-if="list.length || error" type="primary" @click="openCreate()">新建学习记录</ElButton>
     </CatalogToolHeader>
 
     <AppLoading v-if="loading" text="正在加载学习记录…" />
@@ -189,7 +189,8 @@ onMounted(async () => {
       <p>加载失败，请稍后重试</p>
       <ElButton @click="loadStudyRecordPage">重试</ElButton>
     </div>
-    <AppEmpty v-else-if="!list.length" text="还没有学习记录，记下今天学到的东西吧" />
+    <CollectionEmpty v-else-if="!list.length" title="今天学到了什么？"
+      description="从一个刚刚弄懂的知识点写起。" action="新建学习记录" @action="openCreate()" />
     <div v-else class="record-list scroll-content" tabindex="0" aria-label="学习记录列表">
       <article v-for="r in list" :key="r.id" class="record-card">
         <div class="card-main">

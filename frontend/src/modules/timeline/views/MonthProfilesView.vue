@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { ElMessageBox, ElSelect, ElOption } from 'element-plus'
 import ResourceState from '@/shared/components/ResourceState.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { todayKey } from '@/shared/utils/date'
@@ -94,7 +94,7 @@ function onSaved(profile: MonthProfile) {
               <h2 v-if="!hasReview" class="review-period">{{ year }} 年 {{ month }} 月</h2>
               <h3 v-if="data.title" class="review-title">{{ data.title }}</h3>
               <p v-if="data.summary" class="review-summary">{{ data.summary }}</p>
-              <AppEmpty v-if="!hasReview" text="这个月还没有写下回顾" />
+              <CollectionEmpty v-if="!hasReview" compact title="这个月还没有写下回顾" />
               <div class="review-actions">
                 <button v-if="!hasReview" type="button" class="primary-link" @click="editing = true">写下本月回顾</button>
                 <button v-else type="button" class="quiet-button" @click="editing = true">编辑回顾</button>

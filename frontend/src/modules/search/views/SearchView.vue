@@ -11,7 +11,7 @@ import DateRangeFields from '@/shared/components/DateRangeFields.vue'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import { validDateKey } from '@/shared/utils/date'
 import AppLoading from '@/shared/components/AppLoading.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
@@ -50,6 +50,7 @@ const appliedScope = computed(() => {
     stageId: typeof stageId === 'string' && /^[1-9]\d{0,18}$/.test(stageId) ? stageId : undefined,
   }
 })
+const hasQuery = computed(() => !!(appliedKeyword.value || appliedType.value || Object.values(appliedScope.value).some(Boolean)))
 let requestVersion = 0
 onScopeDispose(() => { requestVersion++ })
 
@@ -219,10 +220,15 @@ function openSearchResult(item: SearchItem) {
     <h2 class="results-heading">{{ appliedKeyword ? '搜索结果' : '按日期浏览' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
     <AppLoading v-if="loading" text="正在读取记录…" />
     <div v-else-if="error" class="result-empty">
-      <AppEmpty text="搜索失败，请稍后重试" />
+      <p role="alert">搜索失败，请稍后重试</p>
       <ElButton @click="runSearch(page)">重试</ElButton>
     </div>
-    <AppEmpty v-else-if="records.length === 0" :text="appliedKeyword ? '没有找到相关记录' : '还没有这类内容'" />
+    <CollectionEmpty v-else-if="!records.length && hasQuery" filtered
+      :title="appliedKeyword ? '没有找到「' + appliedKeyword + '」相关的记录' : '没有符合条件的记录'"
+      description="换个关键词，或清除筛选查看全部内容。" action="清除筛选"
+      @action="navigateSearch('', '', 1, pageSize, { from: undefined, to: undefined, stageId: undefined })" />
+    <CollectionEmpty v-else-if="!records.length" title="年鉴里还没有记录"
+      description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
     <ul v-else ref="list" class="result-list scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="item in records" :key="`${item.type}-${item.id}`">
         <button type="button" class="result-hit" @click="openSearchResult(item)">

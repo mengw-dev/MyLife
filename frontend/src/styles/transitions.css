@@ -68,10 +68,6 @@
   from { transform: scale(1) translate(0, 0); }
   to { transform: scale(1.08) translate(-1.5%, -1.5%); }
 }
-@keyframes ml-empty-breathe {
-  0%, 100% { opacity: 0.5; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.06); }
-}
 
 /* 列表错峰入场：最多 8 项，超出的项立即显示，避免长列表拖沓 */
 :root:not(.reduce-motion) .stagger-rise > * {

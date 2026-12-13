@@ -12,7 +12,7 @@ import { ENTRY_LABELS, ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 
 const route = useRoute(), router = useRouter(), auth = useAuthStore(), timeline = useTimelineStore()
 const keyword = computed(() => String(route.query.q || ''))
@@ -177,7 +177,7 @@ onMounted(() => {
               </button>
             </div>
           </section>
-          <div v-if="!rows.length" class="empty"><AppEmpty :text="filterActive ? (keyword ? '没有找到“' + keyword + '”' : '没有符合条件的记录') : page > 1 ? '这一页已没有记录' : '还没有记录'" />
+          <div v-if="!rows.length" class="empty"><CollectionEmpty compact :filtered="!!filterActive" :title="filterActive ? (keyword ? '没有找到“' + keyword + '”' : '没有符合条件的记录') : page > 1 ? '这一页已没有记录' : '还没有记录'" />
             <button v-if="filterActive || page>1" class="quiet-button catalog-reset" @click="applyCatalogFilters('','')">{{ filterActive ? '清除筛选' : '回到首页' }}</button>
             <RouterLink v-else :to="{name:'library-new'}">写下第一篇日记</RouterLink></div>
         </div>
@@ -263,7 +263,7 @@ button:disabled { opacity:.5; }
 .row-snippet { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .row em { color:var(--accent-deep); font:12px var(--font-sans); }
 .empty { display:grid; justify-items:center; padding:16px 0; }
-.empty :deep(.app-empty) { padding-block:30px 18px; }
+.empty :deep(.collection-empty) { padding-block:30px 18px; }
 .sheet { width:100%; min-width:0; max-width:940px; margin:0 auto; }
 .library-welcome { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:clamp(320px,52dvh,480px); padding:clamp(30px,6vw,72px); border:1px solid var(--line); border-radius:24px; background:var(--surface); box-shadow:var(--shadow-card); text-align:center; }
 .library-welcome svg { width:104px; margin-bottom:24px; color:var(--accent); opacity:.72; }
@@ -385,7 +385,7 @@ button:disabled { opacity:.5; }
 .first-scene { width:min(100%,440px); max-height:23dvh; object-fit:cover; border-radius:14px; margin-bottom:14px; }
 @media(min-width:721px) {
   .unmatched:not(.editing) .catalog-records .empty { padding-top:36px; }
-  .unmatched:not(.editing) .catalog-records .empty :deep(.app-empty) { display:none; }
+  .unmatched:not(.editing) .catalog-records .empty :deep(.collection-empty) { display:none; }
   .unmatched:not(.editing) .catalog-records .empty::before { content:'没有匹配的记录'; color:var(--muted); font:var(--type-meta); }
 }
 </style>

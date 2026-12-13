@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
@@ -52,7 +53,7 @@ async function discard(draft: NoteDraftSummary) {
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="!available">当前账号使用本机草稿。</p>
     <ResourceState v-else :loading="loading" :error="error" @retry="retry">
-      <p v-if="!drafts?.length">当前没有同步到云端的笔记草稿。</p>
+      <CollectionEmpty v-if="!drafts?.length" title="暂无笔记云草稿" description="同步到云端的笔记草稿会显示在这里。" />
       <ul v-else class="draft-list">
         <li v-for="draft in drafts" :key="draft.key">
           <RouterLink :to="draftLocation(draft.key)">

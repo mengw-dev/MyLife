@@ -8,7 +8,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import { flatCategories } from '@/modules/knowledge/utils/category'
 import AppDialog from '@/shared/components/AppDialog.vue'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import type { KnowledgeCategory } from '@/shared/types/entities'
 import { ApiError } from '@/shared/api/http'
@@ -120,17 +120,16 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
   <section class="page scroll-page">
     <header class="page-head">
       <h1 class="page-title">知识分类</h1>
-      <ElButton type="primary" @click="openCreate()">新建根分类</ElButton>
+      <ElButton v-if="tree.length || loadFailed" type="primary" @click="openCreate()">新建根分类</ElButton>
     </header>
 
     <AppLoading v-if="loading" />
     <div v-else-if="loadFailed" class="state">
-      <AppEmpty text="分类加载失败" />
+      <p role="alert">暂时无法读取分类</p>
       <ElButton class="state-btn" @click="loadCategoryTree">重试</ElButton>
     </div>
-    <div v-else-if="tree.length === 0" class="state">
-      <AppEmpty text="还没有分类，先新建一个根分类吧" />
-    </div>
+    <CollectionEmpty v-else-if="tree.length === 0" title="建立第一个分类"
+      description="用「读书摘记」或「摄影」这样的主题整理笔记。" action="新建分类" @action="openCreate()" />
     <div v-else class="tree-scroll scroll-content" tabindex="0" aria-label="知识分类树">
       <ElTree
         class="category-tree"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -190,7 +191,7 @@ async function confirmYearProfileDeletion() {
             <h3>年度精选</h3>
             <YearHighlightList :items="currentProfile.highlights" />
           </section>
-          <p v-if="!hasReview" class="review-empty">这一年还没有写下回顾。</p>
+          <CollectionEmpty v-if="!hasReview" compact title="这一年还没有写下回顾" />
           <div class="review-actions">
             <button v-if="!hasReview" type="button" class="primary-link" :disabled="busy" @click="beginEditing">写下本年回顾</button>
             <button v-else type="button" class="quiet-button" :disabled="busy" @click="beginEditing">编辑回顾</button>
@@ -249,7 +250,6 @@ async function confirmYearProfileDeletion() {
 .review-title { margin:0 0 10px; color:var(--ink); font:600 clamp(24px,2.4vw,32px)/1.5 var(--font-serif); }
 .review-summary { margin:0; max-width:40em; color:var(--ink-2); font:400 var(--reading-font-size)/1.9 var(--font-sans); white-space:pre-wrap; overflow-wrap:anywhere; }
 .review-highlights { margin-top:20px; }
-.review-empty { margin:0; color:var(--muted); font:400 15px/1.8 var(--font-sans); }
 .review-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px; }
 .review-notice { color:var(--accent-deep); font:var(--type-meta); }
 @media (max-width:640px) { .review-spread { grid-template-columns:minmax(0,1fr); } .review-cover img { aspect-ratio:16/9; } }
