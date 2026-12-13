@@ -29,7 +29,7 @@ export function registerStudyMock(): void {
         && (!q.stageId || r.stageId === q.stageId)
     })
     list = [...list].sort((first, second) => second.studyDate.localeCompare(first.studyDate) || second.id.localeCompare(first.id, undefined, { numeric: true }))
-    return ok(paginate(list.map(row => ({ ...row, version: row.version ?? 0 })), Number(q.page ?? 1), Number(q.pageSize ?? 20)))
+    return ok(paginate(list.map(row => ({ ...row, version: row.version ?? 0 })), q, cfg))
   })
 
   registerMock('POST', '/study-records', (_p, body, _q, cfg) => {

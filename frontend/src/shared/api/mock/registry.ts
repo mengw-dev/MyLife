@@ -77,15 +77,34 @@ export function ok<T>(data: T, status = 200): MockResult {
   return { status, body: { code: 0, message: 'success', data } }
 }
 
-export function paginate<T>(list: T[], page: number, pageSize: number): PageResponse<T> {
-  const safePage = Math.max(1, page)
-  const safeSize = Math.min(100, Math.max(1, pageSize))
-  const start = (safePage - 1) * safeSize
+export function paginationValue(
+  raw: string | undefined,
+  config: InternalAxiosRequestConfig,
+  fallback: number,
+  maximum = Number.MAX_SAFE_INTEGER,
+): number {
+  if (raw === undefined || raw === '') return fallback
+  const value = Number(raw)
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 1 || value > maximum) {
+    throw mockFail(config, 400, 40001, '分页参数无效')
+  }
+  return value
+}
+
+export function paginate<T>(
+  list: T[],
+  query: Record<string, string>,
+  config: InternalAxiosRequestConfig,
+  defaultSize = 20,
+): PageResponse<T> {
+  const page = paginationValue(query.page, config, 1)
+  const pageSize = paginationValue(query.pageSize, config, defaultSize, 100)
+  const start = (page - 1) * pageSize
   return {
-    records: list.slice(start, start + safeSize),
-    page: safePage,
-    pageSize: safeSize,
+    records: list.slice(start, start + pageSize),
+    page,
+    pageSize,
     total: list.length,
-    pages: Math.ceil(list.length / safeSize),
+    pages: Math.ceil(list.length / pageSize),
   }
 }

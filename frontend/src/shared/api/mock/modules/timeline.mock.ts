@@ -1,4 +1,4 @@
-import { registerMock, ok, mockFail, paginate } from '@/shared/api/mock/registry'
+import { registerMock, ok, mockFail, paginate, paginationValue } from '@/shared/api/mock/registry'
 import { listMatchingRecords } from '../recordSearch'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import type { MonthProfile, MonthProfileSaveRequest } from '@/modules/timeline/types/timeline'
@@ -155,13 +155,10 @@ export function registerTimelineMock() {
     requireMockUser(cfg)
     const keyword = q.q ?? ''
     const types = q.types?.split(',') ?? ['diary', 'study', 'event']
-    const page = Number(q.page ?? 1)
-    const pageSize = Number(q.pageSize ?? 20)
-    if (keyword.length > 200 || types.some(type => !['diary', 'study', 'event'].includes(type))
-      || !Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    if (keyword.length > 200 || types.some(type => !['diary', 'study', 'event'].includes(type))) {
       throw mockFail(cfg, 400, 40001, '目录筛选条件不合法')
     }
-    return ok(paginate(listMatchingRecords(types, keyword), page, pageSize))
+    return ok(paginate(listMatchingRecords(types, keyword), q, cfg))
   })
   registerMock('GET', '/timeline/bounds', (_p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
@@ -173,7 +170,9 @@ export function registerTimelineMock() {
   })
   registerMock('GET', '/timeline/years/:year', (p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
-    return ok(buildTimelineSnapshot(userId, q.stageId).year(Number(p.year), q.types, Number(q.eventPage ?? 1), Number(q.eventPageSize ?? 20)))
+    const page = paginationValue(q.eventPage, cfg, 1)
+    const pageSize = paginationValue(q.eventPageSize, cfg, 20, 100)
+    return ok(buildTimelineSnapshot(userId, q.stageId).year(Number(p.year), q.types, page, pageSize))
   })
   registerMock('GET', '/timeline/months/:year/:month', (p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
@@ -181,7 +180,12 @@ export function registerTimelineMock() {
   })
   registerMock('GET', '/timeline/days/:date', (p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
-    return ok(buildTimelineSnapshot(userId, q.stageId).day(p.date, { types: q.types, diaryPage: Number(q.diaryPage ?? 1),
-      studyPage: Number(q.studyPage ?? 1), eventPage: Number(q.eventPage ?? 1), pageSize: Number(q.pageSize ?? 20) }))
+    return ok(buildTimelineSnapshot(userId, q.stageId).day(p.date, {
+      types: q.types,
+      diaryPage: paginationValue(q.diaryPage, cfg, 1),
+      studyPage: paginationValue(q.studyPage, cfg, 1),
+      eventPage: paginationValue(q.eventPage, cfg, 1),
+      pageSize: paginationValue(q.pageSize, cfg, 20, 100),
+    }))
   })
 }

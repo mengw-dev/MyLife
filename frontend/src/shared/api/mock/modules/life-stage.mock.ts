@@ -13,10 +13,25 @@ export function registerLifeStageMock(): void {
   // 注意：/life-stages/order 必须注册在 /life-stages/:id 之前，避免被 :id 段拦截
   registerMock('PUT', '/life-stages/order', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const items = ((body as { items?: LifeStageOrderItem[] })?.items) ?? []
-    for (const it of items) {
-      const stage = mockDb.stages.find((s) => s.id === it.id)
-      if (stage) stage.sortOrder = it.sortOrder
+    const items = (body as { items?: LifeStageOrderItem[] })?.items
+    if (!Array.isArray(items) || items.length === 0) {
+      throw mockFail(cfg, 400, 40001, '排序项不能为空')
+    }
+    const orderById = new Map<string, number>()
+    for (const item of items) {
+      if (typeof item?.id !== 'string' || !item.id.trim() || !Number.isInteger(item.sortOrder)
+        || item.sortOrder < -2147483648 || item.sortOrder > 2147483647) {
+        throw mockFail(cfg, 400, 40001, '排序项无效')
+      }
+      if (orderById.has(item.id)) throw mockFail(cfg, 400, 40001, '排序项不能包含重复的阶段')
+      orderById.set(item.id, item.sortOrder)
+    }
+    const affected = mockDb.stages.filter(stage => orderById.has(stage.id))
+    if (affected.length !== orderById.size) throw notFound(cfg)
+    const now = new Date().toISOString()
+    for (const stage of affected) {
+      stage.sortOrder = orderById.get(stage.id)!
+      stage.updatedAt = now
     }
     return ok(null)
   })

@@ -1,3 +1,4 @@
+import type { InternalAxiosRequestConfig } from 'axios'
 import { archiveMockRecord } from './trash.mock'
 import type { KnowledgeCategorySaveRequest, KnowledgeNoteSaveRequest, KnowledgeNoteUpdateRequest } from '@/modules/knowledge/api/knowledge.api'
 /**
@@ -31,6 +32,29 @@ function isSelfOrDescendant(rootId: string, candidateId: string): boolean {
   return mockDb.categories
     .filter((c) => c.parentId === rootId)
     .some((c) => isSelfOrDescendant(c.id, candidateId))
+}
+
+function validatedNoteFields(body: unknown, cfg: InternalAxiosRequestConfig) {
+  const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as Partial<KnowledgeNoteSaveRequest>
+  if (typeof title !== 'string' || !title.trim() || title.length > 200
+    || typeof contentMarkdown !== 'string' || !contentMarkdown.trim()
+    || typeof categoryId !== 'string' || !categoryId.trim()) {
+    throw mockFail(cfg, 400, 40001, '请填写笔记标题、正文和分类')
+  }
+  const attachments = mediaIds ?? []
+  if (!Array.isArray(attachments) || attachments.length > 50) {
+    throw mockFail(cfg, 400, 40001, '照片最多 50 张')
+  }
+  if (attachments.some(id => typeof id !== 'string' || !id.trim() || Number(id) <= 0)) {
+    throw mockFail(cfg, 400, 40001, '照片 ID 无效')
+  }
+  if (!mockDb.categories.some(category => category.id === categoryId)) {
+    throw mockFail(cfg, 404, 40401, '分类不存在')
+  }
+  if (attachments.some(id => !mockDb.medias.some(media => media.id === id))) {
+    throw mockFail(cfg, 404, 40401, '照片不存在')
+  }
+  return { title, contentMarkdown, categoryId, mediaIds: [...new Set(attachments)] }
 }
 
 export function registerKnowledgeMock(): void {
@@ -89,31 +113,23 @@ export function registerKnowledgeMock(): void {
     requireMockUser(cfg)
     const keyword = (q.keyword ?? '').trim().toLowerCase()
     const categoryId = q.categoryId ?? ''
-    const page = Number(q.page ?? 1)
-    const pageSize = Number(q.pageSize ?? 20)
     let list = [...mockDb.notes]
     if (keyword) {
       list = list.filter((n) => n.title.toLowerCase().includes(keyword) || n.contentMarkdown.toLowerCase().includes(keyword))
     }
     if (categoryId) list = list.filter((n) => n.categoryId === categoryId)
     list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id, undefined, { numeric: true }))
-    return ok(paginate(list.map(note => ({ ...note, version: note.version ?? 0 })), page, pageSize))
+    return ok(paginate(list.map(note => ({ ...note, version: note.version ?? 0 })), q, cfg))
   })
 
   registerMock('POST', '/knowledge/notes', (_p, body, _q, cfg) => {
     requireMockUser(cfg)
-    const { title, contentMarkdown, categoryId, mediaIds } = (body ?? {}) as Partial<KnowledgeNoteSaveRequest>
-    if (!title?.trim()) {
-      return { status: 400, body: { code: 40001, message: '笔记标题不能为空', data: null } }
-    }
+    const fields = validatedNoteFields(body, cfg)
     const now = new Date().toISOString()
     const note: KnowledgeNote = {
+      ...fields,
       version: 0,
       id: nextId(),
-      title: title.trim(),
-      contentMarkdown: contentMarkdown ?? '',
-      categoryId: categoryId ?? '',
-      mediaIds: mediaIds ?? [],
       createdAt: now,
       updatedAt: now,
     }
@@ -132,30 +148,14 @@ export function registerKnowledgeMock(): void {
     requireMockUser(cfg)
     const note = mockDb.notes.find((n) => n.id === p.id)
     if (!note) throw mockFail(cfg, 404, 40401, '笔记不存在')
-    const { title, contentMarkdown, categoryId, mediaIds, expectedVersion } = (body ?? {}) as Partial<KnowledgeNoteUpdateRequest>
+    const { expectedVersion } = (body ?? {}) as Partial<KnowledgeNoteUpdateRequest>
     if (typeof expectedVersion !== 'number' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
       throw mockFail(cfg, 400, 40001, '请重新读取笔记后再提交版本')
     }
     if (expectedVersion !== (note.version ?? 0)) {
       throw mockFail(cfg, 409, 40903, '笔记已更新，请先核对已保存版本')
     }
-    if (!title?.trim() || title.length > 200 || !contentMarkdown?.trim() || !categoryId) {
-      throw mockFail(cfg, 400, 40001, '请填写笔记标题、正文和分类')
-    }
-    const attachments = mediaIds ?? []
-    if (!Array.isArray(attachments) || attachments.length > 50) {
-      throw mockFail(cfg, 400, 40001, '照片最多 50 张')
-    }
-    if (!mockDb.categories.some(category => category.id === categoryId)) {
-      throw mockFail(cfg, 404, 40401, '分类不存在')
-    }
-    if (attachments.some(id => !mockDb.medias.some(media => media.id === id))) {
-      throw mockFail(cfg, 404, 40401, '照片不存在')
-    }
-    note.title = title
-    note.contentMarkdown = contentMarkdown
-    note.categoryId = categoryId
-    note.mediaIds = [...new Set(attachments)]
+    Object.assign(note, validatedNoteFields(body, cfg))
     note.version = expectedVersion + 1
     note.updatedAt = new Date().toISOString()
     return ok(null)

@@ -23,7 +23,7 @@ export function registerEventMock(): void {
       second.eventDate.localeCompare(first.eventDate)
       || second.id.localeCompare(first.id, undefined, { numeric: true })
     )
-    return ok(paginate(matchingEvents.map(row => ({ ...row, version: row.version ?? 0 })), Number(q.page ?? 1), Number(q.pageSize ?? 20)))
+    return ok(paginate(matchingEvents.map(row => ({ ...row, version: row.version ?? 0 })), q, cfg))
   })
 
   registerMock('POST', '/events', (_p, body, _q, cfg) => {

@@ -118,12 +118,8 @@ function takeRecord(id: string, config: InternalAxiosRequestConfig) {
 }
 export function registerTrashMock() {
   registerMock('GET', '/deleted-records', (_p, _b, q, config) => {
-    const page = Number(q.page ?? 1), size = Number(q.pageSize ?? 20)
     const rows = available(requireMockUser(config))
-    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(size) || size < 1 || size > 100) {
-      throw mockFail(config, 400, 40001, '分页参数无效')
-    }
-    return ok(paginate(rows.map(row => row.summary), page, size))
+    return ok(paginate(rows.map(row => row.summary), q, config))
   })
   registerMock('POST', '/deleted-records/:id/restore', (p, _b, _q, config) => {
     restore(takeRecord(p.id!, config), available(requireMockUser(config)))

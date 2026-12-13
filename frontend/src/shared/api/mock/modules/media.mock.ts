@@ -8,15 +8,14 @@ import type { MediaFile } from '@/shared/types/entities'
 export function registerMediaMock(): void {
   registerMock('GET', '/media', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
-    const page = Number(q.page ?? 1)
-    const pageSize = Number(q.pageSize ?? 20)
     const term = String(q.q ?? '').trim().toLowerCase()
-    const sorted = [...mockDb.medias]
+    const sorted = mockDb.medias
+      .filter(media => q.ownedOnly !== 'true' || !media.templatePhoto)
       .filter(media => !term
         || media.originalName.toLowerCase().includes(term)
         || (media.description ?? '').toLowerCase().includes(term))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    return ok(paginate(sorted.map(media => ({ ...media, takenDate: media.takenDate ?? null })), page, pageSize))
+    return ok(paginate(sorted.map(media => ({ ...media, takenDate: media.takenDate ?? null })), q, cfg))
   })
 
   registerMock('GET', '/media/:id', (p, _b, _q, cfg) => {
@@ -30,12 +29,21 @@ export function registerMediaMock(): void {
     requireMockUser(cfg)
     const media = mockDb.medias.find((m) => m.id === p.id)
     if (!media) throw mockFail(cfg, 404, 40401, '照片不存在')
-    const { description, takenDate } = (body ?? {}) as Partial<MediaMetadataUpdateRequest>
+    const { description, takenDate, expected } = (body ?? {}) as Partial<MediaMetadataUpdateRequest>
     if (description != null && (typeof description !== 'string' || description.length > 500)) {
       throw mockFail(cfg, 400, 40001, '照片描述最长 500 字')
     }
     if (takenDate != null && (typeof takenDate !== 'string' || !validDateKey(takenDate))) {
       throw mockFail(cfg, 400, 40001, '日期范围无效')
+    }
+    if (expected != null && (typeof expected !== 'object'
+      || !Object.hasOwn(expected, 'description') || !Object.hasOwn(expected, 'takenDate')
+      || (expected.description !== null && (typeof expected.description !== 'string' || expected.description.length > 500))
+      || (expected.takenDate !== null && (typeof expected.takenDate !== 'string' || !validDateKey(expected.takenDate))))) {
+      throw mockFail(cfg, 400, 40001, '照片资料快照无效')
+    }
+    if (expected && ((media.description ?? null) !== expected.description || (media.takenDate ?? null) !== expected.takenDate)) {
+      throw mockFail(cfg, 409, 40901, '照片资料已更新，请核对后再保存')
     }
     if (takenDate !== undefined) media.takenDate = takenDate
     media.description = description?.trim() || null

@@ -22,7 +22,7 @@ export function registerDiaryMock(): void {
         && (!q.stageId || d.stageId === q.stageId)
     })
     list = [...list].sort((first, second) => second.recordDate.localeCompare(first.recordDate) || second.id.localeCompare(first.id, undefined, { numeric: true }))
-    return ok(paginate(list.map(diary => ({ ...diary, version: diary.version ?? 0 })), Number(q.page ?? 1), Number(q.pageSize ?? 20)))
+    return ok(paginate(list.map(diary => ({ ...diary, version: diary.version ?? 0 })), q, cfg))
   })
 
   registerMock('POST', '/diaries', async (_p, body, _q, cfg) => {
