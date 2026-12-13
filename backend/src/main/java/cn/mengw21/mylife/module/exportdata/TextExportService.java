@@ -8,6 +8,7 @@ import cn.mengw21.mylife.module.event.service.ImportantEventService;
 import cn.mengw21.mylife.module.knowledge.category.service.KnowledgeCategoryService;
 import cn.mengw21.mylife.module.knowledge.category.vo.KnowledgeCategoryVO;
 import cn.mengw21.mylife.module.knowledge.note.service.KnowledgeNoteService;
+import cn.mengw21.mylife.module.monthprofile.service.MonthProfileService;
 import cn.mengw21.mylife.module.stage.service.LifeStageService;
 import cn.mengw21.mylife.module.study.service.StudyRecordService;
 import cn.mengw21.mylife.module.yearprofile.service.YearProfileService;
@@ -22,6 +23,7 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.function.LongFunction;
 import java.util.stream.Stream;
@@ -39,6 +41,7 @@ public class TextExportService {
     private final StudyRecordService studies;
     private final ImportantEventService events;
     private final YearProfileService years;
+    private final MonthProfileService months;
     private final KnowledgeNoteService notes;
     private final KnowledgeCategoryService categories;
     private final LifeStageService stages;
@@ -114,6 +117,13 @@ public class TextExportService {
             case "yearProfiles" -> writeRows(remaining, writer, years.list().stream()
                 .filter(year -> (from == null || year.year() >= from.getYear())
                     && (to == null || year.year() <= to.getYear()))
+                .toList());
+            case "monthProfiles" -> writeRows(remaining, writer, months.listOwnedNonEmptyProfiles().stream()
+                .filter(row -> {
+                    var period = YearMonth.of(row.year(), row.month());
+                    return (from == null || !period.isBefore(YearMonth.from(from)))
+                        && (to == null || !period.isAfter(YearMonth.from(to)));
+                })
                 .toList());
             case "stages" -> writeRows(remaining, writer, stages.listWithMediaLinks().stream()
                 .filter(stage -> (to == null || !stage.startDate().isAfter(to))

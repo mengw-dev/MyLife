@@ -19,7 +19,7 @@ public record TextExportRequest(
     Long categoryId
 ) {
     private static final Set<String> FIELDS = Set.of("format", "include", "from", "to", "categoryId");
-    private static final Set<String> SECTIONS = Set.of("diaries", "studyRecords", "events", "yearProfiles", "knowledge", "stages");
+    private static final Set<String> SECTIONS = Set.of("diaries", "studyRecords", "events", "yearProfiles", "monthProfiles", "knowledge", "stages");
 
     public enum Format { JSON, MARKDOWN }
 

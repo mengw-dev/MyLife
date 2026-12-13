@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.exportdata;
 import cn.mengw21.mylife.module.diary.vo.DiaryVO;
 import cn.mengw21.mylife.module.event.vo.ImportantEventVO;
 import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteVO;
+import cn.mengw21.mylife.module.monthprofile.vo.MonthProfileVO;
 import cn.mengw21.mylife.module.stage.vo.LifeStageVO;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
 import cn.mengw21.mylife.module.yearprofile.vo.YearProfileVO;
@@ -33,6 +34,7 @@ final class MarkdownExportWriter {
             case "studyRecords" -> "学习记录";
             case "events" -> "重要事件";
             case "yearProfiles" -> "年度回顾";
+            case "monthProfiles" -> "月度回顾";
             case "knowledge" -> "知识笔记";
             case "stages" -> "人生阶段";
             default -> throw new IllegalArgumentException("Unknown export section: " + section);
@@ -65,6 +67,11 @@ final class MarkdownExportWriter {
             case YearProfileVO year -> {
                 writeHeading(Objects.requireNonNullElse(year.title(), "年度回顾"), year.year());
                 writeBody(year.summary());
+            }
+            case MonthProfileVO month -> {
+                writeHeading(Objects.requireNonNullElse(month.title(), "月度回顾"),
+                    java.time.YearMonth.of(month.year(), month.month()));
+                writeBody(month.summary());
             }
             case KnowledgeNoteVO note -> {
                 writeHeading(note.title(), note.createdAt().toLocalDate());

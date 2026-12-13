@@ -17,7 +17,7 @@ const choices: { key: ExportSection; name: string }[] = [
   { key: 'diaries', name: '日记' },
   { key: 'studyRecords', name: '学习记录' },
   { key: 'events', name: '重要事件' },
-  { key: 'yearProfiles', name: '年度回顾' },
+  { key: 'yearProfiles', name: '年 / 月回顾' },
   { key: 'knowledge', name: '知识笔记' },
   { key: 'stages', name: '人生阶段' },
 ]
@@ -103,7 +103,7 @@ async function downloadRecords(kind: 'text' | 'archive') {
     if (kind === 'archive') await dataApi.downloadAccountArchive()
     else await dataApi.exportFile({
       format: format.value,
-      include: [...include.value],
+      include: include.value.flatMap<ExportSection>(key => key === 'yearProfiles' ? [key, 'monthProfiles'] : [key]),
       from: from.value || undefined,
       to: to.value || undefined,
       categoryId: includesKnowledge.value ? categoryId.value || undefined : undefined,
@@ -145,10 +145,10 @@ async function downloadRecords(kind: 'text' | 'archive') {
     </fieldset>
     <p v-if="tab === 'text'">文字文件不含照片原件。</p>
     <div v-else class="zip-summary">
-    <h3>备份全部资料</h3>
+    <h3>备份正式记录和照片</h3>
     <p>文字导出的筛选条件不会限制备份范围。</p>
     <p v-if="archiveMode === 'loading'" role="status">正在读取备份状态…</p>
-    <p v-if="accountArchiveAvailable && !auth.user?.trial">完整 ZIP 下载全部资料，包含照片原件与关联信息。</p>
+    <p v-if="accountArchiveAvailable && !auth.user?.trial">含照片原件及关联，不含草稿和最近删除的记录。</p>
     <p v-if="archiveMode === 'queue' && queueBusy" role="status">完整 ZIP 正在准备，可以稍后回来下载。</p>
     <p v-else-if="archiveMode === 'queue' && archiveJob?.status === 'failed'" role="alert">{{ archiveJob.error || '资料包生成失败。' }}</p>
     <button v-if="archiveMode === 'unavailable'" type="button" class="quiet-button" @click="readArchiveJob">重新读取导出状态</button>

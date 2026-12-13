@@ -9,6 +9,7 @@ const names: Record<ExportSection, string> = {
   studyRecords: '学习记录',
   events: '重要事件',
   yearProfiles: '年度回顾',
+  monthProfiles: '月度回顾',
   knowledge: '知识笔记',
   stages: '人生阶段',
 }
@@ -27,7 +28,7 @@ function findCategoryIds(rootId: string) {
   return ids
 }
 
-function selectRecords({ include, from, to, categoryId }: ExportRequest) {
+function selectRecords({ include, from, to, categoryId }: ExportRequest, userId: string) {
   const inRange = (date: string) => (!from || date >= from) && (!to || date <= to)
   const categoryIds = categoryId ? findCategoryIds(categoryId) : undefined
   const collections = {
@@ -36,6 +37,10 @@ function selectRecords({ include, from, to, categoryId }: ExportRequest) {
     events: () => mockDb.events.filter(row => inRange(row.eventDate)),
     yearProfiles: () => mockDb.yearProfiles.filter(row =>
       (!from || row.year >= Number(from.slice(0, 4))) && (!to || row.year <= Number(to.slice(0, 4)))),
+    monthProfiles: () => mockDb.monthProfiles.filter(row => {
+      const month = String(row.year) + '-' + String(row.month).padStart(2, '0')
+      return row.userId === userId && (!from || month >= from.slice(0, 7)) && (!to || month <= to.slice(0, 7))
+    }).map(({ userId: _owner, ...profile }) => profile),
     knowledge: () => mockDb.notes.filter(row =>
       inRange(row.createdAt.slice(0, 10)) && (!categoryIds || categoryIds.has(row.categoryId))),
     stages: () => mockDb.stages.filter(row => (!to || row.startDate <= to) && (!from || !row.endDate || row.endDate >= from)),
@@ -55,7 +60,8 @@ function writeMarkdown(sections: ReturnType<typeof selectRecords>, { from, to, c
     fields.push('## ' + names[section])
     for (const record of records) {
       const date = 'recordDate' in record ? record.recordDate : 'studyDate' in record ? record.studyDate
-        : 'eventDate' in record ? record.eventDate : 'year' in record ? record.year
+        : 'eventDate' in record ? record.eventDate : 'month' in record ? String(record.year) + '-' + String(record.month).padStart(2, '0')
+        : 'year' in record ? record.year
         : 'startDate' in record ? record.startDate : record.createdAt.slice(0, 10)
       const title = 'name' in record ? record.name : record.title ?? names[section]
       fields.push('### ' + date + ' · ' + title.replace(/\s+/g, ' '))
@@ -80,7 +86,7 @@ export function registerDataMock(): void {
     throw mockFail(cfg, 501, 50101, '完整 ZIP 需要真实后端')
   })
   registerMock('POST', '/exports', (_p, body, _q, cfg) => {
-    requireMockUser(cfg)
+    const userId = requireMockUser(cfg)
     const request = (body ?? {}) as ExportRequest
     const { include, format, from, to, categoryId } = request
     if (!['json', 'markdown'].includes(format)
@@ -97,7 +103,7 @@ export function registerDataMock(): void {
     if (categoryId && !mockDb.categories.some(category => category.id === categoryId)) {
       throw mockFail(cfg, 404, 40401, '知识分类不存在')
     }
-    const sections = selectRecords(request)
+    const sections = selectRecords(request, userId)
     const content = format === 'markdown' ? writeMarkdown(sections, request) : JSON.stringify({
       schemaVersion: 1,
       exportedAt: new Date().toISOString(),

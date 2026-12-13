@@ -13,6 +13,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -83,6 +84,33 @@ class TextExportFlowTest extends BaseIntegrationTest {
                     {"format":"json","include":["knowledge"],"categoryId":"%s"}
                     """.formatted(foreign)))
             .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void monthlyTextUsesInclusiveMonthsAndDoesNotMixAccounts() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "another-test-password");
+        for (var session : List.of(owner, other)) {
+            for (int month : List.of(10, 11, 12)) {
+                mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2026/{month}", month), fetchCsrfToken())
+                    .session(session).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\":\"十一月散步\",\"summary\":\"河畔\",\"expectedVersion\":0}"))
+                    .andExpect(status().isOk());
+            }
+        }
+        String template = """
+            {"format":"%s","include":["monthProfiles"],"from":"2026-11-25","to":"2026-11-26"}
+            """;
+        mockMvc.perform(withCsrf(post("/api/v1/exports"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(template.formatted("json")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.monthProfiles", hasSize(1)))
+            .andExpect(jsonPath("$.monthProfiles[0].month").value(11));
+        String text = mockMvc.perform(withCsrf(post("/api/v1/exports"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(template.formatted("markdown")))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("2026-11 · 十一月散步"));
+        assertTrue(text.contains("河畔"));
+        assertFalse(text.contains("2026-10 ·"));
     }
 
     private long createCategory(MockHttpSession session, String name, Long parentId) throws Exception {
