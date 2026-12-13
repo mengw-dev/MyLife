@@ -267,7 +267,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
 
     <slot name="scenery">
-      <JourneyScenery :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion"
+      <JourneyScenery :month="calendar(position.center).month" :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion"
         :style="{ '--pan': shift + 'px' }" />
     </slot>
     <svg class="journey-route" aria-hidden="true"><path :d="route.path" class="route-glow" pathLength="1" />

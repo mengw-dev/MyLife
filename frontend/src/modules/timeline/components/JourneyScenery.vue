@@ -9,6 +9,7 @@ import LakeBackdrop from './LakeBackdrop.vue'
 const props = withDefaults(defineProps<{
   scene: TimelineScene
   level: 'year' | 'month' | 'day'
+  month?: number
   animated?: boolean
 }>(), { animated: false })
 
@@ -30,7 +31,7 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
       <span class="quiet-stars" />
     </template>
     <template v-else-if="scene === 'lake' || scene === 'rain' || scene === 'snow'">
-      <LakeBackdrop :scene="scene" :animated="animated" />
+      <LakeBackdrop :scene="scene" :animated="animated" :month="level === 'year' ? undefined : month" />
       <WindowWeather v-if="scene !== 'lake'" :animated="animated" :snow="scene === 'snow'" />
     </template>
     <Starfield v-else-if="scene === 'stars'" class="vista" />

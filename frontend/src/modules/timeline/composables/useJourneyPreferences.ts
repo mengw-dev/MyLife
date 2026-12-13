@@ -27,7 +27,7 @@ export function setTimelineScene(value: TimelineScene) {
   try { localStorage.setItem(storageKey, value) } catch { /* Keep the selection for this visit. */ }
 }
 
-function motionPreference(key: string) {
+function booleanPreference(key: string) {
   const enabled = ref(true)
   try {
     enabled.value = localStorage.getItem(key) !== 'off'
@@ -41,11 +41,14 @@ function motionPreference(key: string) {
 }
 
 export const { enabled: showWeatherMotion, set: setWeatherMotion } =
-  motionPreference('mylife.timeline.weatherMotion')
+  booleanPreference('mylife.timeline.weatherMotion')
 
 // 写作时关闭预览雨雪，不应改变翻阅年鉴时的照片效果。
 export const { enabled: showPreviewWeather, set: setPreviewWeather } =
-  motionPreference('mylife.timeline.previewWeather')
+  booleanPreference('mylife.timeline.previewWeather')
+
+export const { enabled: seasonalLake, set: setSeasonalLake } =
+  booleanPreference('mylife.timeline.seasonalLake')
 
 export const precipitationLevels = [
   { value: 'soft', label: '轻柔' },

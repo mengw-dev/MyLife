@@ -1,16 +1,29 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { seasonalLake } from '../composables/useJourneyPreferences'
+import LakeSeason from './scenery/LakeSeason.vue'
 import lake from '@/assets/scenes/lake-mist.webp'
 
-defineProps<{
+const props = defineProps<{
+  month?: number
   scene: 'lake' | 'rain' | 'snow'
   animated: boolean
 }>()
+
+const season = computed(() => {
+  const month = props.month
+  if (props.scene !== 'lake' || !seasonalLake.value || !month) return
+  if (month < 3 || month === 12) return 'winter'
+  if (month < 6) return 'spring'
+  return month < 9 ? 'summer' : 'autumn'
+})
 </script>
 
 <template>
-  <span class="landscape" :class="[scene, { animated }]" aria-hidden="true">
+  <span class="landscape" :class="[scene, season, { animated }]" aria-hidden="true">
     <img :src="lake" alt="">
     <span class="haze" />
+    <LakeSeason v-if="season" :season="season" :animated="animated" />
     <template v-if="scene === 'lake'">
       <svg class="moon" viewBox="0 0 40 40">
         <path fill="currentColor" d="M30 3A19 19 0 1 1 2 26A21 21 0 0 0 30 3Z"/>
@@ -65,6 +78,18 @@ img {
   filter:brightness(.58) contrast(1.16);
   opacity:.8;
 }
+.landscape::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: .6;
+  transition: background-color 1.3s ease;
+}
+.spring::before { background-color: #f9c5cf; }
+.summer::before { background-color: #85d9be; }
+.autumn::before { background-color: #ffb15e; }
+.winter::before { background-color: #c2e0ff; }
+:root.dark .landscape::before { opacity: .17; }
 .landscape::after {
   content:'';
   position:absolute;

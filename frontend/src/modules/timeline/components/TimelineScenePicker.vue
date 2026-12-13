@@ -2,7 +2,7 @@
 import { useId } from 'vue'
 import {
   journeyReduced, precipitationIntensity, precipitationLevels, setPrecipitationIntensity,
-  setTimelineScene, setWeatherMotion, showWeatherMotion, timelineScene, timelineScenes,
+  seasonalLake, setSeasonalLake, setTimelineScene, setWeatherMotion, showWeatherMotion, timelineScene, timelineScenes,
 } from '../composables/useJourneyPreferences'
 import JourneyScenery from './JourneyScenery.vue'
 
@@ -24,6 +24,10 @@ const group = useId()
       </span>
     </label>
   </fieldset>
+  <div v-if="timelineScene === 'lake'" class="motion-option">
+    <input :id="group + '-seasons'" type="checkbox" :checked="seasonalLake" @change="setSeasonalLake(!seasonalLake)">
+    <label :for="group + '-seasons'">湖畔随年鉴月份换季，年份总览保留原景</label>
+  </div>
   <div class="precipitation">
     <span :id="group + '-intensity'">雨雪强度</span>
     <fieldset :aria-labelledby="group + '-intensity'">
