@@ -16,6 +16,12 @@ public interface PendingMediaDeletionMapper {
         """)
     void enqueue(String storageKey);
 
+    @Insert("""
+        INSERT INTO pending_media_deletion (storage_key, next_attempt_at)
+        VALUES (#{storageKey}, UTC_TIMESTAMP(3) + INTERVAL 10 MINUTE)
+        """)
+    void reserveUpload(String storageKey);
+
     @Select("""
         SELECT storage_key FROM pending_media_deletion
         WHERE next_attempt_at <= UTC_TIMESTAMP(3)
@@ -25,7 +31,14 @@ public interface PendingMediaDeletionMapper {
     List<String> listDueKeys();
 
     @Delete("DELETE FROM pending_media_deletion WHERE storage_key = #{storageKey}")
-    void complete(String storageKey);
+    int complete(String storageKey);
+
+    @Select("""
+        SELECT storage_key FROM pending_media_deletion
+        WHERE storage_key = #{storageKey} AND next_attempt_at <= UTC_TIMESTAMP(3)
+        FOR UPDATE SKIP LOCKED
+        """)
+    String lockDueKey(String storageKey);
 
     @Update("""
         UPDATE pending_media_deletion

@@ -34,6 +34,7 @@ public class MediaStorageService {
     private final PrivateObjectStorage storage;
     private final ScheduledJobLock jobLock;
     private final PendingMediaDeletionMapper pendingDeletions;
+    private final UploadCompensation compensation;
 
 
     /**
@@ -49,6 +50,12 @@ public class MediaStorageService {
         String userDirectory = userId.toString();
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + extension;
         String storageKey = userDirectory + "/" + fileName;
+        // 先独立提交补偿，再在元数据事务中撤销它并持有行锁直到提交。
+        // 事务回滚或进程意外退出时，撤销动作回滚，清理任务仍然可见。
+        compensation.reserve(storageKey);
+        if (pendingDeletions.complete(storageKey) != 1) {
+            throw new IllegalStateException("文件写入预约失效，请重新上传");
+        }
         try {
             storage.store(storageKey, new ByteArrayResource(bytes), bytes.length);
         } catch (IOException e) {
@@ -102,12 +109,7 @@ public class MediaStorageService {
 
     private void deletePendingFiles() {
         for (String key : pendingDeletions.listDueKeys()) {
-            if (deleteQuietly(key)) {
-                pendingDeletions.complete(key);
-            } else {
-                pendingDeletions.defer(key);
-                log.warn("媒体文件待清理，storageKey={}", key);
-            }
+            compensation.retry(key, this::deleteQuietly);
         }
     }
 
