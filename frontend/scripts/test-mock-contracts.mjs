@@ -79,3 +79,17 @@ test('Mock 列表拒绝非法分页并保留各自的默认值', async () => {
   await assert.rejects(api.get('/timeline/years/2026?eventPageSize=101'), invalid)
   await assert.rejects(api.get('/timeline/days/2026-12-13?studyPage=0'), invalid)
 })
+
+test('阶段原值冲突时保留较新的排序，笔记选择器仅返回最小字段', async () => {
+  mockLogin('record-boundaries')
+  const stage = { name: '第一学年', startDate: '2023-09-01', sortOrder: 3 }
+  const path = '/life-stages/' + (await api.post('/life-stages', stage)).data.data.id
+  await api.put(path, { ...stage, expected: stage, sortOrder: 5 })
+  await assert.rejects(api.put(path, { ...stage, expected: stage, name: '旧版' }), { status: 409 })
+  assert.equal((await api.get(path)).data.data.sortOrder, 5)
+  const categoryId = (await api.post('/knowledge/categories', { name: '新分类' })).data.data.id
+  const id = (await api.post('/knowledge/notes', { title: '课堂笔记', categoryId, contentMarkdown: '期末' })).data.data.id
+  const result = (await api.get('/knowledge/notes/options', { params: { id, keyword: '期末' } })).data.data
+  assert.equal(result.total, 1)
+  assert.deepEqual(Object.keys(result.records[0]).sort(), ['createdAt', 'id', 'title'])
+})

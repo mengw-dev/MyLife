@@ -2,10 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { ElOption, ElSelect } from 'element-plus'
 import { diaryApi } from '@/modules/diary/api/diary.api'
-import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
+import { knowledgeApi, type KnowledgeNoteOption } from '@/modules/knowledge/api/knowledge.api'
 import { useResource } from '@/shared/composables/useResource'
+import { timestampDate } from '@/shared/utils/date'
 import { useAuthStore } from '@/stores/auth'
-import type { Diary, KnowledgeNote } from '@/shared/types/entities'
+import type { Diary } from '@/shared/types/entities'
 
 const props = defineProps<{ kind: 'note' | 'diary'; disabled?: boolean }>()
 const model = defineModel<string>({ required: true })
@@ -15,8 +16,8 @@ const keyword = ref('')
 const initialId = model.value
 const page = ref(1)
 
-function toOption(record: Diary | KnowledgeNote) {
-  const date = 'recordDate' in record ? record.recordDate : record.createdAt.slice(0, 10)
+function toOption(record: Diary | KnowledgeNoteOption) {
+  const date = 'recordDate' in record ? record.recordDate : timestampDate(record.createdAt)
   return { id: record.id, title: `${date} · ${record.title || '无标题'}` }
 }
 
@@ -31,15 +32,17 @@ const { data, error, loading, retry } = useResource(async () => {
   void auth.generation
   const query = { page: page.value, pageSize: 20, keyword: keyword.value || undefined }
   const result = await (props.kind === 'note'
-    ? knowledgeApi.listNotes(query)
+    ? knowledgeApi.listOptions(query)
     : diaryApi.list({ ...query, ownedOnly: true }))
   return { records: result.records.map(toOption), pages: result.pages }
 })
 const initial = useResource(async () => {
   void auth.generation
   if (!initialId) return undefined
-  const record = await (props.kind === 'note' ? knowledgeApi.getNote(initialId) : diaryApi.get(initialId))
-  return toOption(record)
+  const record = props.kind === 'note'
+    ? (await knowledgeApi.listOptions({ id: initialId, page: 1, pageSize: 1 })).records[0]
+    : await diaryApi.get(initialId)
+  return record ? toOption(record) : undefined
 })
 const selected = ref<{ id: string; title: string }>()
 const options = computed(() => {

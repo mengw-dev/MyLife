@@ -2,6 +2,7 @@ package cn.mengw21.mylife.module.knowledge.note.service;
 
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.module.knowledge.note.dto.KnowledgeNoteSaveRequest;
+import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteOptionVO;
 import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteVO;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
 
@@ -25,6 +26,8 @@ public interface KnowledgeNoteService {
      */
     PageResponse<KnowledgeNoteVO> page(long pageNo, long pageSize, String keyword, Long categoryId);
 
+    PageResponse<KnowledgeNoteOptionVO> pageOptions(long page, long pageSize, String keyword, Long id);
+
     PageResponse<KnowledgeNoteVO> pageForExport(
         long pageNo,
         long pageSize,
@@ -46,5 +49,5 @@ public interface KnowledgeNoteService {
     void delete(Long id);
 
     /** 查看某篇笔记的历史学习记录（按学习日期倒序） */
-    List<StudyRecordVO> listStudyRecords(Long id);
+    List<StudyRecordVO> listStudyRecords(Long id, long page, long pageSize);
 }

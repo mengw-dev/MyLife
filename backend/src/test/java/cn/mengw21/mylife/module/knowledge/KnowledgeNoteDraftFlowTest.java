@@ -19,6 +19,36 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class KnowledgeNoteDraftFlowTest extends BaseIntegrationTest {
+
+    @Test
+    void noteOptionsDoNotLoadTheBodyAndStudyHistoryIsBounded() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "password123");
+        var category = mockMvc.perform(json(post("/api/v1/knowledge/categories"), owner, Map.of("name", "分类")))
+            .andExpect(status().isCreated()).andReturn();
+        long categoryId = idOf(category.getResponse().getContentAsString(), "$.data.id");
+        var created = mockMvc.perform(json(post("/api/v1/knowledge/notes"), owner, Map.of(
+                "categoryId", categoryId, "title", "课堂笔记", "contentMarkdown", "准备期末复习"
+            ))).andExpect(status().isCreated()).andReturn();
+        long noteId = idOf(created.getResponse().getContentAsString(), "$.data.id");
+        mockMvc.perform(get("/api/v1/knowledge/notes/options").session(owner)
+                .param("keyword", "期末").param("id", String.valueOf(noteId)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].title").value("课堂笔记"))
+            .andExpect(jsonPath("$.data.records[0].contentMarkdown").doesNotExist())
+            .andExpect(jsonPath("$.data.records[0].mediaIds").doesNotExist());
+        for (String date : List.of("2025-06-15", "2025-06-16")) {
+            mockMvc.perform(json(post("/api/v1/study-records").header("Idempotency-Key", UUID.randomUUID().toString()),
+                    owner, Map.of("studyDate", date, "content", "复习", "noteId", noteId)))
+                .andExpect(status().isCreated());
+        }
+        String history = "/api/v1/knowledge/notes/" + noteId + "/study-records";
+        mockMvc.perform(get(history).session(owner).param("page", "2").param("pageSize", "1"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1))
+            .andExpect(jsonPath("$.data[0].studyDate").value("2025-06-15"));
+        mockMvc.perform(get(history).session(owner).param("pageSize", "101"))
+            .andExpect(status().isBadRequest());
+    }
+
     @Test
     void resumesPrivateNoteDraftAndReplaysPublicationWithoutDuplicatingTheNote() throws Exception {
         String username = randomUsername();

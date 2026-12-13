@@ -14,6 +14,7 @@ import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNoteMediaLink;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMapper;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMediaLinkMapper;
 import cn.mengw21.mylife.module.knowledge.note.service.KnowledgeNoteService;
+import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteOptionVO;
 import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteVO;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.study.entity.StudyRecord;
@@ -55,21 +56,34 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<KnowledgeNoteVO> page(long pageNo, long pageSize, String keyword, Long categoryId) {
-        Long userId = CurrentUser.requireUserId();
+        var query = ownedNotesMatching(keyword);
+        if (categoryId != null) {
+            query.eq(KnowledgeNote::getCategoryId, categoryId);
+        }
+        return readNotePage(pageNo, pageSize, query);
+    }
 
-        var query = Wrappers.<KnowledgeNote>lambdaQuery().eq(KnowledgeNote::getUserId, userId);
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<KnowledgeNoteOptionVO> pageOptions(long page, long pageSize, String keyword, Long id) {
+        var query = ownedNotesMatching(keyword)
+            .select(KnowledgeNote::getId, KnowledgeNote::getTitle, KnowledgeNote::getCreatedAt)
+            .eq(id != null, KnowledgeNote::getId, id);
+        IPage<KnowledgeNote> result = noteMapper.selectPage(new Page<>(page, pageSize), query);
+        return PageResponse.of(result, note -> new KnowledgeNoteOptionVO(
+            note.getId(), note.getTitle(), note.getCreatedAt()
+        ));
+    }
+
+    private LambdaQueryWrapper<KnowledgeNote> ownedNotesMatching(String keyword) {
+        var query = Wrappers.<KnowledgeNote>lambdaQuery()
+            .eq(KnowledgeNote::getUserId, CurrentUser.requireUserId());
         if (StringUtils.hasText(keyword)) {
             String term = keyword.strip();
             query.and(w -> w.apply("LOCATE({0}, title) > 0", term)
                 .or().apply("LOCATE({0}, content_markdown) > 0", term));
         }
-        if (categoryId != null) {
-            query.eq(KnowledgeNote::getCategoryId, categoryId);
-        }
-        // 对齐索引 (user_id, category_id, updated_at, id)
-        query.orderByDesc(KnowledgeNote::getUpdatedAt).orderByDesc(KnowledgeNote::getId);
-
-        return readNotePage(pageNo, pageSize, query);
+        return query.orderByDesc(KnowledgeNote::getUpdatedAt).orderByDesc(KnowledgeNote::getId);
     }
 
     @Override
@@ -176,16 +190,20 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<StudyRecordVO> listStudyRecords(Long id) {
+    public List<StudyRecordVO> listStudyRecords(Long id, long page, long pageSize) {
         long userId = CurrentUser.requireUserId();
-        requireOwnedNote(userId, id);
-        List<StudyRecord> records = studyRecordMapper.selectList(
+        if (!noteMapper.exists(Wrappers.<KnowledgeNote>lambdaQuery()
+            .eq(KnowledgeNote::getUserId, userId).eq(KnowledgeNote::getId, id))) {
+            throw new BusinessException(ApiResponse.NOT_FOUND, "知识笔记不存在");
+        }
+        List<StudyRecord> records = studyRecordMapper.selectPage(
+            new Page<StudyRecord>(page, pageSize, false),
             Wrappers.<StudyRecord>lambdaQuery()
                 .eq(StudyRecord::getUserId, userId)
                 .eq(StudyRecord::getNoteId, id)
                 .orderByDesc(StudyRecord::getStudyDate)
                 .orderByDesc(StudyRecord::getId)
-        );
+        ).getRecords();
         var visibleIds = trialRecords.findVisibleIds(
             EntryType.STUDY, userId, records.stream().map(StudyRecord::getId).toList()
         );

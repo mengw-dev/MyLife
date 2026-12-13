@@ -109,6 +109,17 @@ export function registerKnowledgeMock(): void {
   })
 
   // ---- 笔记 ----
+  registerMock('GET', '/knowledge/notes/options', (_p, _b, q, cfg) => {
+    requireMockUser(cfg)
+    if (q.id !== undefined && !/^[1-9][0-9]*$/.test(q.id)) throw mockFail(cfg, 400, 40001, '笔记 ID 无效')
+    const keyword = (q.keyword ?? '').trim().toLowerCase()
+    const rows = mockDb.notes.filter(note => (!q.id || note.id === q.id)
+      && (!keyword || note.title.toLowerCase().includes(keyword) || note.contentMarkdown.toLowerCase().includes(keyword)))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id, undefined, { numeric: true }))
+      .map(({ id, title, createdAt }) => ({ id, title, createdAt }))
+    return ok(paginate(rows, q, cfg))
+  })
+
   registerMock('GET', '/knowledge/notes', (_p, _b, q, cfg) => {
     requireMockUser(cfg)
     const keyword = (q.keyword ?? '').trim().toLowerCase()
@@ -170,8 +181,11 @@ export function registerKnowledgeMock(): void {
     return ok(null)
   })
 
-  registerMock('GET', '/knowledge/notes/:id/study-records', (p, _b, _q, cfg) => {
+  registerMock('GET', '/knowledge/notes/:id/study-records', (p, _b, q, cfg) => {
     requireMockUser(cfg)
-    return ok(mockDb.records.filter((r) => r.noteId === p.id))
+    if (!mockDb.notes.some(note => note.id === p.id)) throw mockFail(cfg, 404, 40401, '笔记不存在')
+    const rows = mockDb.records.filter(record => record.noteId === p.id)
+      .sort((a, b) => b.studyDate.localeCompare(a.studyDate) || b.id.localeCompare(a.id, undefined, { numeric: true }))
+    return ok(paginate(rows, q, cfg).records)
   })
 }

@@ -6,6 +6,7 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.module.knowledge.note.draft.KnowledgeNoteDraftService;
 import cn.mengw21.mylife.module.knowledge.note.dto.KnowledgeNoteSaveRequest;
 import cn.mengw21.mylife.module.knowledge.note.service.KnowledgeNoteService;
+import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteOptionVO;
 import cn.mengw21.mylife.module.knowledge.note.vo.KnowledgeNoteVO;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,6 +54,17 @@ public class KnowledgeNoteController {
         return ApiResponse.success(noteService.page(page, pageSize, keyword, categoryId));
     }
 
+    @Operation(summary = "分页查找可关联的笔记，不读取正文及附件")
+    @GetMapping("/options")
+    public ApiResponse<PageResponse<KnowledgeNoteOptionVO>> options(
+        @RequestParam(defaultValue = "1") @Min(1) long page,
+        @RequestParam(defaultValue = "20") @Min(1) @Max(100) long pageSize,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) @Min(1) Long id
+    ) {
+        return ApiResponse.success(noteService.pageOptions(page, pageSize, keyword, id));
+    }
+
     @Operation(summary = "创建笔记")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -89,9 +101,13 @@ public class KnowledgeNoteController {
         return ApiResponse.success("笔记已删除", null);
     }
 
-    @Operation(summary = "查看历史学习记录", description = "返回关联到该笔记的全部学习记录，按学习日期倒序")
+    @Operation(summary = "查看历史学习记录", description = "分页返回关联学习记录，按学习日期和 ID 倒序，保留数组响应")
     @GetMapping("/{id}/study-records")
-    public ApiResponse<List<StudyRecordVO>> studyRecords(@PathVariable Long id) {
-        return ApiResponse.success(noteService.listStudyRecords(id));
+    public ApiResponse<List<StudyRecordVO>> studyRecords(
+        @PathVariable Long id,
+        @RequestParam(defaultValue = "1") @Min(1) long page,
+        @RequestParam(defaultValue = "20") @Min(1) @Max(100) long pageSize
+    ) {
+        return ApiResponse.success(noteService.listStudyRecords(id, page, pageSize));
     }
 }

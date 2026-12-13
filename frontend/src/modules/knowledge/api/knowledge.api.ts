@@ -38,6 +38,8 @@ export interface NoteQuery {
   categoryId?: string
 }
 
+export type KnowledgeNoteOption = Pick<KnowledgeNote, 'id' | 'createdAt' | 'title'>
+
 const BASE = '/knowledge'
 
 export const knowledgeApi = {
@@ -52,6 +54,8 @@ export const knowledgeApi = {
 
   /** 笔记分页列表 */
   listNotes: (params: NoteQuery) => get<PageResponse<KnowledgeNote>>(`${BASE}/notes`, params, { quiet: true }),
+  listOptions: (params: Pick<NoteQuery, 'page' | 'pageSize' | 'keyword'> & { id?: string }) =>
+    get<PageResponse<KnowledgeNoteOption>>(`${BASE}/notes/options`, params, { quiet: true }),
   /** 新建笔记 → {id} */
   createNote: (payload: KnowledgeNoteSaveRequest, revision?: number, key?: string) =>
     post<{ id: string }>(`${BASE}/notes`, payload, noteDraftHeaders(revision, key)),
@@ -63,5 +67,6 @@ export const knowledgeApi = {
   /** 删除笔记 */
   deleteNote: (id: string) => del<null>(`${BASE}/notes/${id}`),
   /** 笔记关联的学习记录 */
-  listStudyRecords: (noteId: string) => get<StudyRecord[]>(`${BASE}/notes/${noteId}/study-records`),
+  listStudyRecords: (noteId: string, page = 1, pageSize = 20) =>
+    get<StudyRecord[]>(`${BASE}/notes/${noteId}/study-records`, { page, pageSize }),
 }
