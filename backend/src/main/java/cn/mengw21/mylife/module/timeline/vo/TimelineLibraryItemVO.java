@@ -9,7 +9,8 @@ public record TimelineLibraryItemVO(
     String id,
     LocalDate date,
     String title,
-    String snippet
+    String snippet,
+    String coverMediaId
 ) {
     public TimelineLibraryItemVO {
         snippet = TimelineSnippetNormalizer.normalize(snippet);

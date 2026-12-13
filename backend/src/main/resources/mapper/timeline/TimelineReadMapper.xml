@@ -48,6 +48,7 @@
             <arg column="day_key" javaType="java.time.LocalDate"/>
             <arg column="title" javaType="String"/>
             <arg column="snippet" javaType="String"/>
+            <arg column="cover_media_id" javaType="String"/>
         </constructor>
     </resultMap>
 
@@ -95,30 +96,38 @@
           AND record_date BETWEEN #{start} AND #{end}
     </sql>
 
+    <sql id="firstOwnedDiaryCover">
+        (
+            SELECT media_link.media_id
+            FROM diary_media AS media_link
+            JOIN media_file AS owned_media
+              ON owned_media.id = media_link.media_id AND owned_media.user_id = #{userId}
+            WHERE media_link.diary_id = source_record.id
+            ORDER BY media_link.id
+            LIMIT 1
+        )
+    </sql>
+
+    <sql id="firstOwnedEventCover">
+        (
+            SELECT media_link.media_id
+            FROM event_media AS media_link
+            JOIN media_file AS owned_media
+              ON owned_media.id = media_link.media_id AND owned_media.user_id = #{userId}
+            WHERE media_link.event_id = source_record.id
+            ORDER BY media_link.id
+            LIMIT 1
+        )
+    </sql>
+
     <sql id="firstOwnedCoverMediaId">
         <choose>
             <when test='type == "media"'>source_record.id</when>
             <when test='type == "diary"'>
-                (
-                    SELECT media_link.media_id
-                    FROM diary_media AS media_link
-                    JOIN media_file AS owned_media
-                      ON owned_media.id = media_link.media_id AND owned_media.user_id = #{userId}
-                    WHERE media_link.diary_id = source_record.id
-                    ORDER BY media_link.id
-                    LIMIT 1
-                )
+                <include refid="firstOwnedDiaryCover"/>
             </when>
             <when test='type == "event"'>
-                (
-                    SELECT media_link.media_id
-                    FROM event_media AS media_link
-                    JOIN media_file AS owned_media
-                      ON owned_media.id = media_link.media_id AND owned_media.user_id = #{userId}
-                    WHERE media_link.event_id = source_record.id
-                    ORDER BY media_link.id
-                    LIMIT 1
-                )
+                <include refid="firstOwnedEventCover"/>
             </when>
             <otherwise>NULL</otherwise>
         </choose>
@@ -239,6 +248,7 @@
     <sql id="matchedSearchRecords">
         FROM (
             SELECT
+                source_record.id AS source_id,
                 <include refid="visibleRecordId"/> AS id,
                 <include refid="sourceRecordDate"/> AS day_key,
                 source_record.title,
@@ -267,7 +277,7 @@
         ) AS record_counts
     </select>
 
-    <select id="selectRecords" resultMap="libraryItemResult">
+    <sql id="recordPage">
         <!-- 多类型合并时，每类最多有 offset + limit 条记录能进入此页。 -->
         <bind name="candidateLimit" value="offset + limit"/>
         <foreach collection="types" item="type" separator=" UNION ALL ">
@@ -275,6 +285,7 @@
                 <when test="keyword != ''">
                     SELECT
                         #{type} AS kind,
+                        matched_record.source_id,
                         matched_record.id,
                         matched_record.day_key,
                         matched_record.title,
@@ -289,6 +300,7 @@
                     <if test="types.size() > 1">(</if>
                         SELECT
                             #{type} AS kind,
+                            source_record.id AS source_id,
                             <include refid="visibleRecordId"/> AS id,
                             <include refid="sourceRecordDate"/> AS day_key,
                             source_record.title,
@@ -306,6 +318,27 @@
         </foreach>
         ORDER BY day_key DESC, kind ASC, id DESC
         LIMIT #{limit} OFFSET #{offset}
+    </sql>
+
+    <select id="selectRecords" resultMap="libraryItemResult">
+        <!-- 只为当前页取封面。体验记录用实际记录主键查关联，公开 ID 仍沿用可见映射。 -->
+        SELECT
+            source_record.kind,
+            source_record.visible_id AS id,
+            source_record.day_key,
+            source_record.title,
+            source_record.snippet,
+            CASE source_record.kind
+                WHEN 'media' THEN source_record.id
+                WHEN 'diary' THEN <include refid="firstOwnedDiaryCover"/>
+                WHEN 'event' THEN <include refid="firstOwnedEventCover"/>
+            END AS cover_media_id
+        FROM (
+            SELECT page.kind, page.source_id AS id, page.id AS visible_id,
+                   page.day_key, page.title, page.snippet
+            FROM (<include refid="recordPage"/>) AS page
+        ) AS source_record
+        ORDER BY day_key DESC, kind ASC, visible_id DESC
     </select>
 
     <select id="selectRecordDateBounds" resultMap="boundsResult">

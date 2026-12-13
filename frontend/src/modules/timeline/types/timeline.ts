@@ -17,6 +17,7 @@ export interface TimelineRecordListItem<Type extends string> {
   title?: string | null
   date: string
   snippet: string
+  coverMediaId?: string | null
 }
 
 export interface TimelineCounts {
