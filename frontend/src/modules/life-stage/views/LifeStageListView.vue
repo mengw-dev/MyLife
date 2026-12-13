@@ -102,7 +102,8 @@ function openCreate() {
   form.startDate = ''
   form.endDate = ''
   form.description = ''
-  form.sortOrder = list.value.length + 1
+  const highest = list.value.reduce((max, stage) => Math.max(max, stage.sortOrder), 0)
+  form.sortOrder = Math.min(highest + 1, 2147483647)
   startEditing()
 }
 
@@ -285,7 +286,7 @@ onMounted(loadLifeStages)
           <AttachmentPicker v-model="cover" ratio="16 / 9" :limit="1" :disabled="submitting || createUncertain" @uploading="uploadingCover = $event" />
         </ElFormItem>
         <ElFormItem label="排序">
-          <ElInputNumber v-model="form.sortOrder" :min="1" :step="1" />
+          <ElInputNumber v-model="form.sortOrder" :min="1" :max="2147483647" :step="1" step-strictly />
         </ElFormItem>
       </ElForm>
       <template #footer>

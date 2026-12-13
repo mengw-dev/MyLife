@@ -23,11 +23,15 @@ export interface StudyRecordSaveRequest {
   stageId?: string | null
 }
 
+export interface StudyRecordUpdateRequest extends StudyRecordSaveRequest {
+  expectedVersion: number
+}
+
 export const studyApi = {
   list: (query: StudyRecordQuery) => get<PageResponse<StudyRecord>>('/study-records', query, { quiet: true }),
   get: (id: string) => get<StudyRecord>(`/study-records/${id}`),
   create: (payload: StudyRecordSaveRequest, requestKey: string) =>
     post<{ id: string }>('/study-records', payload, { headers: { 'Idempotency-Key': requestKey } }),
-  update: (id: string, payload: StudyRecordSaveRequest) => put<null>(`/study-records/${id}`, payload),
+  update: (id: string, payload: StudyRecordUpdateRequest) => put<null>(`/study-records/${id}`, payload),
   remove: (id: string) => del<null>(`/study-records/${id}`),
 }

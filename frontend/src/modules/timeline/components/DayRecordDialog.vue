@@ -14,6 +14,8 @@ import { diaryApi, isDiaryVersionConflict } from '@/modules/diary/api/diary.api'
 import { useDiaryCreation } from '@/modules/diary/useDiaryCreation'
 import { recordDraftKey, forgetRecordDraft } from '@/shared/composables/useRecordDraft'
 import { draftKey, forgetDraft } from '@/modules/diary/draft'
+import type { StudyRecordFormSubmission } from '@/modules/study/types/study-record-form'
+import type { EventFormSubmission } from '@/modules/event/types/event-form'
 import StudyRecordForm from '@/modules/study/components/StudyRecordForm.vue'
 import { useStudyRecordCreation } from '@/modules/study/useStudyRecordCreation'
 import { studyApi } from '@/modules/study/api/study.api'
@@ -118,6 +120,20 @@ function saveDiary(submission: DiaryFormSubmission) {
     void saveRecord(submission.request.recordDate, () => creation.create(submission.request))
   }
 }
+function saveStudy(submission: StudyRecordFormSubmission) {
+  if (submission.mode === 'edit' && id) {
+    void saveRecord(submission.request.studyDate, () => studyApi.update(id, submission.request))
+  } else if (submission.mode === 'create' && studyCreation) {
+    void saveRecord(submission.request.studyDate, () => studyCreation.create(submission.request))
+  }
+}
+function saveEvent(submission: EventFormSubmission) {
+  if (submission.mode === 'edit' && id) {
+    void saveRecord(submission.request.eventDate, () => eventApi.update(id, submission.request))
+  } else if (submission.mode === 'create' && eventCreation) {
+    void saveRecord(submission.request.eventDate, () => eventCreation.create(submission.request))
+  }
+}
 function retryCreation() {
   if (!uncertain.value || saving.value || id || !pendingCreation.value) return
   const study = studyCreation?.pending.value
@@ -151,18 +167,18 @@ function retryCreation() {
       <button type="button" class="quiet-button" @click="retryCreation">重试上次保存</button>
     </template>
     <ResourceState :loading="loading" :error="loadError" label="正在读取记录…" @retry="retry">
-      <div v-if="initial" @input="edited = true" @change="edited = true">
+      <div v-if="initial">
         <DiaryForm v-if="initial.type === 'diary'" :initial="initial.value" :mode="mode" :draft-key="key" :locked="uncertain"
           :submitting="saving" :version-conflict="versionConflict" @reviewed-version="versionConflict = false"
           @uploading="uploading = $event" @cancel="closeRecordEditor" @submit="saveDiary" />
         <StudyRecordForm v-else-if="initial.type === 'study'" :draft-key="recordKey" :version-conflict="versionConflict" @reviewed="versionConflict = false"
           :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
-          @association-changed="edited = true" @cancel="closeRecordEditor"
-          @submit="payload => saveRecord(payload.studyDate, () => id ? studyApi.update(id, payload) : studyCreation!.create(payload))" />
+          @dirty="edited = $event" @cancel="closeRecordEditor"
+          @submit="saveStudy" />
         <EventForm v-else :draft-key="recordKey" :version-conflict="versionConflict" @reviewed="versionConflict = false"
           :initial="initial.value" :mode="mode" :submitting="saving" :locked="uncertain"
-          @uploading="uploading = $event" @media-changed="edited = true" @association-changed="edited = true" @cancel="closeRecordEditor"
-          @submit="payload => saveRecord(payload.eventDate, () => id ? eventApi.update(id, payload) : eventCreation!.create(payload))" />
+          @uploading="uploading = $event" @dirty="edited = $event" @cancel="closeRecordEditor"
+          @submit="saveEvent" />
       </div>
     </ResourceState>
   </ElDialog>

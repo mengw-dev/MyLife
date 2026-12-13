@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Reading } from '@element-plus/icons-vue'
 import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
-import type { StudyRecordFormInitialValues } from '../types/study-record-form'
+import type { StudyRecordFormInitialValues, StudyRecordFormSubmission } from '../types/study-record-form'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
@@ -14,13 +14,14 @@ import AppDialog from '@/shared/components/AppDialog.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { ApiError } from '@/shared/api/http'
+import { useRecordDialog } from '@/shared/composables/useRecordDialog'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import StudyRecordForm from '../components/StudyRecordForm.vue'
-import { studyApi, type StudyRecordSaveRequest } from '../api/study.api'
+import { studyApi } from '../api/study.api'
 import type { StudyRecord } from '@/shared/types/entities'
 
 import { useAuthStore } from '@/stores/auth'
@@ -47,6 +48,11 @@ const versionConflict = ref(false)
 const creation = shallowRef<ReturnType<typeof useStudyRecordCreation>>()
 const creationUncertain = ref(false)
 
+const { dirty, opening, openFailed, confirmDiscard, openLinkedRecord } = useRecordDialog(
+  studyApi.get, openEdit, () => dialogOpen.value,
+  () => submitting.value, () => creationUncertain.value,
+)
+
 function loadStudyRecordPage() {
   return loadPage(() => studyApi.list({ page: page.value, pageSize: pageSize.value }))
 }
@@ -58,6 +64,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 function openCreate(date: string = todayKey()) {
+  dirty.value = false
   versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'study', undefined, date)
@@ -80,11 +87,12 @@ function openEdit(r: StudyRecord) {
   versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'study', r.id, r.studyDate)
+  dirty.value = false
   creation.value = undefined
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: r.id,
-      createdAt: r.createdAt,
+    createdAt: r.createdAt,
     version: r.version,
     title: r.title ?? '',
     content: r.content,
@@ -97,8 +105,8 @@ function openEdit(r: StudyRecord) {
   dialogOpen.value = true
 }
 
-function closeDialog() {
-  if (submitting.value) return
+async function closeDialog() {
+  if (!await confirmDiscard()) return
   if (creationUncertain.value) {
     timeline.invalidateTimelineData()
     page.value = 1
@@ -112,15 +120,15 @@ function closeDialog() {
   if (typeof back === 'string' && back.startsWith('/timeline/day/')) void router.push(back)
 }
 
-async function saveStudyRecordFromForm(payload: StudyRecordSaveRequest) {
-  if (submitting.value || creationUncertain.value) return
+async function saveStudyRecordFromForm(submission: StudyRecordFormSubmission) {
+  if (submitting.value || creationUncertain.value || submission.mode !== dialogMode.value) return
   submitting.value = true
   preview.markSaving()
   try {
-    if (dialogMode.value === 'edit') {
-      await studyApi.update(dialogInitial.value!.id!, payload)
+    if (submission.mode === 'edit') {
+      await studyApi.update(dialogInitial.value!.id!, submission.request)
     } else {
-      await creation.value!.create(payload)
+      await creation.value!.create(submission.request)
     }
     forgetRecordDraft(draftKey.value)
     preview.commit()
@@ -145,7 +153,7 @@ function retryCreation() {
   const attempt = creation.value?.pending.value
   if (!attempt || submitting.value) return
   creationUncertain.value = false
-  void saveStudyRecordFromForm(attempt.request)
+  void saveStudyRecordFromForm({ mode: 'create', request: attempt.request })
 }
 
 async function removeRecord(r: StudyRecord) {
@@ -172,10 +180,7 @@ onMounted(async () => {
     openCreate(createDate)
     return
   }
-  const id = route.query.edit
-  if (typeof id === 'string') {
-    try { openEdit(await studyApi.get(id)) } catch { error.value = true }
-  }
+  void openLinkedRecord(route.query.edit)
 })
 </script>
 
@@ -185,6 +190,10 @@ onMounted(async () => {
       <ElButton v-if="list.length || error" type="primary" @click="openCreate()">新建学习记录</ElButton>
     </CatalogToolHeader>
 
+    <div v-if="openFailed" role="alert" class="verification-notice">
+      暂时无法打开要编辑的学习记录。
+      <ElButton :disabled="opening || dialogOpen" @click="openLinkedRecord(route.query.edit)">重试打开</ElButton>
+    </div>
     <AppLoading v-if="loading" text="正在加载学习记录…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
@@ -210,7 +219,7 @@ onMounted(async () => {
 
     <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
 
-    <AppDialog :icon="Reading" :visible="dialogOpen" :busy="submitting" :title="dialogMode === 'edit' ? '编辑学习记录' : '新建学习记录'" width="620px" @close="closeDialog">
+    <AppDialog :icon="Reading" :visible="dialogOpen" :busy="submitting" :title="dialogMode === 'edit' ? '编辑学习记录' : '新建学习记录'" width="620px" :before-close="closeDialog">
       <div v-if="creationUncertain" role="alert" class="verification-notice">
         <p>保存结果待确认，可以重试上次保存。</p>
         <p v-if="creation && !creation.stored.value">重试信息仅保留在本页。</p>
@@ -224,6 +233,7 @@ onMounted(async () => {
         :version-conflict="versionConflict" @reviewed="versionConflict = false"
         :submitting="submitting" :locked="creationUncertain"
         @submit="saveStudyRecordFromForm"
+        @dirty="dirty = $event"
         @cancel="closeDialog"
       />
     </AppDialog>

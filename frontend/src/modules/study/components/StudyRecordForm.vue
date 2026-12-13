@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
-import type { StudyRecordFormInitialValues } from '../types/study-record-form'
-import { computed, onMounted, reactive, ref } from 'vue'
+import type { StudyRecordFormInitialValues, StudyRecordFormSubmission } from '../types/study-record-form'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
-import type { StudyRecordSaveRequest } from '../api/study.api'
 
 import RecordVersionReview from '@/shared/components/RecordVersionReview.vue'
 import { useRecordDraft } from '@/shared/composables/useRecordDraft'
 
 const props = defineProps<{ versionConflict?: boolean; draftKey: string; mode: 'create' | 'edit'; initial: StudyRecordFormInitialValues | null; submitting?: boolean; locked?: boolean }>()
-const emit = defineEmits<{ reviewed: []; submit: [payload: StudyRecordSaveRequest]; cancel: []; associationChanged: [] }>()
+const emit = defineEmits<{
+  reviewed: []
+  dirty: [value: boolean]
+  submit: [submission: StudyRecordFormSubmission]
+  cancel: []
+}>()
 const form = reactive({
   title: props.initial?.title ?? '', content: props.initial?.content ?? '',
   understanding: props.initial?.understanding ?? '', questions: props.initial?.questions ?? '',
@@ -22,6 +26,7 @@ const form = reactive({
 const readVersion = ref(props.initial?.version ?? null)
 const expectedVersion = ref(readVersion.value)
 const draftNotice = useRecordDraft(props.draftKey, form, expectedVersion)
+watch(() => !!draftNotice.value, value => emit('dirty', value), { immediate: true, flush: 'sync' })
 const needsReview = computed(() => props.mode === 'edit'
   && (props.versionConflict || expectedVersion.value === null || expectedVersion.value !== readVersion.value))
 
@@ -41,12 +46,15 @@ function submitStudyRecord() {
     error.value = '请填写学习内容和有效日期。'
     return
   }
-  emit('submit', {
-    ...(props.mode === 'edit' && expectedVersion.value !== null ? { expectedVersion: expectedVersion.value } : {}),
+  const request = {
     title: form.title.trim() || null, content: form.content,
     understanding: form.understanding.trim() || null, questions: form.questions.trim() || null, studyDate: form.studyDate,
     noteId: form.noteId || null, stageId: form.stageId || null,
-  })
+  }
+  if (props.mode === 'create') emit('submit', { mode: 'create', request })
+  else if (expectedVersion.value !== null) {
+    emit('submit', { mode: 'edit', request: { ...request, expectedVersion: expectedVersion.value } })
+  }
 }
 </script>
 
@@ -71,8 +79,7 @@ function submitStudyRecord() {
       <details :open="!!initial?.stageId || !!initial?.noteId">
         <summary class="disclosure-row">人生阶段 · 关联知识笔记</summary>
         <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />
-        <RelatedRecordSelect v-model="form.noteId" kind="note" :disabled="submitting || locked"
-        @update:model-value="emit('associationChanged')" />
+        <RelatedRecordSelect v-model="form.noteId" kind="note" :disabled="submitting || locked" />
       </details>
     </fieldset>
     <p v-if="draftNotice" role="status">{{ draftNotice }}</p>

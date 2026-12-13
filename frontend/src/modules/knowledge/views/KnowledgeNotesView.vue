@@ -25,6 +25,7 @@ const auth = useAuthStore()
 
 const { loading, failed, records: notes, total, loadPage } = useLatestPage<KnowledgeNote>()
 const categoryOptions = ref<FlatCategory[]>([])
+const categoryStatus = ref<'loading' | 'ready' | 'failed'>('loading')
 
 const query = reactive({ page: 1, pageSize: 10, keyword: '', categoryId: '' })
 const applied = ref({ keyword: '', categoryId: '' })
@@ -46,10 +47,12 @@ function loadNotePage() {
 }
 
 async function loadCategories() {
+  categoryStatus.value = 'loading'
   try {
     categoryOptions.value = flatCategories(await knowledgeApi.getCategoryTree())
+    categoryStatus.value = 'ready'
   } catch {
-    // 分类下拉加载失败不阻断列表
+    categoryStatus.value = 'failed'
   }
 }
 
@@ -100,7 +103,9 @@ async function removeNote(note: KnowledgeNote) {
 }
 
 function resolveCategoryName(id: string): string {
-  return categoryOptions.value.find((c) => c.id === id)?.name ?? '未分类'
+  if (categoryStatus.value === 'loading') return '正在读取分类…'
+  if (categoryStatus.value === 'failed') return '分类暂不可用'
+  return categoryOptions.value.find((c) => c.id === id)?.name ?? (id ? '分类已变化' : '未分类')
 }
 
 function formatNoteDate(iso: string): string {
@@ -119,6 +124,9 @@ function formatNoteDate(iso: string): string {
       </div>
     </header>
 
+    <p v-if="categoryStatus === 'failed'" role="alert">
+      暂时无法读取分类，不影响浏览笔记。<ElButton @click="loadCategories">重试读取分类</ElButton>
+    </p>
     <CollectionEmpty v-if="firstNote" title="写下第一篇笔记" description="记下一句喜欢的话，或一个新想法。"
       action="新建笔记" @action="addNote" />
     <div v-else class="notebook scroll-content">

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
-import type { EventSaveRequest } from '../api/event.api'
-import type { EventFormInitialValues } from '../types/event-form'
+import type { EventFormInitialValues, EventFormSubmission } from '../types/event-form'
 
 import RecordVersionReview from '@/shared/components/RecordVersionReview.vue'
 import { useRecordDraft } from '@/shared/composables/useRecordDraft'
@@ -17,12 +16,12 @@ const props = defineProps<{
   submitting?: boolean
   locked?: boolean
 }>()
-const emit = defineEmits<{ reviewed: [];
-  submit: [request: EventSaveRequest]
+const emit = defineEmits<{
+  reviewed: []
+  dirty: [value: boolean]
+  submit: [submission: EventFormSubmission]
   cancel: []
-  associationChanged: []
   uploading: [busy: boolean]
-  mediaChanged: []
 }>()
 const form = reactive({
   title: props.initial?.title ?? '',
@@ -35,6 +34,7 @@ const form = reactive({
 const readVersion = ref(props.initial?.version ?? null)
 const expectedVersion = ref(readVersion.value)
 const draftNotice = useRecordDraft(props.draftKey, form, expectedVersion)
+watch(() => !!draftNotice.value, value => emit('dirty', value), { immediate: true, flush: 'sync' })
 const needsReview = computed(() => props.mode === 'edit'
   && (props.versionConflict || expectedVersion.value === null || expectedVersion.value !== readVersion.value))
 
@@ -55,15 +55,18 @@ function submitEvent() {
     error.value = '请填写事件标题和有效日期。'
     return
   }
-  emit('submit', {
-    ...(props.mode === 'edit' && expectedVersion.value !== null ? { expectedVersion: expectedVersion.value } : {}),
+  const request = {
     title: form.title.trim(),
     description: form.description.trim() || null,
     eventDate: form.eventDate,
     mediaIds: [...form.mediaIds],
     stageId: form.stageId || null,
     diaryId: form.diaryId || null,
-  })
+  }
+  if (props.mode === 'create') emit('submit', { mode: 'create', request })
+  else if (expectedVersion.value !== null) {
+    emit('submit', { mode: 'edit', request: { ...request, expectedVersion: expectedVersion.value } })
+  }
 }
 </script>
 
@@ -82,12 +85,11 @@ function submitEvent() {
       </div>
       <label>描述<textarea v-model="form.description" maxlength="100000" rows="4" placeholder="补充一些细节"></textarea></label>
       <div><span class="field-label">照片</span><AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked"
-        @update:model-value="emit('mediaChanged')" @uploading="busy => { uploading = busy; emit('uploading', busy) }" /></div>
+        @uploading="busy => { uploading = busy; emit('uploading', busy) }" /></div>
       <details :open="!!initial?.stageId || !!initial?.diaryId">
         <summary class="disclosure-row">人生阶段 · 关联日记</summary>
         <LifeStageSelect v-model="form.stageId" :disabled="submitting || locked" />
-        <RelatedRecordSelect v-model="form.diaryId" kind="diary" :disabled="submitting || locked"
-        @update:model-value="emit('associationChanged')" />
+        <RelatedRecordSelect v-model="form.diaryId" kind="diary" :disabled="submitting || locked" />
       </details>
     </fieldset>
     <p v-if="draftNotice" role="status">{{ draftNotice }}</p>

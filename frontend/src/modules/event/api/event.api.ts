@@ -20,12 +20,16 @@ export interface EventSaveRequest {
   mediaIds?: string[] | null
 }
 
+export interface EventUpdateRequest extends EventSaveRequest {
+  expectedVersion: number
+}
+
 export const eventApi = {
   list: (query: EventQuery) =>
     get<PageResponse<ImportantEvent>>('/events', query, { quiet: true }),
   get: (id: string) => get<ImportantEvent>(`/events/${id}`),
   create: (payload: EventSaveRequest, requestKey: string) =>
     post<{ id: string }>('/events', payload, { headers: { 'Idempotency-Key': requestKey } }),
-  update: (id: string, payload: EventSaveRequest) => put<null>(`/events/${id}`, payload),
+  update: (id: string, payload: EventUpdateRequest) => put<null>(`/events/${id}`, payload),
   remove: (id: string) => del<null>(`/events/${id}`),
 }

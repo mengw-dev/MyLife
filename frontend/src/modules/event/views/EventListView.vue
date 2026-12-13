@@ -11,14 +11,15 @@ import AppDialog from '@/shared/components/AppDialog.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { ApiError } from '@/shared/api/http'
+import { useRecordDialog } from '@/shared/composables/useRecordDialog'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import EventForm from '../components/EventForm.vue'
-import { eventApi, type EventSaveRequest } from '../api/event.api'
-import type { EventFormInitialValues } from '../types/event-form'
+import { eventApi } from '../api/event.api'
+import type { EventFormInitialValues, EventFormSubmission } from '../types/event-form'
 import type { ImportantEvent } from '@/shared/types/entities'
 
 import { useAuthStore } from '@/stores/auth'
@@ -46,6 +47,11 @@ const creation = shallowRef<ReturnType<typeof useEventCreation>>()
 const creationUncertain = ref(false)
 const uploading = ref(false)
 
+const { dirty, opening, openFailed, confirmDiscard, openLinkedRecord } = useRecordDialog(
+  eventApi.get, openEdit, () => dialogOpen.value,
+  () => submitting.value || uploading.value, () => creationUncertain.value,
+)
+
 function loadEventPage() {
   return loadPage(() => eventApi.list({ page: page.value, pageSize: pageSize.value }))
 }
@@ -57,6 +63,7 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 function openCreate(date: string = todayKey()) {
+  dirty.value = false
   versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'event', undefined, date)
@@ -78,11 +85,12 @@ function openEdit(event: ImportantEvent) {
   versionConflict.value = false
   creationUncertain.value = false
   draftKey.value = recordDraftKey(String(auth.user?.id), 'event', event.id, event.eventDate)
+  dirty.value = false
   creation.value = undefined
   dialogMode.value = 'edit'
   dialogInitial.value = {
     id: event.id,
-      createdAt: event.createdAt,
+    createdAt: event.createdAt,
     version: event.version,
     title: event.title,
     eventDate: event.eventDate,
@@ -94,8 +102,8 @@ function openEdit(event: ImportantEvent) {
   dialogOpen.value = true
 }
 
-function closeDialog() {
-  if (submitting.value || uploading.value) return
+async function closeDialog() {
+  if (!await confirmDiscard()) return
   if (creationUncertain.value) {
     timeline.invalidateTimelineData()
     page.value = 1
@@ -109,15 +117,15 @@ function closeDialog() {
   if (typeof back === 'string' && back.startsWith('/timeline/day/')) void router.push(back)
 }
 
-async function saveEventFromForm(request: EventSaveRequest) {
-  if (submitting.value || creationUncertain.value) return
+async function saveEventFromForm(submission: EventFormSubmission) {
+  if (submitting.value || creationUncertain.value || submission.mode !== dialogMode.value) return
   submitting.value = true
   preview.markSaving()
   try {
-    if (dialogMode.value === 'edit') {
-      await eventApi.update(dialogInitial.value!.id!, request)
+    if (submission.mode === 'edit') {
+      await eventApi.update(dialogInitial.value!.id!, submission.request)
     } else {
-      await creation.value!.create(request)
+      await creation.value!.create(submission.request)
     }
     forgetRecordDraft(draftKey.value)
     preview.commit()
@@ -142,7 +150,7 @@ function retryCreation() {
   const attempt = creation.value?.pending.value
   if (!attempt || submitting.value) return
   creationUncertain.value = false
-  void saveEventFromForm(attempt.request)
+  void saveEventFromForm({ mode: 'create', request: attempt.request })
 }
 
 async function removeEvent(event: ImportantEvent) {
@@ -169,14 +177,7 @@ onMounted(async () => {
     openCreate(createDate)
     return
   }
-  const id = route.query.edit
-  if (typeof id === 'string') {
-    try {
-      openEdit(await eventApi.get(id))
-    } catch {
-      error.value = true
-    }
-  }
+  void openLinkedRecord(route.query.edit)
 })
 </script>
 
@@ -186,6 +187,10 @@ onMounted(async () => {
       <ElButton v-if="events.length || error" type="primary" @click="openCreate()">新建事件</ElButton>
     </CatalogToolHeader>
 
+    <div v-if="openFailed" role="alert" class="verification-notice">
+      暂时无法打开要编辑的事件。
+      <ElButton :disabled="opening || dialogOpen" @click="openLinkedRecord(route.query.edit)">重试打开</ElButton>
+    </div>
     <AppLoading v-if="loading" text="正在加载事件…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
@@ -208,7 +213,7 @@ onMounted(async () => {
 
     <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
 
-    <AppDialog :icon="Flag" :visible="dialogOpen" :busy="submitting || uploading" :title="dialogMode === 'edit' ? '编辑重要事件' : '新建重要事件'" width="620px" @close="closeDialog">
+    <AppDialog :icon="Flag" :visible="dialogOpen" :busy="submitting || uploading" :title="dialogMode === 'edit' ? '编辑重要事件' : '新建重要事件'" width="620px" :before-close="closeDialog">
       <div v-if="creationUncertain" role="alert" class="verification-notice">
         <p>保存结果待确认，可以重试上次保存。</p>
         <p v-if="creation && !creation.stored.value">重试信息仅保留在本页。</p>
@@ -223,6 +228,7 @@ onMounted(async () => {
         :submitting="submitting" :locked="creationUncertain"
         @submit="saveEventFromForm"
         @uploading="uploading = $event"
+        @dirty="dirty = $event"
         @cancel="closeDialog"
       />
     </AppDialog>
