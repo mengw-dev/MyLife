@@ -26,7 +26,7 @@ const destinationBusy = ref(false), destinationError = ref('')
 let destinationSequence = 0
 const scope = computed(() => `${auth.user?.id}.${auth.generation}.${timeline.types.value || 'all'}.${timeline.stageId.value || 'all'}.${store.revision}`)
 const range = computed(() => store.range)
-const data = useJourneyData(scope, range)
+const data = useJourneyData(scope, range, timeline)
 const settled = ref<CameraPosition>({ center: dayNumber(todayKey()), scale: .65 })
 let pushOnSettle = false, loadTimer: ReturnType<typeof setTimeout> | undefined
 const camera = useJourneyCamera(width, journeyReduced, range, value => {

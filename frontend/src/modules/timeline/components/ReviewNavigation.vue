@@ -1,11 +1,11 @@
 <script setup lang="ts">
-defineProps<{ active: 'month' | 'year' }>()
+defineProps<{ active: 'month' | 'year'; query: { year: string; month: string } }>()
 </script>
 
 <template>
   <nav class="review-navigation" aria-label="回顾周期">
-    <RouterLink :to="{ name: 'manage-months' }" :aria-current="active === 'month' ? 'page' : undefined">月度</RouterLink>
-    <RouterLink :to="{ name: 'manage-years' }" :aria-current="active === 'year' ? 'page' : undefined">年度</RouterLink>
+    <RouterLink :to="{ name: 'manage-months', query }" :aria-current="active === 'month' ? 'page' : undefined">月度</RouterLink>
+    <RouterLink :to="{ name: 'manage-years', query }" :aria-current="active === 'year' ? 'page' : undefined">年度</RouterLink>
   </nav>
 </template>
 

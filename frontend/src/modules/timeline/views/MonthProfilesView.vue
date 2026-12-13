@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessageBox, ElSelect, ElOption } from 'element-plus'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
-import { todayKey } from '@/shared/utils/date'
+import { useReviewPeriod } from '../composables/useReviewPeriod'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { useAuthStore } from '@/stores/auth'
 import MonthReviewEditor from '../components/MonthReviewEditor.vue'
@@ -16,23 +16,23 @@ import type { MonthProfile } from '../types/timeline'
 
 const auth = useAuthStore()
 const timeline = useTimelineStore()
-const selected = ref(todayKey().slice(0, 7))
+const { selected, year, month, query, selectPeriod } = useReviewPeriod('month', confirmLeaveEditing)
+const yearSearch = ref('')
+const optionYear = computed(() => /^[1-9]\d{3}$/.test(yearSearch.value) ? Number(yearSearch.value) : year.value)
 const editing = ref(false)
 const notice = ref('')
 const editor = ref<InstanceType<typeof MonthReviewEditor>>()
 const { data, error, loading, retry } = useResource(() => {
   void auth.generation
-  const [year, month] = selected.value.split('-').map(Number)
-  return fetchMonthProfile(year, month)
+  return fetchMonthProfile(year.value, month.value)
 })
 useUnsavedGuard(() => !!(editing.value && (editor.value?.dirty || editor.value?.busy)))
 
-const year = computed(() => Number(selected.value.slice(0, 4)))
-const month = computed(() => Number(selected.value.slice(5)))
-const hasReview = computed(() => !!(data.value?.title || data.value?.summary))
+const hasReview = computed(() => !!(data.value?.title || data.value?.summary || data.value?.coverMediaId))
 const coverUrl = computed(() => data.value?.coverMediaId ? mediaThumbnailUrl(data.value.coverMediaId, 'medium') : '')
 
 async function confirmLeaveEditing() {
+  if (editor.value?.busy) return false
   if (!editing.value || !editor.value?.dirty) return true
   try {
     await ElMessageBox.confirm('切换月份会放弃尚未保存的修改。', '切换月份', {
@@ -42,19 +42,16 @@ async function confirmLeaveEditing() {
   } catch { return false }
 }
 
-async function switchTo(period: string) {
-  if (period === selected.value || editor.value?.busy) return
-  if (!await confirmLeaveEditing()) return
-  selected.value = period
+watch(selected, () => {
   editing.value = false
   notice.value = ''
-}
+})
 
 function shiftMonth(delta: number) {
   const date = new Date(Date.UTC(year.value, month.value - 1 + delta, 1))
   const nextYear = date.getUTCFullYear()
   if (nextYear < 1000 || nextYear > 9999) return
-  void switchTo(`${nextYear}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`)
+  selectPeriod(`${nextYear}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`)
 }
 
 function onSaved(profile: MonthProfile) {
@@ -68,7 +65,7 @@ function onSaved(profile: MonthProfile) {
 <template>
   <section class="monthly-page scroll-page">
     <header class="workspace-heading">
-      <ReviewNavigation active="month" />
+      <ReviewNavigation active="month" :query="query" />
       <RouterLink class="timeline-link" :to="'/timeline/year/' + year + '/month/' + month">
         查看年鉴 ↗
       </RouterLink>
@@ -77,8 +74,11 @@ function onSaved(profile: MonthProfile) {
       <button type="button" aria-label="上月" :disabled="editor?.busy" @click="shiftMonth(-1)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
       </button>
-      <ElSelect aria-label="选择月份" :model-value="selected" :disabled="editor?.busy" @change="switchTo">
-        <ElOption v-for="m in 12" :key="m" :value="year + '-' + String(m).padStart(2, '0')" :label="year + ' 年 ' + m + ' 月'" />
+      <ElSelect aria-label="选择月份或输入四位年份" filterable :model-value="selected" :disabled="editor?.busy"
+        :filter-method="(term: string) => yearSearch = term.trim()" @visible-change="yearSearch = ''" @change="selectPeriod">
+        <template #header>输入四位年份可跨年选择</template>
+        <ElOption v-for="m in 12" :key="optionYear + '-' + m" :value="optionYear + '-' + String(m).padStart(2, '0')"
+          :label="optionYear + ' 年 ' + m + ' 月'" />
       </ElSelect>
       <button type="button" aria-label="下月" :disabled="editor?.busy" @click="shiftMonth(1)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>

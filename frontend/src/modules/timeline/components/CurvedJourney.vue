@@ -35,14 +35,20 @@ function routeY(day: number) {
   return pathY(day, props.position.scale, height.value) + verticalOffset.value
 }
 let fontFamily = 'Georgia, "Times New Roman", serif'
-const context = document.createElement('canvas').getContext('2d')!
+const context = document.createElement('canvas').getContext('2d')
 const labelWidths = new Map<string, number>()
 function measureViewport(text: string, size: number) {
   const key = `${size}:${text}`
   const cached = labelWidths.get(key)
   if (cached !== undefined) return cached
-  context.font = `${size}px ${fontFamily}`
-  const measured = context.measureText(text).width + 2
+  // 不支持 2D 画布时，按半角数字与全角汉字估算占位，刻度仍然可用。
+  let measured = 2
+  if (context) {
+    context.font = `${size}px ${fontFamily}`
+    measured += context.measureText(text).width
+  } else {
+    for (const char of text) measured += size * (char === ' ' ? .35 : /[0-9]/.test(char) ? .65 : 1)
+  }
   if (labelWidths.size >= 512) labelWidths.clear()
   labelWidths.set(key, measured)
   return measured
@@ -230,7 +236,7 @@ onMounted(() => {
   const element = viewport.value!
   fontFamily = getComputedStyle(element).getPropertyValue('--font-numeral') || fontFamily
   labelWidths.clear()
-  void document.fonts.ready.then(() => {
+  void document.fonts?.ready.then(() => {
     labelWidths.clear()
     metricsRevision.value++
   })

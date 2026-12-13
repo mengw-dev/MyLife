@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { AxiosHeaders } from 'axios'
 import { createServer } from 'vite'
+import { effectScope, ref } from 'vue'
 
 let server, snapshotTimeline, matchMock, mockLogin, projectEditedDay, neighboringPeriods, dayNumber
 const stamp = { createdAt: '2024-02-01T08:00:00', updatedAt: '2024-02-01T08:00:00', stageId: null }
@@ -36,6 +37,51 @@ before(async () => {
 })
 
 after(async () => { await server?.close() })
+
+test('年鉴错误数跟随视口，重访缓存、移出失败区和重试都同步更新', async () => {
+  const { useJourneyData } = await server.ssrLoadModule('/src/modules/timeline/composables/useJourneyData.ts')
+  const { journeyRange } = await server.ssrLoadModule('/src/modules/timeline/utils/journeyTime.ts')
+  const scope = effectScope()
+  let offline = true
+  const data = scope.run(() => useJourneyData(ref('all'), ref(journeyRange(2050)), {
+    years: async from => {
+      if (offline && from === 2040) throw new Error('读取失败')
+      return []
+    },
+  }))
+  const move = async year => {
+    data.loadVisiblePeriods({ center: dayNumber(year + '-07-01'), scale: 1 }, 120)
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  try {
+    await move(2020)
+    assert.equal(data.errors.value, 0)
+    await move(2040)
+    assert.equal(data.errors.value, 1)
+    await move(2020)
+    assert.equal(data.errors.value, 0)
+    await move(2040)
+    assert.equal(data.errors.value, 1)
+    offline = false
+    data.retryFailedPeriods()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(data.errors.value, 0)
+    assert.equal(data.getPeriodPreview(dayNumber('2040-07-01'), 'year').status, 'ready')
+  } finally {
+    scope.stop()
+  }
+})
+
+test('回顾年月读取历史链接，拒绝非法值和重复参数', async () => {
+  const { readReviewPeriod } = await server.ssrLoadModule('/src/modules/timeline/composables/useReviewPeriod.ts')
+  const read = query => readReviewPeriod(query, '2026-12-13')
+  assert.equal(read({ year: '2001', month: '3' }), '2001-03')
+  assert.equal(read({ year: '1000', month: '01' }), '1000-01')
+  assert.equal(read({ year: '9999', month: '12' }), '9999-12')
+  assert.equal(read({ year: '2007', month: '13' }), '2007-12')
+  assert.equal(read({ year: ['2001', '2002'], month: '00' }), '2026-12')
+  assert.equal(read({ year: '0999', month: '01' }), '2026-01')
+})
 
 test('编辑预览跨月和跨年时使用相邻自然日、月、年', () => {
   assert.deepEqual(

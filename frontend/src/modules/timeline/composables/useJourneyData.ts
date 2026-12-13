@@ -1,6 +1,6 @@
 import { buildJourneyMemory } from '../utils/journeyMemory'
-import { computed, onBeforeUnmount, ref, shallowReactive, watch, type Ref } from 'vue'
-import { useTimeline } from './useTimeline'
+import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watch, type Ref } from 'vue'
+import type { useTimeline } from './useTimeline'
 import { calendar, period, timeAt, type CameraPosition, type JourneyLevel, type JourneyRange } from '../utils/journeyTime'
 import type { JourneyMemory } from '../types/journey'
 import type {
@@ -15,27 +15,30 @@ interface Bucket { status: 'loading' | 'ready' | 'error'; value?: BucketValue; e
 interface BucketLoad { key: string; generation: number; load: () => Promise<BucketValue> }
 const MAX_BUCKETS = 48, CONCURRENCY = 3
 /** Scope-local bounded cache. Pending/empty/failed are deliberately different states. */
-export function useJourneyData(scope: Ref<string>, range: Ref<JourneyRange>) {
-  const timeline = useTimeline()
+export function useJourneyData(
+  scope: Ref<string>,
+  range: Ref<JourneyRange>,
+  timeline: Pick<ReturnType<typeof useTimeline>, 'years' | 'year' | 'month'>,
+) {
   const buckets = shallowReactive(new Map<string, Bucket>())
   const pending = ref(0)
   let generation = 0
   let active = 0
   let disposed = false
   let queue: BucketLoad[] = []
-  let visibleBucketKeys = new Set<string>()
+  const visibleBucketKeys = shallowRef(new Set<string>())
   let lastView: { camera: CameraPosition; width: number } | undefined
   function evictUnusedBuckets() {
     for (const key of buckets.keys()) {
       if (buckets.size <= MAX_BUCKETS) break
-      if (!visibleBucketKeys.has(key) && buckets.get(key)?.status !== 'loading') buckets.delete(key)
+      if (!visibleBucketKeys.value.has(key) && buckets.get(key)?.status !== 'loading') buckets.delete(key)
     }
   }
   function startQueuedLoads() {
     if (disposed) return
     while (active < CONCURRENCY && queue.length) {
       const job = queue.shift()!
-      if (job.generation !== generation || !visibleBucketKeys.has(job.key)) {
+      if (job.generation !== generation || !visibleBucketKeys.value.has(job.key)) {
         if (job.generation === generation) buckets.delete(job.key)
         continue
       }
@@ -54,7 +57,6 @@ export function useJourneyData(scope: Ref<string>, range: Ref<JourneyRange>) {
     }
   }
   function queueBucketLoad(key: string, load: BucketLoad['load']) {
-    visibleBucketKeys.add(key)
     const old = buckets.get(key)
     if (old) {
       buckets.delete(key)
@@ -67,7 +69,12 @@ export function useJourneyData(scope: Ref<string>, range: Ref<JourneyRange>) {
   function loadVisiblePeriods(camera: CameraPosition, width: number) {
     if (disposed) return
     lastView = { camera: { ...camera }, width }
-    visibleBucketKeys = new Set()
+    const nextKeys = new Set<string>()
+    function include(key: string, load: BucketLoad['load']) {
+      if (nextKeys.has(key)) return
+      nextKeys.add(key)
+      queueBucketLoad(key, load)
+    }
     // Read the visible range plus a small buffer, never all years or every date's full record.
     const { firstYear, lastYear, firstDay, lastDay } = range.value
     const left = calendar(Math.max(timeAt(-100, camera, width), firstDay))
@@ -75,17 +82,19 @@ export function useJourneyData(scope: Ref<string>, range: Ref<JourneyRange>) {
     for (let y = left.year; y <= right.year; y++) {
       const span = camera.scale < .16 ? 20 : 4
       const start = Math.floor(y / span) * span
-      queueBucketLoad(`years:${start}:${span}`, () =>
+      include(`years:${start}:${span}`, () =>
         timeline.years(Math.max(firstYear, start), Math.min(lastYear, start + span - 1)))
-      if (camera.scale >= 1.55) queueBucketLoad(`months:${y}`, () => timeline.year(y))
+      if (camera.scale >= 1.55) include(`months:${y}`, () => timeline.year(y))
       if (camera.scale >= 12) for (let m = 1; m <= 12; m++) {
         if ((y === left.year && m < left.month) || (y === right.year && m > right.month)) continue
-        queueBucketLoad(`days:${y}-${String(m).padStart(2, '0')}`, () => timeline.month(y, m))
+        include(`days:${y}-${String(m).padStart(2, '0')}`, () => timeline.month(y, m))
       }
     }
+    // 即使新视口全部命中缓存，也要让错误提示改为订阅这一组日期。
+    visibleBucketKeys.value = nextKeys
     // A queued but obsolete bucket must not stay permanently in "loading" when revisited.
     queue = queue.filter(job => {
-      if (job.generation === generation && visibleBucketKeys.has(job.key)) return true
+      if (job.generation === generation && nextKeys.has(job.key)) return true
       if (job.generation === generation) buckets.delete(job.key)
       return false
     })
@@ -112,6 +121,7 @@ export function useJourneyData(scope: Ref<string>, range: Ref<JourneyRange>) {
     if (lastView) loadVisiblePeriods(lastView.camera, lastView.width)
   }
   watch(scope, () => { generation++; queue = []; buckets.clear(); if (lastView) loadVisiblePeriods(lastView.camera, lastView.width) }, { flush: 'sync' })
-  onBeforeUnmount(() => { disposed = true; generation++; queue = []; buckets.clear() })
-  return { loadVisiblePeriods, getPeriodPreview, retryFailedPeriods, pending, errors: computed(() => [...visibleBucketKeys].filter(k => buckets.get(k)?.status === 'error').length) }
+  onScopeDispose(() => { disposed = true; generation++; queue = []; buckets.clear() })
+  const errors = computed(() => [...visibleBucketKeys.value].filter(key => buckets.get(key)?.status === 'error').length)
+  return { loadVisiblePeriods, getPeriodPreview, retryFailedPeriods, pending, errors }
 }

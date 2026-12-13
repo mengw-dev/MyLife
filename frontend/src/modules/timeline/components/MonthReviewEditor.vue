@@ -20,7 +20,7 @@ const latest = ref<MonthProfile>()
 const expectedVersion = ref(props.profile.version ?? 0)
 const busy = computed(() => saving.value || uploading.value)
 const dirty = computed(() => title.value !== (props.profile.title ?? '') || summary.value !== (props.profile.summary ?? '')
-  || (cover.value[0] ?? null) !== props.profile.coverMediaId)
+  || (cover.value[0] ?? null) !== (props.profile.coverMediaId ?? null))
 defineExpose({ busy, dirty })
 
 async function saveReview() {

@@ -3,7 +3,7 @@ import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import type { YearHighlight, YearProfile } from '@/shared/types/entities'
+import type { YearHighlight } from '@/shared/types/entities'
 import ReviewNavigation from '../components/ReviewNavigation.vue'
 import YearHighlightEditor from '../components/YearHighlightEditor.vue'
 import YearHighlightList from '../components/YearHighlightList.vue'
@@ -14,7 +14,8 @@ import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { useTimelineStore } from '../stores/timeline'
 import { isReviewVersionConflict } from '../api/timeline.api'
-import { yearProfileApi } from '../api/yearProfile.api'
+import { yearProfileApi, type YearProfileForEditing } from '../api/yearProfile.api'
+import { useReviewPeriod } from '../composables/useReviewPeriod'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessageBox, ElSelect, ElOption } from 'element-plus'
 
@@ -22,7 +23,7 @@ const { data, error, loading, retry } = useResource(yearProfileApi.list)
 const auth = useAuthStore()
 const highlightsAvailable = computed(() => auth.user != null && !auth.user.trial)
 const timeline = useTimelineStore()
-const year = ref(new Date().getFullYear())
+const { year, query, selectPeriod } = useReviewPeriod('year', confirmYearChange)
 const yearSearch = ref('')
 const savedYears = computed(() => new Set(data.value?.map(row => row.year) ?? []))
 const availableYears = computed(() => {
@@ -33,16 +34,17 @@ const availableYears = computed(() => {
   if (/^[1-9][0-9]{3}$/.test(term)) years.add(Number(term))
   return [...years].filter(y => String(y).includes(term)).sort((a, b) => b - a)
 })
-async function chooseYear(next: number) {
-  if (year.value === next || busy.value || uploading.value) return
-  if (hasUnsavedChanges()) {
-    try {
-      await ElMessageBox.confirm('切换年份会放弃本年尚未保存的修改。', '切换年份',
-        { confirmButtonText: '放弃并切换', cancelButtonText: '继续编辑' })
-    } catch { return }
-  }
-  year.value = next
-  editing.value = false
+function chooseYear(next: number) {
+  selectPeriod(next + '-' + query.value.month)
+}
+async function confirmYearChange() {
+  if (busy.value || uploading.value) return false
+  if (!hasUnsavedChanges()) return true
+  try {
+    await ElMessageBox.confirm('切换年份会放弃本年尚未保存的修改。', '切换年份',
+      { confirmButtonText: '放弃并切换', cancelButtonText: '继续编辑' })
+    return true
+  } catch { return false }
 }
 const title = ref('')
 const summary = ref('')
@@ -53,12 +55,13 @@ const uploading = ref(false)
 const notice = ref('')
 const editing = ref(false)
 const expectedVersion = ref(0)
-const editingBaseline = ref<YearProfile>()
-const latest = ref<YearProfile>()
+const editingBaseline = ref<YearProfileForEditing>()
+const latest = ref<YearProfileForEditing>()
 const needsReview = ref(false)
 const saveError = ref('')
 const currentProfile = computed(() => data.value?.find(row => row.year === year.value))
-const hasReview = computed(() => !!(currentProfile.value?.title || currentProfile.value?.summary || currentProfile.value?.highlights?.length))
+const hasReview = computed(() => !!(currentProfile.value?.title || currentProfile.value?.summary
+  || currentProfile.value?.coverMediaId || currentProfile.value?.highlights?.length))
 const coverUrl = computed(() => currentProfile.value?.coverMediaId ? mediaThumbnailUrl(currentProfile.value.coverMediaId, 'medium') : '')
 const highlightKeys = (items: YearHighlight[] = []) => items.map(({ type, id }) => `${type}:${id}`).join(',')
 function shiftYear(delta: number) {
@@ -74,7 +77,10 @@ function hasUnsavedChanges() {
 }
 useUnsavedGuard(() => uploading.value || busy.value || hasUnsavedChanges())
 const isSelectedYearValid = () => Number.isInteger(year.value) && year.value >= 1000 && year.value <= 9999
-watch(year, () => { notice.value = '' })
+watch(year, () => {
+  notice.value = ''
+  editing.value = false
+})
 
 async function beginEditing() {
   if (busy.value) return
@@ -161,7 +167,7 @@ async function confirmYearProfileDeletion() {
 <template>
   <section class="annual-page scroll-page">
     <header class="workspace-heading">
-      <ReviewNavigation active="year" />
+      <ReviewNavigation active="year" :query="query" />
       <RouterLink class="timeline-link" :to="{ path: '/timeline', query: { center: year + '-01-01', scale: '.65' } }">查看年鉴 ↗</RouterLink>
     </header>
     <div class="period-switcher">

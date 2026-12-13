@@ -4,6 +4,9 @@ import { mediaApi } from '@/modules/media/api/media.api'
 import { del, get, put } from '@/shared/api/http'
 import type { YearHighlight, YearProfile } from '@/shared/types/entities'
 
+// 首次编辑时没有持久化行，接口可省略 ID、时间戳和其他空值；不放宽列表与保存响应。
+export type YearProfileForEditing = Pick<YearProfile, 'year'> & Partial<Omit<YearProfile, 'year'>>
+
 interface YearProfileSaveRequest {
   title: string | null
   summary: string | null
@@ -17,7 +20,7 @@ const quiet = { quiet: true }
 
 export const yearProfileApi = {
   list: () => get<YearProfile[]>(base, undefined, quiet),
-  read: (year: number) => get<YearProfile>(`${base}/${year}`, undefined, quiet),
+  read: (year: number) => get<YearProfileForEditing>(`${base}/${year}`, undefined, quiet),
   save: (year: number, request: YearProfileSaveRequest) => put<YearProfile>(`${base}/${year}`, request, quiet),
   remove: (year: number, revision: number) => del(`${base}/${year}?expectedVersion=${revision}`),
 }
