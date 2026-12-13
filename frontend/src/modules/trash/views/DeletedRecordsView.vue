@@ -68,7 +68,7 @@ onMounted(load)
     <p v-if="records.length" class="retention">删除后保留 30 天，到期自动清理。</p>
     <AppLoading v-if="loading" text="正在读取最近删除的记录…" />
     <div v-else-if="failed" role="alert">暂时无法读取记录。<button class="quiet-button" @click="load">重试</button></div>
-    <CollectionEmpty v-else-if="!records.length" title="最近没有删除的记录"
+    <CollectionEmpty v-else-if="!records.length" illustration="clock" title="最近没有删除的记录"
       description="删除的记录会在这里保留 30 天，到期自动清理。" />
     <ul v-else class="trash-list scroll-content">
       <li v-for="row in records" :key="row.id">
@@ -95,9 +95,18 @@ onMounted(load)
 <style scoped>
 .retention, .trash-list p, .kind { color:var(--muted); font:var(--type-meta); }
 .retention { margin-bottom:18px; }
-.trash-list { list-style:none; margin:0; padding:0; }
+.trash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 clamp(16px, 3vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.trash-list li:last-child { border-bottom: 0; }
+.trash-list .quiet-button { border: 1px solid var(--line); border-radius: 999px; padding-inline: 16px; }
 .trash-list li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px 0; border-bottom:1px solid var(--line); }
-.trash-list h2 { margin:4px 0; overflow-wrap:anywhere; font:var(--type-subtitle); }
+.trash-list h2 { margin:4px 0; overflow-wrap:anywhere; font:600 20px/1.5 var(--font-serif); }
 .actions { display:flex; gap:8px; }
 .danger { width:100%; min-height:44px; border:0; color:var(--danger); }
 </style>

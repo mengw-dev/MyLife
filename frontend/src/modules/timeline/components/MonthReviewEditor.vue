@@ -104,8 +104,6 @@ function acceptLatestVersion() {
 <style scoped>
 .month-editor { display: grid; gap: 16px; }
 label { display: grid; gap: 7px; color: var(--ink); font: 500 14px/1.5 var(--font-sans); }
-input, textarea { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); background: var(--surface); font: var(--type-reading); }
-textarea { min-height: 7em; resize: vertical; }
 fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 legend { margin-bottom: 8px; font: 500 14px/1.5 var(--font-sans); }
 footer :slotted([role=status]) { margin-right:auto; }

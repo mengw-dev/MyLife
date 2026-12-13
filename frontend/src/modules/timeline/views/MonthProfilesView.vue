@@ -89,7 +89,7 @@ function onSaved(profile: MonthProfile) {
         <template v-if="data">
           <article v-if="!editing" class="review-spread">
             <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年 ${month} 月封面`"></div>
-            <div class="review-body">
+            <div class="review-body" :class="{ 'is-empty': !hasReview }">
               <p class="review-kicker">月度回顾</p>
               <h2 v-if="!hasReview" class="review-period">{{ year }} 年 {{ month }} 月</h2>
               <h3 v-if="data.title" class="review-title">{{ data.title }}</h3>

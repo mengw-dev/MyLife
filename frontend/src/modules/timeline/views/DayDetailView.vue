@@ -124,7 +124,7 @@ function changeRecordPage(type: EntryType, page: number) {
       <template v-if="data">
         <section v-if="isEmpty" class="empty-day">
           <CollectionEmpty v-if="timeline.types.value || timeline.stageId.value" compact filtered title="当前筛选下没有记录" />
-          <CollectionEmpty v-else compact title="这一天还没有记录" />
+          <CollectionEmpty v-else compact illustration="house" title="这一天还没有记录" />
           <button v-if="timeline.types.value" type="button" class="quiet-button" @click="timeline.filter()">查看全部类型</button>
           <button v-if="timeline.stageId.value" type="button" class="quiet-button" @click="timeline.filterStage('')">查看全部阶段</button>
         </section>
@@ -188,6 +188,7 @@ function changeRecordPage(type: EntryType, page: number) {
 .record-group :deep(.summary-row:hover h3) { text-decoration:underline; text-underline-offset:4px; }
 .record-group :deep(h3) { font:var(--type-subtitle); }
 .record-group :deep(.summary-snippet) { margin-top:6px; font:var(--type-body); color:var(--ink-2); }
+.day-spread:has(.empty-day) { max-width: 820px; width: 100%; margin-inline: auto; align-items: center; }
 .empty-day { display:grid; justify-items:center; padding-block:24px; }
 .empty-day :deep(.collection-empty) { padding-block:26px 20px; }
 @media (min-width:681px) and (min-height:620px) {

@@ -50,23 +50,32 @@
 
 /* 日期标题与三个折角共用一条水平中线。 */
 .period-switcher {
-  display:flex; align-items:center; justify-content:center; gap:12px; margin:0 0 14px;
+  display:flex; align-items:center; justify-content:center; gap:8px; margin:0 0 18px;
 }
 .period-switcher button {
-  border:0; border-radius:50%; background:none; color:var(--ink-2);
+  border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--ink-2);
   width:44px; height:44px; display:grid; place-items:center;
 }
 .period-switcher button:hover, .period-switcher .el-select__wrapper:hover { background:var(--accent-soft); }
 .period-switcher button svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
-.period-switcher .el-select { width:164px; }
-.annual-page .period-switcher .el-select { width:122px; }
+.period-switcher .el-select { width:188px; min-width:0; max-width:calc(100% - 104px); }
+.annual-page .period-switcher .el-select { width:140px; }
 .period-switcher .el-select__wrapper {
-  background:none; box-shadow:none; gap:7px; min-height:44px;
-  font:600 19px/1.5 var(--font-numeral); border-radius:14px;
+  background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); gap:6px; min-height:44px; padding-inline:10px;
+  font:600 17px/1.5 var(--font-serif); border-radius:14px;
 }
 .period-switcher .el-select__placeholder { text-align:center; color:var(--ink); }
 .period-switcher .el-select__caret { color:var(--ink-2); font-size:14px; }
 .period-switcher .el-select__wrapper.is-focused { outline:2px solid var(--accent); }
+
+.review-body.is-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-block: clamp(12px, 3vh, 32px);
+}
+.review-body.is-empty .review-actions { justify-content: center; }
 
 .review-fields {
   display: grid;
@@ -75,6 +84,28 @@
   container-type: inline-size;
 }
 .review-fields > * { min-width: 0; }
+.review-fields > label > :is(input, textarea) {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  padding: 8px 2px;
+  color: var(--ink);
+  background: transparent;
+  font: var(--type-reading);
+}
+.review-fields > label > input {
+  font: 600 clamp(21px, 2vw, 26px)/1.45 var(--font-serif);
+  border-bottom: 1px solid var(--line);
+}
+.review-fields > label > textarea { min-height: 8em; resize: vertical; }
+.review-fields > label > :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.review-fields:not(.has-cover) .cover-panel {
+  padding: 18px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent-soft) 32%, transparent);
+  text-align: center;
+}
 .review-fields.has-cover { grid-template-rows:auto 1fr; }
 .review-fields.has-cover > label:nth-child(2) { grid-template-rows:auto 1fr; }
 @container (min-width: 670px) {
@@ -90,22 +121,4 @@
   background: var(--surface);
   border-radius: var(--radius-card);
 }
-.draft-list li { display: flex; align-items: center; gap: 12px; }
-.draft-list li + li { border-top: 1px solid var(--line); }
-.draft-list a {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  padding: 18px 0;
-  gap: 8px 16px;
-  overflow-wrap: anywhere;
-}
-.draft-list a:hover { color: var(--accent-deep); }
-
-.draft-list a { align-items:center; }
-.draft-list a > span:first-child { display:grid; gap:4px; color:var(--ink); }
-.draft-list strong { font:600 18px/1.5 var(--font-serif); }
-.draft-list time { color:var(--muted); font:var(--type-meta); }
-.draft-list small { color:var(--warm); font:var(--type-meta); }
+.draft-heading h1 { margin-right: auto; }

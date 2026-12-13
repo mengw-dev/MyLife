@@ -3,7 +3,7 @@ import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import { cloudNoteAvailable } from '@/modules/knowledge/api/noteDraft.api'
 import { ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import DraftActions from '@/shared/components/DraftActions.vue'
+import DraftListItem from '@/shared/components/DraftListItem.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { useAuthStore } from '@/stores/auth'
@@ -45,24 +45,23 @@ async function discard(draft: DiaryDraftSummary) {
 
 <template>
   <section class="scroll-page">
-    <header class="workspace-heading"><h1>日记云草稿</h1>
+    <header class="workspace-heading draft-heading"><h1>日记云草稿</h1>
       <RouterLink v-if="cloudNoteAvailable && auth.user && !auth.user.trial" :to="{ name: 'note-drafts' }">笔记云草稿 →</RouterLink>
     </header>
     <p v-if="notice" role="status">{{ notice }}</p>
     <ResourceState :loading="loading" :error="error" @retry="retry">
-      <CollectionEmpty v-if="!drafts?.length" title="暂无日记云草稿" description="同步到云端的日记草稿会显示在这里。" />
+      <CollectionEmpty v-if="!drafts?.length" illustration="cloud" title="暂无日记云草稿" description="同步到云端的日记草稿会显示在这里。" />
       <ul v-else class="draft-list">
-        <li v-for="draft in drafts" :key="draft.key">
-          <RouterLink :to="draftLocation(draft.key)">
-            <span>
-              <small>{{ draft.recordDate }}</small>
-              <strong>{{ draft.title || '未命名日记' }}</strong>
-              <time :datetime="draft.updatedAt">更新于 {{ new Date(draft.updatedAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }) }}</time>
-            </span>
-            <span>继续写 →</span>
-          </RouterLink>
-          <DraftActions :busy="busy" @discard="discard(draft)" />
-        </li>
+        <DraftListItem
+          v-for="draft in drafts"
+          :key="draft.key"
+          :to="draftLocation(draft.key)"
+          :title="draft.title || '未命名日记'"
+          :record-date="draft.recordDate"
+          :updated-at="draft.updatedAt"
+          :busy="busy"
+          @discard="discard(draft)"
+        />
       </ul>
     </ResourceState>
   </section>

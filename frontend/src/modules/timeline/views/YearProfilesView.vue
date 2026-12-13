@@ -182,7 +182,7 @@ async function confirmYearProfileDeletion() {
     <ResourceState :loading="loading" :error="error" @retry="retry">
       <article v-if="!editing" class="review-spread workspace-panel">
         <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年封面`"></div>
-        <div class="review-body">
+        <div class="review-body" :class="{ 'is-empty': !hasReview }">
           <p class="review-kicker">年度回顾</p>
           <h2 v-if="!hasReview" class="review-period">{{ year }} 年</h2>
           <h3 v-if="currentProfile?.title" class="review-title">{{ currentProfile.title }}</h3>
@@ -249,7 +249,7 @@ async function confirmYearProfileDeletion() {
 .review-period { margin:0 0 10px; color:var(--ink); font:600 clamp(28px,3vw,40px)/1.25 var(--font-serif); letter-spacing:-.04em; }
 .review-title { margin:0 0 10px; color:var(--ink); font:600 clamp(24px,2.4vw,32px)/1.5 var(--font-serif); }
 .review-summary { margin:0; max-width:40em; color:var(--ink-2); font:400 var(--reading-font-size)/1.9 var(--font-sans); white-space:pre-wrap; overflow-wrap:anywhere; }
-.review-highlights { margin-top:20px; }
+.review-highlights { margin-top:24px; padding-top:20px; border-top:1px solid var(--line); }
 .review-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:18px; }
 .review-notice { color:var(--accent-deep); font:var(--type-meta); }
 @media (max-width:640px) { .review-spread { grid-template-columns:minmax(0,1fr); } .review-cover img { aspect-ratio:16/9; } }
@@ -258,9 +258,7 @@ async function confirmYearProfileDeletion() {
 .annual-form { display:grid; gap:20px; padding:clamp(18px,3vw,32px); }
 .year-title { display:grid; grid-template-columns:135px minmax(0,1fr); gap:16px; }
 .field { display:grid; min-width:0; gap:7px; align-content:start; font:500 14px/1.5 var(--font-sans); }
-.field input,.field textarea { width:100%; box-sizing:border-box; padding:9px 12px; border:1px solid var(--line-strong); border-radius:8px; font:400 16px/1.55 var(--font-sans); color:var(--ink); background:var(--surface); }
 .field :deep(.el-select__wrapper) { min-height:45px; }
-.field textarea { min-height:7em; resize:vertical; font: var(--type-reading); }
 .year-status { float:right; margin-inline-start:18px; font-size:12px; color:var(--muted); }
 .cover-panel h2 { margin:0 0 8px; font:500 14px/1.5 var(--font-sans); }
 .annual-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:16px; border-top:1px solid var(--line); }

@@ -5,7 +5,7 @@ defineProps<{
   action?: string
   filtered?: boolean
   compact?: boolean
-  illustration?: 'book' | 'flag' | 'photo'
+  illustration?: 'book' | 'flag' | 'photo' | 'cloud' | 'clock' | 'house'
 }>()
 defineEmits<{ action: [] }>()
 </script>
@@ -28,6 +28,22 @@ defineEmits<{ action: [] }>()
         <path d="M28 91q40-30 74 0 30 22 70-5" />
         <path d="M91 85V24q20-12 48 2v35q-24-14-48-2" fill="var(--accent-soft)" />
         <circle cx="91" cy="84" r="5" fill="var(--warm)" stroke="var(--surface)" />
+      </g>
+      <g v-else-if="illustration === 'cloud'">
+        <path d="M66 91a21 21 0 0 1-2-42 35 35 0 0 1 67-1 22 22 0 1 1 3 43Z" fill="var(--accent-soft)" />
+        <path d="M78 51h44v50H78z" fill="var(--surface)" />
+        <path d="M87 65h26m-26 10h26m-26 10h14" stroke="var(--warm)" />
+      </g>
+      <g v-else-if="illustration === 'clock'">
+        <circle cx="100" cy="64" r="39" fill="var(--surface)" />
+        <path d="M100 39v25l18 10" stroke="var(--warm)" stroke-width="4" />
+        <path d="M49 64H31m22 14H42m12-28h-9" />
+      </g>
+      <g v-else-if="illustration === 'house'">
+        <circle cx="134" cy="45" r="16" fill="var(--warm)" stroke="none" />
+        <path d="M26 98q84-17 148 0M54 69l39-32 39 32" />
+        <path d="M65 60v33h56V60L93 37Z" fill="var(--surface)" />
+        <path d="M85 92V68h16v24" fill="var(--accent-soft)" />
       </g>
       <g v-else>
         <path d="M38 42q34-5 62 9 28-14 62-9v54q-34-5-62 7-28-12-62-7Z" fill="var(--accent-soft)" />

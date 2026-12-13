@@ -33,7 +33,7 @@ function confirmCover() {
 </script>
 
 <template>
-  <div class="cover-picker">
+  <div class="cover-picker" :class="{ vacant: !cover.length }">
     <AttachmentPicker v-model="cover" :limit="1" ratio="3 / 2" :disabled="disabled" @uploading="emit('uploading', $event)" />
     <button type="button" class="quiet-button" :disabled="disabled" aria-haspopup="dialog" @click="browseAlbum">
       从相册选择封面
@@ -67,8 +67,14 @@ function confirmCover() {
 </template>
 
 <style scoped>
-.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr)); gap: 8px; list-style: none; padding: 0; }
-.photo-option { min-width: 0; width: 100%; display: grid; gap: 5px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr)); gap: 12px; list-style: none; padding: 0; }
+.photo-grid li { min-width: 0; }
+@media (max-width: 480px) {
+  .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.vacant { justify-content: center; }
+.vacant :deep(.attachment-hint) { flex-basis: 100%; }
+.photo-option { min-width: 0; width: 100%; display: grid; gap: 8px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
 .photo-option[aria-pressed=true] { border-color: var(--accent); }
 .photo-option span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .photo-pagination { margin-top: 18px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font: var(--type-meta); }
