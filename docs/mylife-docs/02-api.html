@@ -158,7 +158,7 @@
 <p>不使用 JWT。</p>
 <h3 id="12-用户身份">1.2 用户身份</h3>
 <p>所有业务接口禁止接收 <code>userId</code> 作为数据权限依据。</p>
-<p>服务端从 Spring Security 获取当前登录用户 ID。</p>
+<p>服务端从 Spring Security 获取当前登录用户 ID。已登录页面可在请求头 <code>X-MyLife-User-Id</code> 中携带当前页面的用户 ID（十进制字符串）。若它与当前会话不一致，返回 HTTP 409、业务码 <code>40909</code>；客户端应停止旧账号请求并重新确认身份，不应自动重放。该头只作一致性检查，不授予任何权限；省略时沿用原会话校验。</p>
 <h3 id="13-id-格式">1.3 ID 格式</h3>
 <p>数据库主键使用 <code>BIGINT</code>。</p>
 <p>JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。</p>
@@ -347,7 +347,7 @@
 <tr>
 <td>DELETE</td>
 <td>/account</td>
-<td>注销账号</td>
+<td>校验当前密码并注销账号</td>
 </tr>
 </tbody></table></div>
 <p>注册请求：</p>
@@ -377,7 +377,8 @@
 <p>注册状态可匿名查询，统一响应 <code>data:{enabled,inviteRequired}</code>。注册默认关闭，由 <code>MYLIFE_REGISTRATION_ENABLED</code> 控制。生产开启注册还需要配置 24–128 字符的邀请码，客户端提交 <code>inviteCode</code>。关闭时注册返回 40303，邀请码无效返回 40301。本机开发可只开启注册开关。注册、修改密码和重设密码接受 8–64 个字符，UTF-8 编码最多 72 字节。</p>
 <p>注册 201 + UserVO，不自动登录；登录 200 + UserVO 并建立 Session；登出 200 + data:null。登录/登出后重新获取 CSRF；401 清理认证、私人缓存及旧请求再跳登录。403 的 CSRF 失败采用 code=40302；其他拒绝为 40301。</p>
 <p>登录与注册使用相同的用户名格式，允许 4 至 20 位字母、数字或下划线。登录成功后尝试刷新最后登录时间，写入失败时仍返回已建立的会话。会话查询暂时失败时，页面保留原地址并允许重试。</p>
-<p>修改密码 <code>PUT /auth/password</code> 请求 <code>{oldPassword,newPassword}</code>。成功后清除原恢复码，数据库提交后使既有会话失效。注销账号 <code>DELETE /account</code> 清理用户数据、恢复码和会话。媒体文件在事务提交后处理，失败由后台任务重试。</p>
+<p>修改密码 <code>PUT /auth/password</code> 请求 <code>{oldPassword,newPassword}</code>。成功后清除原恢复码，数据库提交后使既有会话失效。</p>
+<p>注销账号 <code>DELETE /account</code> 必须发送 JSON 请求体 <code>{&quot;password&quot;:&quot;当前密码&quot;}</code>。缺少密码或校验失败返回 400；体验账号和模板账号不能自行注销。校验成功后清理用户数据、恢复码和会话。媒体文件在事务提交后处理，失败由后台任务重试。</p>
 <p>首版采用受控注册/测试账号；关闭注册时 POST /auth/register 返回 403、code=40303，界面不提供无效注册入口。</p>
 <p>本机开发使用环境变量开启注册。登录轮换当前浏览器的 Session ID 和 CSRF Cookie。同账号默认可保持 5 个会话，达到上限后淘汰最久未活动的会话。普通退出仅结束当前设备。修改或重设密码成功后，账号旧会话失效。</p>
 <div class="table-wrap"><table>
@@ -409,7 +410,7 @@
 <h3 id="密码恢复码">密码恢复码</h3>
 <ul>
 <li><code>POST /account/recovery-code</code> 需要登录、CSRF 和当前密码，请求 <code>{password}</code>，成功返回 <code>data:{recoveryCode}</code> 及 <code>Cache-Control: no-store</code>。只展示一次，生成时替换旧码。体验账号不能生成。</li>
-<li><code>POST /auth/password/reset</code> 可匿名调用，同样需要 CSRF。请求 <code>{username,recoveryCode,newPassword}</code>。成功返回 200，恢复码被消费，旧会话失效。账号不存在、已停用或恢复码无效时统一返回 400。</li>
+<li><code>POST /auth/password/reset</code> 可匿名调用，同样需要 CSRF。请求 <code>{username,recoveryCode,newPassword}</code>。成功返回 200，恢复码被消费，提交后旧会话失效并清除该账号的登录失败计数。账号不存在、已停用或恢复码无效时统一返回 400。</li>
 </ul>
 <h3 id="修改本人昵称">修改本人昵称</h3>
 <p>登录后向 <code>PUT /api/v1/account/nickname</code> 发送包含 <code>nickname</code> 的 JSON 对象，并携带现有会话和 CSRF 令牌。昵称必填，最多 64 字，保存后返回当前用户资料。登录名仍用于登录。</p>
@@ -425,8 +426,8 @@
 <ul>
 <li>成功返回 200 和 UserVO，并像普通登录一样建立 Session、更新 CSRF Token。临时账号的 UserVO 含 <code>trial:true</code>，<code>GET /auth/me</code> 可恢复该标记。关闭时返回 403，指定模板不可用或随机池为空时返回 404，已有登录时返回 409。</li>
 <li>体验会话通过原有日记、学习记录、重要事件接口增删改查。模板记录的接口 ID 始终为其原始 ID，首次修改产生自己的副本，删除只对本次体验隐藏。在列表筛选、分页、记录库、搜索和时间线统计之前先应用覆盖关系。</li>
-<li>模板提供日记、学习和事件记录内容。内置模板还可为时间线提供年度标题和简介。模板账号的私人照片、人生阶段、笔记及关联 ID 仍受原有归属校验；借用记录的响应省略这些关联。访客可为自己的记录添加自己的关联资源。事件可关联访客自己的日记，模板日记有私人副本后才可以关联。</li>
-<li>有效的业务 API 请求会续期。认证状态查询、CSRF、模板目录和照片原图加载不会续期。默认空闲时限是 30 分钟，已过期或禁用的会话返回 401。体验账号禁用修改密码。</li>
+<li>模板提供日记、学习和事件记录内容。内置模板还可为时间线提供年度标题和简介。模板账号的私人照片、人生阶段、笔记及关联 ID 仍受原有归属校验；借用记录的响应省略这些关联。访客可为自己的记录添加自己的关联资源。事件可关联访客自己的日记，模板日记有私人副本后才可以关联。<code>GET /diaries?ownedOnly=true</code> 在分页前只保留当前用户的日记及其私有副本；省略或传 <code>false</code> 仍含可借阅的模板日记。副本在日记列表和笔记关联的学习记录中均使用对应模板的公开记录 ID。</li>
+<li>有效的业务 API 请求会续期。认证状态查询、CSRF、模板目录、插图、照片原图和缩略图加载不会续期。默认空闲时限是 30 分钟，已过期或禁用的会话返回 401。体验账号禁用修改密码。</li>
 <li><code>GET /trial/illustrations/{id}</code> 向当前「大学四年」体验会话返回 WebP 二进制，<code>id</code> 是返回在 <code>illustrationId</code> 中的 ISO 日期。可选参数 <code>size=small|medium</code> 返回最长边 320 或 960 像素的缩略图（JPEG 或 PNG）；省略时返回原始 WebP。每次请求校验会话，响应禁止缓存。普通账号和其他体验模板读取该资源时返回 404。</li>
 <li>「大学四年」的内置插图同时通过<a href="#9-%E7%85%A7%E7%89%87%E6%8E%A5%E5%8F%A3">相册接口</a>提供。模板相册中的描述修改和隐藏仅对本次体验的相册生效。</li>
 <li><code>POST /auth/logout</code> 结束体验并清理临时账号数据。过期账号由后台定时清理。再次体验分配新账号并从模板开始。</li>
@@ -861,11 +862,12 @@
 </code></pre>
 <p>删除仍被引用的照片时返回 409，包括阶段/年度封面。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。</p>
 <p>删除成功后媒体记录不可再读取。文件清理任务与记录删除同时提交，提交后立即尝试删除文件。清理失败时后台保留任务并重试。</p>
-<p>上传格式为 JPEG、PNG、GIF 或 WebP。原始文件名含扩展名最多 255 个 Unicode 字符，文件名过长返回 400。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。容量超限返回 413，不能解码的文件返回 415。原图响应禁止缓存。</p>
-<p>列表和详情沿用 MediaVO。所有 MediaVO 都返回布尔值 <code>templatePhoto</code>，标记该照片是否是内置模板插图。<code>GET /media</code> 对「大学四年」体验访客先展示自己的上传照片，再按插图日期倒序展示模板配图。以合并并应用隐藏后的列表计算分页和总数。同一配图在各次体验使用同一个照片 ID，原图与年鉴插图接口读取同一份 WebP。模板账号在相册中另外上传的私人照片仅对该账号可见。</p>
+<p>上传格式为 JPEG、PNG、GIF 或 WebP。原始文件名含扩展名最多 255 个 Unicode 字符，文件名过长返回 400。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。容量超限返回 413，不能解码的文件返回 415。解码繁忙时上传返回 409，可稍后重试。原图响应禁止缓存。</p>
+<p>列表和详情沿用 MediaVO。所有 MediaVO 都返回布尔值 <code>templatePhoto</code>，标记该照片是否是内置模板插图。<code>GET /media</code> 对「大学四年」体验访客先展示自己的上传照片，再按插图日期倒序展示模板配图。以合并并应用隐藏后的列表计算分页和总数。可选 <code>ownedOnly=true</code> 在分页前只保留当前用户上传的照片；省略或传 <code>false</code> 使用合并列表，不改变单张照片详情的读取规则。同一配图在各次体验使用同一个照片 ID，原图与年鉴插图接口读取同一份 WebP。模板账号在相册中另外上传的私人照片仅对该账号可见。</p>
 <p><code>PUT /media/{id}</code> 请求体示例：</p>
 <pre><code class="language-json">{&quot;description&quot;:&quot;毕业合影&quot;,&quot;takenDate&quot;:&quot;2026-06-22&quot;}
 </code></pre>
+<p>更新可携带读取时的快照 <code>&quot;expected&quot;:{&quot;description&quot;:null,&quot;takenDate&quot;:&quot;2026-06-21&quot;}</code>，两项均须出现，值均可为 <code>null</code>。与当前可见资料不一致时返回 409，需重新读取后再编辑；省略 <code>expected</code> 时仍兼容原有更新方式。</p>
 <p><code>description</code> 最多 500 字符，保存时去除首尾空白。省略、<code>null</code> 或空白会清空描述。成功返回 200 和更新后的 MediaVO。访客修改模板配图时仅保存本次体验的照片资料。对模板配图调用 DELETE 后，本次体验的相册列表、照片详情和相册原图均无法读取该配图，年鉴和日记的插图入口仍按原有规则读取。其他访客和新会话仍读取模板的原始内容。</p>
 <p><code>takenDate</code> 支持 1000–9999 年的有效日期。旧图片的拍摄日期为 <code>null</code>。更新时省略该字段会保留日期，显式传 <code>null</code> 会清空。上传时间和模板清单日期独立保存。</p>
 <p><code>GET /media/{id}/thumbnail?size=small</code> 支持 <code>small</code> 和 <code>medium</code>，最长边分别为 320、960 像素。缩略图保比例，不放大小图，不带原图元数据，GIF 取首帧。响应为 JPEG 或 PNG，禁止缓存，权限和相册隐藏规则与原图一致。临时生成繁忙返回 409，可稍后重试。缩略图按需生成，无需备份派生文件。</p>
@@ -908,6 +910,7 @@
 </code></pre>
 <p>年度资料通过 <code>user_id + year</code> 唯一确定。</p>
 <p>年份范围为 1000 至 9999。重复 PUT 更新同一年度资料，省略封面或显式传 null 清除封面。删除年度资料保留当年的业务记录。</p>
+<p><code>GET /year-profiles/{year}</code> 在尚未保存年度资料时也返回 <code>year</code>、<code>version</code> 和 <code>highlights</code>；<code>id</code>、<code>createdAt</code>、<code>updatedAt</code> 等空字段可省略。</p>
 <p>年度资料列表及编辑详情的 <code>highlights</code> 按选择顺序返回精选。每项含 <code>type</code>、字符串 <code>id</code>、<code>title</code> 和可空的 <code>date</code>。<code>type</code> 为 <code>diary</code>、<code>event</code> 或 <code>photo</code>。照片时间取拍摄日期。已删除或失去归属的源记录会从结果中略过。</p>
 <p>PUT 可携带 <code>highlights</code>，将 <code>{type,id}</code> 数组按传入顺序整体替换，最多 20 项。空数组清空，省略或显式传 null 保留当前精选。重复项返回 400，引用不存在或其他账号的记录返回 404。版号与年度回顾共用，旧版提交返回 409。删除回顾同时清空其精选关系，原日记、事件和照片保留。</p>
 <p>编辑端提交已读取的 <code>expectedVersion</code>，年度删除通过查询参数携带该版本。版本不符返回 409 与 <code>40908</code>。年月回顾清空后保留版本，供后续编辑和重建使用。旧客户端省略版本时沿用原接口行为。</p>
@@ -1057,10 +1060,10 @@
 <h3 id="119-私人记录库目录">11.9 私人记录库目录</h3>
 <p><code>GET /api/v1/timeline/records</code> 使用当前会话，types 沿用三类时间线筛选，q 最多 200 字符，按字面匹配标题、正文和学习理解/问题。page 从 1 开始，pageSize 默认 20、最大 100。返回统一分页结构，records 每条含 type、字符串 id、date、可空 title、snippet 和可空的字符串 coverMediaId。按业务日期降序、类型代码升序、数值 ID 降序稳定混排，统计与分页使用同一账号和条件。全文与照片按选中项另行读取。</p>
 <h2 id="12-搜索接口">12. 搜索接口</h2>
-<p>GET /api/v1/search，参数 q、types、stageId、from、to、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。</p>
-<p><code>from</code> 和 <code>to</code> 可分别省略，格式为 <code>YYYY-MM-DD</code>，包含边界；笔记按 UTC 创建日期，其余记录按业务日期筛选。<code>stageId</code> 可省略，匹配属于当前账号且显式关联该阶段的记录。笔记没有人生阶段，指定阶段时不会命中笔记。日期范围无效或阶段 ID 非正整数时返回 400。</p>
-<p>按字面查找标题或正文中的连续片段。学习记录还匹配理解和问题。每次在单个字段内匹配，百分号、下划线和反斜杠都是普通字符。结果摘要取自命中的字段，空关键词返回正文开头，正文为空时摘要为空字符串。数据库查询绑定关键词和当前用户 ID。记录库接口沿用年鉴的三种类型。</p>
-<p>返回统一分页，记录含 type、字符串 id、可空 title、date、纯文本 snippet 以及可空的字符串 coverMediaId。搜索和目录的封面字段语义一致。日记与事件取当前用户拥有的首张关联照片，照片结果取自身 ID，其他记录或没有可用照片时为 null。笔记日期取创建日期，其余取业务日期。结果按日期降序、类型代码升序、数值 ID 降序。摘要最多 160 字符，包含命中位置附近的文本。</p>
+<p>GET /api/v1/search，参数 q、types、stageId、from、to、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event,media，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。</p>
+<p><code>from</code> 和 <code>to</code> 可分别省略，格式为 <code>YYYY-MM-DD</code>，包含边界；笔记按 UTC 创建日期，照片优先按拍摄日期、未设置时按入库日期，其余记录按业务日期筛选。<code>stageId</code> 可省略，匹配属于当前账号且显式关联该阶段的记录。笔记和照片没有人生阶段，指定阶段时不会命中这两类结果。日期范围无效或阶段 ID 非正整数时返回 400。</p>
+<p>按字面查找标题或正文中的连续片段。学习记录还匹配理解和问题；照片匹配原文件名和当前可见的描述。每次在单个字段内匹配，百分号、下划线和反斜杠都是普通字符。结果摘要取自命中的字段，空关键词返回正文开头，正文为空时摘要为空字符串。数据库查询绑定关键词和当前用户 ID。记录库接口沿用年鉴的三种类型。</p>
+<p>返回统一分页，记录含 type、字符串 id、可空 title、date、纯文本 snippet 以及可空的字符串 coverMediaId。搜索和目录的封面字段语义一致。日记与事件取当前用户拥有的首张关联照片，照片结果取自身 ID，其他记录或没有可用照片时为 null。结果日期与上述日期筛选使用相同规则。结果按日期降序、类型代码升序、数值 ID 降序。摘要最多 160 字符，包含命中位置附近的文本。</p>
 <h2 id="13-数据导出与备份">13. 数据导出与备份</h2>
 <h3 id="131-文字导出json-与-markdown">13.1 文字导出（JSON 与 Markdown）</h3>
 <p><code>POST /exports</code>，请求示例：</p>
@@ -1076,7 +1079,7 @@
 <h3 id="1311-完整资料-zip">13.1.1 完整资料 ZIP</h3>
 <p><code>POST /exports/archive</code> 需要有效普通账号会话与 CSRF，成功返回 <code>application/zip</code>、附件下载和 <code>Cache-Control: no-store</code>。ZIP 的 <code>records.json</code> 包含 <code>schemaVersion</code>、<code>exportedAt</code>、日记、学习记录、重要事件、年度资料、月度资料（<code>monthProfiles</code>，含标题、正文和封面 ID）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 <code>photos/&lt;id&gt;.&lt;格式&gt;</code>，通过照片清单中的路径和记录 ID 关联。当前导出格式为 2，每个照片清单条目包含原图的十六进制 SHA-256。</p>
 <p>年度资料可含有序 <code>highlights</code>。导入时按新日记、事件和照片 ID 重建引用。旧资料包可省略这个字段；目标账号已经存在同年回顾时，保留目标回顾及其精选。</p>
-<p>账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。</p>
+<p>账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。原图校验值与上传记录不一致时停止导出，同步导出返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。</p>
 <p>双实例配置另提供后台 ZIP 接口。任务状态保存在 MySQL，下载从共享私有存储读取。以下接口均需普通账号登录，提交任务还需 CSRF。</p>
 <div class="table-wrap"><table>
 <thead>
@@ -1128,7 +1131,7 @@
 </tr>
 </tbody></table></div>
 <p>两个接口均需要普通账号登录和 CSRF 校验，体验账号返回 403。兼容 MyLife 的格式 1 和 2，要求清单、原图、声明大小及关联一致，格式 2 校验每张照片的 SHA-256。请求体最多 324 MiB，原图合计最多 256 MiB，单张照片最多 10 MiB。原图仍计入当前账号的存储配额。</p>
-<p>检查接口返回 200，<code>data</code> 包含 <code>fingerprint</code>、<code>confirmation</code>、<code>schemaVersion</code>、<code>counts</code>、<code>existingPeriods</code>、<code>imported</code>。计数对应包内各记录类型，<code>existingPeriods</code> 列出保留的已有年份或年月，<code>imported</code> 表示当前账号已成功导入该包。检查读取并校验资料包，随后删除临时文件。</p>
+<p>检查接口返回 200，<code>data</code> 包含 <code>fingerprint</code>、<code>confirmation</code>、<code>schemaVersion</code>、<code>counts</code>、<code>existingPeriods</code>、<code>imported</code>。计数对应包内各记录类型，<code>existingPeriods</code> 列出保留的已有年份或年月，<code>imported</code> 表示当前账号已成功导入该包。检查读取并校验资料包，对尚未导入的包预检账号可用容量，超限时返回 413；随后删除临时文件。</p>
 <p>确认接口复核文件和当前账号的年月冲突，状态变化时返回 409，用户可重新检查。其余业务记录分配新 ID，重建照片、阶段、分类、笔记与记录关联。同年月的已有回顾会保留。写入和导入回执在同一数据库事务中提交。相同资料包再次提交时返回原成功结果，<code>imported</code> 仍为 <code>true</code>。无效资料返回 400，超过请求体或存储配额返回 413。</p>
 <h2 id="14-api-统一开发要求">14. API 统一开发要求</h2>
 <p>后端处理的 API 响应附带服务端生成的 <code>X-Request-Id</code>。使用它可以定位服务端记录的实例、接口和耗时。客户端可读该值用于反馈问题，业务重试仍沿用各接口自己的幂等约定。</p>
