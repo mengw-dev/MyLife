@@ -372,6 +372,14 @@
         </choose>
     </select>
 
+    <select id="selectOwnedMonthProfileYears" resultType="int">
+        SELECT DISTINCT year
+        FROM month_profile
+        WHERE user_id = #{userId}
+            AND year BETWEEN #{startYear} AND #{endYear}
+            AND (title IS NOT NULL OR summary IS NOT NULL OR cover_media_id IS NOT NULL)
+    </select>
+
     <select id="selectProfileDateBounds" resultMap="boundsResult">
         SELECT
             MIN(profile_date) AS first_date,

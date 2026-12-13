@@ -42,13 +42,13 @@ public class KnowledgeNoteDraftService {
 
     public List<DraftSummary> list() {
         return jdbc.query("""
-            SELECT draft_key, revision, payload, updated_at
+            SELECT draft_key, revision, payload ->> '$.title' AS title, updated_at
             FROM knowledge_note_cloud_draft
             WHERE user_id = ? AND payload IS NOT NULL
             ORDER BY updated_at DESC, draft_key
             """, (row, index) -> new DraftSummary(
                 row.getString("draft_key"), row.getLong("revision"),
-                decodeFields(row.getString("payload")).title(), row.getObject("updated_at", LocalDateTime.class)
+                row.getString("title"), row.getObject("updated_at", LocalDateTime.class)
             ), requireCloudUser());
     }
 
@@ -97,8 +97,12 @@ public class KnowledgeNoteDraftService {
         var stored = findDraft(userId, key);
         String requestHash = hashRequest(request);
         if (stored.publishedId() != null) {
-            if (requestHash.equals(stored.publicationHash())) return stored.publishedId();
-            throw conflict();
+            if (!requestHash.equals(stored.publicationHash())) {
+                throw conflict();
+            }
+            // 回执只证明当时创建成功；笔记已删除时，不能再返回一个打不开的 ID。
+            notes.getDetail(stored.publishedId());
+            return stored.publishedId();
         }
         if (stored.snapshot().revision() != revision) throw conflict();
         long noteId = notes.create(request);

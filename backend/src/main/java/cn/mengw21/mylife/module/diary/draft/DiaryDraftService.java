@@ -41,15 +41,18 @@ public class DiaryDraftService {
 
     public List<DraftSummary> list() {
         return jdbc.query("""
-            SELECT draft_key, revision, payload, updated_at
+            SELECT draft_key, revision, payload ->> '$.title' AS title,
+                   payload ->> '$.recordDate' AS record_date, updated_at
             FROM diary_cloud_draft
             WHERE user_id = ? AND payload IS NOT NULL
             ORDER BY updated_at DESC, draft_key
-            """, (row, index) -> {
-                var fields = decode(row.getString("payload"));
-                return new DraftSummary(row.getString("draft_key"), row.getLong("revision"), fields.title(), fields.recordDate(),
-                    row.getObject("updated_at", LocalDateTime.class));
-            }, requireCloudUser());
+            """, (row, index) -> new DraftSummary(
+                row.getString("draft_key"),
+                row.getLong("revision"),
+                row.getString("title"),
+                LocalDate.parse(row.getString("record_date")),
+                row.getObject("updated_at", LocalDateTime.class)
+            ), requireCloudUser());
     }
 
     @Transactional

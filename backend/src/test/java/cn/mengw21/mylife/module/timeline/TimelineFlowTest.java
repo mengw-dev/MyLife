@@ -13,6 +13,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -28,6 +29,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TimelineFlowTest extends BaseIntegrationTest {
 
     private static final String TIMELINE = "/api/v1/timeline";
+
+    @ParameterizedTest
+    @CsvSource({"diaries,recordDate", "events,eventDate", "study-records,studyDate"})
+    void recordWritesRejectDatesOutsideTheTimeline(String endpoint, String dateField) throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var fields = new java.util.HashMap<String, String>();
+        fields.put("title", "日期边界");
+        fields.put(dateField, "0999-12-31");
+        if (!endpoint.equals("events")) {
+            fields.put("content", "早于年鉴可见范围");
+        }
+        mockMvc.perform(withCsrf(post("/api/v1/" + endpoint), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(fields)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(40001))
+            .andExpect(jsonPath("$.message").value("请求体格式错误"));
+    }
 
     @Test
     void monthlyReviewPreservesExistingFieldsForLegacyEditsAndProtectsItsCover() throws Exception {
@@ -62,6 +80,14 @@ class TimelineFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.months[5].hasRecords").value(false));
         mockMvc.perform(get(TIMELINE + "/bounds").session(owner))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.firstDate").value("2026-06-01"));
+        mockMvc.perform(get(TIMELINE + "/years").session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(1)))
+            .andExpect(jsonPath("$.data[0].year").value(2026))
+            .andExpect(jsonPath("$.data[0].hasRecords").value(false));
+        mockMvc.perform(get(TIMELINE + "/years").session(other))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
+        mockMvc.perform(get(TIMELINE + "/years").session(owner).param("fromYear", "2025").param("toYear", "2025"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data", hasSize(0)));
         mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", photoId), fetchCsrfToken()).session(owner))
             .andExpect(status().isConflict());
         mockMvc.perform(withCsrf(put(profileUrl), fetchCsrfToken()).session(owner)
@@ -422,8 +448,8 @@ class TimelineFlowTest extends BaseIntegrationTest {
                 return createDiary(session, "2024-02-29", List.of());
             });
             start.countDown();
-            long firstId = first.get();
-            long secondId = second.get();
+            long firstId = first.get(15, TimeUnit.SECONDS);
+            long secondId = second.get(15, TimeUnit.SECONDS);
             var month = get(TIMELINE + "/months/2024/2").session(session);
             String response = mockMvc.perform(month)
                 .andExpect(status().isOk())

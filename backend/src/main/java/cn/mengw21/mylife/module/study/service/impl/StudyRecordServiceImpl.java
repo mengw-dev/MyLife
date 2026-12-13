@@ -225,6 +225,7 @@ public class StudyRecordServiceImpl implements StudyRecordService {
         }
         KnowledgeNote note = noteMapper.selectOne(
             Wrappers.<KnowledgeNote>lambdaQuery()
+                .select(KnowledgeNote::getTitle)
                 .eq(KnowledgeNote::getId, noteId)
                 .eq(KnowledgeNote::getUserId, userId)
         );

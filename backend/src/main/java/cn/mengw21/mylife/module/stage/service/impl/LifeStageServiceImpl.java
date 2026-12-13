@@ -51,7 +51,7 @@ public class LifeStageServiceImpl implements LifeStageService {
         }
         var linksByStage = lifeStageMediaLinkMapper.selectList(Wrappers.<LifeStageMediaLink>lambdaQuery()
                 .in(LifeStageMediaLink::getStageId, stages.stream().map(LifeStage::getId).toList())
-                .orderByAsc(LifeStageMediaLink::getMediaId))
+                .orderByAsc(LifeStageMediaLink::getId))
             .stream()
             .collect(Collectors.groupingBy(LifeStageMediaLink::getStageId,
                 Collectors.mapping(LifeStageMediaLink::getMediaId, Collectors.toList())));
@@ -71,7 +71,9 @@ public class LifeStageServiceImpl implements LifeStageService {
     public LifeStageVO getDetail(Long id) {
         LifeStage stage = requireOwnedLifeStage(CurrentUser.requireUserId(), id);
         List<LifeStageMediaLink> links = lifeStageMediaLinkMapper.selectList(
-            Wrappers.<LifeStageMediaLink>lambdaQuery().eq(LifeStageMediaLink::getStageId, id)
+            Wrappers.<LifeStageMediaLink>lambdaQuery()
+                .eq(LifeStageMediaLink::getStageId, id)
+                .orderByAsc(LifeStageMediaLink::getId)
         );
         List<Long> mediaIds = links.stream()
             .map(LifeStageMediaLink::getMediaId)

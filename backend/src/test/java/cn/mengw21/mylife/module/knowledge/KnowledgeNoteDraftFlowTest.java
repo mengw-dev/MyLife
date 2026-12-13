@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -44,6 +45,8 @@ class KnowledgeNoteDraftFlowTest extends BaseIntegrationTest {
         mockMvc.perform(json(put(draftPath), desktop, Map.of("expectedRevision", 1, "fields", original)))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(40907));
 
+        mockMvc.perform(get("/api/v1/knowledge/note-drafts").session(desktop))
+            .andExpect(jsonPath("$.data[0].title").value("手机续写"));
         for (int attempt = 0; attempt < 2; attempt++) {
             mockMvc.perform(json(post("/api/v1/knowledge/notes"), phone, continued)
                     .header("X-Note-Draft-Key", key).header("X-Note-Draft-Revision", 2))
@@ -55,6 +58,15 @@ class KnowledgeNoteDraftFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/knowledge/notes").session(phone)).andExpect(jsonPath("$.data.total").value(1));
         mockMvc.perform(get("/api/v1/knowledge/note-drafts").session(desktop))
             .andExpect(jsonPath("$.data.length()").value(0));
+
+        var published = mockMvc.perform(get("/api/v1/knowledge/notes").session(phone)).andReturn();
+        long id = idOf(published.getResponse().getContentAsString(), "$.data.records[0].id");
+        mockMvc.perform(withCsrf(delete("/api/v1/knowledge/notes/{id}", id), fetchCsrfToken()).session(desktop))
+            .andExpect(status().isOk());
+        mockMvc.perform(json(post("/api/v1/knowledge/notes"), phone, continued)
+                .header("X-Note-Draft-Key", key).header("X-Note-Draft-Revision", 2))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/knowledge/notes").session(phone)).andExpect(jsonPath("$.data.total").value(0));
     }
 
     private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, MockHttpSession session, Object payload)

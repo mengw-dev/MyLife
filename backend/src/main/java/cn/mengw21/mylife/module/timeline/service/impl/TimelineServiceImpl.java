@@ -153,6 +153,7 @@ public class TimelineServiceImpl implements TimelineService {
         var years = new TreeSet<Integer>();
         if (stageId == null) {
             years.addAll(profileMap.keySet());
+            years.addAll(mapper.selectOwnedMonthProfileYears(userId, start, end));
         }
         var illustratedPreviews = stageId == null
             ? loadIllustratedPreviews(userId, startDate, endDate) : IllustratedPreviews.EMPTY;

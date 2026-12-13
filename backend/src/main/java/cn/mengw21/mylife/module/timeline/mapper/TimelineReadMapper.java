@@ -77,6 +77,12 @@ public interface TimelineReadMapper {
 
     TimelineBoundsVO selectProfileDateBounds(@Param("userId") long userId);
 
+    List<Integer> selectOwnedMonthProfileYears(
+        @Param("userId") long userId,
+        @Param("startYear") int startYear,
+        @Param("endYear") int endYear
+    );
+
     List<SummaryBucket> selectOwnedSummaryBuckets(
         @Param("types") Set<EntryType> types,
         @Param("bucket") Bucket bucket,
