@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.timeline.controller;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.module.timeline.service.RecordQueryService;
 import cn.mengw21.mylife.module.timeline.service.TimelineService;
 import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
@@ -31,6 +32,7 @@ import java.util.List;
 @RequestMapping("/api/v1/timeline")
 public class TimelineController {
     private final TimelineService service;
+    private final RecordQueryService recordQueries;
 
     @GetMapping("/records")
     public ApiResponse<PageResponse<TimelineLibraryItemVO>> records(
@@ -38,7 +40,7 @@ public class TimelineController {
         @RequestParam(defaultValue = "") @jakarta.validation.constraints.Size(max = 200) String q,
         @RequestParam(defaultValue = "1") @Min(1) int page,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize) {
-        return ApiResponse.success(service.listLibraryRecords(types, q.strip(), page, pageSize));
+        return ApiResponse.success(recordQueries.listLibraryRecords(types, q.strip(), page, pageSize));
     }
 
     @GetMapping("/bounds")

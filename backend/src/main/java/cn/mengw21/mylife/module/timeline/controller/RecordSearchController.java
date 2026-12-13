@@ -2,7 +2,7 @@ package cn.mengw21.mylife.module.timeline.controller;
 
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
-import cn.mengw21.mylife.module.timeline.service.TimelineService;
+import cn.mengw21.mylife.module.timeline.service.RecordQueryService;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -23,7 +23,7 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 @RequestMapping("/api/v1/search")
 public class RecordSearchController {
-    private final TimelineService timeline;
+    private final RecordQueryService records;
 
     @GetMapping
     public ApiResponse<PageResponse<TimelineLibraryItemVO>> search(
@@ -35,6 +35,6 @@ public class RecordSearchController {
         @RequestParam(defaultValue = "1") @Min(1) int page,
         @RequestParam(defaultValue = "10") @Min(1) @Max(100) int pageSize
     ) {
-        return ApiResponse.success(timeline.searchRecords(types, q.strip(), stageId, from, to, page, pageSize));
+        return ApiResponse.success(records.searchRecords(types, q.strip(), stageId, from, to, page, pageSize));
     }
 }
