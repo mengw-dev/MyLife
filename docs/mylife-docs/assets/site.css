@@ -490,15 +490,6 @@ table code { font-size: 0.86em; }
 /* ---------- 图示 ---------- */
 figure.diagram { margin: 2rem 0; }
 
-.mermaid {
-  display: flex;
-  justify-content: center;
-  background: transparent;
-  overflow-x: auto;
-}
-
-.mermaid svg { max-width: 100%; height: auto; }
-
 figure.diagram figcaption {
   text-align: center;
   font-size: 0.82rem;
