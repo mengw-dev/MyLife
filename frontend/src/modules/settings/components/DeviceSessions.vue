@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayTimestamp } from '@/shared/utils/date'
 import { ref } from 'vue'
 import { del, get } from '@/shared/api/http'
 import { useResource } from '@/shared/composables/useResource'
@@ -15,7 +16,6 @@ const { data, loading, error, retry } = useResource(() =>
   get<DeviceSession[]>('/auth/sessions', undefined, quiet))
 const busy = ref(false)
 const message = ref('')
-const timeFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle:'medium', timeStyle:'short' })
 
 async function revoke(key: string) {
   busy.value = true
@@ -38,7 +38,7 @@ async function revoke(key: string) {
       <li v-for="session in data" :key="session.key" :class="{ current: session.current }">
         <div>
           <strong>{{ session.current ? '当前设备' : '其他设备' }}</strong>
-          <span>最后在线 {{ timeFormat.format(new Date(session.lastActiveAt)) }}</span>
+          <span>最后在线 {{ displayTimestamp(session.lastActiveAt) }}</span>
         </div>
         <button v-if="!session.current" class="quiet-button" type="button" :disabled="busy" @click="revoke(session.key)">退出此设备</button>
       </li>

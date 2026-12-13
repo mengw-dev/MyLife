@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayTimestamp } from '@/shared/utils/date'
 import { EditPen } from '@element-plus/icons-vue'
 import type { RouteLocationRaw } from 'vue-router'
 import DraftActions from './DraftActions.vue'
@@ -23,7 +24,7 @@ defineEmits<{ discard: [] }>()
       <EditPen v-else class="pen" aria-hidden="true" />
       <span class="draft-text">
         <strong>{{ title }}</strong>
-        <time :datetime="updatedAt">更新于 {{ new Date(updatedAt).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }) }}</time>
+        <time :datetime="updatedAt">更新于 {{ displayTimestamp(updatedAt) }}</time>
       </span>
       <span class="resume">继续写 →</span>
     </RouterLink>

@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import type { MediaFile } from '@/shared/types/entities'
-import { validDateKey } from '@/shared/utils/date'
+import { displayTimestamp, validDateKey } from '@/shared/utils/date'
 import { formatFileSize } from '@/shared/utils/media'
 import { useAuthStore } from '@/stores/auth'
 import { mediaApi } from '../api/media.api'
@@ -162,7 +162,7 @@ async function confirmRemoval() {
             <div class="detail-row"><dt>大小</dt><dd>{{ formatFileSize(media.sizeBytes, 2) }}</dd></div>
             <div class="detail-row">
               <dt>{{ media.templatePhoto ? '收录时间' : '上传时间' }}</dt>
-              <dd>{{ media.createdAt.slice(0, 16).replace('T', ' ') }}</dd>
+              <dd>{{ displayTimestamp(media.createdAt, true) }}</dd>
             </div>
           </dl>
         </details>

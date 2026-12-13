@@ -4,7 +4,7 @@ import type { YearHighlight } from '@/shared/types/entities'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
-import { fetchYearHighlightCandidates } from '../api/yearProfile.api'
+import { fetchYearHighlightCandidates } from '../../api/yearProfile.api'
 
 const props = defineProps<{ year: number; disabled: boolean }>()
 const selected = defineModel<YearHighlight[]>({ required: true })
@@ -74,7 +74,7 @@ watch(() => props.year, () => { if (open.value) pickType(type.value) })
         <button type="button" class="quiet-button" :disabled="disabled" @click="selected = selected.filter((_, position) => position !== index)">移除</button>
       </li>
     </ol>
-    <p v-else>从已有日记、事件或照片中选择片段。</p>
+    <p v-else>从当年日记、事件或全相册中挑选。</p>
     <p v-if="!canAdd" role="status">已选满 20 项。</p>
     <button type="button" class="quiet-button" :aria-expanded="open" :disabled="disabled" @click="open = !open; if (open) load()">
       {{ open ? '收起可选记录' : '挑选片段' }}
@@ -82,6 +82,7 @@ watch(() => props.year, () => { if (open.value) pickType(type.value) })
     <div v-if="open" class="highlight-picker">
       <div class="picker-actions" aria-label="可选记录类型">
         <button v-for="(label, key) in labels" :key="key" type="button" class="quiet-button" :aria-pressed="type === key"
+          :title="key === 'photo' ? '全部相册照片（含未标日期）' : year + ' 年的' + label"
           :disabled="disabled" @click="pickType(key)">{{ label }}</button>
       </div>
       <ResourceState :loading="loading" :error="error" @retry="load">

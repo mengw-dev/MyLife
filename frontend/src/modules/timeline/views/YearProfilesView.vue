@@ -2,12 +2,13 @@
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, ref, watch } from 'vue'
+import { todayKey } from '@/shared/utils/date'
 import { useAuthStore } from '@/stores/auth'
 import type { YearHighlight } from '@/shared/types/entities'
-import ReviewNavigation from '../components/ReviewNavigation.vue'
-import YearHighlightEditor from '../components/YearHighlightEditor.vue'
-import YearHighlightList from '../components/YearHighlightList.vue'
-import ReviewCoverPicker from '../components/ReviewCoverPicker.vue'
+import ReviewNavigation from '../components/review/ReviewNavigation.vue'
+import YearHighlightEditor from '../components/review/YearHighlightEditor.vue'
+import YearHighlightList from '../components/review/YearHighlightList.vue'
+import ReviewCoverPicker from '../components/review/ReviewCoverPicker.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { useResource } from '@/shared/composables/useResource'
@@ -27,7 +28,7 @@ const { year, query, selectPeriod } = useReviewPeriod('year', confirmYearChange)
 const yearSearch = ref('')
 const savedYears = computed(() => new Set(data.value?.map(row => row.year) ?? []))
 const availableYears = computed(() => {
-  const current = new Date().getFullYear()
+  const current = Number(todayKey().slice(0, 4))
   const years = new Set([...savedYears.value, year.value])
   for (let y = current - 100; y <= current + 5; y++) years.add(y)
   const term = yearSearch.value.trim()

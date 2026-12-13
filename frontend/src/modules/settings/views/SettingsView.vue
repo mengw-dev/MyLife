@@ -24,7 +24,7 @@ import TimelineScenePicker from '@/modules/timeline/components/TimelineScenePick
 import RecordKind from '@/shared/components/RecordKind.vue'
 import samplePhoto from '@/assets/reading-sample.webp'
 import { PATHS } from '@/shared/constants/paths'
-import { toDateKey } from '@/shared/utils/date'
+import { timestampDate } from '@/shared/utils/date'
 import ReadingPreferences from '../components/ReadingPreferences.vue'
 import RecoveryCodeSetting from '../components/RecoveryCodeSetting.vue'
 
@@ -48,7 +48,7 @@ const nightOptions = [
   { value: 'neutral', label: '中性' },
 ] as const
 
-const createdAt = computed(() => (auth.user ? toDateKey(new Date(auth.user.createdAt)) : ''))
+const createdAt = computed(() => (auth.user ? timestampDate(auth.user.createdAt) : ''))
 
 const pwdFormRef = ref<FormInstance>()
 const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })

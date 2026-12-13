@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { todayKey } from '@/shared/utils/date'
 import { useAuthStore } from '@/stores/auth'
 import { fetchTimelineBounds } from '../api/timeline.api'
 import type { TimelineBounds } from '../types/timeline'
@@ -14,7 +15,7 @@ export const useTimelineStore = defineStore('timeline', {
   getters: {
     range(state) {
       const bounds = state.boundsGeneration === useAuthStore().generation ? state.bounds : null
-      return journeyRange(new Date().getFullYear(), bounds?.firstDate, bounds?.lastDate)
+      return journeyRange(Number(todayKey().slice(0, 4)), bounds?.firstDate, bounds?.lastDate)
     },
   },
   actions: {

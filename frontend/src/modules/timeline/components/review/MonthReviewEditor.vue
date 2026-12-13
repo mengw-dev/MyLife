@@ -4,8 +4,8 @@ import { computed, ref } from 'vue'
 import ReviewCoverPicker from './ReviewCoverPicker.vue'
 import AppImage from '@/shared/components/AppImage.vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
-import { fetchMonthProfile, isReviewVersionConflict, saveMonthProfile } from '../api/timeline.api'
-import type { MonthProfile } from '../types/timeline'
+import { fetchMonthProfile, isReviewVersionConflict, saveMonthProfile } from '../../api/timeline.api'
+import type { MonthProfile } from '../../types/timeline'
 
 const props = defineProps<{ profile: MonthProfile; cancellable?: boolean }>()
 const emit = defineEmits<{ saved: [profile: MonthProfile]; cancel: [] }>()
