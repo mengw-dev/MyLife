@@ -5,13 +5,14 @@ import { precipitationIntensity } from '../composables/useJourneyPreferences'
 const props = defineProps<{ snow: boolean; animated: boolean; miniature?: boolean; heavy?: boolean }>()
 const count = computed(() => {
   const density = { soft: .62, medium: 1, strong: 1.55 }[precipitationIntensity.value]
-  const base = props.miniature ? (props.heavy ? 24 : 16) : (props.snow ? 50 : 64)
-  return Math.round(base * density)
+  const base = props.miniature ? 16 : props.snow ? 50 : 64
+  return Math.round(base * density * (props.heavy ? 1.5 : 1))
 })
 
 function duration(n: number) {
   if (props.snow) return props.miniature ? 2.6 + n % 4 * .5 : 6 + n % 7
   if (props.miniature) return (props.heavy ? .65 : 1.05) + n % 5 * .16
+  if (props.heavy) return .95 + n % 6 * .16
   return 2.2 + n % 6 * .55
 }
 </script>
@@ -60,7 +61,7 @@ i:nth-child(4n) { scale:.7; opacity:calc(var(--strength) * .68); }
 }
 @media(prefers-reduced-motion:no-preference) {
   :root:not(.reduce-motion) .animated i { top:-30px !important; animation:trickle linear infinite; }
-  :root:not(.reduce-motion) .animated.miniature i { animation-name:shower; }
+  :root:not(.reduce-motion) .animated:is(.miniature, .heavy) i { animation-name:shower; }
   :root:not(.reduce-motion) .animated.snow i { animation-name:drift; }
 }
 @keyframes trickle {

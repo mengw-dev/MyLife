@@ -25,17 +25,25 @@ export function setTimelineScene(value: TimelineScene) {
   try { localStorage.setItem(storageKey, value) } catch { /* Keep the selection for this visit. */ }
 }
 
-const weatherMotionKey = 'mylife.timeline.weatherMotion'
-const weatherMotion = ref(true)
-try {
-  weatherMotion.value = localStorage.getItem(weatherMotionKey) !== 'off'
-} catch { /* Keep the default when storage is unavailable. */ }
+function motionPreference(key: string) {
+  const enabled = ref(true)
+  try {
+    enabled.value = localStorage.getItem(key) !== 'off'
+  } catch { /* 存储被禁用时沿用默认值。 */ }
 
-export const showWeatherMotion = readonly(weatherMotion)
-export function setWeatherMotion(enabled: boolean) {
-  weatherMotion.value = enabled
-  try { localStorage.setItem(weatherMotionKey, enabled ? 'on' : 'off') } catch { /* Session only. */ }
+  function set(value: boolean) {
+    enabled.value = value
+    try { localStorage.setItem(key, value ? 'on' : 'off') } catch { /* 仅当前页面生效。 */ }
+  }
+  return { enabled: readonly(enabled), set }
 }
+
+export const { enabled: showWeatherMotion, set: setWeatherMotion } =
+  motionPreference('mylife.timeline.weatherMotion')
+
+// 写作时关闭预览雨雪，不应改变翻阅年鉴时的照片效果。
+export const { enabled: showPreviewWeather, set: setPreviewWeather } =
+  motionPreference('mylife.timeline.previewWeather')
 
 export const precipitationLevels = [
   { value: 'soft', label: '轻柔' },

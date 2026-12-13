@@ -103,7 +103,7 @@ function submitDiary() {
     <EditorTimelinePreview :edit="{
       level: 'day', type: 'diary', date: form.recordDate, originDate: baseline.id ? baseline.recordDate : undefined,
       id: baseline.id, createdAt: baseline.createdAt, title: form.title.trim() || suggestedTitle, content: form.content,
-      coverMediaId: form.mediaIds[0], dirty: preview.hasDraft,
+      coverMediaId: form.mediaIds[0], weatherCode: form.weatherCode, dirty: preview.hasDraft,
     }" />
     <DiaryVersionReview v-if="needsVersionReview && initial.id" :id="initial.id" :draft-stage-id="form.stageId"
       :disabled="submitting || locked || uploading" @reviewed="reviewVersion" />
@@ -111,6 +111,7 @@ function submitDiary() {
       <div class="diary-heading">
         <input v-model="form.recordDate" aria-label="记录日期" type="date" min="1000-01-01" max="9999-12-31" required>
         <WeatherPicker v-model="form.weatherCode" />
+        <span class="diary-kind">生活日记</span>
       </div>
       <input v-model="form.title" class="writing-title" aria-label="日记标题" :required="mode === 'edit'" maxlength="200"
         :placeholder="mode === 'edit' ? '填写日记标题' : suggestedTitle || '标题（选填）'">
@@ -133,6 +134,10 @@ function submitDiary() {
 <style scoped>
 .diary-form { padding:clamp(22px,3.5vw,38px); border:1px solid var(--line); border-radius:24px; background:var(--surface); }
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.diary-kind { margin-inline-start:auto; color:var(--muted); font:var(--type-meta); }
+@media (max-width:700px) {
+  .diary-kind { display:none; }
+}
 .diary-heading { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 input, textarea { max-width:100%; border:0; padding:0; background:none; color:var(--ink); }
 input[type=date] { color:var(--warm); min-height:44px; font:600 15px/1.5 var(--font-sans); }
@@ -160,5 +165,5 @@ textarea:focus-visible { outline:1px solid var(--line); outline-offset:6px; }
 }
 .photo-field summary span { color:var(--muted); font:var(--type-meta); }
 .photo-field[open] { padding-bottom:12px; }
-.form-actions { position:sticky; bottom:0; margin:10px -8px -8px; padding:12px 8px 8px; z-index:1; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(10px); }
+.form-actions { position:sticky; bottom:0; margin:10px -8px -8px; border-top:1px solid var(--line); padding:14px 8px 8px; z-index:1; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(10px); }
 </style>

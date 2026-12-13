@@ -1,3 +1,4 @@
+import type { WeatherCode } from '@/shared/types/weather'
 import type { EntryType, TimelineDayDetail, TimelineEntrySummary, TimelinePeriodOverview } from '../types/timeline'
 import { MAX_DAY, MIN_DAY, period, type JourneyLevel } from './journeyTime'
 
@@ -9,7 +10,14 @@ interface EditorFields {
   dirty: boolean
 }
 export type TimelineEdit = EditorFields & (
-  | { level: 'day'; type: EntryType; id?: string; originDate?: string; createdAt?: string }
+  | {
+      level: 'day'
+      type: EntryType
+      id?: string
+      originDate?: string
+      createdAt?: string
+      weatherCode?: WeatherCode | null
+    }
   | { level: 'month' | 'year' }
 )
 

@@ -254,7 +254,9 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
     @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
 
-    <JourneyScenery :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion" />
+    <slot name="scenery">
+      <JourneyScenery :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion" />
+    </slot>
     <svg class="journey-route" aria-hidden="true"><path :d="path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="path" pathLength="1" />
       <g v-if="showSceneMotion && timelineScene === 'ribbon'" class="route-light">

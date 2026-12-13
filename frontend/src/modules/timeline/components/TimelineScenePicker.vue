@@ -34,7 +34,7 @@ const group = useId()
       </label>
     </fieldset>
   </div>
-  <p class="intensity-hint">用于窗雨、初雪和日记照片上的雨雪。</p>
+  <p class="intensity-hint">用于窗雨、初雪、日记照片与编辑预览中的雨雪。</p>
   <div class="motion-option">
     <input :id="group" type="checkbox" :checked="showWeatherMotion" :disabled="journeyReduced"
       @change="setWeatherMotion(!showWeatherMotion)">

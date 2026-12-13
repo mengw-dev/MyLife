@@ -8,9 +8,15 @@ import type { TimelinePeriodOverview } from '../types/timeline'
 import { calendar, dayNumber, period, type JourneyLevel } from '../utils/journeyTime'
 import { buildJourneyMemory } from '../utils/journeyMemory'
 import { neighboringPeriods, projectEditedDay, type TimelineEdit } from '../utils/preview'
+import { journeyReduced, setPreviewWeather, showPreviewWeather } from '../composables/useJourneyPreferences'
+import DiaryPreviewScenery from './DiaryPreviewScenery.vue'
 import CurvedJourney from './CurvedJourney.vue'
 
-const props = defineProps<{ edit: TimelineEdit }>()
+const props = defineProps<{ edit: TimelineEdit; heading?: string }>()
+const weather = computed(() => {
+  const edit = props.edit
+  return edit.level === 'day' && edit.type === 'diary' ? edit.weatherCode : null
+})
 const auth = useAuthStore()
 const timeline = useTimelineStore()
 const width = ref(420)
@@ -78,11 +84,25 @@ const focused = computed(() => Number.isFinite(center.value) ? memory(center.val
 <template>
   <figure class="timeline-preview">
     <figcaption>
-      <span>{{ focused?.label ?? '请选择有效日期' }}</span>
-      <small v-if="edit.dirty">未保存</small>
+      <div v-if="heading || (weather && focused)" class="weather-control">
+        <strong v-if="heading">{{ heading }}</strong>
+        <button v-if="weather && focused" type="button" role="switch" aria-label="预览天气动效"
+          :aria-checked="showPreviewWeather && !journeyReduced" :disabled="journeyReduced"
+          @click="setPreviewWeather(!showPreviewWeather)">
+          {{ journeyReduced ? '已减少动效' : '天气动效' }} <i aria-hidden="true" />
+        </button>
+      </div>
+      <div class="preview-date">
+        <span>{{ focused?.label ?? '请选择有效日期' }}</span>
+        <small v-if="edit.dirty">未保存</small>
+      </div>
     </figcaption>
     <div v-if="focused" role="img" :aria-label="focused.label + '，' + focused.title">
-      <CurvedJourney :position="position" :preview-level="level" :memory="memory" @resize="width = $event || width" />
+      <CurvedJourney :position="position" :preview-level="level" :memory="memory" @resize="width = $event || width">
+        <template v-if="weather" #scenery>
+          <DiaryPreviewScenery :weather="weather" />
+        </template>
+      </CurvedJourney>
     </div>
     <p v-if="edit.level === 'day' && edit.type === 'diary' && !edit.id && !edit.title?.trim()" class="title-hint">
       留空标题时，会用正文的第一句话作为标题。
@@ -96,8 +116,38 @@ const focused = computed(() => Number.isFinite(center.value) ? memory(center.val
 </template>
 
 <style scoped>
+.weather-control { display:flex; align-items:center; flex-wrap:wrap; }
+.weather-control strong { color:var(--warm); font:600 13px/1.5 var(--font-sans); letter-spacing:.08em; }
+.weather-control button { margin-inline-start:auto; }
+.weather-control button {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  padding:0;
+  background:none;
+  border:none;
+  color:var(--ink-2);
+  font:var(--type-meta);
+}
+.weather-control i {
+  width:34px;
+  padding:3px;
+  background:var(--muted);
+  border-radius:14px;
+}
+.weather-control i::before {
+  content:'';
+  display:block;
+  width:14px;
+  height:14px;
+  border-radius:50%;
+  background:var(--surface);
+}
+button[aria-checked=true] i { background:var(--accent); }
+button[aria-checked=true] i::before { transform:translateX(14px); }
 .timeline-preview { margin:0; min-width:0; }
-figcaption { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; color:var(--ink); font:550 14px/1.55 var(--font-serif); }
+.preview-date { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 8px; color:var(--ink); font:550 14px/1.55 var(--font-serif); }
 small, p { color:var(--muted); font:var(--type-meta); }
 p { margin:8px 0 0; }
 .timeline-preview :deep(.journey-shell) { zoom:.78; }
