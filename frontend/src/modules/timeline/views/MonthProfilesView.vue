@@ -87,7 +87,7 @@ function onSaved(profile: MonthProfile) {
     <div class="workspace-panel monthly-panel scroll-content">
       <ResourceState :loading="loading" :error="error" label="正在读取月度回顾…" @retry="retry">
         <template v-if="data">
-          <article v-if="!editing" class="review-spread">
+          <article v-if="!editing" :key="year * 100 + month" class="review-spread">
             <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年 ${month} 月封面`"></div>
             <div class="review-body" :class="{ 'is-empty': !hasReview }">
               <p class="review-kicker">月度回顾</p>

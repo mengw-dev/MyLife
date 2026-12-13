@@ -15,6 +15,7 @@ import { todayKey, validDateKey } from '@/shared/utils/date'
 import { ElMessageBox } from 'element-plus'
 import { draftKey, forgetDraft, keepDraft, readDraft, type WrittenFields } from '../draft'
 import { useDiaryCreation } from '../useDiaryCreation'
+import DiarySavedMark from '../components/DiarySavedMark.vue'
 import DiaryForm from '../components/DiaryForm.vue'
 import { diaryApi, isDiaryVersionConflict, type DiarySaveRequest } from '../api/diary.api'
 import { isCloudDraftConflict, type DiaryDraftFields } from '../api/diaryDraft.api'
@@ -225,6 +226,11 @@ function retryCreation() {
     <DraftTextRecovery v-if="isEdit && error" :local="recoverableDraft" :remote="cloud.remote.value || undefined" />
     <ResourceState :loading="loading" :error="error" label="正在读取日记…" @retry="retry">
       <div v-if="message" class="save-notice" :data-state="state" role="status">
+        <DiarySavedMark
+          v-if="state === 'saved' && submitted"
+          :date="submitted.recordDate"
+          :cover-id="submitted.mediaIds?.[0]"
+        />
         <p>{{ message }}</p>
         <p v-if="state === 'uncertain' && creation.pending.value && !creation.stored.value">本页可重试，关闭前请先核对保存结果。</p>
         <button v-if="state === 'uncertain' && creation.pending.value" type="button" class="quiet-button" @click="retryCreation">重试上次保存</button>
@@ -265,6 +271,21 @@ function retryCreation() {
 .save-notice { padding: 12px 15px; margin-bottom: 12px; background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: var(--radius); }
 .save-notice[data-state="uncertain"], .save-notice[data-state="idle"] { color: var(--warning); background: var(--surface); }
 .notice-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.save-notice[data-state="saved"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: clamp(8px, 5vh, 48px) auto;
+  padding: clamp(20px, 5vw, 48px) 16px;
+  width: min(100%, 620px);
+  text-align: center;
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: var(--shadow-card);
+}
+.save-notice[data-state="saved"] p { margin: 0; text-wrap: balance; }
+.save-notice[data-state="saved"] .notice-actions { justify-content: center; }
 .cloud-notice { margin-bottom:10px; color:var(--muted); font:var(--type-meta); }
 .cloud-notice p { margin-block:4px; }
 .cloud-excerpt { max-height:180px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }

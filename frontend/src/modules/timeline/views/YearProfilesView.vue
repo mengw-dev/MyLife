@@ -187,7 +187,7 @@ async function confirmYearProfileDeletion() {
       </button>
     </div>
     <ResourceState :loading="loading" :error="error" @retry="retry">
-      <article v-if="!editing" class="review-spread workspace-panel">
+      <article v-if="!editing" :key="year" class="review-spread workspace-panel">
         <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年封面`"></div>
         <div class="review-body" :class="{ 'is-empty': !hasReview }">
           <p class="review-kicker">年度回顾</p>

@@ -122,3 +122,21 @@
   border-radius: var(--radius-card);
 }
 .draft-heading h1 { margin-right: auto; }
+
+/* 翻阅回顾时先展开封面，编辑表单和操作按钮保持原位。 */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not(.reduce-motion) .review-spread .review-cover {
+    transform-origin: right center;
+    animation: open-cover .48s ease-out;
+  }
+  :root:not(.reduce-motion) .review-spread :is(.review-title, .review-summary, .review-period) {
+    animation: reveal-review .36s ease-out backwards;
+  }
+  :root:not(.reduce-motion) .review-spread .review-summary { animation-delay: .08s; }
+}
+@keyframes open-cover {
+  from { opacity: .35; transform: perspective(900px) rotateY(-9deg); }
+}
+@keyframes reveal-review {
+  from { opacity: .3; transform: translateY(6px); }
+}
