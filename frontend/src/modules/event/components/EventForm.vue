@@ -7,6 +7,7 @@ import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import type { EventFormInitialValues, EventFormSubmission } from '../types/event-form'
 
+import { eventApi } from '../api/event.api'
 import RecordVersionReview from '@/shared/components/RecordVersionReview.vue'
 import { useRecordDraft } from '@/shared/composables/useRecordDraft'
 
@@ -37,6 +38,17 @@ const draftNotice = useRecordDraft(props.draftKey, form, expectedVersion)
 watch(() => !!draftNotice.value, value => emit('dirty', value), { immediate: true, flush: 'sync' })
 const needsReview = computed(() => props.mode === 'edit'
   && (props.versionConflict || expectedVersion.value === null || expectedVersion.value !== readVersion.value))
+
+async function loadReview(id: string) {
+  const row = await eventApi.get(id)
+  return {
+    version: row.version,
+    fields: {
+      标题: row.title, 日期: row.eventDate, 描述: row.description,
+      日记编号: row.diaryId, 阶段编号: row.stageId, 照片编号: row.mediaIds.join('、'),
+    },
+  }
+}
 
 function reviewVersion(version: number) {
   readVersion.value = version
@@ -77,7 +89,7 @@ function submitEvent() {
       id: initial?.id, createdAt: initial?.createdAt, title: form.title, content: form.description,
       coverMediaId: form.mediaIds[0], dirty: !!draftNotice,
     }" />
-    <RecordVersionReview v-if="needsReview && initial?.id" type="event" :id="initial.id" @reviewed="reviewVersion" />
+    <RecordVersionReview v-if="needsReview && initial?.id" :id="initial.id" :load="loadReview" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <div class="editor-pair heading-fields">
         <label>事件标题<input ref="titleInput" v-model="form.title" maxlength="200" required placeholder="一件值得记住的事"></label>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppImage from './AppImage.vue'
-import { mediaApi } from '@/modules/media/api/media.api'
+import { uploadMedia } from '@/shared/api/mediaUpload'
 import { mediaThumbnailUrl, photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
 
-const props = withDefaults(defineProps<{ modelValue: string[]; limit?: number; disabled?: boolean; ratio?: string }>(), { limit: 20, ratio: '1 / 1' })
+const props = withDefaults(defineProps<{ modelValue: string[]; limit?: number; disabled?: boolean; ratio?: string }>(), { limit: 50, ratio: '1 / 1' })
 const emit = defineEmits<{ 'update:modelValue': [ids: string[]]; uploading: [active: boolean] }>()
 const input = ref<HTMLInputElement>()
 const busy = ref(false)
@@ -14,13 +14,13 @@ async function uploadAttachment(event: Event) {
   const element = event.target as HTMLInputElement
   const file = element.files?.[0]
   element.value = ''
-  if (!file || busy.value || props.disabled) return
+  if (!file || busy.value || props.disabled || (props.limit > 1 && props.modelValue.length >= props.limit)) return
   error.value = photoValidationError(file)
   if (error.value) return
   busy.value = true
   emit('uploading', true)
   try {
-    const media = await mediaApi.upload(file)
+    const media = await uploadMedia(file)
     const ids = props.limit === 1 ? [media.id] : [...props.modelValue, media.id]
     emit('update:modelValue', ids)
   } catch (cause) {

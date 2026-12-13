@@ -1,3 +1,4 @@
+import type { EntryType } from '@/shared/types/entry'
 import type { WeatherCode } from '@/shared/types/weather'
 import type { Pagination } from '@/shared/types/http'
 
@@ -7,9 +8,7 @@ export interface TimelineBounds {
   recentDate: string | null
 }
 
-export type EntryType = 'diary' | 'study' | 'event'
-export const ENTRY_TYPES: EntryType[] = ['diary', 'study', 'event']
-export const ENTRY_LABELS: Record<EntryType, string> = { diary: '生活日记', study: '学习记录', event: '重要事件' }
+export { ENTRY_LABELS, ENTRY_TYPES, type EntryType } from '@/shared/types/entry'
 
 export interface TimelineRecordListItem<Type extends string> {
   type: Type

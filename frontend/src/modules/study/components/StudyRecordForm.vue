@@ -6,6 +6,7 @@ import { validDateKey } from '@/shared/utils/date'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import RelatedRecordSelect from '@/modules/library/RelatedRecordSelect.vue'
 
+import { studyApi } from '../api/study.api'
 import RecordVersionReview from '@/shared/components/RecordVersionReview.vue'
 import { useRecordDraft } from '@/shared/composables/useRecordDraft'
 
@@ -29,6 +30,18 @@ const draftNotice = useRecordDraft(props.draftKey, form, expectedVersion)
 watch(() => !!draftNotice.value, value => emit('dirty', value), { immediate: true, flush: 'sync' })
 const needsReview = computed(() => props.mode === 'edit'
   && (props.versionConflict || expectedVersion.value === null || expectedVersion.value !== readVersion.value))
+
+async function loadReview(id: string) {
+  const row = await studyApi.get(id)
+  return {
+    version: row.version,
+    fields: {
+      标题: row.title, 日期: row.studyDate, 学习内容: row.content,
+      我的理解: row.understanding, 疑问: row.questions,
+      关联笔记: row.noteTitleSnapshot ?? row.noteId, 阶段编号: row.stageId,
+    },
+  }
+}
 
 function reviewVersion(version: number) {
   readVersion.value = version
@@ -65,7 +78,7 @@ function submitStudyRecord() {
       id: initial?.id, createdAt: initial?.createdAt, title: form.title, content: form.content,
       dirty: !!draftNotice,
     }" />
-    <RecordVersionReview v-if="needsReview && initial?.id" type="study" :id="initial.id" @reviewed="reviewVersion" />
+    <RecordVersionReview v-if="needsReview && initial?.id" :id="initial.id" :load="loadReview" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <div class="editor-pair heading-fields">
         <label>标题<input v-model="form.title" maxlength="200" placeholder="可选，一句话概括"></label>

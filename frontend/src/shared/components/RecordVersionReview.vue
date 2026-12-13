@@ -1,26 +1,21 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { studyApi } from '@/modules/study/api/study.api'
-import { eventApi } from '@/modules/event/api/event.api'
 
-const props = defineProps<{ type: 'study' | 'event'; id: string }>()
+interface SavedVersion {
+  version: number
+  fields: Record<string, string | null>
+}
+
+const props = defineProps<{ id: string; load: (id: string) => Promise<SavedVersion> }>()
 const emit = defineEmits<{ reviewed: [version: number] }>()
-const latest = ref<{ version: number; fields: Record<string, string | null> }>()
+const latest = ref<SavedVersion>()
 const loading = ref(false)
 const error = ref('')
 async function readLatest() {
   loading.value = true
   error.value = ''
   try {
-    if (props.type === 'study') {
-      const row = await studyApi.get(props.id)
-      latest.value = { version: row.version, fields: { 标题: row.title, 日期: row.studyDate, 学习内容: row.content,
-        我的理解: row.understanding, 疑问: row.questions, 关联笔记: row.noteTitleSnapshot ?? row.noteId, 阶段编号: row.stageId } }
-    } else {
-      const row = await eventApi.get(props.id)
-      latest.value = { version: row.version, fields: { 标题: row.title, 日期: row.eventDate, 描述: row.description,
-        日记编号: row.diaryId, 阶段编号: row.stageId, 照片编号: row.mediaIds.join('、') } }
-    }
+    latest.value = await props.load(props.id)
   } catch {
     error.value = '读取失败，可以重试。'
   } finally {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ENTRY_LABELS, type EntryType } from '@/modules/timeline/types/timeline'
+import { ENTRY_LABELS, type EntryType } from '@/shared/types/entry'
 defineProps<{ type: EntryType; iconOnly?: boolean }>()
 </script>
 
