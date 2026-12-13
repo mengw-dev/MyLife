@@ -47,9 +47,13 @@ public class KnowledgeCategoryServiceImpl implements KnowledgeCategoryService {
     @Transactional
     public Long create(KnowledgeCategorySaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
-        List<KnowledgeCategory> categories = listOwnedCategories(userId);
-        int parentDepth = validateParentAndResolveDepth(categories, request.parentId(), null);
-        verifyDepthLimit(parentDepth + 1);
+        // 新节点没有子树；只查它的祖先。即使归档里有上万兄弟分类，也不重复载入整棵树。
+        Long ancestor = request.parentId();
+        int depth = 1;
+        while (ancestor != null) {
+            verifyDepthLimit(++depth);
+            ancestor = requireOwnedCategory(userId, ancestor).getParentId();
+        }
 
         KnowledgeCategory category = new KnowledgeCategory();
         category.setUserId(userId);
