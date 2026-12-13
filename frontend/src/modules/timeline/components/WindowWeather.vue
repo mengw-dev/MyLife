@@ -11,14 +11,16 @@ const count = computed(() => {
 
 function duration(n: number) {
   if (props.snow) return props.miniature ? 2.6 + n % 4 * .5 : 6 + n % 7
-  if (props.miniature) return (props.heavy ? .65 : 1.05) + n % 5 * .16
-  if (props.heavy) return .95 + n % 6 * .16
-  return 2.2 + n % 6 * .55
+  if (props.heavy) return props.miniature ? .65 + n % 5 * .16 : .95 + n % 6 * .16
+
+  // 雨丝各自匀速下落，错开周期以免相邻雨丝结队。
+  const depth = (n * 13 % 17) / 16
+  return props.miniature ? .62 + depth * .32 : 1.08 + depth * .48
 }
 </script>
 
 <template>
-  <span class="window-weather" aria-hidden="true" :class="[precipitationIntensity, { snow, animated, miniature, heavy }]">
+  <span class="window-weather" aria-hidden="true" :class="[precipitationIntensity, { snow, animated, miniature, heavy, 'light-rain': !snow && !heavy }]">
     <i v-for="n in count" :key="n" :style="{
       left: (n * 37.37 % 99) + '%', top: ((n * n * 3.17 + n * 43.75) % 100) + '%',
       animationDelay: -(n * 1.729 % 9) + 's', animationDuration: duration(n) + 's',
@@ -55,20 +57,27 @@ i:nth-child(4n) { scale:.7; opacity:calc(var(--strength) * .68); }
 .miniature i { width:1.75px; height:11px; box-shadow:1px 1px 2px #15233bd1; }
 .miniature.heavy i { height:14px; }
 .miniature.snow i { width:3px; height:3px; }
+/* 缩放粒子会连同位移一起缩短，小雨只改变雨丝本身的尺寸。 */
+.light-rain i {
+  scale: none;
+  width: 1.5px;
+  height: clamp(6px, 3cqh, 16px);
+  border-radius: 1px;
+  box-shadow: none;
+}
+.light-rain i:nth-child(4n) { width: 1px; height: clamp(4px, 2cqh, 10px); }
 @container (max-width:480px) {
   .window-weather:not(.miniature) i:nth-child(3n) { display:none; }
   .window-weather:not(.miniature) i:nth-child(5n) { filter:blur(.7px); opacity:.58; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  :root:not(.reduce-motion) .animated i { top:-30px !important; animation:trickle linear infinite; }
-  :root:not(.reduce-motion) .animated:is(.miniature, .heavy) i { animation-name:shower; }
+  :root:not(.reduce-motion) .animated i { top:-30px !important; animation:rainfall linear infinite; }
+  :root:not(.reduce-motion) .animated.heavy i { animation-name:shower; }
   :root:not(.reduce-motion) .animated.snow i { animation-name:drift; }
 }
-@keyframes trickle {
-  0% { transform:translateY(0); }
-  28% { transform:translateY(33cqh); }
-  41% { transform:translateY(37cqh); }
-  100% { transform:translateY(calc(100cqh + 60px)); }
+@keyframes rainfall {
+  from { transform: rotate(4deg) translateY(0); }
+  to { transform: rotate(4deg) translateY(calc(100cqh + 60px)); }
 }
 @keyframes shower {
   from { transform:translate(7px,0) rotate(8deg); }
