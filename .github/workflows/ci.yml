@@ -88,6 +88,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
+          npm run lint
           npm test
           npm run build
       - name: Check generated documentation
@@ -105,3 +106,21 @@ jobs:
           docker compose -f deploy/compose.cluster.yaml config --quiet
           python3 -m py_compile deploy/maintenance.py
           python3 -m unittest discover -s deploy
+
+  cluster-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build isolated loopback fixture
+        run: docker compose -f deploy/compose.cluster.yaml up -d --build --wait --wait-timeout 240
+      - name: Check cross-node session, storage and archive contracts
+        run: python3 deploy/smoke_cluster.py
+      - name: Report fixture state
+        if: failure()
+        run: docker compose -f deploy/compose.cluster.yaml ps -a
+      - name: Stop the disposable fixture
+        if: always()
+        run: docker compose -f deploy/compose.cluster.yaml down

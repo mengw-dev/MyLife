@@ -42,7 +42,9 @@ export function setupGuards(router: Router) {
       const continuing = preference.mode === 'continue' && readJourneyCamera(auth.user.id, auth.user.trial)
       if (!continuing) {
         const center = timeline.bounds?.recentDate || timeline.bounds?.lastDate
-        if (center) return {path: '/timeline', query: {center, scale: '.65'}, replace: true}
+        if (center) {
+          return { path: '/timeline', query: { center, scale: '.65' }, replace: true }
+        }
       }
     }
     if (auth.isLoggedIn) return isAuthPage ? { path: '/timeline' } : true

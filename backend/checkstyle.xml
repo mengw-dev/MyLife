@@ -12,4 +12,9 @@
         <property name="format" value="[ \t]+$"/>
         <property name="message" value="Remove trailing whitespace."/>
     </module>
+    <module name="TreeWalker">
+        <module name="AvoidStarImport">
+            <property name="allowStaticMemberImports" value="true"/>
+        </module>
+    </module>
 </module>

@@ -29,7 +29,9 @@ public class AccountArchiveJobs {
         requireOwner();
         long owner = accounts.lockCurrentUser();
         JobStatus current = findLatest(owner);
-        if (current != null && ("queued".equals(current.status()) || "running".equals(current.status()))) return current;
+        if (current != null && ("queued".equals(current.status()) || "running".equals(current.status()))) {
+            return current;
+        }
         String id = UUID.randomUUID().toString();
         jdbc.update("""
             INSERT INTO account_archive_job (id, user_id, status, updated_at) VALUES (?, ?, 'queued', UTC_TIMESTAMP(3))
@@ -51,7 +53,9 @@ public class AccountArchiveJobs {
             SELECT id, user_id, storage_key FROM account_archive_job
             WHERE status IN ('queued', 'running') ORDER BY updated_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, (row, index) -> new Candidate(row.getString(1), row.getLong(2), row.getString(3)));
-        if (rows.isEmpty()) return null;
+        if (rows.isEmpty()) {
+            return null;
+        }
         var candidate = rows.getFirst();
         String token = UUID.randomUUID().toString();
         String key = "_exports/" + candidate.owner() + "/" + token + ".zip";
@@ -59,7 +63,9 @@ public class AccountArchiveJobs {
             UPDATE account_archive_job SET status = 'running', run_token = ?, storage_key = ?, updated_at = UTC_TIMESTAMP(3)
             WHERE id = ?
             """, token, key, candidate.id());
-        if (candidate.previousKey() != null) deletionQueue.deleteAfterCommit(candidate.previousKey());
+        if (candidate.previousKey() != null) {
+            deletionQueue.deleteAfterCommit(candidate.previousKey());
+        }
         return new Run(candidate.id(), candidate.owner(), token, key);
     }
 
@@ -78,7 +84,9 @@ public class AccountArchiveJobs {
             ORDER BY updated_at LIMIT 50 FOR UPDATE SKIP LOCKED
             """, (row, index) -> new Candidate(row.getString(1), row.getLong(2), row.getString(3)));
         for (Candidate row : expired) {
-            if (row.previousKey() != null) deletionQueue.deleteAfterCommit(row.previousKey());
+            if (row.previousKey() != null) {
+                deletionQueue.deleteAfterCommit(row.previousKey());
+            }
             jdbc.update("DELETE FROM account_archive_job WHERE id = ? AND user_id = ?", row.id(), row.owner());
         }
     }
@@ -107,12 +115,25 @@ public class AccountArchiveJobs {
         return CurrentUser.requireUserId();
     }
 
-    private record Candidate(String id, long owner, String previousKey) {
+    private record Candidate(
+        String id,
+        long owner,
+        String previousKey
+    ) {
     }
 
-    public record JobStatus(String id, String status, String error) {
+    public record JobStatus(
+        String id,
+        String status,
+        String error
+    ) {
     }
 
-    public record Run(String id, long owner, String token, String key) {
+    public record Run(
+        String id,
+        long owner,
+        String token,
+        String key
+    ) {
     }
 }

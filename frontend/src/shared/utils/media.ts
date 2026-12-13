@@ -1,4 +1,7 @@
 import { apiBaseUrl, mockApiEnabled } from '@/shared/api/config'
+import lakeDay from '@/assets/scenes/lake-day.jpg'
+import lakeMist from '@/assets/scenes/lake-mist.webp'
+import lakeNight from '@/assets/scenes/lake-night.jpg'
 
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 export const photoAccept = photoTypes.join(',')
@@ -12,7 +15,11 @@ export function photoValidationError(file: File): string {
 
 export function mediaUrl(id: string): string {
   if (mockApiEnabled) {
-    return `https://picsum.photos/seed/mylife-media-${id}/640/420`
+    // Mock 只记录文件元数据，复用本地插图，不向第三方发送照片 ID。
+    const scenes = [lakeDay, lakeMist, lakeNight]
+    let index = 0
+    for (const char of id) index = (index + char.charCodeAt(0)) % scenes.length
+    return scenes[index]
   }
   return `${apiBaseUrl}/media/${id}/content`
 }
