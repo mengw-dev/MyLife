@@ -16,12 +16,7 @@ async function loadPreferences(t, storage) {
       else delete globalThis[key]
     })
   }
-  const server = await createServer({
-    server: { middlewareMode: true, ws: false, watch: null },
-    optimizeDeps: { noDiscovery: true, include: [] },
-    appType: 'custom',
-  })
-  t.after(() => server.close())
+  const server = await startTestServer(t)
   const timeline = await server.ssrLoadModule('/src/modules/timeline/composables/useJourneyPreferences.ts')
   const reading = await server.ssrLoadModule('/src/shared/composables/useReadingLight.ts')
   return { timeline, reading }
@@ -62,4 +57,32 @@ test('禁止本地存储时仍可在本次访问切换场景与光影', async t 
   assert.equal(timeline.timelineScene.value, 'lake')
   assert.equal(timeline.seasonalLake.value, false)
   assert.equal(reading.readingLight.value, 'window')
+})
+
+async function startTestServer(t) {
+  const server = await createServer({
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    appType: 'custom',
+  })
+  t.after(() => server.close())
+  return server
+}
+
+test('湖畔按年鉴月份改变景物，年份总览不指定季节', async t => {
+  const server = await startTestServer(t)
+  const { lakeMonth } = await server.ssrLoadModule('/src/modules/timeline/components/scenery/lakeCalendar.ts')
+  for (const value of [undefined, 0, 13]) assert.equal(lakeMonth(value), undefined)
+  for (let month = 1; month <= 12; month++) {
+    const scene = lakeMonth(month)
+    assert.ok(scene)
+    const effects = [scene.petals, scene.fireflies, scene.leaves].filter(Boolean)
+    assert.ok(effects.length <= 1, '同一月份不叠加多种粒子')
+    if (scene.frost) assert.equal(effects.length, 0)
+  }
+  assert.ok(lakeMonth(4).flowers > lakeMonth(3).flowers)
+  assert.ok(lakeMonth(7).fireflies > lakeMonth(6).fireflies)
+  assert.ok(lakeMonth(11).leaves > lakeMonth(9).leaves)
+  assert.ok(lakeMonth(11).maple < lakeMonth(10).maple)
+  assert.ok(lakeMonth(1).frost > lakeMonth(2).frost)
 })

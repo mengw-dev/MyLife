@@ -1,78 +1,122 @@
 <script setup lang="ts">
-defineProps<{
-  season: 'spring' | 'summer' | 'autumn' | 'winter'
-  animated: boolean
-}>()
+import type { LakeMonth } from './lakeCalendar'
+import LakeBranch from './LakeBranch.vue'
+import LakeShore from './LakeShore.vue'
+
+defineProps<{ month: LakeMonth; animated: boolean }>()
+
+// 从枝梢飘落，落点避开时间线中部。落物与涟漪使用相同的动画周期和落点。
+const drift = [
+  [188, 112, 86, 10, -3.8], [61, 83, 91, 12, -9.2], [255, 89, 92, 11, -1.1],
+  [87, 115, 88, 13, -6], [350, 75, 87, 12, -8], [159, 98, 94, 11, -3],
+  [24, 62, 93, 9, -6],
+].map(([x, y, water, duration, delay]) => ({
+  left: `calc(var(--branch-width) * ${x / 420} + 3cqw)`,
+  top: water + '%',
+  '--rise': `calc(var(--branch-width) * ${y / 420} - ${water}cqh)`,
+  '--cycle': `${duration}s`,
+  '--delay': `${delay}s`,
+}))
 </script>
 
 <template>
-  <span class="season" :class="season">
-    <span class="light" />
-    <!-- 只在岸边点缀花瓣、萤光、落叶或霜光，留出中间的时间刻度。 -->
+  <span class="season" :class="{ moving: animated }">
+    <LakeShore :month="month" :animated="animated" />
+    <LakeBranch :month="month" :animated="animated" />
+    <span class="frost-mist" :class="{ visible: !!month.frost }" :style="{ opacity: month.frost ?? 0 }" />
     <template v-if="animated">
-      <i v-for="n in 12" :key="n" :style="{
-        left: ((n % 2 ? 1 : 78) + n * 13.4 % 21) + '%',
-        '--height': (n * 29 % 86) + '%',
-        animationDelay: -(n * 2.13 % 11) + 's',
-        animationDuration: (8 + n % 6) + 's',
-      }" />
+      <Transition name="drift-fade">
+        <span v-if="month.leaves || month.petals" :key="month.petals ? 'petal' : 'leaf'"
+          :class="month.petals ? 'petals' : 'leaves'">
+          <i v-for="n in (month.leaves ?? month.petals)" :key="n" class="drift" :style="drift[n - 1]" />
+        </span>
+        <span v-else-if="month.fireflies" class="swarm">
+          <i v-for="n in month.fireflies" :key="n" class="firefly" :style="{
+            left: ((n % 2 ? 1 : 76) + n * 13.4 % 22) + '%',
+            top: (48 + n * 17 % 39) + '%',
+            animationDelay: -(n * 2.13 % 11) + 's',
+            animationDuration: (6 + n % 4) + 's',
+          }" />
+        </span>
+      </Transition>
     </template>
   </span>
 </template>
 
 <style scoped>
-.season, .light { position: absolute; inset: 0; }
-.light {
-  mask-image: linear-gradient(90deg, black, transparent 44%, transparent 63%, black);
-  opacity: .55;
-  transition: background-color 1.3s ease;
-}
-.spring .light { background-color: #ffbfce6b; }
-.summer .light { background-color: #55b79d6b; }
-.autumn .light { background-color: #ff9f4c91; }
-.winter .light { background-color: #e6f6ffad; }
-:root.dark .light { opacity: .25; }
-i {
+.season {
   position: absolute;
-  top: var(--height);
+  inset: 0;
+  --branch-width: min(39cqw, 74cqh, 520px);
+}
+.frost-mist {
+  position: absolute;
+  inset: 58% -15% 24%;
+  background: radial-gradient(ellipse at 42% 50%, #e3efff45, transparent 65%);
+}
+.moving .frost-mist { transition: opacity 1.1s ease; }
+.moving .frost-mist.visible { animation: mist 18s ease-in-out infinite alternate; }
+.drift-fade-enter-active, .drift-fade-leave-active { transition: opacity .8s ease; }
+.drift-fade-enter-from, .drift-fade-leave-to { opacity: 0; }
+.firefly {
+  position: absolute;
   width: 4px;
   height: 4px;
   opacity: 0;
   background: #fffbbe;
   border-radius: 50%;
-  box-shadow: 0 0 9px #ffc778;
+  box-shadow: 0 0 4px #ffbc47, 0 0 10px #ffc778;
   animation: gleam ease-in-out infinite;
 }
-.spring i, .autumn i {
-  top: -16px;
-  width: 11px;
-  height: 7px;
-  border-radius: 80% 12% 74% 20%;
-  background: linear-gradient(35deg, #f89ead, #fff1eb);
-  box-shadow: none;
-  animation-name: falling;
-  animation-timing-function: linear;
+.drift, .drift::before, .drift::after { position: absolute; }
+.drift::before, .drift::after {
+  content: '';
+  opacity: 0;
+  translate: -50% -50%;
+  animation: fall var(--cycle) linear var(--delay) infinite;
 }
-.autumn i {
-  width: 13px;
-  background: linear-gradient(32deg, #b96327, #ecaf45 50%, #ffdc86 51%, #d16c33);
+.drift::before {
+  width: clamp(8px, 1.2cqw, 14px);
+  height: clamp(6px, .8cqw, 10px);
+  border-radius: 85% 15% 74% 20%;
+  background: linear-gradient(35deg, #da778f, #ffdedf 56%, #fff3e3);
 }
-.winter i { background: white; box-shadow: 0 0 7px #e4faff; }
-i:nth-of-type(even) { --wind: -1; }
-@keyframes falling {
-  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
-  18% { opacity: .86; }
-  27% { transform: translate(calc(24px * var(--wind, 1)), 26cqh) rotate(96deg) rotateX(65deg); }
-  58% { transform: translate(calc(-15px * var(--wind, 1)), 63cqh) rotate(195deg); }
-  88% { opacity: .38; }
-  100% { transform: translate(14px, 108cqh) rotate(340deg) rotateX(50deg); opacity: 0; }
+.leaves .drift::before {
+  width: clamp(13px, 1.5cqw, 19px);
+  height: clamp(12px, 1.4cqw, 18px);
+  border-radius: 0;
+  clip-path: polygon(50% 0, 61% 36%, 83% 22%, 78% 50%, 100% 53%, 66% 76%, 55% 75%, 50% 100%, 45% 75%, 32% 76%, 0 53%, 22% 50%, 17% 22%, 39% 36%);
+  background: linear-gradient(90deg, #c96934, #e7a344 48%, #ffde92 51%, #ca5738);
+}
+.drift::after {
+  width: clamp(38px, 6cqw, 82px);
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--shine);
+  animation-name: ripple;
+}
+@keyframes fall {
+  0% { transform: translate(-3cqw, var(--rise)) rotate(-28deg); opacity: 0; }
+  6% { opacity: .9; }
+  19% { transform: translate(1cqw, calc(var(--rise) * .77)) rotate(72deg) rotateX(52deg); }
+  38% { transform: translate(-4cqw, calc(var(--rise) * .49)) rotate(-40deg) rotateX(-48deg); }
+  57% { transform: translate(2cqw, calc(var(--rise) * .24)) rotate(108deg) rotateX(60deg); }
+  72% { transform: translate(0, 0) rotate(178deg) rotateX(63deg); opacity: .86; }
+  95%, 100% { transform: translate(4cqw, 5px) rotate(185deg) rotateX(68deg); opacity: 0; }
+}
+@keyframes ripple {
+  0%, 72% { transform: scale(.05); opacity: 0; }
+  75% { opacity: .75; }
+  94%, 100% { transform: scale(1); opacity: 0; }
 }
 @keyframes gleam {
   0%, 100% { opacity: 0; }
-  35% { opacity: .95; transform: translate(9px,-8px); }
+  35% { opacity: 1; transform: translate(9px,-8px); }
   68% { opacity: .25; transform: translate(-12px,-17px); }
 }
-@container (max-width: 540px) {
-  i:nth-child(3n) { display: none; }
+@keyframes mist { to { transform: translateX(12%); } }
+@container (max-width: 680px) {
+  .season { --branch-width: min(61cqw, 62cqh); }
+  .drift:nth-child(3n), .firefly:nth-child(3n) { display: none; }
 }
 </style>
