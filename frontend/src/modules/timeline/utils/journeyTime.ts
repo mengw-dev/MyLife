@@ -50,14 +50,19 @@ export function period(day: number, level: JourneyLevel) {
 // 全览按节点位置取景。首条记录可能在年底，而它的年度节点在年初。
 export function overviewCamera(first: number, last: number, width: number): CameraPosition {
   const scale = width / Math.max(420, (last - first + 1) * 1.18)
-  const level = detailLevel(scale)
-  const start = period(first, level).start
-  const end = period(last, level).start
-  const margin = Math.min(level === 'year' ? 82 : 56, width * .16)
-  return {
-    center: (start + end) / 2,
-    scale: Math.min(scale, (width - 2 * margin) / Math.max(1, end - start)),
+  function frame(level: JourneyLevel, limit: number) {
+    const start = period(first, level).start
+    const end = period(last, level).start
+    const margin = Math.min(82, width * .16)
+    return {
+      center: (start + end) / 2,
+      scale: Math.min(limit, (width - 2 * margin) / Math.max(1, end - start)),
+    }
   }
+  const level = detailLevel(scale)
+  const camera = frame(level, scale)
+  // 两侧留白可能让月份视图退到年度视图，此时重新对齐年度节点。
+  return detailLevel(camera.scale) === level ? camera : frame('year', camera.scale)
 }
 
 /** Frame the clicked calendar period with half a tick of breathing room at either end. */

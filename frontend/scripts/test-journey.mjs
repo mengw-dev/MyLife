@@ -139,3 +139,12 @@ test('overview includes both year markers even when the first diary starts in Se
     assert.ok(time.screenX(time.dayNumber('2026-01-01'), camera, width) <= width - 50)
   }
 })
+
+test('overview recalculates January markers if margins take a month view into year mode', () => {
+  const first = time.dayNumber('2023-12-31')
+  const last = time.dayNumber('2024-12-01')
+  const camera = time.overviewCamera(first, last, 1060)
+  assert.equal(time.detailLevel(camera.scale), 'year')
+  assert.ok(time.screenX(time.dayNumber('2023-01-01'), camera, 1060) >= 81)
+  assert.ok(time.screenX(time.dayNumber('2024-01-01'), camera, 1060) <= 979)
+})
