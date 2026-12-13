@@ -9,11 +9,12 @@ import WindowWeather from './WindowWeather.vue'
 import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
 import type { JourneyMemory } from '../types/journey'
-import { calendar, detailLevel, layoutLabels, pathY, period, screenX, smooth, timeAt, visibleTicks, type TimeTick, type CameraPosition } from '../utils/journeyTime'
+import { calendar, detailLevel, layoutLabels, pathY, period, screenX, smooth, timeAt, visibleTicks, type TimeTick, type CameraPosition, type JourneyRange } from '../utils/journeyTime'
 import { neighboringPeriods } from '../utils/preview'
 
 const props = defineProps<{
   camera?: ReturnType<typeof useJourneyCamera>
+  range?: JourneyRange
   position: CameraPosition
   previewLevel?: TimeTick['level']
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
@@ -56,7 +57,7 @@ const ticks = computed(() => {
         const label = level === 'year' ? `${date.year} 年` : level === 'month' ? `${date.month} 月` : `${date.day} 日`
         return { key, day: start, level, label, opacity: 1, labelOpacity: 1, priority: 1 }
       })
-    : visibleTicks(position, width.value)
+    : visibleTicks(position, width.value, props.range)
   return visible.map(tick => {
     const memory = props.memory(tick.day, tick.level)
     const meaningfulYear = tick.level === 'year' && memory.status === 'ready' && memory.source !== 'empty'
@@ -135,8 +136,8 @@ const headings = computed(() => {
   if (level === 'year' || props.previewLevel) return []
   const parent = level === 'day' ? 'month' : 'year'
   const camera = props.position
-  const first = period(timeAt(0, camera, width.value), parent)
-  const right = timeAt(width.value, camera, width.value)
+  const first = period(Math.max(timeAt(0, camera, width.value), props.range?.firstDay ?? -Infinity), parent)
+  const right = Math.min(timeAt(width.value, camera, width.value), props.range?.lastDay ?? Infinity)
   const groups: { day: number; level: typeof parent; text: string; fullLabel: string; left: number; boundary: number; top: number }[] = []
   let range = first
   while (range.start <= right) {
@@ -195,9 +196,14 @@ const memories = computed(() => {
 })
 const path = computed(() => {
   const camera = props.position
-  let d = ''
-  for (let x = -24; x <= width.value + 24; x += 12) d += `${d ? ' L' : 'M'}${x},${routeY(timeAt(x, camera, width.value)).toFixed(2)}`
-  return d
+  const start = props.range ? Math.max(-24, screenX(props.range.firstDay, camera, width.value)) : -24
+  const end = props.range
+    ? Math.min(width.value + 24, screenX(period(props.range.lastDay, activeLevel.value).start, camera, width.value))
+    : width.value + 24
+  const point = (x: number) => `${x},${routeY(timeAt(x, camera, width.value)).toFixed(2)}`
+  let d = 'M' + point(start)
+  for (let x = start + 12; x < end; x += 12) d += ' L' + point(x)
+  return d + ' L' + point(end)
 })
 function handleTickClick(tick: TimeTick, e: MouseEvent) {
   if (props.camera?.shouldSuppressClick(e)) return

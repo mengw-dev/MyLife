@@ -1,13 +1,15 @@
 import type { Router } from 'vue-router'
 import { readJourneyCamera, readJourneyStartPreference } from '@/modules/timeline/composables/journeyStartPreference'
-import { fetchTimelineBounds } from '@/modules/timeline/api/timeline.api'
+import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/modules/auth/api/auth.api'
 import { validDateKey } from '@/shared/utils/date'
 import { ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 
+const journeyRoutes = new Set(['timeline', 'timeline-year', 'timeline-month'])
+
 export function setupGuards(router: Router) {
-  router.beforeEach(async (to) => {
+  router.beforeEach(async (to, from) => {
     const date = to.params.date
     if (typeof date === 'string' && !validDateKey(date)) {
       return { path: '/timeline', query: to.query, replace: true }
@@ -30,6 +32,11 @@ export function setupGuards(router: Router) {
       && (typeof to.query.draft !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(to.query.draft))) {
       return { path: to.path, query: { ...to.query, draft: crypto.randomUUID() }, replace: true }
     }
+    const timeline = useTimelineStore()
+    if (auth.user && journeyRoutes.has(String(to.name))) {
+      const entering = !journeyRoutes.has(String(from.name)) && !journeyRoutes.has(String(to.redirectedFrom?.name))
+      if (entering || timeline.boundsGeneration !== auth.generation) await timeline.refreshBounds()
+    }
     if (auth.user && to.name === 'timeline' && !Object.keys(to.query).length) {
       const preference = readJourneyStartPreference(auth.user.id, auth.user.trial)
       if (preference.mode === 'year') {
@@ -37,11 +44,8 @@ export function setupGuards(router: Router) {
       }
       const continuing = preference.mode === 'continue' && readJourneyCamera(auth.user.id, auth.user.trial)
       if (!continuing) {
-        try {
-          const bounds = await fetchTimelineBounds()
-          const center = bounds.recentDate || bounds.lastDate
-          if (center) return {path: '/timeline', query: {center, scale: '.65'}, replace: true}
-        } catch { /* Leave recovery to the timeline's retry control. */ }
+        const center = timeline.bounds?.recentDate || timeline.bounds?.lastDate
+        if (center) return {path: '/timeline', query: {center, scale: '.65'}, replace: true}
       }
     }
     if (auth.isLoggedIn) return isAuthPage ? { path: '/timeline' } : true

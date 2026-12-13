@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { todayKey } from '@/shared/utils/date'
 import { useReadingSize, type ReadingSize } from '@/shared/composables/useReadingSize'
 import {
-  isValidJourneyStartYear,
   readJourneyStartPreference,
   saveJourneyStartPreference,
   type JourneyStartPreference,
@@ -21,7 +21,13 @@ const mode = ref<JourneyStartPreference['mode']>('continue')
 const year = ref(Number(todayKey().slice(0, 4)))
 const notice = ref('')
 const saveFailed = ref(false)
-const validYear = computed(() => isValidJourneyStartYear(year.value))
+const timeline = useTimelineStore()
+const validYear = computed(() => Number.isInteger(year.value)
+  && year.value >= timeline.range.firstYear && year.value <= timeline.range.lastYear)
+
+watch(mode, value => {
+  if (value === 'year' && timeline.boundsGeneration !== auth.generation) void timeline.refreshBounds()
+})
 
 watch(() => auth.user?.id, () => {
   if (!auth.user) return
@@ -61,7 +67,8 @@ function saveOpeningPosition() {
         </select>
       </label>
       <label v-if="mode === 'year'">固定年份
-        <input v-model.number="year" type="number" min="1000" max="9999" required @input="notice = ''">
+        <input v-model.number="year" type="number" :min="timeline.range.firstYear" :max="timeline.range.lastYear" required @input="notice = ''">
+        <span v-if="!validYear">请选择 {{ timeline.range.firstYear }} 至 {{ timeline.range.lastYear }} 年</span>
       </label>
       <button type="submit" class="quiet-button" :disabled="mode === 'year' && !validYear">保存打开位置</button>
       <p v-if="notice" class="save-status" role="status" :class="{ failed: saveFailed }">{{ notice }}</p>

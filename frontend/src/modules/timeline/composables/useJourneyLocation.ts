@@ -2,14 +2,14 @@ import { onBeforeUnmount, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useTimeline } from './useTimeline'
-import { calendar, cameraForRoutePeriod, constrain, dateKey, dayNumber, detailLevel, type CameraPosition } from '../utils/journeyTime'
+import { calendar, cameraForRoutePeriod, constrain, dateKey, dayNumber, detailLevel, type CameraPosition, type JourneyRange } from '../utils/journeyTime'
 import { readJourneyCamera, readJourneyStartPreference, saveJourneyCamera } from './journeyStartPreference'
 import { todayKey } from '@/shared/utils/date'
 
 const JOURNEY_ROUTES = new Set(['timeline', 'timeline-year', 'timeline-month'])
 
 /** Router and optional session storage speak dates/scales, never old screen pixels. */
-export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPosition) => void) {
+export function useJourneyLocation(width: Ref<number>, range: Ref<JourneyRange>, apply: (camera: CameraPosition) => void) {
   const route = useRoute()
   const router = useRouter()
   const auth = useAuthStore()
@@ -40,8 +40,11 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
   }
   watch(() => [route.fullPath, auth.generation], () => {
     if (internal.delete(route.fullPath)) return
-    const camera = restoreCameraFromLocation()
+    if (!JOURNEY_ROUTES.has(String(route.name))) return
+    const requested = restoreCameraFromLocation()
+    const camera = constrain(requested, width.value, range.value)
     apply(camera)
+    if (camera.center !== requested.center) void saveCameraLocation(camera)
     if (auth.user && (route.query.center || route.params.year)) {
       saveJourneyCamera(auth.user.id, auth.user.trial, camera)
     }
@@ -49,7 +52,7 @@ export function useJourneyLocation(width: Ref<number>, apply: (camera: CameraPos
   async function saveCameraLocation(camera: CameraPosition, push = false) {
     // 相机 settling 可能晚于用户离开时间线；此时写回 URL 会把用户拽回时间线。
     if (leftJourney || !JOURNEY_ROUTES.has(String(route.name))) return
-    const c = constrain(camera, width.value)
+    const c = constrain(camera, width.value, range.value)
     const part = calendar(c.center)
     const level = detailLevel(c.scale)
     const path = level === 'year' ? timeline.href().path : level === 'month' ? timeline.yearLink(part.year).path : timeline.monthLink(part.year, part.month).path

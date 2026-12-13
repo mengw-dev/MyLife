@@ -27,6 +27,33 @@ test('zoom keeps an off-center pointer date fixed throughout intermediate scales
   }
 })
 
+test('年鉴首尾限制在完整年份，有更早或更晚的记录时自动扩大', () => {
+  const standard = time.journeyRange(2026, null, null)
+  assert.equal(time.dateKey(standard.firstDay), '1900-01-01')
+  assert.equal(time.dateKey(standard.lastDay), '2027-12-31')
+  assert.deepEqual(time.journeyRange(2026, '2020-06-01', '2026-12-13'), standard)
+  const extended = time.journeyRange(2026, '1875-11-11', '2031-02-01')
+  assert.equal(time.dateKey(extended.firstDay), '1875-01-01')
+  assert.equal(time.dateKey(extended.lastDay), '2031-12-31')
+})
+
+test('越界定位、拖动后首末节点仍能居中，屏幕不生成范围外的刻度', () => {
+  const range = time.journeyRange(2026)
+  for (const width of [350, 1360]) {
+    for (const [scale, end] of [[.45, '2027-01-01'], [4, '2027-12-01'], [80, '2027-12-31']]) {
+      const left = time.constrain({ center: time.dayNumber('1709-07-01'), scale }, width, range)
+      const right = time.constrain({ center: time.MAX_DAY, scale }, width, range)
+      assert.equal(left.center, range.firstDay)
+      assert.equal(time.dateKey(right.center), end)
+      for (const camera of [left, right]) {
+        const ticks = time.visibleTicks(camera, width, range)
+        assert.ok(ticks.some(t => t.day === camera.center && t.level === time.detailLevel(scale)))
+        assert.ok(ticks.every(t => t.day >= range.firstDay && t.day <= range.lastDay))
+      }
+    }
+  }
+})
+
 test('calendar bounds and minimum scale keep the whole viewport within allowed time', () => {
   for (const center of [time.MIN_DAY - 5000, time.MIN_DAY, time.MAX_DAY, time.MAX_DAY + 5000]) {
     const c = time.constrain({ center, scale: .0001 }, 3840)

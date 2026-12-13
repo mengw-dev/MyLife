@@ -1,7 +1,7 @@
 import { buildJourneyMemory } from '../utils/journeyMemory'
 import { computed, onBeforeUnmount, ref, shallowReactive, watch, type Ref } from 'vue'
 import { useTimeline } from './useTimeline'
-import { calendar, clamp, MAX_DAY, MIN_DAY, period, timeAt, type CameraPosition, type JourneyLevel } from '../utils/journeyTime'
+import { calendar, period, timeAt, type CameraPosition, type JourneyLevel, type JourneyRange } from '../utils/journeyTime'
 import type { JourneyMemory } from '../types/journey'
 import type {
   TimelineYearOverview,
@@ -15,7 +15,7 @@ interface Bucket { status: 'loading' | 'ready' | 'error'; value?: BucketValue; e
 interface BucketLoad { key: string; generation: number; load: () => Promise<BucketValue> }
 const MAX_BUCKETS = 48, CONCURRENCY = 3
 /** Scope-local bounded cache. Pending/empty/failed are deliberately different states. */
-export function useJourneyData(scope: Ref<string>) {
+export function useJourneyData(scope: Ref<string>, range: Ref<JourneyRange>) {
   const timeline = useTimeline()
   const buckets = shallowReactive(new Map<string, Bucket>())
   const pending = ref(0)
@@ -69,12 +69,14 @@ export function useJourneyData(scope: Ref<string>) {
     lastView = { camera: { ...camera }, width }
     visibleBucketKeys = new Set()
     // Read the visible range plus a small buffer, never all years or every date's full record.
-    const left = calendar(clamp(timeAt(-100, camera, width), MIN_DAY, MAX_DAY))
-    const right = calendar(clamp(timeAt(width + 100, camera, width), MIN_DAY, MAX_DAY))
+    const { firstYear, lastYear, firstDay, lastDay } = range.value
+    const left = calendar(Math.max(timeAt(-100, camera, width), firstDay))
+    const right = calendar(Math.min(timeAt(width + 100, camera, width), lastDay))
     for (let y = left.year; y <= right.year; y++) {
       const span = camera.scale < .16 ? 20 : 4
-      const start = Math.max(1000, Math.floor(y / span) * span), end = Math.min(9999, start + span - 1)
-      queueBucketLoad(`years:${start}:${span}`, () => timeline.years(start, end))
+      const start = Math.floor(y / span) * span
+      queueBucketLoad(`years:${start}:${span}`, () =>
+        timeline.years(Math.max(firstYear, start), Math.min(lastYear, start + span - 1)))
       if (camera.scale >= 1.55) queueBucketLoad(`months:${y}`, () => timeline.year(y))
       if (camera.scale >= 12) for (let m = 1; m <= 12; m++) {
         if ((y === left.year && m < left.month) || (y === right.year && m > right.month)) continue

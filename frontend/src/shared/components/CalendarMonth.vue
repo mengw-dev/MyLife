@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from 'vue'
+import { parseDateKey, toDateKey, todayKey } from '@/shared/utils/date'
+
+const props = withDefaults(defineProps<{
+  month: string
+  from: string
+  to?: string
+  firstYear?: number
+  lastYear?: number
+}>(), { firstYear: 1000, lastYear: 9999 })
+const emit = defineEmits<{ change: [month: string]; select: [date: string] }>()
+const monthMode = ref(false)
+const grid = ref<HTMLElement>()
+const today = todayKey()
+const year = computed(() => Number(props.month.slice(0, 4)))
+const monthNumber = computed(() => Number(props.month.slice(5)))
+const first = computed(() => parseDateKey(props.month + '-01'))
+const offset = computed(() => (first.value.getDay() + 6) % 7)
+const days = computed(() => new Date(year.value, monthNumber.value, 0).getDate())
+const pad = (n: number) => String(n).padStart(2, '0')
+const key = (day: number) => props.month + '-' + pad(day)
+const tabDate = computed(() => [props.from, props.to, today].find(d => d?.startsWith(props.month)) ?? key(1))
+
+function step(delta: number) {
+  const next = new Date(year.value, monthNumber.value - 1 + delta, 1)
+  if (next.getFullYear() < props.firstYear || next.getFullYear() > props.lastYear) return
+  emit('change', toDateKey(next).slice(0, 7))
+}
+
+function setYear(event: Event) {
+  const input = event.target as HTMLInputElement
+  const value = Number(input.value)
+  if (Number.isInteger(value) && value >= props.firstYear && value <= props.lastYear) {
+    step((value - year.value) * 12)
+  } else input.value = String(year.value)
+}
+
+async function moveFocus(event: KeyboardEvent, day: number) {
+  const delta = new Map([['ArrowLeft', -1], ['ArrowRight', 1], ['ArrowUp', -7], ['ArrowDown', 7]]).get(event.key)
+  if (!delta) return
+  event.preventDefault()
+  const next = new Date(year.value, monthNumber.value - 1, day + delta)
+  if (next.getFullYear() < props.firstYear || next.getFullYear() > props.lastYear) return
+  if (next.getMonth() + 1 !== monthNumber.value) {
+    emit('change', toDateKey(next).slice(0, 7))
+    await nextTick()
+  }
+  grid.value?.querySelector<HTMLButtonElement>(`[data-date="${toDateKey(next)}"]`)?.focus()
+}
+</script>
+
+<template>
+  <section class="calendar-month" :aria-label="year + ' 年 ' + monthNumber + ' 月'">
+    <div class="month-head">
+      <button type="button" aria-label="上个月" :disabled="year === firstYear && monthNumber === 1" @click="step(-1)">‹</button>
+      <div class="month-name">
+        <input aria-label="年份" title="输入四位年份" inputmode="numeric" maxlength="4" :value="year"
+          @focus="($event.target as HTMLInputElement).select()" @change="setYear"
+          @keydown.enter.prevent="($event.target as HTMLInputElement).blur()">
+        <span>年</span>
+        <button type="button" :aria-expanded="monthMode" @click="monthMode = !monthMode">{{ monthNumber }} 月 <i /></button>
+      </div>
+      <button type="button" aria-label="下个月" :disabled="year === lastYear && monthNumber === 12" @click="step(1)">›</button>
+    </div>
+    <div v-if="monthMode" class="months">
+      <button v-for="m in 12" :key="m" type="button" :aria-pressed="monthNumber === m"
+        @click="step(m - monthNumber); monthMode = false">{{ m }} 月</button>
+    </div>
+    <div v-else ref="grid" class="days">
+      <span v-for="weekday in '一二三四五六日'" :key="weekday">{{ weekday }}</span>
+      <button v-for="d in days" :key="d" type="button" :data-date="key(d)"
+        :aria-label="key(d)" :aria-current="today === key(d) ? 'date' : undefined"
+        :aria-pressed="from === key(d) || to === key(d)" :tabindex="tabDate === key(d) ? 0 : -1"
+        :class="{ between: from && to && key(d) > from && key(d) < to }"
+        :style="d === 1 ? { gridColumnStart: offset + 1 } : undefined"
+        @keydown="moveFocus($event, d)" @click="emit('select', key(d))">{{ d }}</button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.calendar-month { min-width: 0; color: var(--ink); font: 500 14px/1.4 var(--font-sans); }
+button, input { border: none; background: none; color: inherit; font: inherit; border-radius: 10px; padding: 0; }
+button { min-height: 38px; }
+button:disabled { opacity: .25; cursor: default; }
+button:not(:disabled):hover, input:hover, input:focus { background: var(--accent-soft); color: var(--accent-deep); }
+.month-head, .month-name { display: flex; align-items: center; justify-content: space-between; }
+.month-head { margin-bottom: 8px; }
+.month-head > button { width: 40px; font: 26px/1 var(--font-numeral); color: var(--accent); }
+.month-name { font: 600 17px/1.5 var(--font-serif); }
+input { text-align: center; width: 62px; height: 36px; margin-right: 5px; font-variant-numeric: tabular-nums; background: var(--bg); }
+.month-name button { min-width: 74px; margin-left: 2px; }
+i { display: inline-block; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-4px) rotate(45deg); }
+.months, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; }
+.months { grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 0; }
+.months button { min-height: 52px; }
+.days span { text-align: center; color: var(--muted); font-size: 12px; padding: 6px 0 10px; }
+.between { border-radius: 0; background: var(--accent-soft); color: var(--accent-deep); }
+button[aria-current=date] { color: var(--warm); text-decoration: underline; text-underline-offset: 4px; }
+button[aria-pressed=true], button[aria-pressed=true]:hover { background: var(--accent); color: var(--on-accent); }
+</style>

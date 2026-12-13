@@ -5,6 +5,18 @@ export const MAX_DAY = Date.UTC(9999, 11, 31) / DAY_MS
 export const MAX_SCALE = 100
 export type JourneyLevel = 'year' | 'month' | 'day'
 export interface CameraPosition { center: number; scale: number }
+export interface JourneyRange { firstYear: number; lastYear: number; firstDay: number; lastDay: number }
+
+// 只限定年鉴浏览。保留日期字段的完整取值范围，已有记录可以拓宽两端。
+export function journeyRange(currentYear: number, firstDate?: string | null, lastDate?: string | null): JourneyRange {
+  const firstYear = Math.min(1900, firstDate ? Number(firstDate.slice(0, 4)) : 1900)
+  const lastYear = Math.max(currentYear + 1, lastDate ? Number(lastDate.slice(0, 4)) : currentYear + 1)
+  return {
+    firstYear, lastYear,
+    firstDay: Date.UTC(firstYear, 0, 1) / DAY_MS,
+    lastDay: Date.UTC(lastYear, 11, 31) / DAY_MS,
+  }
+}
 export interface TimeTick { key: string; day: number; level: JourneyLevel; label: string; opacity: number; labelOpacity: number; priority: number }
 
 export function dayNumber(key: string): number {
@@ -29,8 +41,13 @@ export function interactiveScale(current: number, factor: number, width: number)
   return clamp(current * factor, Math.min(current, floor), MAX_SCALE)
 }
 
-export function constrain(camera: CameraPosition, width: number): CameraPosition {
+export function constrain(camera: CameraPosition, width: number, range?: JourneyRange): CameraPosition {
   const scale = clamp(camera.scale, minScale(width), MAX_SCALE)
+  if (range) {
+    // 末年的节点在一月，收住最后一个可见节点，避免越过它后留下整屏空白。
+    const lastTick = period(range.lastDay, detailLevel(scale)).start
+    return { scale, center: clamp(camera.center, range.firstDay, lastTick) }
+  }
   const half = width / (2 * scale)
   return { scale, center: clamp(camera.center, MIN_DAY + half, MAX_DAY - half) }
 }
@@ -88,9 +105,9 @@ export function cameraForRoutePeriod(year: unknown, month: unknown, legacyDay: n
 
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 /** Visible ticks only; blending happens in one coordinate system, never by replacing scenes. */
-export function visibleTicks(camera: CameraPosition, width: number): TimeTick[] {
-  const left = clamp(timeAt(-140, camera, width), MIN_DAY, MAX_DAY)
-  const right = clamp(timeAt(width + 140, camera, width), MIN_DAY, MAX_DAY)
+export function visibleTicks(camera: CameraPosition, width: number, range?: JourneyRange): TimeTick[] {
+  const left = Math.max(timeAt(-140, camera, width), range?.firstDay ?? MIN_DAY)
+  const right = Math.min(timeAt(width + 140, camera, width), range?.lastDay ?? MAX_DAY)
   const first = calendar(left), last = calendar(right), ticks: TimeTick[] = []
   const monthAlpha = smooth(48, 96, camera.scale * 30)
   const dayAlpha = smooth(12, 36, camera.scale)

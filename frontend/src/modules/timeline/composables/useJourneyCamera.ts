@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { anchoredZoom, clamp, constrain, interactiveScale, timeAt, type CameraPosition } from '../utils/journeyTime'
+import { anchoredZoom, clamp, constrain, interactiveScale, timeAt, type CameraPosition, type JourneyRange } from '../utils/journeyTime'
 
 interface PointerDrag {
   id: number
@@ -16,6 +16,7 @@ interface PointerDrag {
 export function useJourneyCamera(
   width: Ref<number>,
   reduced: Ref<boolean>,
+  range: Ref<JourneyRange>,
   onSettled: (position: CameraPosition) => void,
 ) {
   const position = ref<CameraPosition>({ center: 0, scale: .65 })
@@ -29,7 +30,7 @@ export function useJourneyCamera(
   let pointer: PointerDrag | undefined
 
   function setCameraPosition(value: CameraPosition) {
-    position.value = constrain(value, width.value)
+    position.value = constrain(value, width.value, range.value)
   }
 
   function notifyCameraSettled() {
@@ -66,7 +67,7 @@ export function useJourneyCamera(
   function animateCameraTo(value: CameraPosition, animate = true) {
     cancelCameraInteraction()
     const from = { ...position.value }
-    const to = constrain(value, width.value)
+    const to = constrain(value, width.value, range.value)
     if (reduced.value || !animate) {
       setCameraPosition(to)
       notifyCameraSettled()
@@ -227,7 +228,7 @@ export function useJourneyCamera(
     cancelCameraInteraction()
     notifyCameraSettled()
   })
-  watch(width, () => {
+  watch([width, range], () => {
     cancelCameraInteraction()
     setCameraPosition(position.value)
     notifyCameraSettled()
