@@ -2,7 +2,7 @@ import type { Router } from 'vue-router'
 import { readJourneyCamera, readJourneyStartPreference } from '@/modules/timeline/composables/journeyStartPreference'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { useAuthStore } from '@/stores/auth'
-import { authApi } from '@/modules/auth/api/auth.api'
+import { cloudDraftKeyPattern } from '@/shared/composables/useCloudDraft'
 import { validDateKey } from '@/shared/utils/date'
 import { ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 
@@ -25,11 +25,8 @@ export function setupGuards(router: Router) {
     await auth.init()
     if (auth.restoreFailed) return true
     const isAuthPage = to.name === 'login' || to.name === 'register' || to.name === 'recover-password'
-    if (auth.isLoggedIn && ['manage-diary-new','library-new'].includes(String(to.name)) && !to.query.draft) {
-      return {path:to.path,query:{...to.query,draft:crypto.randomUUID()},replace:true}
-    }
-    if (auth.isLoggedIn && to.name === 'manage-note-new'
-      && (typeof to.query.draft !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(to.query.draft))) {
+    if (auth.isLoggedIn && ['manage-diary-new', 'library-new', 'manage-note-new'].includes(String(to.name))
+      && (typeof to.query.draft !== 'string' || !cloudDraftKeyPattern.test('new.' + to.query.draft))) {
       return { path: to.path, query: { ...to.query, draft: crypto.randomUUID() }, replace: true }
     }
     const timeline = useTimelineStore()
@@ -49,10 +46,6 @@ export function setupGuards(router: Router) {
       }
     }
     if (auth.isLoggedIn) return isAuthPage ? { path: '/timeline' } : true
-    if (to.name === 'register') {
-      const status = await authApi.registrationStatus().catch(() => null)
-      if (!status?.enabled) return { path: '/login', query: { redirect: to.query.redirect } }
-    }
     if (isAuthPage) return true
     return { path: '/login', query: { redirect: to.fullPath } }
   })

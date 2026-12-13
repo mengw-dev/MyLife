@@ -16,6 +16,7 @@ import { useCloudNoteDraft } from '../useCloudNoteDraft'
 import KnowledgeNoteVersionReview from '../components/KnowledgeNoteVersionReview.vue'
 import MarkdownEditor from '@/modules/knowledge/components/MarkdownEditor.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
+import DraftTextRecovery from '@/shared/components/DraftTextRecovery.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { PATHS } from '@/shared/constants/paths'
@@ -39,6 +40,10 @@ const isEdit = computed(() => noteId !== '')
 
 const loading = ref(true)
 const loadFailed = ref(false)
+const recoverableDraft = ref<NoteEditDraft>()
+function recoverText(draft?: NoteDraftFields | NoteEditDraft | null) {
+  if (draft) return { title: draft.title, content: draft.contentMarkdown, mediaIds: draft.mediaIds }
+}
 const categoryOptions = ref<FlatCategory[]>([])
 const creatingCategory = ref(false)
 const previewing = ref(false)
@@ -141,13 +146,22 @@ async function loadNoteEditor() {
   loading.value = true
   loadFailed.value = false
   try {
-    const [categories, note] = await Promise.all([
-      knowledgeApi.getCategoryTree().then((t) => flatCategories(t)),
-      isEdit.value ? knowledgeApi.getNote(noteId) : Promise.resolve(null),
-    ])
-    categoryOptions.value = categories
     const local = readNoteDraft(draftKey)
-    const cloudFields = await cloud.initialize(local ? toCloudFields(local) : undefined)
+    recoverableDraft.value = local
+    // 即使原记录或分类已不能读取，也要保留单独取回草稿文字的路径。
+    const [record, cloudFields] = await Promise.all([
+      Promise.all([
+        knowledgeApi.getCategoryTree().then((t) => flatCategories(t)),
+        isEdit.value ? knowledgeApi.getNote(noteId) : Promise.resolve(null),
+      ]).catch(() => null),
+      cloud.initialize(local ? toCloudFields(local) : undefined),
+    ])
+    if (!record) {
+      loadFailed.value = true
+      return
+    }
+    const [categories, note] = record
+    categoryOptions.value = categories
     if (auth.generation !== sessionGeneration) return
     if (note) {
       reviewNote(note, true)
@@ -173,9 +187,9 @@ async function saveNote() {
   saving.value = true
   try {
     const valid = await formRef.value?.validate().catch(() => false)
-    if (!valid) return
+    if (!valid || auth.generation !== sessionGeneration) return
     await cloud.pause()
-    if (draftConflict.value) return
+    if (auth.generation !== sessionGeneration || draftConflict.value) return
     const snapshotAtSave = serializeNoteDraft()
     const payload = { ...form, mediaIds: [...mediaIds.value] }
     const revision = cloud.publishRevision.value
@@ -236,6 +250,10 @@ async function retryCreation() {
 
 async function cancelNoteEditing() {
   if (saving.value || uploading.value) return
+  if (loading.value || loadFailed.value) {
+    await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+    return
+  }
   if (dirty.value && !createUncertain.value) {
     try { await ElMessageBox.confirm('放弃这次未保存的笔记草稿？', '取消编辑') }
     catch { return }
@@ -296,6 +314,7 @@ async function resolveDraft(useRemote: boolean) {
     <AppLoading v-if="loading" />
     <div v-else-if="loadFailed" class="state">
       <p role="alert">暂时无法读取笔记</p>
+      <DraftTextRecovery :local="recoverText(recoverableDraft)" :remote="recoverText(cloud.remote.value)" />
       <ElButton class="state-btn" @click="loadNoteEditor">重试</ElButton>
     </div>
     <ElForm v-else ref="formRef" :disabled="saving || createUncertain" :model="form" :rules="rules" label-position="top" class="note-paper scroll-content" aria-label="笔记内容" @submit.prevent>

@@ -59,7 +59,8 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
           </button>
         </div>
         <RouterView v-slot="{ Component, route: current }">
-          <component v-if="current.name === 'manage-note-new'" :is="Component" :key="current.fullPath" />
+          <component v-if="current.name === 'manage-note-new' || current.name === 'manage-diary-new'"
+            :is="Component" :key="current.path + ':' + current.query.draft" />
           <component v-else :is="Component" :key="current.path.startsWith('/manage/library') ? 'library' : current.path" />
         </RouterView>
       </main>

@@ -3,6 +3,7 @@ import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
+import DraftTextRecovery from '@/shared/components/DraftTextRecovery.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
@@ -42,6 +43,10 @@ const back = typeof route.query.back === 'string' && /^\/timeline\/day\//.test(r
 const returnToCatalog = () => ({name:'library',query:{...route.query, draft:undefined, back:undefined,
   focusDate:submitted.value?.recordDate, item:savedId.value ? 'diary-'+savedId.value : route.query.item}})
 async function cancel() {
+  if (loading.value || error.value) {
+    await router.push(back || returnToCatalog())
+    return
+  }
   if (preview.hasDraft || creation.pending.value) {
     const prompt = creation.pending.value ? '上次保存可能已成功。放弃重试并离开？' : '放弃这次未保存的修改？'
     try {
@@ -66,6 +71,7 @@ const state = ref<'idle' | 'saving' | 'uncertain' | 'saved' | 'saved-stale'>(res
 const message = ref(resumed ? retryNotice : '')
 const submitted = ref<DiarySaveRequest | undefined>(resumed)
 const checking = ref(false)
+const recoverableDraft = ref<WrittenFields>()
 const versionConflict = ref(false)
 const locked = computed(() => ['uncertain', 'saved', 'saved-stale'].includes(state.value))
 const cloudStatus = computed(() => {
@@ -84,6 +90,7 @@ function retainCloudFields(fields: DiaryDraftFields) {
 const { data: initial, loading, error, retry } = useResource<DiaryFormInitialValues>(async () => {
   const local = readDraft(key)
   restoredCloud.value = undefined
+  recoverableDraft.value = local
   if (!resumed) {
     const fields = await cloud.initialize(local ? {
       ...local, stageId: local.stageId || null, baseVersion: local.expectedVersion ?? null,
@@ -129,6 +136,7 @@ async function saveDiary(submission: DiaryFormSubmission) {
   preview.markSaving()
   try {
     await cloud.pause()
+    if (auth.generation !== generation) return
     if (cloud.status.value === 'conflict') {
       state.value = 'idle'
       preview.saving = false
@@ -148,7 +156,7 @@ async function saveDiary(submission: DiaryFormSubmission) {
       versionConflict.value = true
     } else if (creation.pending.value || (cause instanceof ApiError && cause.writeUncertain)) {
       state.value = 'uncertain'
-      message.value = creation.pending.value ? retryNotice : '修改结果待确认，请先核对当日记录。'
+      message.value = creation.pending.value ? retryNotice : '修改结果待确认。请按原日记核对已保存版本，再决定是否继续编辑。'
     } else {
       state.value = 'idle'
       message.value = cause instanceof Error ? cause.message : '保存失败，草稿已保留。'
@@ -188,6 +196,19 @@ async function resolveCloudDraft(choice: 'copy' | 'remote') {
     cloudAction.value = false
   }
 }
+function checkUncertainUpdate() {
+  if (!isEdit || state.value !== 'uncertain') return
+  // 改期请求可能根本没有写入。按原 ID 核对，在用户确认前不重发写请求。
+  versionConflict.value = true
+  state.value = 'idle'
+  message.value = ''
+}
+
+function finishVersionReview() {
+  versionConflict.value = false
+  cloud.resume()
+}
+
 function retryCreation() {
   const attempt = creation.pending.value
   if (state.value !== 'uncertain' || !attempt) return
@@ -201,11 +222,13 @@ function retryCreation() {
     <button type="button" class="back-link quiet-button" :disabled="state === 'saving'" @click="cancel">{{ back || savedId || route.query.item ? "← 返回阅读" : "← 返回记录目录" }}</button>
 
     <h1 class="editor-title">{{ isEdit ? '编辑日记' : '写下一天' }}</h1>
+    <DraftTextRecovery v-if="isEdit && error" :local="recoverableDraft" :remote="cloud.remote.value || undefined" />
     <ResourceState :loading="loading" :error="error" label="正在读取日记…" @retry="retry">
       <div v-if="message" class="save-notice" :data-state="state" role="status">
         <p>{{ message }}</p>
         <p v-if="state === 'uncertain' && creation.pending.value && !creation.stored.value">本页可重试，关闭前请先核对保存结果。</p>
         <button v-if="state === 'uncertain' && creation.pending.value" type="button" class="quiet-button" @click="retryCreation">重试上次保存</button>
+        <button v-if="state === 'uncertain' && isEdit" type="button" class="quiet-button" @click="checkUncertainUpdate">核对原日记</button>
         <div v-if="submitted && locked" class="notice-actions">
           <button v-if="state === 'saved-stale'" type="button" class="quiet-button" :disabled="checking" @click="refreshSavedDiaryDay">刷新时间线</button>
           <RouterLink class="quiet-button" :to="'/timeline/day/' + submitted.recordDate">{{ state === 'uncertain' ? '核对当日记录' : '查看这一天' }}</RouterLink>
@@ -230,7 +253,7 @@ function retryCreation() {
       <DiaryForm class="scroll-content" v-if="initial && state !== 'saved'" :key="editorVersion" :draft-key="key" :initial="initial" :mode="isEdit ? 'edit' : 'create'"
         :submitting="state === 'saving'" :locked="locked" :version-conflict="versionConflict"
         :cloud-conflict="cloud.status.value === 'conflict'" :restored-cloud="restoredCloud" @draft-changed="cloud.setFields"
-        @reviewed-version="versionConflict = false" @submit="saveDiary" @cancel="cancel" />
+        @reviewed-version="finishVersionReview" @submit="saveDiary" @cancel="cancel" />
     </ResourceState>
   </section>
 </template>

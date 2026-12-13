@@ -203,7 +203,7 @@ onMounted(() => {
         <p>不必是盛大的时刻。一顿晚餐、一段路、一个新的想法，都值得留下。</p>
         <RouterLink class="primary-link" :to="{name:'library-new'}">写下第一篇日记</RouterLink>
       </section>
-      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path : 'reader'" v-bind="editor ? {} : { item:selected, prev:prevItem, next:nextItem }" @removed="retry" /></RouterView>
+      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path + ':' + (route.name === 'library-new' ? route.query.draft : '') : 'reader'" v-bind="editor ? {} : { item:selected, prev:prevItem, next:nextItem }" @removed="retry" /></RouterView>
     </div>
   </section>
 </template>
