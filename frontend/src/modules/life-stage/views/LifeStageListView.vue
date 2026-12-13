@@ -15,7 +15,7 @@ import AppLoading from '@/shared/components/AppLoading.vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
-import { lifeStageApi, type LifeStageSaveRequest } from '../api/life-stage.api'
+import { lifeStageApi, type LifeStageSaveRequest, type LifeStageSnapshot } from '../api/life-stage.api'
 import type { LifeStage } from '@/shared/types/entities'
 import { ApiError } from '@/shared/api/http'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
@@ -31,6 +31,7 @@ const list = ref<LifeStage[]>([])
 
 const dialogOpen = ref(false)
 const editId = ref<string | null>(null)
+const original = ref<LifeStageSnapshot>()
 const submitting = ref(false)
 const cover = ref<string[]>([])
 const uploadingCover = ref(false)
@@ -97,6 +98,7 @@ function startEditing() {
 
 function openCreate() {
   editId.value = null
+  original.value = undefined
   cover.value = []
   form.name = ''
   form.startDate = ''
@@ -109,6 +111,10 @@ function openCreate() {
 
 function openEdit(s: LifeStage) {
   editId.value = s.id
+  original.value = {
+    name: s.name, startDate: s.startDate, endDate: s.endDate ?? null, description: s.description ?? null,
+    coverMediaId: s.coverMediaId ?? null, sortOrder: s.sortOrder,
+  }
   cover.value = s.coverMediaId ? [s.coverMediaId] : []
   form.name = s.name
   form.startDate = s.startDate
@@ -152,14 +158,17 @@ async function saveLifeStage() {
   submitting.value = true
   preview.markSaving()
   try {
-    if (editId.value) await lifeStageApi.update(editId.value, payload)
-    else await lifeStageApi.create(payload)
+    if (editId.value) {
+      if (!original.value) throw new Error('缺少阶段原值')
+      await lifeStageApi.update(editId.value, { ...payload, expected: original.value })
+    } else await lifeStageApi.create(payload)
     preview.commit()
     timeline.invalidateTimelineData()
     ElMessage.success(editId.value ? '已保存' : '已创建')
     dialogOpen.value = false
     loadLifeStages()
   } catch (cause) {
+    if (cause instanceof ApiError && cause.code === 40901) void loadLifeStages()
     createUncertain.value = !editId.value && cause instanceof ApiError && cause.writeUncertain
     if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {

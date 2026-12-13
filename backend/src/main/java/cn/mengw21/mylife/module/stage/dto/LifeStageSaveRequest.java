@@ -1,6 +1,7 @@
 package cn.mengw21.mylife.module.stage.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -40,6 +41,29 @@ public record LifeStageSaveRequest(
     Long coverMediaId,
 
     @Schema(description = "排序值，越小越靠前", example = "1")
-    Integer sortOrder
+    Integer sortOrder,
+
+    @Valid ExpectedStage expected
 ) {
+    public LifeStageSaveRequest(
+        String name,
+        LocalDate startDate,
+        LocalDate endDate,
+        String description,
+        Long coverMediaId,
+        Integer sortOrder
+    ) {
+        this(name, startDate, endDate, description, coverMediaId, sortOrder, null);
+    }
+
+    /** 比较编辑前完整的可修改字段，不依赖低精度的更新时间。 */
+    public record ExpectedStage(
+        @NotNull @Size(max = 100) String name,
+        @NotNull LocalDate startDate,
+        LocalDate endDate,
+        @Size(max = 10000) String description,
+        Long coverMediaId,
+        @NotNull Integer sortOrder
+    ) {
+    }
 }

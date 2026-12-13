@@ -57,7 +57,7 @@ function buildTimelineSnapshot(userId: string, stageId?: string, includeProfiles
 export function registerTimelineMock() {
   function checkVersion(cfg: Parameters<typeof mockFail>[0], key: string, expected?: number) {
     const version = mockDb.reviewVersions.get(key) ?? 0
-    if (expected !== undefined && expected !== version) {
+    if ((expected ?? 0) !== version) {
       throw mockFail(cfg, 409, 40908, '回顾已在另一处修改，请先核对最新内容')
     }
     return version + 1

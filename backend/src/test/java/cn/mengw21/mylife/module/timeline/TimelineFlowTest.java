@@ -64,8 +64,11 @@ class TimelineFlowTest extends BaseIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(content))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.coverMediaId").value(Long.toString(photoId)));
         mockMvc.perform(withCsrf(put(profileUrl), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(content))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(40908));
+        mockMvc.perform(withCsrf(put(profileUrl), fetchCsrfToken()).session(owner)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                    {"title":null}
+                    {"title":null,"expectedVersion":1}
                     """))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.summary").value("六月留下的文字"))
             .andExpect(jsonPath("$.data.coverMediaId").value(Long.toString(photoId)));
@@ -92,7 +95,7 @@ class TimelineFlowTest extends BaseIntegrationTest {
             .andExpect(status().isConflict());
         mockMvc.perform(withCsrf(put(profileUrl), fetchCsrfToken()).session(owner)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                    {"title":null,"summary":null,"coverMediaId":null}
+                    {"title":null,"summary":null,"coverMediaId":null,"expectedVersion":2}
                     """))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.coverMediaId").isEmpty());
         mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", photoId), fetchCsrfToken()).session(owner))
@@ -129,7 +132,7 @@ class TimelineFlowTest extends BaseIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.title").isEmpty());
         mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2024/2"), fetchCsrfToken()).session(owner)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"   \"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"   \",\"expectedVersion\":1}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.title").isEmpty());
         mockMvc.perform(get(TIMELINE + "/bounds").session(owner))

@@ -19,8 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class YearProfileFlowTest extends BaseIntegrationTest {
 
     @Test
-    @DisplayName("upsert：首次创建，重复 PUT 为修改（唯一键 user_id+year）")
-    void upsertIsIdempotent() throws Exception {
+    @DisplayName("同年版本匹配时更新一行，重放旧版本不覆盖")
+    void upsertUpdatesOneYearAndRejectsAStaleReplay() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
         CsrfToken csrf = fetchCsrfToken();
 
@@ -31,12 +31,19 @@ class YearProfileFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.year").value(2026))
             .andExpect(jsonPath("$.data.id").isString());
 
-        // 再次 PUT 同一年 → 修改
+        // 首次创建后版本为 1；相同的修改请求重放时已经过期。
         csrf = fetchCsrfToken();
+        String update = """
+            {"title":"技术探索","summary":"更新简介","expectedVersion":1}
+            """;
         mockMvc.perform(withCsrf(put("/api/v1/year-profiles/2026"), csrf)
-                .session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"技术探索\",\"summary\":\"更新简介\"}"))
-            .andExpect(status().isOk());
+                .session(session).contentType(MediaType.APPLICATION_JSON).content(update))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.version").value(2));
+        mockMvc.perform(withCsrf(put("/api/v1/year-profiles/2026"), csrf)
+                .session(session).contentType(MediaType.APPLICATION_JSON).content(update))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value(40908));
 
         mockMvc.perform(get("/api/v1/year-profiles").session(session))
             .andExpect(status().isOk())
@@ -45,8 +52,8 @@ class YearProfileFlowTest extends BaseIntegrationTest {
     }
 
     @Test
-    @DisplayName("列表按年份倒序 + 删除幂等")
-    void listAndDelete() throws Exception {
+    @DisplayName("列表按年份倒序；删除保留版本，拒绝旧请求重放")
+    void listDescendingAndRejectStaleDelete() throws Exception {
         MockHttpSession session = registerAndLogin(randomUsername(), "pass12345");
         CsrfToken csrf = fetchCsrfToken();
 
@@ -63,10 +70,15 @@ class YearProfileFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data[0].year").value(2026))
             .andExpect(jsonPath("$.data[1].year").value(2024));
 
-        // 删除（存在的与不存在的都幂等成功）
+        // 删除后的版本仍保留，旧请求重放不再匹配。
         csrf = fetchCsrfToken();
-        mockMvc.perform(withCsrf(delete("/api/v1/year-profiles/2026"), csrf).session(session))
+        mockMvc.perform(withCsrf(delete("/api/v1/year-profiles/2026"), csrf)
+                .session(session).param("expectedVersion", "1"))
             .andExpect(status().isOk());
+        mockMvc.perform(withCsrf(delete("/api/v1/year-profiles/2026"), csrf)
+                .session(session).param("expectedVersion", "1"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value(40908));
         mockMvc.perform(withCsrf(delete("/api/v1/year-profiles/1999"), csrf).session(session))
             .andExpect(status().isOk());
 

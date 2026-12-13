@@ -336,7 +336,7 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.title").value("体验月度标题"));
 
         mockMvc.perform(withCsrf(put("/api/v1/month-profiles/2023/6"), fetchCsrfToken()).session(first)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":null}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":null,\"expectedVersion\":1}"))
             .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/timeline/years/2023").session(first))
             .andExpect(status().isOk())

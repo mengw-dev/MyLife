@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -100,6 +101,15 @@ public class LifeStageServiceImpl implements LifeStageService {
     public void update(Long id, LifeStageSaveRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
         LifeStage stage = requireOwnedLifeStage(userId, id);
+        var expected = request.expected();
+        if (expected != null && (!Objects.equals(expected.name(), stage.getName())
+            || !Objects.equals(expected.startDate(), stage.getStartDate())
+            || !Objects.equals(expected.endDate(), stage.getEndDate())
+            || !Objects.equals(expected.description(), stage.getDescription())
+            || !Objects.equals(expected.coverMediaId(), stage.getCoverMediaId())
+            || !Objects.equals(expected.sortOrder(), stage.getSortOrder()))) {
+            throw new BusinessException(ApiResponse.CONFLICT, "阶段已在另一处修改，请保留当前输入并重新读取后核对");
+        }
         validateDateRange(request.startDate(), request.endDate());
         mediaOwnershipGuard.lockOwnedMediaFileIfPresent(userId, request.coverMediaId());
 

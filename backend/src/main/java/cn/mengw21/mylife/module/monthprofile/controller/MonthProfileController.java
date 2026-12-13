@@ -38,6 +38,9 @@ public class MonthProfileController {
         @PathVariable @Min(1) @Max(12) int month,
         @Valid @RequestBody MonthProfileSaveRequest request
     ) {
+        if (request.getExpectedVersion() == null) {
+            request.setExpectedVersion(0L);
+        }
         return ApiResponse.success(service.save(year, month, request));
     }
 }

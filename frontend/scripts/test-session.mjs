@@ -50,7 +50,7 @@ test('开发 Mock 年度回顾返回保存结果，删除后列表同步', async
   assert.equal(saved.year, 2099)
   assert.equal(saved.title, '回顾')
   assert.deepEqual((await mockClient.get('/year-profiles')).data.data.find(row => row.year === 2099), saved)
-  await mockClient.delete('/year-profiles/2099')
+  await mockClient.delete('/year-profiles/2099', { params: { expectedVersion: saved.version } })
   assert.equal((await mockClient.get('/year-profiles')).data.data.some(row => row.year === 2099), false)
 })
 

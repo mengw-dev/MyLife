@@ -1,4 +1,4 @@
-import type { LifeStageOrderItem, LifeStageSaveRequest } from '@/modules/life-stage/api/life-stage.api'
+import type { LifeStageOrderItem, LifeStageSaveRequest, LifeStageSnapshot } from '@/modules/life-stage/api/life-stage.api'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { registerMock, ok, mockFail } from '@/shared/api/mock/registry'
 import { mockDb, nextId } from '@/shared/api/mock/db'
@@ -75,6 +75,14 @@ export function registerLifeStageMock(): void {
     const stage = mockDb.stages.find((s) => s.id === p.id)
     if (!stage) throw notFound(cfg)
     const request = (body ?? {}) as Partial<LifeStageSaveRequest>
+    const expected = (body as { expected?: LifeStageSnapshot } | null)?.expected
+    if (expected && (expected.name !== stage.name || expected.startDate !== stage.startDate
+      || (expected.endDate ?? null) !== (stage.endDate ?? null)
+      || (expected.description ?? null) !== (stage.description ?? null)
+      || (expected.coverMediaId ?? null) !== (stage.coverMediaId ?? null)
+      || expected.sortOrder !== stage.sortOrder)) {
+      throw mockFail(cfg, 409, 40901, '阶段已在另一处修改，请保留当前输入并重新读取后核对')
+    }
     stage.name = request.name ?? stage.name
     stage.startDate = request.startDate ?? stage.startDate
     stage.endDate = request.endDate ?? null

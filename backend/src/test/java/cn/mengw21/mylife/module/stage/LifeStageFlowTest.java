@@ -39,6 +39,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 人生阶段全链路集成测试：CRUD + 排序 + 照片关联 + 跨用户隔离 + 删除解除关联
  */
 class LifeStageFlowTest extends BaseIntegrationTest {
+
+    @Test
+    void staleStageSnapshotCannotOverrideMoreRecentOrder() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "password123");
+        var original = java.util.Map.of("name", "本科", "startDate", "2023-09-01", "sortOrder", 2);
+        var result = mockMvc.perform(withCsrf(post("/api/v1/life-stages"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(original)))
+            .andExpect(status().isCreated()).andReturn();
+        var id = idOf(result.getResponse().getContentAsString(), "$.data.id");
+        var request = new java.util.HashMap<String, Object>(original);
+        request.put("expected", original);
+        request.put("sortOrder", 3);
+        mockMvc.perform(withCsrf(put("/api/v1/life-stages/{id}", id), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(request)))
+            .andExpect(status().isOk());
+        request.put("name", "早先的表单");
+        mockMvc.perform(withCsrf(put("/api/v1/life-stages/{id}", id), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(request)))
+            .andExpect(status().isConflict());
+        mockMvc.perform(get("/api/v1/life-stages/{id}", id).session(owner))
+            .andExpect(jsonPath("$.data.sortOrder").value(3))
+            .andExpect(jsonPath("$.data.name").value("本科"));
+    }
+
     @MockitoSpyBean
     MediaOwnershipGuard mediaOwnershipGuard;
     @Autowired PlatformTransactionManager transactionManager;

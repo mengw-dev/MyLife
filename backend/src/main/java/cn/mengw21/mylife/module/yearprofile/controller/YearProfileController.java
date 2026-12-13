@@ -50,17 +50,22 @@ public class YearProfileController {
     public ApiResponse<YearProfileVO> upsert(
         @PathVariable @Min(1000) @Max(9999) Integer year,
         @Valid @RequestBody YearProfileSaveRequest request) {
+        if (request.expectedVersion() == null) {
+            request = new YearProfileSaveRequest(
+                request.title(), request.summary(), request.coverMediaId(), 0L, request.highlights()
+            );
+        }
         return ApiResponse.success(yearProfileService.upsert(year, request));
     }
 
     /** 删除年度资料 */
-    @Operation(summary = "删除年度资料", description = "不存在时删除 0 行，幂等成功")
+    @Operation(summary = "删除年度资料", description = "缺省版本按 0 校验；版本不匹配时返回 409")
     @DeleteMapping("/{year}")
     public ApiResponse<Void> delete(
         @PathVariable @Min(1000) @Max(9999) Integer year,
         @RequestParam(required = false) @PositiveOrZero Long expectedVersion
     ) {
-        yearProfileService.delete(year, expectedVersion);
+        yearProfileService.delete(year, expectedVersion == null ? 0L : expectedVersion);
         return ApiResponse.success("年度资料已删除", null);
     }
 }
