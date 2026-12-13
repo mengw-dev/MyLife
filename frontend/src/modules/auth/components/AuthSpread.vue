@@ -3,6 +3,7 @@ import { onScopeDispose, ref, watch } from 'vue'
 import { useTheme } from '@/shared/composables/useTheme'
 import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { useRoute } from 'vue-router'
+import LoginFlight from './LoginFlight.vue'
 import JournalLandscape from './JournalLandscape.vue'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
 import AppBackButton from '@/shared/components/AppBackButton.vue'
@@ -46,6 +47,7 @@ const subtitle = '使用之前保存的一次性恢复码重设密码。'
           <p>把日常、所学与重要时刻，写成可以慢慢回看的人生。</p>
         </div>
       </section>
+      <LoginFlight v-if="layout === 'login' && !reducedMotion" :night="isDark" />
       <section class="auth-card">
         <p class="auth-eyebrow">{{ title === '登录' ? '欢迎回来' : title === '创建账号' ? '新的篇章' : '账号帮助' }}</p>
         <h1>{{ title }}</h1>
@@ -74,6 +76,7 @@ const subtitle = '使用之前保存的一次性恢复码重设密码。'
 .wordmark small { font:500 12px var(--font-sans); color:var(--muted); letter-spacing:.12em; }
 .masthead :deep(.popover-trigger) { background: transparent; border-color: var(--line); font-size: 13px; }
 .auth-spread {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
   gap: clamp(24px, 3.6vw, 56px);

@@ -150,7 +150,8 @@ async function submitTrial() {
 .trial-entry {
   display: grid;
   gap: 10px;
-  grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
 }
 
 .trial-entry label {
@@ -209,7 +210,7 @@ async function submitTrial() {
   min-height: 44px;
   border-color: var(--line-strong);
   border-radius: 9px;
-  background: var(--surface);
+  background: var(--accent-soft);
   font-weight: 600;
 }
 
@@ -222,12 +223,13 @@ async function submitTrial() {
   background: var(--bg-soft);
 }
 
-.trial-entry p { grid-column:1/-1;
+.trial-entry p {
+  text-align: center;
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
 }
 details { border-top:1px solid var(--line); margin-top:16px; padding-top:8px; }
-.trial-entry .trial-submit { margin:0; width:auto; }
+.trial-entry .trial-submit { margin:0; width:100%; }
 </style>
