@@ -126,7 +126,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
   position: sticky;
   top: 0;
   z-index: 20;
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   background: var(--header-bg);
   backdrop-filter: blur(18px) saturate(1.15);
 }
@@ -150,10 +150,6 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 /* 品牌恒定最左；返回槽位在品牌右侧固定宽度，有无返回都不产生视觉空洞或位移 */
 .header-back, .header-back-slot { flex: none; width: 112px; }
 .header-back { justify-content: flex-start; margin-inline-start: 2px; }
-.header-inner::after {
-  content: ""; position: absolute; inset: auto var(--journey-gutter) 0;
-  height: 1px; background: color-mix(in srgb, var(--line) 78%, transparent);
-}
 .brand { gap: 8px; color: var(--accent); }
 .brand-mark { width: 29px; height: 29px; flex: none; }
 .brand-copy { display: flex; align-items: center; gap: 10px; }

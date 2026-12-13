@@ -8,6 +8,7 @@ import '@/styles/variables.css'
 import '@/styles/reset.css'
 import '@/styles/global.css'
 import '@/styles/transitions.css'
+import '@/shared/composables/useTheme'
 
 import App from '@/app/App.vue'
 import router from '@/router'
