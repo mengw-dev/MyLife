@@ -4,6 +4,8 @@ import cn.mengw21.mylife.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -50,13 +52,14 @@ class ArchivePackageReaderTest {
         }
     }
 
-    @Test
-    void rejectsAnUnlistedEntryEvenWithAValidManifest() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"unexpected.txt", "../unexpected.txt"})
+    void rejectsAnUnlistedEntryEvenWithAValidManifest(String extraName) throws Exception {
         Path path = Files.createTempFile(directory, "unexpected-entry-", ".zip");
         try (var zip = new ZipOutputStream(Files.newOutputStream(path))) {
             write(zip, "records.json", manifest(1, null));
             write(zip, "photos/42.png", new byte[]{1, 2, 3});
-            write(zip, "../unexpected.txt", new byte[]{4});
+            write(zip, extraName, new byte[]{4});
         }
         try (var zip = new ZipFile(path.toFile())) {
             assertThrows(BusinessException.class, () -> reader.read(zip));

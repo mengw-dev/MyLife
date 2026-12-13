@@ -3,7 +3,9 @@ package cn.mengw21.mylife.module.exportdata;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 
 import java.io.ByteArrayInputStream;
@@ -27,6 +29,34 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AccountArchiveFlowTest extends BaseIntegrationTest {
 
     private static final String ARCHIVE = "/api/v1/exports/archive";
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void exportDoesNotReplaceTheRegisteredChecksumWithAChangedOriginal() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "password123");
+        long id = uploadPng(owner);
+        String key = jdbc.queryForObject("SELECT storage_key FROM media_file WHERE id = ?", String.class, id);
+        byte[] changed = pngBytes();
+        changed[changed.length - 1] ^= 1;
+        java.nio.file.Files.write(java.nio.file.Path.of(TEST_UPLOAD_DIR).resolve(key), changed);
+        mockMvc.perform(withCsrf(post(ARCHIVE), fetchCsrfToken()).session(owner))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value(40901));
+    }
+
+    @Test
+    void inspectChecksTargetQuotaBeforeRestoringPhotos() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "password123");
+        var receiver = registerAndLogin(randomUsername(), "password123");
+        uploadPng(owner);
+        long targetPhoto = uploadPng(receiver);
+        jdbc.update("UPDATE media_file SET size_bytes = ? WHERE id = ?", 268435456L, targetPhoto);
+        mockMvc.perform(withCsrf(post("/api/v1/imports/archive/inspect"), fetchCsrfToken()).session(receiver)
+                .contentType("application/zip").content(export(owner)))
+            .andExpect(status().isPayloadTooLarge());
+    }
 
     @Test
     void exportsPrivateOriginalsAndRecordLinksWithoutOtherAccounts() throws Exception {

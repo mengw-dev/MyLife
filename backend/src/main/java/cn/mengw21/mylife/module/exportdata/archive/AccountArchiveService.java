@@ -3,7 +3,9 @@ package cn.mengw21.mylife.module.exportdata.archive;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.common.util.ArchiveLimits;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
+import cn.mengw21.mylife.module.knowledge.category.vo.KnowledgeCategoryVO;
 import cn.mengw21.mylife.module.diary.service.DiaryService;
 import cn.mengw21.mylife.module.event.service.ImportantEventService;
 import cn.mengw21.mylife.module.knowledge.category.service.KnowledgeCategoryService;
@@ -46,9 +48,6 @@ import java.util.zip.ZipOutputStream;
 public class AccountArchiveService {
 
     private static final int PAGE_SIZE = 100;
-    private static final int MAX_PAGED_RECORDS = 10_000;
-    private static final long MAX_JSON_BYTES = 64L * 1024 * 1024;
-    private static final long MAX_PHOTO_BYTES = 256L * 1024 * 1024;
 
     private final AccountWriteLock accountWriteLock;
     private final ObjectMapper json;
@@ -72,7 +71,8 @@ public class AccountArchiveService {
         accountWriteLock.lockCurrentUser();
         var photos = new ArrayList<MediaVO>();
         readPages(page -> media.page(page, PAGE_SIZE, null), photos::add);
-        if (photos.stream().mapToLong(MediaVO::sizeBytes).sum() > MAX_PHOTO_BYTES) {
+        if (photos.stream().anyMatch(row -> row.sizeBytes() <= 0 || row.sizeBytes() > ArchiveLimits.MAX_PHOTO_BYTES)
+            || photos.stream().mapToLong(MediaVO::sizeBytes).sum() > ArchiveLimits.MAX_ALL_PHOTO_BYTES) {
             throw archiveLimitExceeded();
         }
 
@@ -101,7 +101,7 @@ public class AccountArchiveService {
 
     private void writeRecords(ZipOutputStream zip, List<MediaVO> photos, Map<Long, String> checksums) throws IOException {
         zip.putNextEntry(new ZipEntry("records.json"));
-        try (JsonGenerator out = json.getFactory().createGenerator(new BoundedOutput(zip, MAX_JSON_BYTES))) {
+        try (JsonGenerator out = json.getFactory().createGenerator(new BoundedOutput(zip, ArchiveLimits.MAX_MANIFEST_BYTES))) {
             out.disable(JsonGenerator.Feature.AUTO_CLOSE_TARGET);
             out.writeStartObject();
             out.writeNumberField("schemaVersion", 2);
@@ -110,10 +110,12 @@ public class AccountArchiveService {
             writeRecordPages(out, "studyRecords", page -> studies.page(page, PAGE_SIZE, null, null, null, null, null));
             writeRecordPages(out, "events", page -> events.page(page, PAGE_SIZE, null, null, null));
             writeRecordPages(out, "knowledgeNotes", page -> notes.page(page, PAGE_SIZE, null, null));
-            out.writeObjectField("yearProfiles", years.list());
-            out.writeObjectField("monthProfiles", months.listOwnedNonEmptyProfiles());
-            out.writeObjectField("lifeStages", stages.listWithMediaLinks());
-            out.writeObjectField("knowledgeCategories", categories.tree());
+            out.writeObjectField("yearProfiles", checkedRows(years.list()));
+            out.writeObjectField("monthProfiles", checkedRows(months.listOwnedNonEmptyProfiles()));
+            out.writeObjectField("lifeStages", checkedRows(stages.listWithMediaLinks()));
+            var tree = categories.tree();
+            checkCategoryCount(tree, 0);
+            out.writeObjectField("knowledgeCategories", tree);
             out.writeArrayFieldStart("photos");
             for (MediaVO photo : photos) {
                 out.writeStartObject();
@@ -126,6 +128,27 @@ public class AccountArchiveService {
             out.writeEndObject();
         }
         zip.closeEntry();
+    }
+
+    static <T> List<T> checkedRows(List<T> rows) {
+        if (rows.size() > ArchiveLimits.MAX_RECORDS) {
+            throw archiveLimitExceeded();
+        }
+        return rows;
+    }
+
+    static int checkCategoryCount(List<KnowledgeCategoryVO> rows, int seen) {
+        if (rows == null) {
+            return seen;
+        }
+        int total = seen + rows.size();
+        if (total > ArchiveLimits.MAX_RECORDS) {
+            throw archiveLimitExceeded();
+        }
+        for (var row : rows) {
+            total = checkCategoryCount(row.children(), total);
+        }
+        return total;
     }
 
     private void writeRecordPages(
@@ -141,7 +164,7 @@ public class AccountArchiveService {
     private <T> void readPages(LongFunction<? extends PageResponse<? extends T>> load, RecordConsumer<T> consumer)
         throws IOException {
         var first = load.apply(1);
-        if (first.total() > MAX_PAGED_RECORDS) {
+        if (first.total() > ArchiveLimits.MAX_RECORDS) {
             throw archiveLimitExceeded();
         }
         for (T row : first.records()) {
@@ -170,7 +193,11 @@ public class AccountArchiveService {
             }
         }
         zip.closeEntry();
-        return HexFormat.of().formatHex(digest.digest());
+        String actual = HexFormat.of().formatHex(digest.digest());
+        if (!actual.equalsIgnoreCase(content.storedSha256())) {
+            throw new BusinessException(ApiResponse.CONFLICT, "原图与上传时的校验值不一致，已停止导出");
+        }
+        return actual;
     }
 
     private static String photoPath(MediaVO photo) {

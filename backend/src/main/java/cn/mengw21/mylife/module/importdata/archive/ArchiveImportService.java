@@ -3,6 +3,7 @@ package cn.mengw21.mylife.module.importdata.archive;
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
+import cn.mengw21.mylife.module.media.service.MediaService;
 import cn.mengw21.mylife.module.monthprofile.service.MonthProfileService;
 import cn.mengw21.mylife.module.yearprofile.service.YearProfileService;
 import cn.mengw21.mylife.security.CurrentUser;
@@ -27,6 +28,7 @@ public class ArchiveImportService {
     private final AccountWriteLock accounts;
     private final ArchivePackageReader packages;
     private final ArchiveRecordTransfer records;
+    private final MediaService media;
     private final MonthProfileService months;
     private final YearProfileService years;
     private final JdbcTemplate jdbc;
@@ -36,6 +38,9 @@ public class ArchiveImportService {
         long userId = CurrentUser.requireUserId();
         var archive = packages.read(file);
         var receipt = findReceipt(userId, archive.fingerprint());
+        if (receipt == null) {
+            requirePhotoSpace(archive.manifest());
+        }
         var conflicts = receipt == null ? findExistingPeriods(archive.manifest()) : receipt;
         var counts = records.transfer(file, archive.manifest(), userId, false, conflicts);
         return new ArchiveImportOverview(archive.fingerprint(), confirmKey(userId, archive.fingerprint(), conflicts),
@@ -57,6 +62,7 @@ public class ArchiveImportService {
         if (!confirmKey(userId, archive.fingerprint(), conflicts).equals(confirmation)) {
             throw new BusinessException(ApiResponse.CONFLICT, "资料包或已存在的回顾发生变化，请重新检查后确认");
         }
+        requirePhotoSpace(archive.manifest());
         var counts = records.transfer(file, archive.manifest(), userId, true, conflicts);
         jdbc.update("""
             INSERT INTO archive_import_receipt (user_id, fingerprint, skipped_periods)
@@ -64,6 +70,12 @@ public class ArchiveImportService {
             """, userId, archive.fingerprint(), String.join("\n", conflicts));
         return new ArchiveImportOverview(archive.fingerprint(), confirmation, archive.manifest().schemaVersion(),
             counts, List.copyOf(conflicts), true);
+    }
+
+    private void requirePhotoSpace(ArchiveManifest manifest) {
+        // 读取器已逐张核过文件大小；有回执的重试不会写入照片，不重复占用配额。
+        long bytes = manifest.photos().stream().mapToLong(photo -> photo.metadata().sizeBytes()).sum();
+        media.requireAvailableSpace(bytes);
     }
 
     private Set<String> findExistingPeriods(ArchiveManifest manifest) {

@@ -22,15 +22,16 @@ import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import static cn.mengw21.mylife.common.util.ArchiveLimits.MAX_ALL_PHOTO_BYTES;
+import static cn.mengw21.mylife.common.util.ArchiveLimits.MAX_MANIFEST_BYTES;
+import static cn.mengw21.mylife.common.util.ArchiveLimits.MAX_PHOTO_BYTES;
+import static cn.mengw21.mylife.common.util.ArchiveLimits.MAX_RECORDS;
+
 @Component
 @RequiredArgsConstructor
 class ArchivePackageReader {
 
     static final long MAX_ARCHIVE_BYTES = 324L * 1024 * 1024;
-    private static final int MAX_MANIFEST_BYTES = 64 * 1024 * 1024;
-    private static final int MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-    private static final long MAX_ALL_PHOTO_BYTES = 256L * 1024 * 1024;
-    private static final int MAX_RECORDS = 10_000;
 
     private final ObjectMapper json;
 

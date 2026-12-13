@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.importdata.archive;
 
+import cn.mengw21.mylife.common.util.ArchiveLimits;
 import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.diary.dto.DiarySaveRequest;
 import cn.mengw21.mylife.module.diary.service.DiaryService;
@@ -177,7 +178,7 @@ class ArchiveRecordTransfer {
             requireId(row.id());
             var request = check(new KnowledgeCategorySaveRequest(row.name(), ids.find(parent), row.sortOrder()));
             ids.add(row.id(), apply ? categories.create(request) : row.id());
-            if (ids.size() > 10_000) throw invalid("知识分类超过资料包数量上限");
+            if (ids.size() > ArchiveLimits.MAX_RECORDS) throw invalid("知识分类超过资料包数量上限");
             transferCategories(row.children(), row.id(), depth + 1, ids, apply);
         }
     }
