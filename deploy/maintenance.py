@@ -66,13 +66,22 @@ def pause_backend(command):
 def save_database(command, output):
     with subprocess.Popen(
         [*command, "exec", "-T", "mysql", "sh", "-ec", MYSQL_DUMP], stdout=subprocess.PIPE,
-    ) as dump, gzip.open(output, "wb") as archive:
+    ) as dump, gzip.open(output, "wb", compresslevel=1) as archive:
         shutil.copyfileobj(dump.stdout, archive)
         if dump.wait():
             raise RuntimeError("mysqldump 失败")
 
 
-def backup(command, destination, offsite, retention_days=None):
+def require_offsite_mount(path):
+    # systemd 配置要求真实挂载点，不能把故障后的同名普通目录当作异地盘。
+    check = subprocess.run(["/usr/bin/mountpoint", "-q", "--", str(path)], check=False)
+    if check.returncode:
+        raise ValueError("异地存储未挂载")
+
+
+def backup(command, destination, offsite, retention_days=None, *, require_mount=False):
+    if require_mount and offsite is None:
+        raise ValueError("启用挂载校验时必须指定异地目录")
     if retention_days is not None and retention_days < 1:
         raise ValueError("备份保留期至少为 1 天")
     destination.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -87,7 +96,7 @@ def backup(command, destination, offsite, retention_days=None):
                 save_database(command, folder / BACKUP_FILES[0])
                 with (folder / BACKUP_FILES[1]).open("wb") as media:
                     run(command, "run", "--pull", "never", "-T", "--rm", "--no-deps", "--entrypoint", "tar",
-                        "backend", "-C", "/var/lib/mylife/media", "-czf", "-", ".", stdout=media)
+                        "backend", "-C", "/var/lib/mylife/media", "-I", "gzip -1", "-cf", "-", ".", stdout=media)
                 snapshot_saved = True
         except (OSError, subprocess.CalledProcessError) as error:
             if not snapshot_saved:
@@ -97,16 +106,22 @@ def backup(command, destination, offsite, retention_days=None):
         published = folder.rename(destination / stamp)
     print(published, flush=True)
     if offsite:
+        if require_mount:
+            require_offsite_mount(offsite)
         if not offsite.is_dir():
             raise ValueError("异地加密存储路径不可用")
         with tempfile.TemporaryDirectory(prefix=".mylife-", dir=offsite) as temporary:
             staged = Path(temporary) / stamp
             shutil.copytree(published, staged)
             validate_backup(staged)
+            if require_mount:
+                require_offsite_mount(offsite)
             staged.rename(offsite / stamp)
     if restart_failure:
         raise RuntimeError("备份已发布，后端未恢复健康") from restart_failure
     if retention_days is not None:
+        if require_mount:
+            require_offsite_mount(offsite)
         cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
         remove_expired_backups(destination, cutoff)
         if offsite:
@@ -176,12 +191,14 @@ def restore(env_file, folder):
     print("数据库和照片已恢复到独立项目。可以在该项目启动后端验证。")
 
 
-def monitor(health_url, backup_directory, maximum_age_hours):
+def monitor(health_url, backup_directory, maximum_age_hours, *, require_mount=False, metadata_only=False):
     if maximum_age_hours < 1:
         raise ValueError("备份告警时限至少为 1 小时")
     with urlopen(health_url, timeout=8) as response:
         if json.load(response).get("status") != "UP":
             raise RuntimeError("生产健康检查未通过")
+    if require_mount:
+        require_offsite_mount(backup_directory)
     # Published snapshots use UTC directory names. Temporary snapshots are dot-prefixed.
     # Include a published directory even if files went missing after publishing.
     newest = max(
@@ -195,8 +212,15 @@ def monitor(health_url, backup_directory, maximum_age_hours):
     age = datetime.now(timezone.utc) - published_at
     if not timedelta(0) <= age <= timedelta(hours=maximum_age_hours):
         raise RuntimeError("最新备份时间超出预期范围，请检查备份任务")
-    verify_backup_checksums(newest)
-    print(f"服务健康，最新备份通过 SHA-256 校验：{newest.name}")
+    if metadata_only:
+        for name in (*BACKUP_FILES, "SHA256SUMS"):
+            file = newest / name
+            if not file.is_file() or file.stat().st_size == 0:
+                raise ValueError(f"备份文件缺失或为空：{newest.name}")
+        print(f"服务健康，最新备份时间及文件状态正常（未重算摘要）：{newest.name}")
+    else:
+        verify_backup_checksums(newest)
+        print(f"服务健康，最新备份通过 SHA-256 校验：{newest.name}")
 
 
 def read_media_storage_keys(command):
@@ -296,12 +320,18 @@ def main():
     backup_args = subcommands.add_parser("backup")
     backup_args.add_argument("destination", type=Path)
     backup_args.add_argument("--offsite", type=Path)
-    backup_args.add_argument("--retention-days", type=int, help="成功发布备份后清理超过指定天数的旧备份")
+    backup_args.add_argument("--require-mount", action="store_true", help="本地备份发布后要求异地路径为挂载点")
+    backup_args.add_argument(
+        "--retention-days", type=int, default=os.getenv("MYLIFE_BACKUP_RETENTION_DAYS") or None,
+        help="成功发布备份后清理超过指定天数的旧备份，默认不清理",
+    )
     restore_args = subcommands.add_parser("restore")
     restore_args.add_argument("backup_folder", type=Path)
     monitor_args = subcommands.add_parser("monitor")
     monitor_args.add_argument("health_url")
     monitor_args.add_argument("backup_directory", type=Path)
+    monitor_args.add_argument("--require-mount", action="store_true", help="检查服务健康后要求异地路径为挂载点")
+    monitor_args.add_argument("--metadata-only", action="store_true", help="只核对发布时间与文件状态，不重算摘要")
     monitor_args.add_argument(
         "--maximum-age-hours", type=int,
         default=os.getenv("MYLIFE_MAXIMUM_BACKUP_AGE_HOURS") or DEFAULT_MAXIMUM_BACKUP_AGE_HOURS,
@@ -319,7 +349,8 @@ def main():
         if args.command == "restore":
             restore(args.env_file, args.backup_folder)
         elif args.command == "monitor":
-            monitor(args.health_url, args.backup_directory, args.maximum_age_hours)
+            monitor(args.health_url, args.backup_directory, args.maximum_age_hours,
+                    require_mount=args.require_mount, metadata_only=args.metadata_only)
         elif args.command == "audit-media":
             if not args.s3_bucket and (args.s3_endpoint or args.s3_path_style):
                 raise ValueError("设置 S3 地址或寻址方式时需要指定 S3 桶")
@@ -336,7 +367,8 @@ def main():
         elif args.command == "notify-failure":
             notify_failure(args.unit)
         else:
-            backup(compose(args.env_file), args.destination, args.offsite, args.retention_days)
+            backup(compose(args.env_file), args.destination, args.offsite, args.retention_days,
+                   require_mount=args.require_mount)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"维护失败：{error}\n")
 

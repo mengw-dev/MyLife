@@ -1,0 +1,9 @@
+[Unit]
+Description=Verify the latest MyLife offsite backup contents every six hours
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=6h
+
+[Install]
+WantedBy=timers.target

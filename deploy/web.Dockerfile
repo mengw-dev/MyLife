@@ -12,6 +12,8 @@ ARG VITE_SUPPORT_EMAIL
 RUN npm run build
 
 FROM ${NGINX_IMAGE} AS web
+ARG MYLIFE_RELEASE_TAG=development
+LABEL org.opencontainers.image.revision="${MYLIFE_RELEASE_TAG}"
 USER root
 RUN rm /etc/nginx/conf.d/default.conf
 COPY deploy/nginx/site.conf deploy/nginx/proxy.conf /etc/nginx/snippets/

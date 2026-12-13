@@ -20,7 +20,7 @@ docker compose ps
 curl --retry 8 --retry-connrefused --fail --silent --show-error https://mylife.example.org/actuator/health
 ```
 
-MySQL 默认使用 8.4。已有 MySQL 8.0 数据先在与源相同的大版本恢复和演练，再安排服务端版本升级。镜像源不可达时，可以通过 Compose 中的 `MYLIFE_*_IMAGE` 环境变量切换到可信镜像源。连接 Compose 之外的数据库时保留生产配置的证书和主机名验证，并使用相应 CA。保留每次发布的镜像和对应 Git 提交，便于回退。
+MySQL 默认使用 8.4。已有 MySQL 8.0 数据先在与源相同的大版本恢复和演练，再安排服务端版本升级。镜像源不可达时，可以通过 Compose 中的 `MYLIFE_*_IMAGE` 环境变量切换到可信镜像源。连接 Compose 之外的数据库时保留生产配置的证书和主机名验证，并使用相应 CA。保留每次发布的镜像和对应 Git 提交，便于回退。前后端开发包以 1.0.0 为基线，后端的 SNAPSHOT 表示本地开发构件，不标识具体部署。发布时从干净提交构建，`MYLIFE_RELEASE_TAG` 应为该 Git 提交号。两份生产镜像将它同时写入 `org.opencontainers.image.revision` 标签；排查时比对两端镜像标签和实际部署清单。资料包 `schemaVersion` 独立标识数据格式，不和应用版本绑定。
 
 验收时使用合成账号和照片，在手机宽度下走一遍邀请注册、登录、写日记、上传、查找、完整 ZIP 下载、恢复码重设密码和注销。检查匿名及第二个账号不能读第一账号的记录或照片。确认关闭注册时首页仍可读公开年鉴。
 
@@ -52,28 +52,30 @@ journalctl -u mylife-certificate-renewal.service
 
 生产单机的恢复目标为最多丢失 24 小时的数据、在 2 小时内恢复服务。启用 Linux 定时任务后，每 12 小时执行一次备份，异地有效备份超过 18 小时时告警。部署时按每日两份、保留 30 天估算容量，再配置保留策略和告警接收人。
 
-使用维护脚本备份同一时点的数据库和私有照片。脚本暂时停止后端并在结束后恢复它，期间前端静态页面可打开。将本地备份与异地副本放在受控的加密存储。生产启用前用实际数据规模测量后端暂停、备份发布和完整恢复的总耗时，再确认目标能否达到。
+使用维护脚本备份同一时点的数据库和私有照片。脚本暂时停止后端并在结束后恢复它，期间前端静态页面可打开。数据库和照片使用快速 gzip 压缩（后端镜像提供 GNU tar 和 gzip），暂停时长仍随数据量增长。将本地备份与异地副本放在受控的加密存储。生产启用前用实际数据规模测量后端暂停、备份发布和完整恢复的总耗时，再确认目标能否达到。
 
 ```bash
-python3 maintenance.py backup /srv/mylife-backups --offsite /mnt/mylife-offsite
+python3 maintenance.py backup /srv/mylife-backups --offsite /mnt/mylife-offsite --require-mount
 python3 maintenance.py restore /srv/mylife-backups/备份目录名
 python3 maintenance.py monitor https://你的域名/actuator/health /mnt/mylife-offsite --maximum-age-hours 18
 ```
 
-监控按 UTC 目录名选取最近一次已发布的备份，核对发布时间，并从磁盘重新计算数据库包和照片包的 SHA-256。最近一份损坏或缺失文件会触发失败。校验会完整读取两个包，照片库较大时应根据实测耗时调整监控频率。
+监控命令默认先检查 HTTPS 健康，再按 UTC 目录名选取最近的已发布备份，核对发布时间并重算两个包的 SHA-256。定时配置每十分钟用 `--metadata-only` 核对时间、文件存在和非空；另一个独立定时器每六小时执行完整校验，异地发布和恢复时也完整校验。轻检不能发现等长损坏；必须同时开启完整校验。手动执行不传轻检标志仍为完整校验。
 
-备份命令支持显式传入 `--retention-days 30`，在新备份及配置的副本成功发布后清理符合规则的旧备份目录。
+配置 `--require-mount` 时，先发布本地备份、再检查异地挂载；若未挂载，命令报错并告警，不向同名普通目录写入，不清理旧副本。监控也会先检查服务健康再判断挂载。该选项要求 Linux 的 `/usr/bin/mountpoint`，指定路径必须是挂载点本身。
+
+默认不自动删除旧备份。仅在确认保留策略和恢复演练后，才在定时任务环境中设置正整数 `MYLIFE_BACKUP_RETENTION_DAYS=30`（示例）。单次命令可用 `--retention-days 30` 覆盖。新备份、配置的副本及后端恢复全部成功后，才清理超期且结构完整的快照。备份保留与用户注销是两件事；明确向用户告知本站实际保留策略，定期监测剩余空间。
 
 恢复只接收维护者生成的可信备份。脚本核对 SHA-256 和媒体包路径，再创建新的 Compose 项目和数据卷。输出恢复项目名后，通过 `docker compose -p 恢复项目名 up -d --wait backend` 验证恢复副本，保持它的端口与公网隔离。要用浏览器检查恢复副本时，可另建只绑定回环地址的入口。比对各类记录和关联、使用原账号读照片，并核对原图 SHA-256。恢复演练通过之前保留来源备份。
 
-仓库附带 [systemd 定时任务](systemd)。默认在服务器时区的 03:30 和 15:30 备份，每十分钟检查 HTTPS 和异地副本是否过期。此方案按项目位于 `/opt/mylife` 编写，其他路径可调整服务文件。将 `maintenance.env.example` 配置为服务器的 `/etc/mylife/maintenance.env`，限制为部署管理员可读。设置加密存储挂载点、健康检查 URL 和告警入口。`MYLIFE_MAXIMUM_BACKUP_AGE_HOURS` 可调整告警阈值。定时任务在挂载缺失时失败并触发告警。告警入口接收 JSON 文本消息，未配置时失败记入系统日志。先启动一次备份并检查日志，再开启两个定时器。
+仓库附带 [systemd 定时任务](systemd)。默认在服务器时区的 03:30 和 15:30 备份，每十分钟检查 HTTPS 和异地副本是否过期。此方案按项目位于 `/opt/mylife` 编写，其他路径可调整服务文件。将 `maintenance.env.example` 配置为服务器的 `/etc/mylife/maintenance.env`，限制为部署管理员可读。设置加密存储挂载点、健康检查 URL 和告警入口。`MYLIFE_MAXIMUM_BACKUP_AGE_HOURS` 可调整告警阈值。定时任务在挂载缺失时失败并触发告警。告警入口接收 JSON 文本消息，未配置时失败记入系统日志。先启动一次备份并检查日志，再开启三个定时器。
 
 ```bash
 sudo install -m 0644 systemd/*.service systemd/*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl start mylife-backup.service
-sudo systemctl enable --now mylife-backup.timer mylife-monitor.timer
-journalctl -u mylife-backup.service -u mylife-monitor.service
+sudo systemctl enable --now mylife-backup.timer mylife-monitor.timer mylife-verify-backup.timer
+journalctl -u mylife-backup.service -u mylife-monitor.service -u mylife-verify-backup.service
 ```
 
 有现成监控时也可直接调度监测命令，按非零退出码通知值守人员。建议从服务器之外检查域名可达性。健康检查覆盖数据库和照片卷剩余空间，照片卷低于 512 MiB 时报告不可用。照图库清理失败可在 `docker compose logs backend` 中按「媒体文件待清理」追踪，数据库继续持有待处理任务。后台备份恢复适合实例故障，用户可通过完整 ZIP 带走数据，也可保留已有文字 JSON。

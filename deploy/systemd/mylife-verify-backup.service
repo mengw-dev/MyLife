@@ -1,0 +1,10 @@
+[Unit]
+Description=MyLife full offsite backup verification
+OnFailure=mylife-alert@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mylife/deploy
+EnvironmentFile=/etc/mylife/maintenance.env
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/mylife/deploy/maintenance.py monitor ${MYLIFE_HEALTH_URL} ${MYLIFE_OFFSITE_DIR} --require-mount

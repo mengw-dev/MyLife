@@ -10,6 +10,8 @@ ARG MYLIFE_MAVEN_PROFILE
 RUN --mount=type=cache,target=/root/.m2 sh mvnw -B -ntp ${MYLIFE_MAVEN_PROFILE:+-P"$MYLIFE_MAVEN_PROFILE"} -DskipTests package
 
 FROM ${JRE_IMAGE}
+ARG MYLIFE_RELEASE_TAG=development
+LABEL org.opencontainers.image.revision="${MYLIFE_RELEASE_TAG}"
 WORKDIR /opt/mylife
 RUN groupadd --system --gid 10001 mylife \
     && useradd --system --uid 10001 --gid mylife --no-create-home mylife \

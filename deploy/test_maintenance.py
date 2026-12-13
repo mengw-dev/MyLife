@@ -75,7 +75,63 @@ class BackupMonitorTest(unittest.TestCase):
         with patch("sys.argv", argv), patch.dict(os.environ, {"MYLIFE_MAXIMUM_BACKUP_AGE_HOURS": "20"}), \
                 patch.object(maintenance, "monitor") as monitor:
             maintenance.main()
-        monitor.assert_called_once_with("http://localhost/health", self.root, 20)
+        monitor.assert_called_once_with(
+            "http://localhost/health", self.root, 20, require_mount=False, metadata_only=False,
+        )
+
+    def test_unmounted_target_does_not_skip_health_probe(self):
+        with (
+            patch.object(maintenance, "urlopen", return_value=BytesIO(b'{"status":"UP"}')) as probe,
+            patch.object(maintenance.subprocess, "run", return_value=CompletedProcess([], 1)),
+            self.assertRaisesRegex(ValueError, "未挂载"),
+        ):
+            maintenance.monitor("https://example.test/health", self.root, 18, require_mount=True)
+        probe.assert_called_once_with("https://example.test/health", timeout=8)
+
+    def test_quick_check_observes_files_without_reading_archive_contents(self):
+        folder = self.publish(1)
+        with (
+            patch.object(maintenance, "urlopen", side_effect=lambda *_a, **_k: BytesIO(b'{"status":"UP"}')),
+            patch.object(maintenance, "digest", side_effect=AssertionError("unexpected full scan")),
+        ):
+            maintenance.monitor("https://example.test/health", self.root, 18, metadata_only=True)
+            (folder / "media.tar.gz").write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "为空"):
+                maintenance.monitor("https://example.test/health", self.root, 18, metadata_only=True)
+
+    def test_backup_retention_is_opt_in(self):
+        argv = ["maintenance.py", "backup", str(self.root), "--offsite", str(self.root / "replica"), "--require-mount"]
+        for setting, expected in (("", None), ("30", 30)):
+            with (
+                patch("sys.argv", argv),
+                patch.dict(os.environ, {"MYLIFE_BACKUP_RETENTION_DAYS": setting}),
+                patch.object(maintenance, "backup") as backup,
+            ):
+                maintenance.main()
+                self.assertEqual(backup.call_args.args[3], expected)
+                self.assertTrue(backup.call_args.kwargs["require_mount"])
+
+    def test_unmounted_target_keeps_new_local_snapshot_and_old_copies(self):
+        old = self.publish(31 * 24)
+        replica = self.root / "unmounted"
+        replica.mkdir()
+
+        def write_media(command, *args, stdout):
+            with tarfile.open(fileobj=stdout, mode="w:gz"):
+                pass
+
+        with (
+            patch.object(maintenance, "pause_backend"),
+            patch.object(maintenance, "save_database", side_effect=lambda _command, output: output.write_bytes(b"db")),
+            patch.object(maintenance, "run", write_media),
+            patch.object(maintenance.subprocess, "run", return_value=CompletedProcess([], 1)),
+            self.assertRaisesRegex(ValueError, "未挂载"),
+        ):
+            maintenance.backup(["docker"], self.root, replica, 30, require_mount=True)
+        self.assertTrue(old.is_dir())
+        self.assertEqual(list(replica.iterdir()), [])
+        published, = (path for path in self.root.iterdir() if path not in (old, replica))
+        maintenance.validate_backup(published)
 
     def test_retention_only_removes_expired_complete_backup_directories(self):
         cutoff = datetime.now(timezone.utc) - timedelta(days=30)
