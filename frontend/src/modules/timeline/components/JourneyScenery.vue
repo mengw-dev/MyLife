@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import type { TimelineScene } from '../composables/useJourneyPreferences'
 import WindowWeather from './WindowWeather.vue'
+import Starfield from './scenery/Starfield.vue'
+import CityLights from './scenery/CityLights.vue'
 import LakeBackdrop from './LakeBackdrop.vue'
 
 const props = withDefaults(defineProps<{
@@ -31,6 +33,8 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
       <LakeBackdrop :scene="scene" :animated="animated" />
       <WindowWeather v-if="scene !== 'lake'" :animated="animated" :snow="scene === 'snow'" />
     </template>
+    <Starfield v-else-if="scene === 'stars'" class="vista" />
+    <CityLights v-else-if="scene === 'city'" class="vista" />
     <template v-else-if="scene === 'ribbon'">
       <span class="aurora aurora-one" />
       <span class="aurora aurora-two" />
@@ -53,6 +57,21 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
   overflow: hidden;
   pointer-events: none;
 }
+.vista {
+  container-type: size;
+  isolation: isolate;
+  overflow: hidden;
+}
+.vista::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 10%, var(--veil) 48%, transparent 72%, var(--veil) 82%, var(--veil));
+  --veil: color-mix(in srgb, var(--surface) 54%, transparent);
+}
+:root:not(.dark) .vista::after { --veil: color-mix(in srgb, var(--surface) 72%, transparent); }
+.level-month .vista { opacity: .83; }
+.level-day .vista { opacity: .66; }
 .paper-orb { position: absolute; border-radius: 50%; filter: blur(2px); opacity: .42; }
 .orb-one { width: 46vw; height: 46vw; max-width: 620px; max-height: 620px; top: -44%; right: -8%; background: radial-gradient(circle, var(--ambient-1), transparent 68%); }
 .orb-two { width: 38vw; height: 38vw; max-width: 520px; max-height: 520px; bottom: -48%; left: -8%; background: radial-gradient(circle, var(--ambient-2), transparent 70%); }
