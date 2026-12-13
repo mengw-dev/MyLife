@@ -52,7 +52,7 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 ## 质量检查
 
 - 后端在 `backend` 运行 `mvnw verify`，检查 Java 基础格式、打包并运行 MySQL 集成测试。[测试库配置](backend/README.md#测试)
-- 前端在 `frontend` 运行 `npm ci`、`npm test` 和 `npm run build`。
+- 前端在 `frontend` 运行 `npm ci`、`npm run lint`、`npm test` 和 `npm run build`。`lint` 检查 Vue 单文件组件解析和行尾空白，`npm run format` 仅修整行尾空白。
 - 文档在 `docs/scripts` 运行 `npm ci`。修改 Markdown 后运行 `npm run build` 更新 HTML，再运行 `npm run check` 核对内容和链接。
 - GitHub Actions 在 PR 和 `main` 更新时运行上述检查。[CI 配置](.github/workflows/ci.yml)
 

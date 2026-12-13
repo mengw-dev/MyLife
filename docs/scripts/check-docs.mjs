@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { docsDir, outDir, pages, renderMarkdownBody } from './build-docs.mjs';
+import { docsDir, outDir, pages, renderHomePage, renderMarkdownBody } from './build-docs.mjs';
 
+const normalizeLines = value => value.replace(/\r\n/g, '\n');
 const prototypePath = 'prototypes/curved-journey.html';
 assert.equal(
   fs.readFileSync(path.join(docsDir, prototypePath), 'utf8'),
@@ -20,12 +21,14 @@ for (const [markdownFile, htmlFile] of pages) {
   assert.equal((markdown.match(/^```/gm) || []).length % 2, 0, `${markdownFile}: code fences`);
   const renderedBody = htmlByFile.get(htmlFile).match(/<!-- content:start -->([\s\S]*?)<!-- content:end -->/);
   assert(renderedBody, `${htmlFile}: missing content markers`);
-  assert.equal(renderedBody[1], renderMarkdownBody(markdown), `${htmlFile}: stale content`);
+  assert.equal(normalizeLines(renderedBody[1]), normalizeLines(renderMarkdownBody(markdown)), `${htmlFile}: stale content`);
 
   for (const [, example] of markdown.matchAll(/```json\s*\n([\s\S]*?)\n```/g)) {
     JSON.parse(example);
   }
 }
+
+assert.equal(normalizeLines(htmlByFile.get('index.html')), normalizeLines(renderHomePage()), '首页与阅读指南或导航不一致');
 
 let links = 0;
 for (const [htmlFile, html] of htmlByFile) {

@@ -9,39 +9,73 @@
 <a href="06-ui-design.html">UI 与主题</a>
 <a href="07-implementation.html">实现方案</a>
 <a href="08-roadmap.html">分期与决策</a>
-<a href="09-ai-execution.html">AI 改造任务</a>
-<a href="10-acceptance.html">首版验收</a>
+<a href="09-ai-execution.html">首版任务书</a>
+<a href="10-acceptance.html">验收清单</a>
 <a href="11-delivery.html">交付记录</a>
 <a href="12-journey.html">曲折时间长廊</a>
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="16-immersive-delivery.html">S1 交付记录</a>
 <a href="17-almanac-library.html">年鉴与记录库设计</a>
 <a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-当前唯一产品方向">1. 当前唯一产品方向</a>
+<a class="toc-link toc-h3" href="#现在可以做什么">现在可以做什么</a>
+<a class="toc-link toc-h3" href="#从页面追到数据">从页面追到数据</a>
 <a class="toc-link toc-h2" href="#2-阅读顺序与职责">2. 阅读顺序与职责</a>
 <a class="toc-link toc-h2" href="#3-决策状态与优先级">3. 决策状态与优先级</a>
 <a class="toc-link toc-h2" href="#4-本次文档修订范围">4. 本次文档修订范围</a>
 <a class="toc-link toc-h2" href="#5-文档同步与维护">5. 文档同步与维护</a></nav></details>
 <div class="layout"><aside class="toc"><p class="toc-title">本页目录</p><nav id="toc-desktop" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-当前唯一产品方向">1. 当前唯一产品方向</a>
+<a class="toc-link toc-h3" href="#现在可以做什么">现在可以做什么</a>
+<a class="toc-link toc-h3" href="#从页面追到数据">从页面追到数据</a>
 <a class="toc-link toc-h2" href="#2-阅读顺序与职责">2. 阅读顺序与职责</a>
 <a class="toc-link toc-h2" href="#3-决策状态与优先级">3. 决策状态与优先级</a>
 <a class="toc-link toc-h2" href="#4-本次文档修订范围">4. 本次文档修订范围</a>
 <a class="toc-link toc-h2" href="#5-文档同步与维护">5. 文档同步与维护</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-文档导航与决策基线">MyLife 文档导航与决策基线</h1>
-<blockquote>
-<p><strong>2026-11-16 设计基线（待实施）</strong>。登录、年鉴阅读布局、记录库、草稿与配色采用<a href="17-almanac-library.html">年鉴与记录库体验设计及实测</a>。14 继续定义连续镜头；旧的一屏上限、常驻第三栏及绿色主题属于历史方案。</p>
-</blockquote>
-<blockquote>
-<p><strong>V1.3进度（2026-11-11）</strong>：S1连续缩放与一屏回顾已改造并完成部分本机验证，结果及限制见<a href="16-immersive-delivery.html">S1连续时间线交付记录</a>；S2年度心路仍待实施。目标细则见<a href="14-immersive-journey.html">14实现方案</a>。旧V1.2证据保留原含义，不代替新验收。</p>
-</blockquote>
-<blockquote>
-<p>当前目标：V1.3｜更新日期：2026-11-11｜S1已改造并部分验证；S2待实施，具体结果见最新交付记录。</p>
-</blockquote>
+<p>本页说明现有 Web 版能做什么、哪些文档只反映历史，以及如何从页面追踪到数据。功能验收按当前版本重新执行，不用旧截图或 Mock 结果代替真实读写验证。</p>
 <h2 id="1-当前唯一产品方向">1. 当前唯一产品方向</h2>
 <p>MyLife 是以沉浸式人生时间线为首页的私人交互年鉴。用户保存生活中的点滴、学习过程与重要事件，借助时间线回忆经历、理解自己的成长。</p>
 <p><strong>当前只打磨 Web 体验端。桌面离线版暂不设计、不排期、不因此提前增加架构复杂度。</strong> Web 支持真实后端和数据持久化；体验环境不等于承诺永久托管人生档案。</p>
 <p>产品首先服务“翻阅自己的人生”，记录管理为回顾积累内容。首页不以报表、连续打卡、记录数量或后台菜单为视觉中心。UI、阅读节奏和交互反馈属于产品核心质量。</p>
+<h3 id="现在可以做什么">现在可以做什么</h3>
+<p>从登录页选择体验模板，或用自己的账号进入。沿年鉴翻到某一天，再从记录库编辑日记、学习记录和重要事件。知识笔记、阶段、相册、搜索、月度回顾和年度精选已有实现。日记和笔记可同步云草稿，已保存的记录支持最近删除与恢复。</p>
+<p>带走资料时，按条件导出 JSON 或 Markdown；需要照片原件时使用完整 ZIP。导入前先预检，检查冲突月份、年份和容量。密码恢复使用事先生成的一次性恢复码。个人资料包不等同于整站备份；体验会话也不等同于长期保存。</p>
+<h3 id="从页面追到数据">从页面追到数据</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>入口</th>
+<th>前端定位</th>
+<th>接口</th>
+<th>后端与持久化</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>写日记</td>
+<td><code>DiaryEditorView.vue</code></td>
+<td><code>/diary-drafts/{key}</code>、<code>/diaries</code></td>
+<td><code>DiaryDraftService</code> 写云草稿；<code>DiaryServiceImpl</code> 写正式日记并更新日汇总</td>
+</tr>
+<tr>
+<td>全局搜索</td>
+<td><code>SearchView.vue</code></td>
+<td><code>/search</code></td>
+<td>由时间线查询模块汇总多类记录；日期、阶段与照片规则见 <a href="02-api.html#12-%E6%90%9C%E7%B4%A2%E6%8E%A5%E5%8F%A3">API §12</a></td>
+</tr>
+<tr>
+<td>月度回顾</td>
+<td><code>MonthProfilesView.vue</code></td>
+<td><code>/month-profiles/{year}/{month}</code></td>
+<td><code>month_profile</code> 保存正文与封面，<code>review_revision</code> 记录并发版本</td>
+</tr>
+<tr>
+<td>导出与导入</td>
+<td><code>ExportDialog.vue</code>、<code>ArchiveImportDialog.vue</code></td>
+<td><code>/exports/archive</code>、<code>/imports/archive</code></td>
+<td><code>AccountArchiveService</code> 生成资料包，<code>archive_import_receipt</code> 识别重复导入</td>
+</tr>
+</tbody></table></div>
 <h2 id="2-阅读顺序与职责">2. 阅读顺序与职责</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -52,7 +86,7 @@
 </thead>
 <tbody><tr>
 <td><a href="17-almanac-library.html">年鉴与记录库体验设计及实测</a></td>
-<td>本轮设计决定、两张概念稿、本机实测与实施顺序</td>
+<td>设计背景、两张概念稿和当时实测，不等于现版截图</td>
 </tr>
 <tr>
 <td><a href="16-immersive-delivery.html">S1连续时间线交付记录</a></td>
@@ -60,7 +94,7 @@
 </tr>
 <tr>
 <td><a href="14-immersive-journey.html">14-沉浸式连续时间线与心路编辑实现方案</a></td>
-<td>最新一屏方案、连续镜头公式、按需加载和年度心路目标；S1部分验证，S2待实施</td>
+<td>阶段性一屏方案、连续镜头公式、按需加载和年度心路目标；S1部分验证，S2待实施</td>
 </tr>
 <tr>
 <td><a href="15-life-forks.html">15 人生岔路小游戏未来扩展方案</a></td>
@@ -76,11 +110,11 @@
 </tr>
 <tr>
 <td><a href="09-ai-execution.html">09 AI 代码改造执行任务书</a></td>
-<td>怎样一次委托 AI 改好现有代码，启动指令、范围、连续执行与中断续做</td>
+<td>首版执行过程的历史样例，不是当前待办或授权</td>
 </tr>
 <tr>
 <td><a href="10-acceptance.html">10 首版验收场景与交付清单</a></td>
-<td>如何验证真实保存、预览、权限和 UI，怎样证明首版完成</td>
+<td>先查 §10 的现版验收总表，再按需回看首版用例</td>
 </tr>
 <tr>
 <td><a href="11-delivery.html">首版改造交付记录</a></td>
@@ -122,22 +156,17 @@
 <p>浏览器入口：<a href="index.html">文档首页</a>。HTML 由 Markdown 生成，不再独立手改正文。</p>
 <h2 id="3-决策状态与优先级">3. 决策状态与优先级</h2>
 <ul>
-<li><strong>本期确定</strong>：轻量 Web、三类真实记录、曲折时间长廊（三层导航及日期阅读、四级聚合）、日记编辑预览、双主题、基础私有图片、用户隔离、文字 JSON 导出。</li>
-<li><strong>下期完善</strong>：知识库、阶段完整管理、搜索、相册、用户自助备份恢复及更多导出格式；不阻塞第一版演示。</li>
-<li><strong>后续增强</strong>：年度精选、当时与现在的回望、同一件事的历程、历史资料导入、模糊日期。</li>
-<li><strong>未来探索，未排期</strong>：<a href="15-life-forks.html">15 人生岔路小游戏未来扩展方案</a>，从用户选定经历展开平行故事；先模板验证，再评估AI增强，不属于当前首版或S1/S2。</li>
-<li><strong>可选增强 S2（待实施）</strong>：用户自述年度心路，编辑模式上下拖动、统一保存、可取消、未知留空；目标协议与存储已写入14及02/03，不扩展月日评分。</li>
-<li><strong>暂不做</strong>：桌面版、自动人生评分、AI 自动判断低谷、社交系统、实时协作、无限画布、为简历堆中间件。</li>
+<li><strong>当前契约</strong>：<a href="02-api.html">API</a>、<a href="03-database.html">数据模型</a>与<a href="04-standards.html">开发规范</a>。对照当前提交的源码、迁移、测试和本次变更记录核实细节。</li>
+<li><strong>历史材料</strong>：05、08、09、12、14、17 记录评审、阶段计划或设计取舍。各次交付记录只证明当时执行的场景，不代表后续版本已回归。10 的首版矩阵保留，现版另列。</li>
+<li><strong>未来探索</strong>：年度心路编辑与<a href="15-life-forks.html">人生岔路小游戏</a>不可当作现版功能。桌面版、自动人生评分和社交系统不属于当前 Web 范围。</li>
 </ul>
-<p>“本期确定”是验收目标，不是声称已经实现。不得从有页面、有路由或 Mock 成功推导出真实接口已完成。</p>
-<p>发生旧内容冲突时：用户本轮明确要求优先；14及02 §16、03 §10是V1.3目标补充，覆盖旧滚轮、页面替换和心路未定模型的说法；01 的范围与 02—04、06—08 的对应规则是产品基线；12 是 V1.2 时间长廊的具体约定，已同步进需求、接口、UI 与验收文档，替代旧纵向大卡片和默认月历要求；09—10 约定执行和验收，不扩大首版业务模块。05、旧交接纪要与早期聊天是历史参考。不存在“旧代码自动成为产品需求”的规则。</p>
 <h2 id="4-本次文档修订范围">4. 本次文档修订范围</h2>
+<p>以下为 2026 年 11 月的决策历史。旧版启动指令和阶段限制均不构成新的实施要求。</p>
 <p>2026-11-11 后续讨论：新增14，保存一屏连续缩放与手动年度心路方案；同步目标需求、UI、API、数据库、任务书与验收。S1不改表，S2有独立存储/保存/导出目标。本轮没有改产品代码、没有执行迁移、没有制作新版原型；旧交付记录保留原含义。</p>
 <p>后续编码授权已在 2026-11-11 执行，新长廊及代表摘要接口已改造，实际结果和仍待真机/弱网/性能检查的项目见长廊改造交付记录。下文“仅文档”描述此前归档阶段。</p>
 <p>2026-11-11：新增 12，保存“时间长廊 + 人生小径”融合方案及本地可打开原型；同步 PRD、UI、接口代表摘要、实现建议、决策、AI 启动指令与验收。此次仅文档及原型归档，正式业务代码不改动。2026-11-10 的交付记录仍表示旧版已验证行为，不能作为 V1.2 的完成证据。</p>
 <p>修订定位、首页与管理区关系、双主题要求；统一学习与知识笔记的时间语义；明确真实体验数据边界；补齐照片元数据与时间线分页契约；明确搜索日期和导出选择规则；保留恢复协议与文件一致性方案；新增 UI 规范、技术实现和分期验收。</p>
 <p>本次文档整理不修改业务代码、不执行数据库迁移、不发布服务、不提交或推送 Git。此处不是永久禁止后续编码；用户之后发送 09 中的编码任务指令，即按该次授权执行。V1.2 是文档版本，URL 仍为 <code>/api/v1</code>；代表摘要扩展已在此前V1.2代码阶段实现，后续仍需保持前后端及 Mock 协同升级，不能把文档更新当作兼容上线。</p>
-<p>后续使用 AI 改造现有代码：从 09 §1 复制完整启动指令，一次委托轻量首版。执行者内部拆分、测试、修复并连续完成；无需用户逐模块确认。实际进度与证据由执行者写入 docs/implementation/首版改造交付记录.md。工具中断后读记录继续，不能保证一次会话自动消除所有外部阻碍。</p>
 <h2 id="5-文档同步与维护">5. 文档同步与维护</h2>
 <p>Markdown 是内容源，<code>mylife-docs</code> 是本地可打开的阅读版。生成器统一产生页面、导航和稳定标题锚点，保留现有共享视觉资源。</p>
 <p>维护命令（仓库根目录）：</p>
@@ -146,4 +175,4 @@ node docs/scripts/check-docs.mjs
 </code></pre>
 <p>在 <code>docs/scripts</code> 下运行 <code>npm ci</code>，按该目录的锁文件安装文档生成器依赖。只生成文档站，不构建产品前端。变更后检查文档覆盖、内部链接、锚点、Markdown/HTML 正文同步；产品 UI 的浏览器验收另行进行。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer"><a href="17-almanac-library.html">年鉴与记录库设计背景</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

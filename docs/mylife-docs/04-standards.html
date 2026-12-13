@@ -9,14 +9,14 @@
 <a href="06-ui-design.html">UI 与主题</a>
 <a href="07-implementation.html">实现方案</a>
 <a href="08-roadmap.html">分期与决策</a>
-<a href="09-ai-execution.html">AI 改造任务</a>
-<a href="10-acceptance.html">首版验收</a>
+<a href="09-ai-execution.html">首版任务书</a>
+<a href="10-acceptance.html">验收清单</a>
 <a href="11-delivery.html">交付记录</a>
 <a href="12-journey.html">曲折时间长廊</a>
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="16-immersive-delivery.html">S1 交付记录</a>
 <a href="17-almanac-library.html">年鉴与记录库设计</a>
 <a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-项目技术规范">1. 项目技术规范</a>
@@ -140,53 +140,33 @@
 <li>Axios</li>
 </ul>
 <h3 id="13-架构要求">1.3 架构要求</h3>
-<p>采用模块化单体架构。当前只做轻量 Web 第一版，范围以 PRD §1.4 和路线图阶段 A 为准；完整文档中的后续模块不能全部变成首版交付任务。技术亮点聚焦时间聚合、日记预览一致性和用户/媒体隔离。</p>
-<p>后端统一使用：</p>
-<pre><code class="language-text">Controller → Service → Mapper → MySQL
-</code></pre>
-<p>禁止在第一版引入：</p>
-<ul>
-<li>微服务。</li>
-<li>Redis。</li>
-<li>RabbitMQ。</li>
-<li>Elasticsearch。</li>
-<li>Kubernetes。</li>
-<li>JWT。</li>
-</ul>
+<p>当前 Web 版采用模块化单体架构。普通部署使用 Spring Security Session、MySQL 和私有文件目录。需要双实例时才启用 <code>cluster</code> 构建与运行配置，使用 Redis 共享会话、限流状态和 S3 兼容存储；不把集群依赖变成单机启动前提。业务范围按<a href="00-guide.html">现版指南</a>和本次任务核定，不套用首版排期。</p>
+<p>后端的主调用方向是 <code>Controller → Service → Mapper → MySQL</code>。新增基础设施须有明确的业务需要与授权。</p>
 <h2 id="2-后端项目目录结构">2. 后端项目目录结构</h2>
-<pre><code class="language-text">com.mylife
-│
+<p>下图列出主要入口和部分业务包，不是每个模块必备的分层模板。</p>
+<pre><code class="language-text">cn.mengw21.mylife
 ├── common
 │   ├── api
-│   │   ├── ApiResponse.java
-│   │   └── PageResponse.java
-│   │
 │   ├── exception
-│   │   ├── BusinessException.java
-│   │   └── GlobalExceptionHandler.java
-│   │
-│   ├── config
+│   ├── storage
 │   └── util
-│
+├── config
+│   └── SecurityConfig.java
 ├── security
-│   ├── SecurityConfig.java
 │   ├── CurrentUser.java
-│   └── UserPrincipal.java
-│
+│   └── LoginUser.java
 ├── module
 │   ├── auth
-│   ├── stage
 │   ├── diary
 │   ├── knowledge
 │   │   ├── category
 │   │   └── note
-│   ├── study
-│   ├── event
-│   ├── media
 │   ├── timeline
-│   ├── search
-│   └── export
-│
+│   ├── monthprofile
+│   ├── yearprofile
+│   ├── media
+│   ├── exportdata
+│   └── importdata
 └── MyLifeApplication.java
 </code></pre>
 <p>每个业务模块内部按需使用：</p>
@@ -520,7 +500,7 @@ public void createDiary(CreateDiaryRequest request) {
 <li>已有账号行锁约束的写入要沿用同一加锁顺序。先锁账号，再校验或锁定关联记录，并用加锁返回的用户 ID 完成后续查询和写入。共用归属规则由对应业务模块提供。</li>
 <li>照片关联行使用 MediaLink 表意。插入关联与整组替换使用能体现行为的方法名；完整替换时明确空值语义。新增关联前校验并按统一顺序锁定照片。</li>
 <li>业务记录、关联行和需要同步的汇总在同一事务中写入。改期应验证原日期和新日期；删除关联应核对外键级联及需要保留的业务数据。</li>
-<li>上传校验负责确认格式、大小和可解码性，存储负责路径和落盘，业务服务协调资源归属、配额和事务。文件落盘后注册回滚清理，删除文件由提交后流程处理。若有持久重试，区分数据库事务、文件清理及重试各自的结果。</li>
+<li>上传校验负责确认格式、大小和可解码性，存储负责路径和落盘，业务服务协调资源归属、配额和事务。落盘前先登记可重试的补偿；在媒体写入事务内核对并撤销预约，删除已有文件由提交后流程处理。若有持久重试，区分数据库事务、文件清理及重试各自的结果。</li>
 </ol>
 <h2 id="9-文件上传规范">9. 文件上传规范</h2>
 <ol>
@@ -687,11 +667,11 @@ test: 补充用户数据隔离测试
 </ul>
 <p><strong>不能仅以“代码可运行”作为完成标准，必须提供对应的验证证据。</strong> 用户最终体验验收不作为每个模块继续施工的前置批准；执行者按 <a href="09-ai-execution.html">AI 任务书</a> 连续完成，再统一交付。</p>
 <h2 id="附录四份文档的使用方式">附录：四份文档的使用方式</h2>
-<p>四份基线文档分别约束需求、接口、数据和工程规范。它们不是要求从零生成完整 SQL、全部 CRUD 或全部路线图的流水线。当前已有基础代码，应先检查差距，复用可用实现，仅补齐首版必要链路；不要先生成完整阶段管理、知识库或搜索。</p>
+<p>四份基线文档分别约束需求、接口、数据和工程规范。它们不是要求从零生成完整 SQL、全部 CRUD 或全部路线图的流水线。先核对现有链路与授权范围，尽量复用实现。阶段管理、知识库和搜索已有实际入口。</p>
 <p>一次委托的执行方式见 <a href="09-ai-execution.html">09 AI 代码改造执行任务书</a>，验收及证据要求见 <a href="10-acceptance.html">10 首版验收场景与交付清单</a>。AI 可以承担实现与技术验证，用户最终检查产品体验；不要求用户先手工开发核心业务才能继续。</p>
 <p>补充说明：</p>
 <ul>
-<li>后续完整人生阶段管理包含 <code>PUT /life-stages/{id}/media</code>，与 <code>life_stage_media</code> 表对应，详见《02-API接口文档》第 3 节；不是当前首版必做。</li>
+<li>人生阶段关联接口包含 <code>PUT /life-stages/{id}/media</code>，与 <code>life_stage_media</code> 表对应，详见《02-API接口文档》第 3 节。</li>
 <li>四份文档一旦确定，不要在开发过程中频繁修改基础架构；发现业务规则确实不合理时，再统一更新版本。</li>
 </ul>
 <p>最终目标：</p>
@@ -707,7 +687,7 @@ test: 补充用户数据隔离测试
 <h3 id="152-状态异步与编辑">15.2 状态、异步与编辑</h3>
 <ol>
 <li>已保存数据、草稿、保存中状态分离。草稿不得参与服务端统计，取消编辑可完整撤销。</li>
-<li>私人缓存按用户隔离；退出/401/账号变化时清理并使旧请求失效。只调用 auth store 清空 user 不够。</li>
+<li>私人缓存按用户隔离；退出、401 或账号变化时清理私有视图并使旧请求失效。被动过期不得误删同账号可恢复的草稿。只调用 auth store 清空 user 不够。</li>
 <li>缓存键包含日期与全部筛选条件；请求取消或序号校验防止过时响应覆盖当前视图。</li>
 <li>修改日期需同时失效原、新日期及所属年月。保存/删除不遗漏月历缓存。</li>
 <li>写成功与后续读失败分别处理；不自动重试创建操作，避免重复记录。</li>
@@ -726,7 +706,7 @@ test: 补充用户数据隔离测试
 <p>优先覆盖有实际失败风险的场景：跨账号缓存、会话过期、跨月编辑、同日编辑不重复计数、乱序响应、写成功读失败、带恶意 HTML 的 Markdown、恢复校验失败与文件回滚。</p>
 <p>文档变更不要求启动数据库或运行有清库逻辑的集成测试；实现变更时选择针对性的验证。未运行的检查如实说明，不引用旧交接记录里的测试数量作为本次结果。</p>
 <h3 id="155-文档同步">15.5 文档同步</h3>
-<p>00 为导航和当前决策，01—04 为需求与契约，05 为历史评审，06 为 UI 与双主题规范，07 为分期实现方案，08 为路线图和讨论记录，09 为一次委托的 AI 执行任务书，10 为首版验收清单。设计状态与实现完成度分开；后续提案不能混入首版必做。实际进度记入 docs/implementation/首版改造交付记录.md，不写成新的产品基线。</p>
+<p>00 为导航和当前决策，01—04 为需求与契约，05 为历史评审，06 为 UI 与双主题规范，07 为分期实现方案，08 为路线图和讨论记录，09 为一次委托的 AI 执行任务书，10 为首版验收清单。设计状态与实现完成度分开；后续提案不能混入首版必做。按 §13.1 为每轮变更新建记录，避免覆盖首版交付证据。</p>
 <p>HTML 阅读版从 Markdown 统一生成，不再维护独立正文。修改后运行 docs/scripts/build-docs.mjs 与 check-docs.mjs，检查内容同步、链接与锚点。修改 API 时另同步实际迁移、前端类型、Mock 和测试，文档更新不代表接口已经可用。</p>
 <h3 id="156-双主题与-ui-规范">15.6 双主题与 UI 规范</h3>
 <p>页面颜色按语义角色集中定义，浅色/深色共用布局，Element Plus 弹层与 Markdown 等一并适配。light/dark/system 保存在当前浏览器，首屏挂载前应用，失败回退系统偏好；不增加后端主题接口。切换不丢草稿、不改变原图或滚动位置。</p>
@@ -736,4 +716,4 @@ test: 补充用户数据隔离测试
 <p>返回导航视觉位置统一在左上，文案表达实际目的：从目录进入且需恢复筛选/页码/滚动位置时为&quot;返回目录&quot;，普通独立页为&quot;返回上一页&quot;，时间线/当日/单篇保留语义返回；编辑器保留未保存守卫与页内返回。时间线相机 settling 写回 URL 前必须确认仍处于时间线路由（含导航守卫异步期间），不得顶掉用户已发起的跳转。</p>
 <p>阅读页按照片原始比例展示，限制最大宽高，点击可看原图。相册缩略图和时间线封面可按展示窗口裁切，保留原始文件。触屏（<code>pointer:coarse</code>）主要可点目标不小于 44px，任何可点目标不小于 24×24 CSS px 或满足间距例外；视觉隐藏的原生 radio/checkbox 以其可见 label 为实际目标。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer"><a href="17-almanac-library.html">年鉴与记录库设计背景</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

@@ -9,14 +9,14 @@
 <a href="06-ui-design.html">UI 与主题</a>
 <a href="07-implementation.html">实现方案</a>
 <a href="08-roadmap.html">分期与决策</a>
-<a href="09-ai-execution.html">AI 改造任务</a>
-<a href="10-acceptance.html">首版验收</a>
+<a href="09-ai-execution.html">首版任务书</a>
+<a href="10-acceptance.html">验收清单</a>
 <a href="11-delivery.html">交付记录</a>
 <a href="12-journey.html">曲折时间长廊</a>
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="16-immersive-delivery.html">S1 交付记录</a>
 <a href="17-almanac-library.html">年鉴与记录库设计</a>
 <a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-数据库设计原则">1. 数据库设计原则</a>
@@ -50,7 +50,8 @@
 <a class="toc-link toc-h3" href="#94-暂不实施的结构变化">9.4 暂不实施的结构变化</a>
 <a class="toc-link toc-h3" href="#95-第一版实现约束">9.5 第一版实现约束</a>
 <a class="toc-link toc-h2" href="#10-v13-年度心路存储待实施">10. V1.3 年度心路存储（待实施）</a>
-<a class="toc-link toc-h2" href="#11-私人草稿与年度精选补充">11. 私人草稿与年度精选补充</a></nav></details>
+<a class="toc-link toc-h2" href="#11-私人草稿与年度精选补充">11. 私人草稿与年度精选补充</a>
+<a class="toc-link toc-h2" href="#12-导入草稿与并发写入">12. 导入、草稿与并发写入</a></nav></details>
 <div class="layout"><aside class="toc"><p class="toc-title">本页目录</p><nav id="toc-desktop" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-数据库设计原则">1. 数据库设计原则</a>
 <a class="toc-link toc-h2" href="#2-数据表总览">2. 数据表总览</a>
 <a class="toc-link toc-h2" href="#3-数据表详细设计">3. 数据表详细设计</a>
@@ -82,7 +83,8 @@
 <a class="toc-link toc-h3" href="#94-暂不实施的结构变化">9.4 暂不实施的结构变化</a>
 <a class="toc-link toc-h3" href="#95-第一版实现约束">9.5 第一版实现约束</a>
 <a class="toc-link toc-h2" href="#10-v13-年度心路存储待实施">10. V1.3 年度心路存储（待实施）</a>
-<a class="toc-link toc-h2" href="#11-私人草稿与年度精选补充">11. 私人草稿与年度精选补充</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-数据库设计文档">MyLife 数据库设计文档</h1>
+<a class="toc-link toc-h2" href="#11-私人草稿与年度精选补充">11. 私人草稿与年度精选补充</a>
+<a class="toc-link toc-h2" href="#12-导入草稿与并发写入">12. 导入、草稿与并发写入</a></nav></aside><main class="content"><!-- content:start --><h1 id="mylife-数据库设计文档">MyLife 数据库设计文档</h1>
 <blockquote>
 <p><strong>V1.3进度（2026-11-11）</strong>：S1连续缩放与一屏回顾已改造并完成部分本机验证，结果及限制见<a href="16-immersive-delivery.html">S1连续时间线交付记录</a>；S2年度心路仍待实施。目标细则见<a href="14-immersive-journey.html">14实现方案</a>。旧V1.2证据保留原含义，不代替新验收。</p>
 </blockquote>
@@ -211,8 +213,32 @@ COLLATE utf8mb4_0900_ai_ci
 <td>event_media</td>
 <td>事件照片关联</td>
 </tr>
+<tr>
+<td>archive_import_receipt</td>
+<td>资料包重复导入识别</td>
+</tr>
+<tr>
+<td>diary_cloud_draft</td>
+<td>日记云草稿与版本</td>
+</tr>
+<tr>
+<td>review_revision</td>
+<td>年、月回顾并发版本</td>
+</tr>
+<tr>
+<td>account_archive_job</td>
+<td>后台资料包任务</td>
+</tr>
+<tr>
+<td>knowledge_note_cloud_draft</td>
+<td>笔记云草稿与发布回执</td>
+</tr>
+<tr>
+<td>year_profile_highlight</td>
+<td>年度精选顺序及源记录引用</td>
+</tr>
 </tbody></table></div>
-<p>迁移到 V4 后，业务模型共 13 张表。</p>
+<p>本表用于定位主要模型，并非固定的表数量。起始版本的结构与后续迁移共同构成实际数据库；以下历史建表示例不可直接代替 Flyway。</p>
 <h2 id="3-数据表详细设计">3. 数据表详细设计</h2>
 <h3 id="31-tuser-用户表">3.1 t_user 用户表</h3>
 <div class="table-wrap"><table>
@@ -894,6 +920,7 @@ UNIQUE(user_id, template_illustration_date)
 <p>体验账号和模板照片 ID 组成联合主键，两列分别建立外键。账号或照片删除时级联清理。照片只读浏览时沿用模板描述，修改或隐藏时才创建覆盖行。照片留在模板账号下。</p>
 <h3 id="310-pendingmediadeletion-媒体清理任务">3.10 pending_media_deletion 媒体清理任务</h3>
 <p>删除照片或注销账号时，与业务行的删除在同一事务中记录清理任务。任务以 <code>storage_key</code> 为主键，<code>next_attempt_at</code> 存储 UTC 重试时间并建立索引。任务保留到文件已删除或确认不存在。失败任务延后五分钟再试，后台每次最多处理 100 条到期任务。账号元数据删除后任务仍可继续执行。</p>
+<p>新上传也复用此表：先在独立事务登记由服务端生成的存储键，随后在媒体写入事务内撤销预约并持有相应行锁。写入提交后预约消失；回滚或进程中断时，预约仍在队列中。重试前锁定并复核到期任务，不扫描或自动删除未登记的历史文件。</p>
 <h3 id="311-accountrecoverycode-密码恢复码">3.11 account_recovery_code 密码恢复码</h3>
 <div class="table-wrap"><table>
 <thead>
@@ -1155,5 +1182,37 @@ life_stage:
 <h2 id="11-私人草稿与年度精选补充">11. 私人草稿与年度精选补充</h2>
 <p>V31 的 <code>knowledge_note_cloud_draft</code> 以 <code>(user_id, draft_key)</code> 为主键。<code>revision</code> 是递增版号，<code>payload</code> 保存尚未发布的草稿，<code>updated_at</code> 用于草稿列表排序。新草稿发布后清空正文并保留 <code>published_id</code>、<code>publication_sha</code>，用以识别同一创建请求的重试。账号删除时级联清除其草稿。已删除笔记的创建回执仍可阻止旧请求另建笔记。</p>
 <p>V32 的 <code>year_profile_highlight</code> 以 <code>(year_profile_id, position_no)</code> 保存顺序，同一年度资料中的 <code>(record_type, record_id)</code> 唯一。<code>year_profile_id</code> 引用年度资料，删除年度资料时级联清除选择。源记录按 <code>record_type</code> 匹配日记、事件或照片，写入时校验当前账号归属，读取时剔除已不可见的条目。精选仅保存引用，正文与图片留在原表及私有存储。</p>
+<h2 id="12-导入草稿与并发写入">12. 导入、草稿与并发写入</h2>
+<p>下面四张表均通过 <code>user_id</code> 关联账号并随账号删除级联清理。迁移脚本位于 <code>backend/src/main/resources/db/migration</code>。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>迁移与表</th>
+<th>唯一范围</th>
+<th>写入及读取语义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>V27 <code>archive_import_receipt</code></td>
+<td><code>(user_id, fingerprint)</code></td>
+<td>资料包写入和回执处在同一事务；<code>skipped_periods</code> 保存跳过的年月。相同账号再次提交同一包时返回先前结果。</td>
+</tr>
+<tr>
+<td>V28 <code>diary_cloud_draft</code></td>
+<td><code>(user_id, draft_key)</code></td>
+<td>草稿键区分大小写。<code>payload</code> 是可空 JSON，<code>revision</code> 控制并发；清空内容不意味着版本回到零。列表按账号及 <code>updated_at</code> 查询。</td>
+</tr>
+<tr>
+<td>V29 <code>review_revision</code></td>
+<td><code>(user_id, year, month)</code></td>
+<td><code>month=0</code> 表示年度，1 至 12 表示月份。回顾内容和版本分开保存，清空回顾后仍可检测旧编辑器的提交。</td>
+</tr>
+<tr>
+<td>V30 <code>account_archive_job</code></td>
+<td><code>id</code>，另按账号或状态与更新时间建索引</td>
+<td>后台 ZIP 任务保存状态、运行令牌、产物键、错误摘要和更新时间。<code>run_token</code> 用于区分执行轮次，<code>storage_key</code> 不是公开下载地址。</td>
+</tr>
+</tbody></table></div>
+<p>日记、笔记的草稿与已发布记录不是同一份数据。个人 ZIP、最近删除、整站备份的边界见<a href="02-api.html">接口文档</a>；不要以导出个人 ZIP 代替数据库与媒体的整站备份。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer"><a href="17-almanac-library.html">年鉴与记录库设计背景</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

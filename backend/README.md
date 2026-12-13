@@ -63,9 +63,10 @@ $env:MYLIFE_TEST_DB_PASSWORD = Read-Host '隔离测试库密码' -MaskInput
 
 - `controller/AuthController` 接收注册、登录、登出和当前用户请求，调用 `service/AuthService`。
 - `controller/AccountController` 接收改昵称、改密码和注销请求，调用 `service/account/AccountService`。改密的 HTTP 路径是 `PUT /api/v1/auth/password`。
+- `service/account/AccountSessionService` 负责设备会话的展示、归属核对和会话撤销。
 - `service/LoginSessionService` 建立和结束登录会话。改密和注销使用提交后结束会话的入口。
 - `service/AccountWriteLock` 管理账号行锁，`service/BcryptPasswordPolicy` 提供普通注册、登录和改密共用的 BCrypt 字节数规则。
-- `service/account/UserCleanupService` 按外键依赖清理用户的业务数据。账号行由发起注销的服务删除，媒体文件在提交后清理。
+- `service/account/UserCleanupService` 定义账号清理入口，`module/cleanup/UserCleanupServiceImpl` 按外键依赖清理用户的业务数据。账号行由发起注销的服务删除，媒体文件在提交后清理。
 - 体验账号创建代码位于同级的 `module/trial/service`。
 
 现行 HTTP 契约见 [API 接口文档](../docs/02-API接口文档.md)。本次职责调整与验证见 [认证包职责整理](../docs/implementation/2026-11-29-认证包职责整理.md)。
@@ -77,7 +78,7 @@ $env:MYLIFE_TEST_DB_PASSWORD = Read-Host '隔离测试库密码' -MaskInput
 ```text
 timeline/
 ├── controller/       时间线与搜索接口
-├── service/          查询及日汇总维护接口
+├── service/          时间线查询、记录库与搜索查询、日汇总维护
 │   └── impl/         业务实现与事务边界
 ├── mapper/           MyBatis 查询与汇总写入接口
 ├── entity/           日汇总表的完整数据实体

@@ -9,14 +9,14 @@
 <a href="06-ui-design.html">UI 与主题</a>
 <a href="07-implementation.html">实现方案</a>
 <a href="08-roadmap.html">分期与决策</a>
-<a href="09-ai-execution.html">AI 改造任务</a>
-<a href="10-acceptance.html">首版验收</a>
+<a href="09-ai-execution.html">首版任务书</a>
+<a href="10-acceptance.html">验收清单</a>
 <a href="11-delivery.html">交付记录</a>
 <a href="12-journey.html">曲折时间长廊</a>
 <a href="13-journey-delivery.html">长廊交付记录</a>
 <a href="14-immersive-journey.html">连续缩放与心路</a>
 <a href="15-life-forks.html">未来：人生岔路</a>
-<a href="16-immersive-delivery.html">S1最新交付</a>
+<a href="16-immersive-delivery.html">S1 交付记录</a>
 <a href="17-almanac-library.html">年鉴与记录库设计</a>
 <a href="18-timeline-daily-summary.html">时间线日汇总</a></nav></div></header>
 <details class="toc-mobile"><summary>本页目录</summary><nav class="toc-body" id="toc-mobile" aria-label="本页目录"><a class="toc-link toc-h2" href="#1-全局约定">1. 全局约定</a>
@@ -154,7 +154,7 @@
 <li>Content-Type: <code>application/json</code></li>
 <li>Authentication: Session</li>
 </ul>
-<p>所有需要登录的接口通过 Session Cookie 认证。</p>
+<p>所有需要登录的接口通过 Session Cookie 认证。无需预先登录的入口包括 <code>GET /auth/registration</code>、<code>GET /auth/csrf</code>、<code>GET /trial/templates</code>，以及 <code>POST /auth/login</code>、<code>POST /auth/register</code>、<code>POST /auth/password/reset</code> 和 <code>POST /trial/session</code>。匿名写入仍需 CSRF。已弃用的教学入口 <code>/health/me</code> 仅在开发或测试环境提供；读取账号用 <code>GET /auth/me</code>，运维存活检查使用 <code>/actuator/health</code>（不带业务 API 前缀）。</p>
 <p>不使用 JWT。</p>
 <h3 id="12-用户身份">1.2 用户身份</h3>
 <p>所有业务接口禁止接收 <code>userId</code> 作为数据权限依据。</p>
@@ -174,7 +174,7 @@
 <p>时间戳：</p>
 <pre><code class="language-text">2026-11-06T10:30:00Z
 </code></pre>
-<p>业务日期使用 <code>LocalDate</code>，时间戳使用 UTC。日期格式为有效 YYYY-MM-DD，年份 1000—9999；不要把业务日期转 UTC 后截断。from/to 均含边界且 from ≤ to，允许分别省略。未来日期允许保存但前端须标注未来，不代表已经发生；不提供计划状态。</p>
+<p>业务日期使用 <code>LocalDate</code>，时间戳使用 UTC。前端按 <code>Asia/Shanghai</code> 判断今天与当前年份、展示上传和更新时间等时刻；笔记搜索及照片无拍摄日时按 §12 的入库口径筛选。日期格式为有效 YYYY-MM-DD，年份 1000—9999；不要把业务日期转 UTC 后截断。from/to 均含边界且 from ≤ to，允许分别省略。未来日期允许保存但前端须标注未来，不代表已经发生；不提供计划状态。</p>
 <h3 id="15-统一响应格式">1.5 统一响应格式</h3>
 <p>成功：</p>
 <pre><code class="language-json">{
@@ -269,7 +269,7 @@
 </tbody></table></div>
 <h3 id="17-请求与分页通则">1.7 请求与分页通则</h3>
 <p>分页 page 默认 1、pageSize 默认 20，范围分别 ≥1、1—100；不合法返回 400。PUT 完整替换可编辑字段，必填字段不能省略；可空关联必须显式传 null 清空，数组传 [] 清空，不能靠省略保留旧值。ID 只能引用当前用户资源。创建三类记录返回 201 + data:{id}，更新/删除成功返回 200 + data:null；详情返回业务 VO。</p>
-<p>首版标题上限 200（学习标题可空），年度标题 120，年度简介 10000。正文、事件描述、学习理解和问题各最多 100000 字符。编辑界面最多追加至 20 张照片，API 保留已有 50 张上限，以便编辑旧记录时保留全部关联。字段超限返回 400，不允许静默截断。所有个人资源跨用户返回 404。</p>
+<p>首版标题上限 200（学习标题可空），年度标题 120，年度简介 10000。正文、事件描述、学习理解和问题各最多 100000 字符。日记、事件和知识笔记的多图附件上限为 50 张；单张封面不适用。字段超限返回 400，不允许静默截断。所有个人资源跨用户返回 404。</p>
 <h2 id="2-用户认证接口">2. 用户认证接口</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -350,7 +350,7 @@
 <td>校验当前密码并注销账号</td>
 </tr>
 </tbody></table></div>
-<p>注册请求：</p>
+<p>注册请求：旧客户端可附带已弃用的可选字段 <code>email</code>，仍校验格式；新注册不再写入邮箱，已有账号的历史数据不因此被改写。</p>
 <pre><code class="language-json">{
   &quot;username&quot;: &quot;testuser&quot;,
   &quot;password&quot;: &quot;12345678&quot;,
@@ -420,7 +420,7 @@
 <li><code>POST /trial/session</code> 允许匿名发起，需要 CSRF Token。请求字段 <code>templateKey</code> 指定模板，省略该字段（或请求体）时从可用模板随机选择。例子：</li>
 </ul>
 <pre><code class="language-json">{
-  &quot;templateKey&quot;: &quot;programmer&quot;
+  &quot;templateKey&quot;: &quot;college-life&quot;
 }
 </code></pre>
 <ul>
@@ -487,6 +487,7 @@
   &quot;sortOrder&quot;: 1
 }
 </code></pre>
+<p>修改阶段时可附带读取时的 <code>expected</code> 对象，比较 <code>name</code>、<code>startDate</code>、<code>endDate</code>、<code>description</code>、<code>coverMediaId</code> 和 <code>sortOrder</code>；结束日期、说明和封面可为 <code>null</code>。快照不一致返回 HTTP 409、业务码 40901。旧客户端不传快照时仍兼容原请求。</p>
 <p>阶段介绍 <code>description</code> 可空，最长 10,000 个 UTF-16 单元。批量排序请求中的每个阶段 ID 只能出现一次。介绍过长或排序项重复时返回 400。</p>
 <p>设置阶段照片请求（对应数据库 <code>life_stage_media</code> 表，<code>mediaIds</code> 表示完整替换全部阶段照片关联）：</p>
 <pre><code class="language-json">{
@@ -570,7 +571,7 @@
 <tr>
 <td>POST</td>
 <td>/deleted-records/{id}/restore</td>
-<td>恢复到原业务 ID，版本加一，成功返回 200、data 为 null</td>
+<td>恢复到原业务 ID，版本加一。成功时 <code>data</code> 返回 <code>missingMediaCount</code>（未能找回的照片数）和 <code>categoryChanged</code>（分类是否改变）</td>
 </tr>
 <tr>
 <td>DELETE</td>
@@ -662,9 +663,15 @@
 <tr>
 <td>GET</td>
 <td>/knowledge/notes/{id}/study-records</td>
-<td>查看历史学习记录</td>
+<td>分页查看历史学习记录</td>
+</tr>
+<tr>
+<td>GET</td>
+<td>/knowledge/notes/options</td>
+<td>关联选项分页，只返回 ID、标题与创建时间</td>
 </tr>
 </tbody></table></div>
+<p>关联选项可按 <code>keyword</code> 搜索，或用 <code>id</code> 精确定位，分页记录字段为 <code>id</code>、<code>title</code>、<code>createdAt</code>。关联选项和历史学习记录均从 <code>page=1</code>、<code>pageSize=20</code> 开始，页大小 1–100。历史接口的 <code>data</code> 仍为当页数组；需要总条数时改用 <code>GET /study-records?noteId=...</code>。</p>
 <p>列表支持 <code>keyword</code> 匹配标题或 Markdown 正文，支持 <code>categoryId</code> 筛选。按更新时间倒序，同一时间按 ID 倒序。</p>
 <p>创建请求：</p>
 <pre><code class="language-json">{
@@ -678,7 +685,7 @@
 <h3 id="61-知识笔记云草稿">6.1 知识笔记云草稿</h3>
 <p>普通账号通过 <code>/knowledge/note-drafts</code> 列出自己的草稿。条目含 <code>key</code>、<code>revision</code>、<code>title</code> 和 <code>updatedAt</code>。<code>GET /knowledge/note-drafts/{key}</code> 读取版号和可空的 <code>fields</code>。新笔记以 <code>new.&lt;uuid&gt;</code> 为键，已有笔记以 <code>edit.&lt;id&gt;</code> 为键。</p>
 <ul>
-<li><code>PUT /knowledge/note-drafts/{key}</code> 接收 <code>{expectedRevision,fields}</code>。字段为 <code>title</code>、<code>contentMarkdown</code>、<code>categoryId</code>、<code>mediaIds</code>、<code>baseVersion</code>。草稿允许未填标题、正文和分类，已有笔记草稿须包含正式笔记版本，新笔记草稿的该字段可空。正文上限 100,000 字，照片最多 50 张。</li>
+<li><code>PUT /knowledge/note-drafts/{key}</code> 接收 <code>{expectedRevision,fields}</code>。字段为 <code>title</code>、<code>contentMarkdown</code>、<code>categoryId</code>、<code>mediaIds</code>、<code>baseVersion</code>。草稿允许未填标题、正文和分类，已有笔记草稿须包含正式笔记版本，新笔记草稿的该字段可空。云稿正文上限为 100,000 个 UTF-16 单元，照片最多 50 张。较长的正式笔记不应被自动截断；保存正式内容与同步云稿是两种操作。</li>
 <li><code>DELETE /knowledge/note-drafts/{key}?expectedRevision=...</code> 清空当时版本的草稿。旧版保存、删除或发布返回 HTTP 409，业务码 <code>40907</code>。草稿单独保存，正式笔记列表和个人 ZIP 仍读取已确认保存的正文。</li>
 <li>创建笔记时可附加 <code>X-Note-Draft-Key</code> 和 <code>X-Note-Draft-Revision</code>；修改已有笔记时只附草稿版号，并继续发送正式记录 <code>expectedVersion</code>。发布及清除草稿在同一事务完成。新建请求使用同键同内容重试返回原 ID。</li>
 </ul>
@@ -860,7 +867,7 @@
   &quot;templatePhoto&quot;: false
 }
 </code></pre>
-<p>删除仍被引用的照片时返回 409，包括阶段/年度封面。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。</p>
+<p>删除仍被引用的照片时返回 409，包括阶段或年度封面、仍有内容的日记或笔记云草稿。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。</p>
 <p>删除成功后媒体记录不可再读取。文件清理任务与记录删除同时提交，提交后立即尝试删除文件。清理失败时后台保留任务并重试。</p>
 <p>上传格式为 JPEG、PNG、GIF 或 WebP。原始文件名含扩展名最多 255 个 Unicode 字符，文件名过长返回 400。单张最多 10 MiB、2000 万像素，每账号默认 256 MiB。容量超限返回 413，不能解码的文件返回 415。解码繁忙时上传返回 409，可稍后重试。原图响应禁止缓存。</p>
 <p>列表和详情沿用 MediaVO。所有 MediaVO 都返回布尔值 <code>templatePhoto</code>，标记该照片是否是内置模板插图。<code>GET /media</code> 对「大学四年」体验访客先展示自己的上传照片，再按插图日期倒序展示模板配图。以合并并应用隐藏后的列表计算分页和总数。可选 <code>ownedOnly=true</code> 在分页前只保留当前用户上传的照片；省略或传 <code>false</code> 使用合并列表，不改变单张照片详情的读取规则。同一配图在各次体验使用同一个照片 ID，原图与年鉴插图接口读取同一份 WebP。模板账号在相册中另外上传的私人照片仅对该账号可见。</p>
@@ -903,20 +910,21 @@
 </tbody></table></div>
 <p>请求：</p>
 <pre><code class="language-json">{
+  &quot;expectedVersion&quot;: 0,
   &quot;title&quot;: &quot;技术探索与成长&quot;,
   &quot;summary&quot;: &quot;这一年开始系统学习 Java。&quot;,
   &quot;coverMediaId&quot;: &quot;100&quot;
 }
 </code></pre>
-<p>年度资料通过 <code>user_id + year</code> 唯一确定。</p>
+<p>年度资料通过 <code>user_id + year</code> 唯一确定。两个回顾写入示例均假设读取时 <code>version</code> 为 0；更新时必须使用实际读到的版本，不能硬编码为零。</p>
 <p>年份范围为 1000 至 9999。重复 PUT 更新同一年度资料，省略封面或显式传 null 清除封面。删除年度资料保留当年的业务记录。</p>
 <p><code>GET /year-profiles/{year}</code> 在尚未保存年度资料时也返回 <code>year</code>、<code>version</code> 和 <code>highlights</code>；<code>id</code>、<code>createdAt</code>、<code>updatedAt</code> 等空字段可省略。</p>
-<p>年度资料列表及编辑详情的 <code>highlights</code> 按选择顺序返回精选。每项含 <code>type</code>、字符串 <code>id</code>、<code>title</code> 和可空的 <code>date</code>。<code>type</code> 为 <code>diary</code>、<code>event</code> 或 <code>photo</code>。照片时间取拍摄日期。已删除或失去归属的源记录会从结果中略过。</p>
+<p>年度资料列表及编辑详情的 <code>highlights</code> 按选择顺序返回精选。每项含 <code>type</code>、字符串 <code>id</code>、<code>title</code> 和可空的 <code>date</code>。<code>type</code> 为 <code>diary</code>、<code>event</code> 或 <code>photo</code>。照片时间取拍摄日期。界面按选中年列出日记和事件候选，照片取自整本相册，也可选无拍摄日期的照片。服务端校验归属，不要求所有来源均属于所选年份。已删除或失去归属的源记录会从结果中略过。</p>
 <p>PUT 可携带 <code>highlights</code>，将 <code>{type,id}</code> 数组按传入顺序整体替换，最多 20 项。空数组清空，省略或显式传 null 保留当前精选。重复项返回 400，引用不存在或其他账号的记录返回 404。版号与年度回顾共用，旧版提交返回 409。删除回顾同时清空其精选关系，原日记、事件和照片保留。</p>
-<p>编辑端提交已读取的 <code>expectedVersion</code>，年度删除通过查询参数携带该版本。版本不符返回 409 与 <code>40908</code>。年月回顾清空后保留版本，供后续编辑和重建使用。旧客户端省略版本时沿用原接口行为。</p>
+<p>编辑端提交已读取的 <code>expectedVersion</code>，年度删除通过查询参数携带该版本。版本不符返回 409 与 <code>40908</code>。年月回顾清空后保留版本，供后续编辑和重建使用。年度 PUT、DELETE 和月度 PUT 省略版本时按 0 比较，不允许借省略版本跳过并发检查。</p>
 <h3 id="101-月度资料">10.1 月度资料</h3>
-<p><code>GET /month-profiles/{year}/{month}</code> 读取当前可见的月度回顾，<code>PUT /month-profiles/{year}/{month}</code> 保存。年份 1000 至 9999，月份 1 至 12。两个操作的 <code>data</code> 均为 <code>{year, month, title, summary, coverMediaId, version}</code>。空月的三个资料字段均为 <code>null</code>。保存可提交 <code>expectedVersion</code>。</p>
-<pre><code class="language-json">{&quot;title&quot;:&quot;毕业的六月&quot;,&quot;summary&quot;:&quot;拍了毕业照，也回到教室看了最后一眼。&quot;,&quot;coverMediaId&quot;:&quot;10&quot;}
+<p><code>GET /month-profiles/{year}/{month}</code> 读取当前可见的月度回顾，<code>PUT /month-profiles/{year}/{month}</code> 保存。年份 1000 至 9999，月份 1 至 12。两个操作的 <code>data</code> 均为 <code>{year, month, title, summary, coverMediaId, version}</code>。空月的三个资料字段均为 <code>null</code>。保存时提交读取到的 <code>expectedVersion</code>。</p>
+<pre><code class="language-json">{&quot;expectedVersion&quot;:0,&quot;title&quot;:&quot;毕业的六月&quot;,&quot;summary&quot;:&quot;拍了毕业照，也回到教室看了最后一眼。&quot;,&quot;coverMediaId&quot;:&quot;10&quot;}
 </code></pre>
 <p>标题最长 120 字，正文最长 10000 字，保存前去除首尾空白。传 <code>null</code> 或空白可清除文字。为兼容旧标题编辑器，省略 <code>title</code> 清除标题，省略 <code>summary</code>、<code>coverMediaId</code> 保留其原值。显式传 <code>null</code> 可取消封面关联。封面必须是本人相册的照片，其他账号的照片返回 404。</p>
 <p>每个账号每月有一份回顾。体验账号可继承内置「大学四年」的标题和正文。访客编辑的回顾及自选封面保存在本人的体验会话数据中。年度详情的 <code>months[]</code> 返回 <code>title</code>、<code>coverMediaId</code> 和 <code>hasSummary</code>，完整正文由月度回顾读取接口返回。月份详情沿用 <code>title</code> 和 <code>days</code>。</p>
@@ -1070,16 +1078,16 @@
 <pre><code class="language-json">{&quot;format&quot;:&quot;markdown&quot;,&quot;include&quot;:[&quot;diaries&quot;,&quot;knowledge&quot;],&quot;from&quot;:&quot;2026-01-01&quot;,&quot;to&quot;:&quot;2026-12-31&quot;,&quot;categoryId&quot;:&quot;10&quot;}
 </code></pre>
 <ul>
-<li><code>format</code> 接受 <code>json</code> 或 <code>markdown</code>。<code>include</code> 为 <code>diaries</code>、<code>studyRecords</code>、<code>events</code>、<code>yearProfiles</code>、<code>knowledge</code>、<code>stages</code> 中一项或多项，禁止重复。</li>
-<li><code>from</code> 和 <code>to</code> 可省略或传 <code>null</code>，日期边界计入。日记、学习和事件使用业务日期，知识笔记使用 UTC 创建日期，年度资料和人生阶段按时间范围相交。进行中的阶段结束日期为空。</li>
+<li><code>format</code> 接受 <code>json</code> 或 <code>markdown</code>。<code>include</code> 为 <code>diaries</code>、<code>studyRecords</code>、<code>events</code>、<code>yearProfiles</code>、<code>monthProfiles</code>、<code>knowledge</code>、<code>stages</code> 中一项或多项，禁止重复。</li>
+<li><code>from</code> 和 <code>to</code> 可省略或传 <code>null</code>，日期边界计入。日记、学习和事件使用业务日期，知识笔记使用 UTC 创建日期，年度、月度资料和人生阶段按时间范围相交，月度包含起止日期所在月。进行中的阶段结束日期为空。</li>
 <li><code>categoryId</code> 可省略，接受当前账号拥有的分类 ID 字符串，应用于选中的知识笔记，包含子分类。未选知识笔记却传分类返回 400；不存在或他人分类返回 404。</li>
 <li>成功时下载 <code>application/json</code> 或 <code>text/markdown; charset=UTF-8</code> 文件，带附件名与 <code>Cache-Control: no-store</code>。错误使用常规 JSON 响应。最多 5000 条、16 MiB，超限返回 413；同实例同一时刻生成一个文字导出，忙时返回 409。</li>
 </ul>
 <p>JSON 保留原 <code>schemaVersion</code>、<code>exportedAt</code>、<code>scope</code>、<code>limitations</code> 和各已选类型数组，只有在指定筛选时才增加 <code>from</code>、<code>to</code>、<code>categoryId</code>。Markdown 按类型组织日期、标题、正文及可读的关联信息。两种格式均由当前会话确定数据所有者，均不打包照片原件。</p>
 <h3 id="1311-完整资料-zip">13.1.1 完整资料 ZIP</h3>
-<p><code>POST /exports/archive</code> 需要有效普通账号会话与 CSRF，成功返回 <code>application/zip</code>、附件下载和 <code>Cache-Control: no-store</code>。ZIP 的 <code>records.json</code> 包含 <code>schemaVersion</code>、<code>exportedAt</code>、日记、学习记录、重要事件、年度资料、月度资料（<code>monthProfiles</code>，含标题、正文和封面 ID）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 <code>photos/&lt;id&gt;.&lt;格式&gt;</code>，通过照片清单中的路径和记录 ID 关联。当前导出格式为 2，每个照片清单条目包含原图的十六进制 SHA-256。</p>
+<p><code>POST /exports/archive</code> 需要有效普通账号会话与 CSRF，成功返回 <code>application/zip</code>、附件下载和 <code>Cache-Control: no-store</code>。ZIP 的 <code>records.json</code> 包含 <code>schemaVersion</code>、<code>exportedAt</code>、日记、学习记录、重要事件、年度资料、月度资料（<code>monthProfiles</code>，含标题、正文和封面 ID）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 <code>photos/&lt;id&gt;.&lt;格式&gt;</code>，通过照片清单中的路径和记录 ID 关联。当前导出格式为 2，每个照片清单条目包含原图的十六进制 SHA-256。资料包不含云草稿和最近删除内容。生成期间如果照片不可读或校验不符，本次导出失败。</p>
 <p>年度资料可含有序 <code>highlights</code>。导入时按新日记、事件和照片 ID 重建引用。旧资料包可省略这个字段；目标账号已经存在同年回顾时，保留目标回顾及其精选。</p>
-<p>账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。原图校验值与上传记录不一致时停止导出，同步导出返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。</p>
+<p>账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。每个受限集合最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。原图校验值与上传记录不一致时停止导出，同步导出返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。</p>
 <p>双实例配置另提供后台 ZIP 接口。任务状态保存在 MySQL，下载从共享私有存储读取。以下接口均需普通账号登录，提交任务还需 CSRF。</p>
 <div class="table-wrap"><table>
 <thead>
@@ -1129,10 +1137,15 @@
 <td>/imports/archive</td>
 <td>同一 ZIP 原始字节，附上 <code>X-Archive-Confirmation</code> 检查凭据</td>
 </tr>
+<tr>
+<td>POST</td>
+<td>/imports/archive/apply-inspected</td>
+<td>不附 ZIP；携带相同的 <code>X-Archive-Confirmation</code>，使用预检保留的副本</td>
+</tr>
 </tbody></table></div>
-<p>两个接口均需要普通账号登录和 CSRF 校验，体验账号返回 403。兼容 MyLife 的格式 1 和 2，要求清单、原图、声明大小及关联一致，格式 2 校验每张照片的 SHA-256。请求体最多 324 MiB，原图合计最多 256 MiB，单张照片最多 10 MiB。原图仍计入当前账号的存储配额。</p>
-<p>检查接口返回 200，<code>data</code> 包含 <code>fingerprint</code>、<code>confirmation</code>、<code>schemaVersion</code>、<code>counts</code>、<code>existingPeriods</code>、<code>imported</code>。计数对应包内各记录类型，<code>existingPeriods</code> 列出保留的已有年份或年月，<code>imported</code> 表示当前账号已成功导入该包。检查读取并校验资料包，对尚未导入的包预检账号可用容量，超限时返回 413；随后删除临时文件。</p>
-<p>确认接口复核文件和当前账号的年月冲突，状态变化时返回 409，用户可重新检查。其余业务记录分配新 ID，重建照片、阶段、分类、笔记与记录关联。同年月的已有回顾会保留。写入和导入回执在同一数据库事务中提交。相同资料包再次提交时返回原成功结果，<code>imported</code> 仍为 <code>true</code>。无效资料返回 400，超过请求体或存储配额返回 413。</p>
+<p>三个接口均需要普通账号登录和 CSRF 校验，体验账号返回 403。兼容 MyLife 的格式 1 和 2，要求清单、原图、声明大小及关联一致，格式 2 校验每张照片的 SHA-256。请求体最多 324 MiB，原图合计最多 256 MiB，单张照片最多 10 MiB。原图仍计入当前账号的存储配额。</p>
+<p>检查接口返回 200，<code>data</code> 包含 <code>fingerprint</code>、<code>confirmation</code>、<code>schemaVersion</code>、<code>counts</code>、<code>existingPeriods</code>、<code>imported</code>。计数对应包内各记录类型，<code>existingPeriods</code> 列出保留的已有年份或年月，<code>imported</code> 表示当前账号已成功导入该包。检查读取并校验资料包，对尚未导入的包预检账号可用容量，超限时返回 413。默认不复用；预检指定 <code>?reuse=true</code> 时，未导入时同一服务实例最多保留一份只读资料包供原账号确认，最长 5 分钟。被替换、过期或消费后不可继续复用。复用返回 404 时可改走原有接口提交同一 ZIP 和确认凭据。</p>
+<p>确认时复核当前账号的年月冲突。预览已失效（40910）应重新检查；服务繁忙（40901）可保留预览后重试。其余业务记录分配新 ID，重建照片、阶段、分类、笔记与记录关联。同年月的已有回顾会保留。写入和导入回执在同一数据库事务中提交。相同资料包再次提交时返回原成功结果，<code>imported</code> 仍为 <code>true</code>。无效资料返回 400，超过请求体或存储配额返回 413。</p>
 <h2 id="14-api-统一开发要求">14. API 统一开发要求</h2>
 <p>后端处理的 API 响应附带服务端生成的 <code>X-Request-Id</code>。使用它可以定位服务端记录的实例、接口和耗时。客户端可读该值用于反馈问题，业务重试仍沿用各接口自己的幂等约定。</p>
 <ol>
@@ -1199,7 +1212,7 @@
 </tr>
 </tbody></table></div>
 <p>双主题仅本地外观状态，不新增接口。年度心路的 V1.3 待实施协议见 §16；追加回望、精选、模糊日期仍未冻结结构，不添加“占位可调用”的 API。文档有接口不等于服务器支持。</p>
-<p>详情 VO 需在模块实施时补齐 OpenAPI，至少覆盖 ID、所有公开业务字段、mediaIds、createdAt/updatedAt 和可空关联；不得返回 Entity 的内部字段。尚待实施时收敛的内容：全模块完整 VO 字段表、多设备会话政策、账号资料修改、近期密码复核、后台长任务协议与部署资源上限。公开功能前补齐对应契约和测试，不猜测兼容性。</p>
+<p>详情 VO 需在模块实施时补齐 OpenAPI，至少覆盖 ID、所有公开业务字段、mediaIds、createdAt/updatedAt 和可空关联；不得返回 Entity 的内部字段。多设备会话、昵称修改和注销复核见 §2；资料包任务见 §13。具体资源限额以部署配置为准；尚未覆盖的字段以当前响应类型与验证结果核对。</p>
 <h2 id="16-v13-年度心路接口待实施">16. V1.3 年度心路接口（待实施）</h2>
 <p>2026-11-11 仅确定目标协议，当前服务器不因此自动支持这些端点。S1 连续缩放复用 §11，不新增缩放请求、不传鼠标坐标。S2 年度心路的交互及分期见 <a href="14-immersive-journey.html">14 实现方案</a>，数据库见 <a href="03-database.html#10-v13-%E5%B9%B4%E5%BA%A6%E5%BF%83%E8%B7%AF%E5%AD%98%E5%82%A8%E5%BE%85%E5%AE%9E%E6%96%BD">03 §10</a>。本节覆盖的未来扩展启用前，§13.1 仍只接受原有四类导出。</p>
 <h3 id="161-范围读取">16.1 范围读取</h3>
@@ -1245,4 +1258,4 @@
 <p>S2 开放真实保存时，<code>POST /exports</code> 的 include 同步增加 <code>yearReflections</code>，允许它单独导出或与原四类组合；原四类请求继续可用。界面的“全部文字记录”必须选入新类型。包含新类型的文件增加 <code>yearReflections</code> 数组，每项含 year/position/note/updatedAt，省略 position=null 的清除行、userId、内部主键和并发版本；未知年份不补0。</p>
 <p>新格式的 schemaVersion 相对实际已发布导出格式升级一个版本，并在编码时核对现有值后记录最终字面量；本轮未检查导出实现，不猜测原值。原四类请求保持原格式兼容。原有 5000 条/16 MiB 限额、身份隔离、文件响应和“不含媒体原文件”提示仍适用，心路计入记录及字节上限。新增类型保存、导出与契约验证必须同批完成，不承诺自动导入或用户自助恢复。</p>
 <!-- content:end --></main></div>
-<footer class="site-footer">2026-11-16 · <a href="17-almanac-library.html">年鉴与记录库设计及实测</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>
+<footer class="site-footer"><a href="17-almanac-library.html">年鉴与记录库设计背景</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>

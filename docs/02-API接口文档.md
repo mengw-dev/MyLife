@@ -38,7 +38,7 @@
 - Content-Type: `application/json`
 - Authentication: Session
 
-所有需要登录的接口通过 Session Cookie 认证。
+所有需要登录的接口通过 Session Cookie 认证。无需预先登录的入口包括 `GET /auth/registration`、`GET /auth/csrf`、`GET /trial/templates`，以及 `POST /auth/login`、`POST /auth/register`、`POST /auth/password/reset` 和 `POST /trial/session`。匿名写入仍需 CSRF。已弃用的教学入口 `/health/me` 仅在开发或测试环境提供；读取账号用 `GET /auth/me`，运维存活检查使用 `/actuator/health`（不带业务 API 前缀）。
 
 不使用 JWT。
 
@@ -76,7 +76,7 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 2026-11-06T10:30:00Z
 ```
 
-业务日期使用 `LocalDate`，时间戳使用 UTC。日期格式为有效 YYYY-MM-DD，年份 1000—9999；不要把业务日期转 UTC 后截断。from/to 均含边界且 from ≤ to，允许分别省略。未来日期允许保存但前端须标注未来，不代表已经发生；不提供计划状态。
+业务日期使用 `LocalDate`，时间戳使用 UTC。前端按 `Asia/Shanghai` 判断今天与当前年份、展示上传和更新时间等时刻；笔记搜索及照片无拍摄日时按 §12 的入库口径筛选。日期格式为有效 YYYY-MM-DD，年份 1000—9999；不要把业务日期转 UTC 后截断。from/to 均含边界且 from ≤ to，允许分别省略。未来日期允许保存但前端须标注未来，不代表已经发生；不提供计划状态。
 
 ### 1.5 统一响应格式
 
@@ -144,7 +144,7 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 
 分页 page 默认 1、pageSize 默认 20，范围分别 ≥1、1—100；不合法返回 400。PUT 完整替换可编辑字段，必填字段不能省略；可空关联必须显式传 null 清空，数组传 [] 清空，不能靠省略保留旧值。ID 只能引用当前用户资源。创建三类记录返回 201 + data:{id}，更新/删除成功返回 200 + data:null；详情返回业务 VO。
 
-首版标题上限 200（学习标题可空），年度标题 120，年度简介 10000。正文、事件描述、学习理解和问题各最多 100000 字符。编辑界面最多追加至 20 张照片，API 保留已有 50 张上限，以便编辑旧记录时保留全部关联。字段超限返回 400，不允许静默截断。所有个人资源跨用户返回 404。
+首版标题上限 200（学习标题可空），年度标题 120，年度简介 10000。正文、事件描述、学习理解和问题各最多 100000 字符。日记、事件和知识笔记的多图附件上限为 50 张；单张封面不适用。字段超限返回 400，不允许静默截断。所有个人资源跨用户返回 404。
 
 ## 2. 用户认证接口
 
@@ -165,7 +165,7 @@ JSON 中统一使用字符串传递 ID，避免 JavaScript 数字精度问题。
 | PUT | /account/nickname | 修改本人昵称 |
 | DELETE | /account | 校验当前密码并注销账号 |
 
-注册请求：
+注册请求：旧客户端可附带已弃用的可选字段 `email`，仍校验格式；新注册不再写入邮箱，已有账号的历史数据不因此被改写。
 
 ```json
 {
@@ -240,7 +240,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 ```json
 {
-  "templateKey": "programmer"
+  "templateKey": "college-life"
 }
 ```
 
@@ -276,6 +276,8 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
   "sortOrder": 1
 }
 ```
+
+修改阶段时可附带读取时的 `expected` 对象，比较 `name`、`startDate`、`endDate`、`description`、`coverMediaId` 和 `sortOrder`；结束日期、说明和封面可为 `null`。快照不一致返回 HTTP 409、业务码 40901。旧客户端不传快照时仍兼容原请求。
 
 阶段介绍 `description` 可空，最长 10,000 个 UTF-16 单元。批量排序请求中的每个阶段 ID 只能出现一次。介绍过长或排序项重复时返回 400。
 
@@ -337,7 +339,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 | 方法 | 路径 | 结果 |
 | --- | --- | --- |
 | GET | /deleted-records?page=1&pageSize=20 | 当前账号的有效存档，按删除时间和存档 ID 倒序，标准分页，每页 1–100 条 |
-| POST | /deleted-records/{id}/restore | 恢复到原业务 ID，版本加一，成功返回 200、data 为 null |
+| POST | /deleted-records/{id}/restore | 恢复到原业务 ID，版本加一。成功时 `data` 返回 `missingMediaCount`（未能找回的照片数）和 `categoryChanged`（分类是否改变） |
 | DELETE | /deleted-records/{id} | 彻底删除当前账号的一份存档，成功返回 200、data 为 null |
 
 列表字段为字符串存档 `id`、`recordType`（diary、study、event、note）、可空标题 `title` 和 UTC 时间 `deletedAt`、`expiresAt`。操作路径使用存档 ID。已处理、过期和他人存档统一返回 404。写操作要求有效会话和 CSRF。恢复时重新计入时间线，原图或阶段已删除的关联会略过。原分类已删除的笔记放入根分类「已恢复笔记」。关联记录有后续编辑时保留其新内容和关联选择。
@@ -382,7 +384,10 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 | GET | /knowledge/notes/{id} | 笔记详情 |
 | PUT | /knowledge/notes/{id} | 修改笔记 |
 | DELETE | /knowledge/notes/{id} | 删除笔记 |
-| GET | /knowledge/notes/{id}/study-records | 查看历史学习记录 |
+| GET | /knowledge/notes/{id}/study-records | 分页查看历史学习记录 |
+| GET | /knowledge/notes/options | 关联选项分页，只返回 ID、标题与创建时间 |
+
+关联选项可按 `keyword` 搜索，或用 `id` 精确定位，分页记录字段为 `id`、`title`、`createdAt`。关联选项和历史学习记录均从 `page=1`、`pageSize=20` 开始，页大小 1–100。历史接口的 `data` 仍为当页数组；需要总条数时改用 `GET /study-records?noteId=...`。
 
 列表支持 `keyword` 匹配标题或 Markdown 正文，支持 `categoryId` 筛选。按更新时间倒序，同一时间按 ID 倒序。
 
@@ -403,7 +408,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 普通账号通过 `/knowledge/note-drafts` 列出自己的草稿。条目含 `key`、`revision`、`title` 和 `updatedAt`。`GET /knowledge/note-drafts/{key}` 读取版号和可空的 `fields`。新笔记以 `new.<uuid>` 为键，已有笔记以 `edit.<id>` 为键。
 
-- `PUT /knowledge/note-drafts/{key}` 接收 `{expectedRevision,fields}`。字段为 `title`、`contentMarkdown`、`categoryId`、`mediaIds`、`baseVersion`。草稿允许未填标题、正文和分类，已有笔记草稿须包含正式笔记版本，新笔记草稿的该字段可空。正文上限 100,000 字，照片最多 50 张。
+- `PUT /knowledge/note-drafts/{key}` 接收 `{expectedRevision,fields}`。字段为 `title`、`contentMarkdown`、`categoryId`、`mediaIds`、`baseVersion`。草稿允许未填标题、正文和分类，已有笔记草稿须包含正式笔记版本，新笔记草稿的该字段可空。云稿正文上限为 100,000 个 UTF-16 单元，照片最多 50 张。较长的正式笔记不应被自动截断；保存正式内容与同步云稿是两种操作。
 - `DELETE /knowledge/note-drafts/{key}?expectedRevision=...` 清空当时版本的草稿。旧版保存、删除或发布返回 HTTP 409，业务码 `40907`。草稿单独保存，正式笔记列表和个人 ZIP 仍读取已确认保存的正文。
 - 创建笔记时可附加 `X-Note-Draft-Key` 和 `X-Note-Draft-Revision`；修改已有笔记时只附草稿版号，并继续发送正式记录 `expectedVersion`。发布及清除草稿在同一事务完成。新建请求使用同键同内容重试返回原 ID。
 
@@ -520,7 +525,7 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 }
 ```
 
-删除仍被引用的照片时返回 409，包括阶段/年度封面。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。
+删除仍被引用的照片时返回 409，包括阶段或年度封面、仍有内容的日记或笔记云草稿。原图成功返回实际图片 Content-Type 的二进制，不套 JSON；所有媒体访问都检查归属，客户端无权限不能通过静态 URL 绕过。
 
 删除成功后媒体记录不可再读取。文件清理任务与记录删除同时提交，提交后立即尝试删除文件。清理失败时后台保留任务并重试。
 
@@ -555,30 +560,31 @@ GET /auth/csrf 匿名返回统一响应 data:{token}；写请求含注册/登录
 
 ```json
 {
+  "expectedVersion": 0,
   "title": "技术探索与成长",
   "summary": "这一年开始系统学习 Java。",
   "coverMediaId": "100"
 }
 ```
 
-年度资料通过 `user_id + year` 唯一确定。
+年度资料通过 `user_id + year` 唯一确定。两个回顾写入示例均假设读取时 `version` 为 0；更新时必须使用实际读到的版本，不能硬编码为零。
 
 年份范围为 1000 至 9999。重复 PUT 更新同一年度资料，省略封面或显式传 null 清除封面。删除年度资料保留当年的业务记录。
 
 `GET /year-profiles/{year}` 在尚未保存年度资料时也返回 `year`、`version` 和 `highlights`；`id`、`createdAt`、`updatedAt` 等空字段可省略。
 
-年度资料列表及编辑详情的 `highlights` 按选择顺序返回精选。每项含 `type`、字符串 `id`、`title` 和可空的 `date`。`type` 为 `diary`、`event` 或 `photo`。照片时间取拍摄日期。已删除或失去归属的源记录会从结果中略过。
+年度资料列表及编辑详情的 `highlights` 按选择顺序返回精选。每项含 `type`、字符串 `id`、`title` 和可空的 `date`。`type` 为 `diary`、`event` 或 `photo`。照片时间取拍摄日期。界面按选中年列出日记和事件候选，照片取自整本相册，也可选无拍摄日期的照片。服务端校验归属，不要求所有来源均属于所选年份。已删除或失去归属的源记录会从结果中略过。
 
 PUT 可携带 `highlights`，将 `{type,id}` 数组按传入顺序整体替换，最多 20 项。空数组清空，省略或显式传 null 保留当前精选。重复项返回 400，引用不存在或其他账号的记录返回 404。版号与年度回顾共用，旧版提交返回 409。删除回顾同时清空其精选关系，原日记、事件和照片保留。
 
-编辑端提交已读取的 `expectedVersion`，年度删除通过查询参数携带该版本。版本不符返回 409 与 `40908`。年月回顾清空后保留版本，供后续编辑和重建使用。旧客户端省略版本时沿用原接口行为。
+编辑端提交已读取的 `expectedVersion`，年度删除通过查询参数携带该版本。版本不符返回 409 与 `40908`。年月回顾清空后保留版本，供后续编辑和重建使用。年度 PUT、DELETE 和月度 PUT 省略版本时按 0 比较，不允许借省略版本跳过并发检查。
 
 ### 10.1 月度资料
 
-`GET /month-profiles/{year}/{month}` 读取当前可见的月度回顾，`PUT /month-profiles/{year}/{month}` 保存。年份 1000 至 9999，月份 1 至 12。两个操作的 `data` 均为 `{year, month, title, summary, coverMediaId, version}`。空月的三个资料字段均为 `null`。保存可提交 `expectedVersion`。
+`GET /month-profiles/{year}/{month}` 读取当前可见的月度回顾，`PUT /month-profiles/{year}/{month}` 保存。年份 1000 至 9999，月份 1 至 12。两个操作的 `data` 均为 `{year, month, title, summary, coverMediaId, version}`。空月的三个资料字段均为 `null`。保存时提交读取到的 `expectedVersion`。
 
 ```json
-{"title":"毕业的六月","summary":"拍了毕业照，也回到教室看了最后一眼。","coverMediaId":"10"}
+{"expectedVersion":0,"title":"毕业的六月","summary":"拍了毕业照，也回到教室看了最后一眼。","coverMediaId":"10"}
 ```
 
 标题最长 120 字，正文最长 10000 字，保存前去除首尾空白。传 `null` 或空白可清除文字。为兼容旧标题编辑器，省略 `title` 清除标题，省略 `summary`、`coverMediaId` 保留其原值。显式传 `null` 可取消封面关联。封面必须是本人相册的照片，其他账号的照片返回 404。
@@ -752,8 +758,8 @@ GET /api/v1/search，参数 q、types、stageId、from、to、page、pageSize。
 {"format":"markdown","include":["diaries","knowledge"],"from":"2026-01-01","to":"2026-12-31","categoryId":"10"}
 ```
 
-- `format` 接受 `json` 或 `markdown`。`include` 为 `diaries`、`studyRecords`、`events`、`yearProfiles`、`knowledge`、`stages` 中一项或多项，禁止重复。
-- `from` 和 `to` 可省略或传 `null`，日期边界计入。日记、学习和事件使用业务日期，知识笔记使用 UTC 创建日期，年度资料和人生阶段按时间范围相交。进行中的阶段结束日期为空。
+- `format` 接受 `json` 或 `markdown`。`include` 为 `diaries`、`studyRecords`、`events`、`yearProfiles`、`monthProfiles`、`knowledge`、`stages` 中一项或多项，禁止重复。
+- `from` 和 `to` 可省略或传 `null`，日期边界计入。日记、学习和事件使用业务日期，知识笔记使用 UTC 创建日期，年度、月度资料和人生阶段按时间范围相交，月度包含起止日期所在月。进行中的阶段结束日期为空。
 - `categoryId` 可省略，接受当前账号拥有的分类 ID 字符串，应用于选中的知识笔记，包含子分类。未选知识笔记却传分类返回 400；不存在或他人分类返回 404。
 - 成功时下载 `application/json` 或 `text/markdown; charset=UTF-8` 文件，带附件名与 `Cache-Control: no-store`。错误使用常规 JSON 响应。最多 5000 条、16 MiB，超限返回 413；同实例同一时刻生成一个文字导出，忙时返回 409。
 
@@ -761,11 +767,11 @@ JSON 保留原 `schemaVersion`、`exportedAt`、`scope`、`limitations` 和各�
 
 ### 13.1.1 完整资料 ZIP
 
-`POST /exports/archive` 需要有效普通账号会话与 CSRF，成功返回 `application/zip`、附件下载和 `Cache-Control: no-store`。ZIP 的 `records.json` 包含 `schemaVersion`、`exportedAt`、日记、学习记录、重要事件、年度资料、月度资料（`monthProfiles`，含标题、正文和封面 ID）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 `photos/<id>.<格式>`，通过照片清单中的路径和记录 ID 关联。当前导出格式为 2，每个照片清单条目包含原图的十六进制 SHA-256。
+`POST /exports/archive` 需要有效普通账号会话与 CSRF，成功返回 `application/zip`、附件下载和 `Cache-Control: no-store`。ZIP 的 `records.json` 包含 `schemaVersion`、`exportedAt`、日记、学习记录、重要事件、年度资料、月度资料（`monthProfiles`，含标题、正文和封面 ID）、人生阶段、知识分类树、知识笔记和照片元数据。私有原图位于 `photos/<id>.<格式>`，通过照片清单中的路径和记录 ID 关联。当前导出格式为 2，每个照片清单条目包含原图的十六进制 SHA-256。资料包不含云草稿和最近删除内容。生成期间如果照片不可读或校验不符，本次导出失败。
 
 年度资料可含有序 `highlights`。导入时按新日记、事件和照片 ID 重建引用。旧资料包可省略这个字段；目标账号已经存在同年回顾时，保留目标回顾及其精选。
 
-账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。各分页类最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。原图校验值与上传记录不一致时停止导出，同步导出返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。
+账号凭据、恢复码、服务器文件路径和派生统计无需随资料导出。每个受限集合最多 10,000 条，JSON 最多 64 MiB，原图合计最多 256 MiB，超限返回 413。已有任务在生成或下载时返回 409。原图校验值与上传记录不一致时停止导出，同步导出返回 409。体验账号返回 403。开发 Mock 仅保留选择性 JSON 下载。
 
 双实例配置另提供后台 ZIP 接口。任务状态保存在 MySQL，下载从共享私有存储读取。以下接口均需普通账号登录，提交任务还需 CSRF。
 
@@ -791,12 +797,13 @@ POST /exports/ai-package，使用 §13.1 的 include/from/to/categoryId 范围�
 | --- | --- | --- |
 | POST | /imports/archive/inspect | 请求体为 ZIP 原始字节，`Content-Type: application/zip` |
 | POST | /imports/archive | 同一 ZIP 原始字节，附上 `X-Archive-Confirmation` 检查凭据 |
+| POST | /imports/archive/apply-inspected | 不附 ZIP；携带相同的 `X-Archive-Confirmation`，使用预检保留的副本 |
 
-两个接口均需要普通账号登录和 CSRF 校验，体验账号返回 403。兼容 MyLife 的格式 1 和 2，要求清单、原图、声明大小及关联一致，格式 2 校验每张照片的 SHA-256。请求体最多 324 MiB，原图合计最多 256 MiB，单张照片最多 10 MiB。原图仍计入当前账号的存储配额。
+三个接口均需要普通账号登录和 CSRF 校验，体验账号返回 403。兼容 MyLife 的格式 1 和 2，要求清单、原图、声明大小及关联一致，格式 2 校验每张照片的 SHA-256。请求体最多 324 MiB，原图合计最多 256 MiB，单张照片最多 10 MiB。原图仍计入当前账号的存储配额。
 
-检查接口返回 200，`data` 包含 `fingerprint`、`confirmation`、`schemaVersion`、`counts`、`existingPeriods`、`imported`。计数对应包内各记录类型，`existingPeriods` 列出保留的已有年份或年月，`imported` 表示当前账号已成功导入该包。检查读取并校验资料包，对尚未导入的包预检账号可用容量，超限时返回 413；随后删除临时文件。
+检查接口返回 200，`data` 包含 `fingerprint`、`confirmation`、`schemaVersion`、`counts`、`existingPeriods`、`imported`。计数对应包内各记录类型，`existingPeriods` 列出保留的已有年份或年月，`imported` 表示当前账号已成功导入该包。检查读取并校验资料包，对尚未导入的包预检账号可用容量，超限时返回 413。默认不复用；预检指定 `?reuse=true` 时，未导入时同一服务实例最多保留一份只读资料包供原账号确认，最长 5 分钟。被替换、过期或消费后不可继续复用。复用返回 404 时可改走原有接口提交同一 ZIP 和确认凭据。
 
-确认接口复核文件和当前账号的年月冲突，状态变化时返回 409，用户可重新检查。其余业务记录分配新 ID，重建照片、阶段、分类、笔记与记录关联。同年月的已有回顾会保留。写入和导入回执在同一数据库事务中提交。相同资料包再次提交时返回原成功结果，`imported` 仍为 `true`。无效资料返回 400，超过请求体或存储配额返回 413。
+确认时复核当前账号的年月冲突。预览已失效（40910）应重新检查；服务繁忙（40901）可保留预览后重试。其余业务记录分配新 ID，重建照片、阶段、分类、笔记与记录关联。同年月的已有回顾会保留。写入和导入回执在同一数据库事务中提交。相同资料包再次提交时返回原成功结果，`imported` 仍为 `true`。无效资料返回 400，超过请求体或存储配额返回 413。
 
 ## 14. API 统一开发要求
 
@@ -830,7 +837,7 @@ POST /exports/ai-package，使用 §13.1 的 include/from/to/categoryId 范围�
 
 双主题仅本地外观状态，不新增接口。年度心路的 V1.3 待实施协议见 §16；追加回望、精选、模糊日期仍未冻结结构，不添加“占位可调用”的 API。文档有接口不等于服务器支持。
 
-详情 VO 需在模块实施时补齐 OpenAPI，至少覆盖 ID、所有公开业务字段、mediaIds、createdAt/updatedAt 和可空关联；不得返回 Entity 的内部字段。尚待实施时收敛的内容：全模块完整 VO 字段表、多设备会话政策、账号资料修改、近期密码复核、后台长任务协议与部署资源上限。公开功能前补齐对应契约和测试，不猜测兼容性。
+详情 VO 需在模块实施时补齐 OpenAPI，至少覆盖 ID、所有公开业务字段、mediaIds、createdAt/updatedAt 和可空关联；不得返回 Entity 的内部字段。多设备会话、昵称修改和注销复核见 §2；资料包任务见 §13。具体资源限额以部署配置为准；尚未覆盖的字段以当前响应类型与验证结果核对。
 
 ## 16. V1.3 年度心路接口（待实施）
 
