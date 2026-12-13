@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Upload } from '@element-plus/icons-vue'
 import { computed, ref } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -63,9 +64,9 @@ async function importArchive() {
 </script>
 
 <template>
-  <AppDialog :visible="true" :busy="!!busy" title="导入个人资料" @close="$emit('close')">
+  <AppDialog :icon="Upload" :visible="true" :busy="!!busy" title="导入个人资料" @close="$emit('close')">
     <p>选择 MyLife 导出的完整 ZIP。先核对包内记录和同年月回顾，再确认导入当前账号。</p>
-    <label class="archive-file">
+    <label class="archive-file file-choice">
       <span>资料包</span>
       <input type="file" accept=".zip,application/zip" :disabled="!!busy" @change="chooseArchive" />
     </label>

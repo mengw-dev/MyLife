@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { Flag } from '@element-plus/icons-vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
-import { deletionMessage } from '@/modules/trash/deletionMessage'
+import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { onMounted, ref, shallowRef } from 'vue'
-import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElMessage } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
@@ -146,7 +147,7 @@ function retryCreation() {
 
 async function removeEvent(event: ImportantEvent) {
   try {
-    await ElMessageBox.confirm(deletionMessage(event.title), '删除事件', { type: 'warning' })
+    await confirmRecordDeletion(event.title, '删除事件')
   } catch {
     return
   }
@@ -207,7 +208,7 @@ onMounted(async () => {
 
     <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
 
-    <AppDialog :visible="dialogOpen" :busy="submitting || uploading" :title="dialogMode === 'edit' ? '编辑重要事件' : '新建重要事件'" width="620px" @close="closeDialog">
+    <AppDialog :icon="Flag" :visible="dialogOpen" :busy="submitting || uploading" :title="dialogMode === 'edit' ? '编辑重要事件' : '新建重要事件'" width="620px" @close="closeDialog">
       <div v-if="creationUncertain" role="alert" class="verification-notice">
         <p>保存结果待确认，可以重试上次保存。</p>
         <p v-if="creation && !creation.stored.value">重试信息仅保留在本页。</p>

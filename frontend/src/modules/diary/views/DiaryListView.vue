@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { mediaThumbnailUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
-import { deletionMessage } from '@/modules/trash/deletionMessage'
+import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
@@ -9,7 +9,7 @@ import RecordActions from '@/shared/components/RecordActions.vue'
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElButton, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
+import { ElButton, ElInput, ElMessage, ElOption, ElSelect } from 'element-plus'
 import DiaryDateRange from '../components/DiaryDateRange.vue'
 import { validDateKey } from '@/shared/utils/date'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
@@ -103,7 +103,7 @@ function editDiary(d: Diary) {
 
 async function removeDiary(d: Diary) {
   try {
-    await ElMessageBox.confirm(deletionMessage(d.title), '删除日记', { type: 'warning' })
+    await confirmRecordDeletion(d.title, '删除日记')
   } catch {
     return
   }

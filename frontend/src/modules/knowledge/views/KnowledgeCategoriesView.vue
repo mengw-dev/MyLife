@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Folder } from '@element-plus/icons-vue'
 /**
  * 知识分类管理：树形展示 + 新建/重命名/删除。
  */
@@ -100,7 +101,8 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
   try {
     await ElMessageBox.confirm(`确定删除分类「${category.name}」吗？`, '删除分类', {
       type: 'warning',
-      confirmButtonText: '删除',
+      confirmButtonText: '删除分类',
+      confirmButtonClass: 'danger-confirm',
       cancelButtonText: '取消',
     })
   } catch {
@@ -198,6 +200,7 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
     </div>
 
     <AppDialog
+      :icon="Folder"
       :visible="dialogVisible"
       :busy="saving"
       :title="dialogMode === 'create' ? '新建分类' : '编辑分类'"

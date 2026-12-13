@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Upload } from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElInput, ElMessage } from 'element-plus'
@@ -171,9 +172,9 @@ onBeforeUnmount(clearSelectedUpload)
     />
 
     <!-- 上传弹窗 -->
-    <AppDialog :visible="uploadOpen" :busy="uploading" title="上传照片" @close="closeUpload">
+    <AppDialog :icon="Upload" :visible="uploadOpen" :busy="uploading" title="上传照片" @close="closeUpload">
       <div class="upload-body">
-        <div>
+        <div class="file-choice">
           <input ref="fileInput" type="file" hidden :accept="photoAccept" @change="selectPhoto">
           <ElButton :disabled="uploading || uploadUncertain" @click="fileInput?.click()">{{ uploadFile ? '重新选择照片' : '选择照片' }}</ElButton>
           <p class="field-hint">{{ photoHint }}</p>

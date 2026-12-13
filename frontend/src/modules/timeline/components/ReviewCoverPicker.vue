@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Picture } from '@element-plus/icons-vue'
 import { computed, ref } from 'vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
@@ -37,7 +38,7 @@ function confirmCover() {
     <button type="button" class="quiet-button" :disabled="disabled" aria-haspopup="dialog" @click="browseAlbum">
       从相册选择封面
     </button>
-    <AppDialog :visible="open" title="选择封面" width="720px" @close="open = false">
+    <AppDialog :icon="Picture" :visible="open" title="选择封面" width="720px" @close="open = false">
       <ResourceState :loading="loading" :error="error" label="正在读取相册…" @retry="retry">
         <p v-if="!photos.length">这一页没有可选照片。</p>
         <ul v-else class="photo-grid">

@@ -42,6 +42,7 @@ const loadFailed = ref(false)
 const categoryOptions = ref<FlatCategory[]>([])
 const creatingCategory = ref(false)
 const previewing = ref(false)
+const categorySelect = ref<InstanceType<typeof ElSelect>>()
 const formRef = ref<FormInstance>()
 const form = reactive({ title: '', categoryId: '', contentMarkdown: '' })
 const mediaIds = ref<string[]>([])
@@ -61,6 +62,7 @@ const rules: FormRules = {
 
 async function createRootCategory() {
   if (saving.value || creatingCategory.value || createUncertain.value) return
+  categorySelect.value?.blur()
   creatingCategory.value = true
   try {
     const answer = await ElMessageBox.prompt('新分类会保存在知识分类中。', '新建分类', {
@@ -315,7 +317,7 @@ async function resolveDraft(useRemote: boolean) {
       <ElButton v-else-if="cloud.status.value === 'local'" @click="cloud.retry">重试同步</ElButton>
       <div class="writing-tools">
         <ElFormItem prop="categoryId" class="form-cat">
-          <ElSelect v-if="categoryOptions.length" v-model="form.categoryId" aria-label="所属分类（必填）" placeholder="选择分类">
+          <ElSelect v-if="categoryOptions.length" ref="categorySelect" v-model="form.categoryId" aria-label="所属分类（必填）" placeholder="选择分类">
             <ElOption v-for="opt in categoryOptions" :key="opt.id" :label="`${'　'.repeat(opt.depth)}${opt.name}`" :value="opt.id" />
             <template #footer>
               <button type="button" class="add-category" :disabled="creatingCategory || saving || createUncertain" @click="createRootCategory">＋ 新建分类</button>

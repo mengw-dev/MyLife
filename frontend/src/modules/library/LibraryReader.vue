@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { deletionMessage } from '@/modules/trash/deletionMessage'
+import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
 import { fetchEntry } from '@/modules/timeline/api/timeline.api'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
@@ -35,10 +34,14 @@ function openRecordEditor() {
   if (row.type==='diary') void router.push({name:'library-edit',params:{id:row.id},query})
   else void router.push({name:row.type==='study'?'manage-study':'manage-events',query:{edit:row.id,back:router.resolve({name:'library',query}).fullPath}})
 }
-async function confirmRecordDeletion() {
+async function deleteSelectedRecord() {
   const row=props.item
   if (!row || busy.value) return
-  try {await ElMessageBox.confirm(deletionMessage((data.value?.title || row.title || '记录')),'删除记录',{type:'warning',confirmButtonText:'删除',cancelButtonText:'取消'})} catch {return}
+  try {
+    await confirmRecordDeletion(data.value?.title || row.title || '记录', '删除记录')
+  } catch {
+    return
+  }
   busy.value=true
   try {
     await ({diary:diaryApi,study:studyApi,event:eventApi}[row.type]).remove(row.id)
@@ -57,7 +60,7 @@ async function confirmRecordDeletion() {
           <RecordKind :type="item.type" />
           <span v-if="data.date > todayKey()">计划</span>
         </p>
-        <RecordActions edit-label="编辑记录" :busy="busy" @edit="openRecordEditor" @remove="confirmRecordDeletion" />
+        <RecordActions edit-label="编辑记录" :busy="busy" @edit="openRecordEditor" @remove="deleteSelectedRecord" />
       </div>
       <header class="reading-header">
         <h2>{{ data.title }}</h2>

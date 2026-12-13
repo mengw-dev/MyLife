@@ -143,7 +143,7 @@ async function confirmYearProfileDeletion() {
   const version = currentProfile.value?.version ?? 0
   try {
     await ElMessageBox.confirm(`删除 ${selected} 年的回顾、封面和精选？当年的各类记录会保留。`, '删除年度回顾',
-      { type: 'warning', confirmButtonText: '删除回顾', cancelButtonText: '取消' })
+      { type: 'warning', confirmButtonText: '删除回顾', confirmButtonClass: 'danger-confirm', cancelButtonText: '取消' })
   } catch { return }
   busy.value = true
   try {

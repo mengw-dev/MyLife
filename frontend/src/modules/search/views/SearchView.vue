@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Calendar } from '@element-plus/icons-vue'
 /**
  * 搜索页：跨日记/笔记/学习/事件的关键词检索，支持类型筛选与命中片段高亮。
  */
@@ -195,7 +196,7 @@ function openSearchResult(item: SearchItem) {
       <ElButton type="primary" size="large" native-type="submit">搜索</ElButton>
       </div>
     </form>
-    <AppDialog :visible="filtersOpen" width="480px" title="日期与阶段" @close="closeFilters">
+    <AppDialog :icon="Calendar" :visible="filtersOpen" width="480px" title="日期与阶段" @close="closeFilters">
       <form @submit.prevent="submitSearch">
         <div class="scope-fields">
           <DateRangeFields v-model:from="from" v-model:to="to" />
@@ -232,7 +233,8 @@ function openSearchResult(item: SearchItem) {
     <ul v-else ref="list" class="result-list scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="item in records" :key="`${item.type}-${item.id}`">
         <button type="button" class="result-hit" @click="openSearchResult(item)">
-          <img v-if="item.type === 'media'" class="hit-photo" :src="mediaThumbnailUrl(item.id)" alt="" loading="lazy">
+          <img v-if="item.coverMediaId || item.type === 'media'" class="hit-photo"
+            :src="mediaThumbnailUrl(item.coverMediaId || item.id)" alt="" loading="lazy">
           <div class="result-line">
             <span v-if="item.type === 'note'" class="note-kind">知识笔记</span>
             <span v-else-if="item.type === 'media'" class="note-kind">照片</span>

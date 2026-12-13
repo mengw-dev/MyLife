@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
 import { ElDialog } from 'element-plus'
 import '@/styles/dialog.css'
 
 defineProps<{
   visible: boolean
   title: string
+  icon?: Component
   width?: string
   busy?: boolean
   beforeClose?: (done: () => void) => void
@@ -30,6 +32,12 @@ const emit = defineEmits<{
     destroy-on-close
     @update:model-value="(v: boolean) => !v && emit('close')"
   >
+    <template v-if="icon" #header="{ titleId }">
+      <h2 :id="titleId" class="el-dialog__title">
+        <span class="dialog-symbol" aria-hidden="true"><component :is="icon" /></span>
+        {{ title }}
+      </h2>
+    </template>
     <slot />
     <template v-if="$slots.footer" #footer>
       <slot name="footer" />

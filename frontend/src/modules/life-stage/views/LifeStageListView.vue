@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Flag } from '@element-plus/icons-vue'
 /**
  * 人生阶段管理：阶段卡片列表 + 新建/编辑弹窗（起止日期/介绍/排序）+ 删除确认。
  * 开始日期晚于结束日期时进行前端校验报错。
@@ -167,7 +168,12 @@ async function saveLifeStage() {
 
 async function removeStage(s: LifeStage) {
   try {
-    await ElMessageBox.confirm(`确定删除阶段「${s.name}」吗？其下的日记、学习记录和事件将保留。`, '删除阶段', { type: 'warning' })
+    await ElMessageBox.confirm(`确定删除阶段「${s.name}」吗？其下的日记、学习记录和事件将保留。`, '删除阶段', {
+      type: 'warning',
+      confirmButtonText: '删除阶段',
+      confirmButtonClass: 'danger-confirm',
+      cancelButtonText: '取消',
+    })
   } catch {
     return
   }
@@ -257,7 +263,7 @@ onMounted(loadLifeStages)
       </article>
     </div>
 
-    <AppDialog :visible="dialogOpen" :busy="submitting || uploadingCover" :before-close="confirmCloseDialog" :title="editId ? '编辑阶段' : '新建阶段'" width="520px" @close="closeDialog">
+    <AppDialog :icon="Flag" :visible="dialogOpen" :busy="submitting || uploadingCover" :before-close="confirmCloseDialog" :title="editId ? '编辑阶段' : '新建阶段'" width="520px" @close="closeDialog">
       <p v-if="createUncertain" role="alert">保存结果待确认，请先核对阶段列表。</p>
       <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="submitting || createUncertain">
         <ElFormItem label="阶段名称" prop="name">

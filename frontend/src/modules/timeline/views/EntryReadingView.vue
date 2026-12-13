@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Picture } from '@element-plus/icons-vue'
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -108,7 +109,7 @@ watch(loading, async busy => {
     </ResourceState>
     <DayRecordDialog v-if="editing" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"
       @close="editing = false" @saved="onSaved" @recheck="store.invalidateTimelineData()" />
-    <AppDialog :visible="openPhoto" title="记录配图" width="880px" @close="openPhoto = false">
+    <AppDialog :icon="Picture" :visible="openPhoto" title="记录配图" width="880px" @close="openPhoto = false">
       <img :src="photo" alt="记录配图原图" class="full-photo">
     </AppDialog>
   </div>

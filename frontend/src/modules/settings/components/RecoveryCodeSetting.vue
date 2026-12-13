@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Key } from '@element-plus/icons-vue'
 import { ref } from 'vue'
 import { ElButton, ElInput } from 'element-plus'
 import { authApi } from '@/modules/auth/api/auth.api'
@@ -49,7 +50,7 @@ async function copyCode() {
   <div>
     <div><h3>密码恢复码</h3><p>提前保存一次性恢复码，忘记密码时可用它重设。</p></div>
     <button type="button" class="workspace-action" @click="visible = true">生成恢复码</button>
-    <AppDialog :visible="visible" :busy="busy" title="密码恢复码" width="460px" @close="close">
+    <AppDialog :icon="Key" :visible="visible" :busy="busy" title="密码恢复码" width="460px" @close="close">
       <form v-if="!recoveryCode" @submit.prevent="issueCode">
         <p>生成后会替换原恢复码。请准备好密码管理器或其他私密保存位置。</p>
         <label class="recovery-field">当前密码

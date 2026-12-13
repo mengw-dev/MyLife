@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { deletionMessage } from '@/modules/trash/deletionMessage'
+import { Reading } from '@element-plus/icons-vue'
+import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
 import type { StudyRecordFormInitialValues } from '../types/study-record-form'
 import CatalogToolHeader from '@/modules/library/CatalogToolHeader.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
@@ -8,7 +9,7 @@ import RecordActions from '@/shared/components/RecordActions.vue'
  */
 import { useRoute, useRouter } from 'vue-router'
 import { onMounted, ref, shallowRef } from 'vue'
-import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElMessage } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
@@ -149,7 +150,7 @@ function retryCreation() {
 
 async function removeRecord(r: StudyRecord) {
   try {
-    await ElMessageBox.confirm(deletionMessage(r.title || '学习记录'), '删除学习记录', { type: 'warning' })
+    await confirmRecordDeletion(r.title || '学习记录', '删除学习记录')
   } catch {
     return
   }
@@ -209,7 +210,7 @@ onMounted(async () => {
 
     <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
 
-    <AppDialog :visible="dialogOpen" :busy="submitting" :title="dialogMode === 'edit' ? '编辑学习记录' : '新建学习记录'" width="620px" @close="closeDialog">
+    <AppDialog :icon="Reading" :visible="dialogOpen" :busy="submitting" :title="dialogMode === 'edit' ? '编辑学习记录' : '新建学习记录'" width="620px" @close="closeDialog">
       <div v-if="creationUncertain" role="alert" class="verification-notice">
         <p>保存结果待确认，可以重试上次保存。</p>
         <p v-if="creation && !creation.stored.value">重试信息仅保留在本页。</p>

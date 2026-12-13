@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Reading } from '@element-plus/icons-vue'
 import TimelineScenePicker from '../components/TimelineScenePicker.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -170,7 +171,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
         <button type="button" class="parent-view" @click="openFocusedSummary">{{ focusedSummaryLabel }}</button>
       </p>
     </footer>
-    <AppDialog v-if="chosen" :visible="true" width="560px" :title="chosen.label" :before-close="closeMemory" @close="selected = null">
+    <AppDialog :icon="Reading" v-if="chosen" :visible="true" width="560px" :title="chosen.label" :before-close="closeMemory" @close="selected = null">
       <JourneyMemory ref="memoryPanel" :key="chosen.key" :memory="chosen" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
     </AppDialog>
     <JourneyEvents v-if="events" :year="currentYear" :visible="events" @close="events = false" />

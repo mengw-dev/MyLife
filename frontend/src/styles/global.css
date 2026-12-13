@@ -311,13 +311,33 @@ details[open] > .disclosure-row::after { transform:rotate(45deg); }
 .el-popper.is-light { border-color: var(--line); border-radius: 16px; box-shadow: var(--shadow-pop); }
 .el-message { border-radius: 999px; box-shadow: var(--shadow-float); }
 .el-message-box {
-  max-width: min(420px, calc(100vw - 32px));
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: var(--shadow-pop);
+  width:min(440px, 100%);
+  max-width:calc(100vw - 32px);
+  border:1px solid var(--line);
+  border-radius:22px;
+  padding:clamp(18px, 4vw, 26px);
+  box-shadow:var(--shadow-pop);
 }
-.el-message-box__message { line-height: 1.7; }
-.el-message-box__btns { padding-top: 14px; }
+.el-message-box__title { font:600 22px/1.5 var(--font-serif); }
+.el-message-box__header { padding:0 38px 14px 0; }
+.el-message-box__headerbtn { top:16px; right:14px; }
+.el-message-box__message {
+  line-height:1.85;
+  overflow-wrap:anywhere;
+  color:var(--ink-2);
+}
+.el-message-box__message p { text-wrap:pretty; }
+.el-message-box__btns { padding-top:20px; gap:10px; }
+.el-message-box__btns .el-button { margin:0; min-height:44px; }
+.el-message-box:has(.danger-confirm, .danger-outline) .el-message-box__title {
+  color:var(--danger);
+}
+.el-message-box .el-button.danger-confirm {
+  background:var(--danger);
+  color:var(--surface);
+  border:1px solid var(--danger);
+  box-shadow:none;
+}
 .filter-bar {
   padding: 14px;
   border: 1px solid var(--line);
@@ -363,7 +383,7 @@ details[open] > .disclosure-row::after { transform:rotate(45deg); }
   .editor-pair, .editor-pair.heading-fields { grid-template-columns:minmax(0,1fr); }
 }
 
-.el-message-box .el-button.danger-confirm {
+.el-message-box .el-button.danger-outline {
   background: transparent;
   color: var(--danger);
   border: 1px solid currentColor;

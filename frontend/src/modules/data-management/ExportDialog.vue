@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Download } from '@element-plus/icons-vue'
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
 import { ApiError } from '@/shared/api/http'
 import DateRangeFields from '@/shared/components/DateRangeFields.vue'
@@ -116,7 +117,7 @@ async function downloadRecords(kind: 'text' | 'archive') {
 </script>
 
 <template>
-  <AppDialog visible title="导出记录" width="510px" :busy="!!busy" @close="!busy && emit('close')">
+  <AppDialog :icon="Download" visible title="导出记录" width="510px" :busy="!!busy" @close="!busy && emit('close')">
     <div v-if="accountArchiveAvailable && !auth.user?.trial" class="export-tabs" role="group" aria-label="导出范围">
       <button type="button" :disabled="!!busy" :aria-pressed="tab === 'text'" @click="switchTab('text')">按条件导出文字</button>
       <button type="button" :disabled="!!busy" :aria-pressed="tab === 'archive'" @click="switchTab('archive')">完整 ZIP 备份</button>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { deletionMessage } from '@/modules/trash/deletionMessage'
+import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 知识笔记列表：分页 + 关键字/分类筛选 + 增删改入口。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElButton, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
+import { ElButton, ElInput, ElMessage, ElOption, ElSelect } from 'element-plus'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import { cloudNoteAvailable } from '@/modules/knowledge/api/noteDraft.api'
 import { useAuthStore } from '@/stores/auth'
@@ -84,11 +84,7 @@ function editNote(id: string) {
 
 async function removeNote(note: KnowledgeNote) {
   try {
-    await ElMessageBox.confirm(deletionMessage(note.title), '删除笔记', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-    })
+    await confirmRecordDeletion(note.title, '删除笔记')
   } catch {
     return
   }

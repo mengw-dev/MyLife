@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EditPen, Lock } from '@element-plus/icons-vue'
 import '@/styles/workspace.css'
 /**
  * 个人设置：账号信息 + 修改密码 + 注销账号。
@@ -118,6 +119,7 @@ async function deleteAccount() {
     await ElMessageBox.confirm('注销会永久删除全部记录、照片和最近删除中的内容。请先确认需要的资料已备份。', '注销账号', {
       type: 'warning',
       confirmButtonText: '继续注销',
+      confirmButtonClass: 'danger-outline',
       cancelButtonText: '取消',
     })
   } catch {
@@ -153,7 +155,7 @@ async function deleteAccount() {
           @click="chapter = section.id">{{ section.title }}</button>
       </nav>
     </header>
-    <AppDialog :visible="editingName" :busy="savingName" title="修改昵称" width="380px" @close="editingName = false">
+    <AppDialog :visible="editingName" :busy="savingName" :icon="EditPen" title="修改昵称" width="380px" @close="editingName = false">
       <form @submit.prevent="saveNickname">
         <label>昵称<ElInput v-model="nickname" maxlength="64" show-word-limit autofocus :disabled="savingName" /></label>
         <p v-if="!auth.user?.trial" class="panel-hint">修改昵称不会改变登录用户名。</p>
@@ -248,7 +250,7 @@ async function deleteAccount() {
       </div>
     </div>
     <ArchiveImportDialog v-if="importOpen && auth.user && !auth.user.trial" @close="importOpen = false" />
-    <AppDialog :visible="passwordOpen" :busy="changing" title="修改密码" width="420px" @close="closePassword">
+    <AppDialog :visible="passwordOpen" :busy="changing" :icon="Lock" title="修改密码" width="420px" @close="closePassword">
       <ElForm ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-position="top" class="pwd-form" @submit.prevent="changePassword">
         <ElFormItem label="原密码" prop="oldPassword">
           <ElInput v-model="pwdForm.oldPassword" type="password" show-password placeholder="原密码" autocomplete="current-password" />

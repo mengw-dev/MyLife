@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Pouring } from '@element-plus/icons-vue'
 import { ref } from 'vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
@@ -17,7 +18,7 @@ function select(value: WeatherCode | null) {
     <WeatherLabel v-if="code" :key="code" :code="code" />
     <span v-else>＋ 天气</span>
   </button>
-  <AppDialog :visible="open" title="那时的天气" width="440px" @close="open = false">
+  <AppDialog :icon="Pouring" :visible="open" title="那时的天气" width="440px" @close="open = false">
     <div class="choices">
       <button v-for="(_, key) in weatherLabels" :key="key" type="button"
         :aria-pressed="key === code" @click="select(key)"><WeatherLabel :code="key" /></button>

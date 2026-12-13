@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Picture } from '@element-plus/icons-vue'
 import { computed, ref, watch } from 'vue'
 import { ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -87,7 +88,7 @@ async function confirmRemoval() {
 </script>
 
 <template>
-  <AppDialog :visible="!!media" :busy="busy" :title="editing ? '编辑照片资料' : '照片详情'" width="950px" @close="emit('close')">
+  <AppDialog :icon="Picture" :visible="!!media" :busy="busy" :title="editing ? '编辑照片资料' : '照片详情'" width="950px" @close="emit('close')">
     <div v-if="media" class="detail-body">
       <img
         v-if="!imageFailed"
@@ -125,7 +126,7 @@ async function confirmRemoval() {
           id="album-photo-description"
           v-model="description"
           type="textarea"
-          :rows="3"
+          :rows="6"
           :disabled="busy"
           maxlength="500"
           show-word-limit
