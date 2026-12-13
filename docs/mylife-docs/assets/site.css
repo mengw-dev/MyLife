@@ -610,6 +610,11 @@ figure.diagram figcaption {
     left: 0;
     right: 0;
     flex-direction: column;
+    flex-wrap: nowrap;
+    max-height: calc(100vh - var(--doc-header-offset, 100px));
+    max-height: calc(100dvh - var(--doc-header-offset, 100px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     gap: 0.2rem;
     background: var(--surface-solid);
     border-bottom: 1px solid var(--rule);
@@ -619,7 +624,7 @@ figure.diagram figcaption {
 
   .topnav.open { display: flex; }
 
-  .topnav a { text-align: left; border-radius: 8px; }
+  .topnav a { flex: none; text-align: left; border-radius: 8px; }
 
   body { font-size: 15px; }
   .layout { padding: 0 1.1rem; }
