@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Folder } from '@element-plus/icons-vue'
 import { confirmRecordDeletion } from '@/modules/trash/confirmRecordDeletion'
 import RecordActions from '@/shared/components/RecordActions.vue'
 /**
@@ -125,7 +126,9 @@ function formatNoteDate(iso: string): string {
         <button type="button" :aria-pressed="!query.categoryId" @click="selectCategory('')">全部笔记</button>
         <button v-for="opt in categoryOptions" :key="opt.id" type="button" :aria-pressed="query.categoryId === opt.id"
           :style="{ paddingInlineStart: 14 + Math.min(opt.depth, 6) * 14 + 'px' }"
-          @click="selectCategory(opt.id)">{{ opt.name }}</button>
+          @click="selectCategory(opt.id)">
+          <Folder aria-hidden="true" />{{ opt.name }}
+        </button>
       </nav>
       <div class="notes">
         <div class="filter-bar">
@@ -222,14 +225,15 @@ function formatNoteDate(iso: string): string {
   color: var(--ink);
   margin: 0 0 6px;
 }
+.categories svg { width: 16px; margin-right: 6px; vertical-align: -2px; }
 .note-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px 16px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font: var(--type-meta);
   color: var(--muted);
-  margin: 0;
+  margin: 6px 0 0;
 }
 .meta-cat {
   color: var(--accent-deep);
@@ -250,5 +254,9 @@ function formatNoteDate(iso: string): string {
 }
 .state-btn {
   align-self: center;
+}
+@media (max-width: 580px) {
+  .note-tools:has(.el-button--primary) { width: 100%; }
+  .note-tools .el-button--primary { margin-left: auto; }
 }
 </style>

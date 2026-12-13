@@ -106,7 +106,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 .secondary :deep(:is(.diary-card, .record-card, .event-card, .note-item):last-child) { border-bottom:none; }
 .secondary :deep(:is(.card-title, .note-title)) { font:600 clamp(18px,1.6vw,22px)/1.45 var(--font-serif); }
 .secondary :deep(.card-main) { display:flex; flex-direction:column; align-items:start; gap:5px; }
-.secondary :deep(:is(.card-meta,.card-date)) { order:-1; color:var(--warm); margin:0; font:var(--type-meta); }
+.secondary :deep(.diary-card .card-meta) { order:-1; color:var(--warm); margin:0; font:var(--type-meta); }
 .secondary :deep(.card-main p) { margin:0; }
 .secondary :deep(.cover-thumb) { width:clamp(108px,14vw,176px); aspect-ratio:1.55; border-radius:12px; object-fit:cover; }
 .secondary :deep(:is(.stage-card, .media-card)) { box-shadow: none; }
@@ -119,7 +119,6 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
   transform: none;
 }
 .secondary :deep(.card-excerpt) { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-.secondary :deep(.stage-card .record-actions) { margin-top:12px; }
 .organizing .workspace-nav { margin-bottom:14px; }
 .manage-main.organize-list { max-width:1000px; }
 .organize-list :deep(:is(.record-list,.event-list,.diary-list)) { margin-top:0; align-content:start; }

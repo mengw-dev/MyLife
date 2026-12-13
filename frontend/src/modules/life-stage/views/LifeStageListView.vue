@@ -219,6 +219,9 @@ onMounted(loadLifeStages)
           :alt="`${s.name}的封面`"
           ratio="16 / 9"
         />
+        <p class="card-meta">
+          <span class="card-range">{{ formatStageDateRange(s) }}</span>
+        </p>
         <div class="card-head">
           <h2 class="card-title">{{ s.name }}</h2>
           <span class="card-actions">
@@ -256,9 +259,6 @@ onMounted(loadLifeStages)
             </button>
           </span>
         </div>
-        <p class="card-meta">
-          <span class="card-range">{{ formatStageDateRange(s) }}</span>
-        </p>
         <p v-if="s.description" class="card-desc">{{ s.description }}</p>
       </article>
     </div>
@@ -329,18 +329,19 @@ onMounted(loadLifeStages)
   margin-top: 18px;
 }
 .stage-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  box-shadow: var(--shadow-card);
-  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow: hidden;
+  padding-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
-.card-cover {
-  margin: -12px -12px 10px;
-}
+.card-cover { border-radius: 0; }
+.card-meta, .card-head, .card-desc { margin-inline: 18px; }
+.card-meta { margin-top: 18px; }
 .card-head {
   display: flex;
   justify-content: space-between;
@@ -351,14 +352,14 @@ onMounted(loadLifeStages)
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font: 600 19px/1.5 var(--font-serif);
+  font: 600 22px/1.5 var(--font-serif);
   color: var(--ink);
 }
 .card-actions {
   flex: none;
   display: inline-flex;
   gap: 2px;
-  opacity: 0;
+  opacity: .78;
   transition: opacity var(--dur) ease;
 }
 .stage-card:hover .card-actions,
@@ -401,9 +402,8 @@ onMounted(loadLifeStages)
 }
 .card-desc {
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font: 400 15px/1.8 var(--font-sans);
   color: var(--ink-2);
-  flex: 1;
 }
 @media (hover: none), (pointer: coarse) {
   .card-actions {

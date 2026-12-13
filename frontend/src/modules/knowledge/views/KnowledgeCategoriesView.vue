@@ -144,7 +144,9 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
       >
         <template #default="{ data }">
           <div class="tree-node">
-            <button type="button" class="node-label" :title="data.name" @click="openEdit(data)">{{ data.name }}</button>
+            <button type="button" class="node-label" :title="data.name" @click="openEdit(data)">
+              <Folder aria-hidden="true" />{{ data.name }}
+            </button>
             <span v-if="data.children.length" class="node-meta">{{ data.children.length }} 个子分类</span>
             <span class="node-actions">
               <button
@@ -278,6 +280,7 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
   align-items: center;
   gap: 8px;
 }
+.node-label svg { width: 18px; margin-right: 8px; color: var(--accent-deep); vertical-align: -2px; }
 .node-label {
   flex: 1;
   min-width: 0;

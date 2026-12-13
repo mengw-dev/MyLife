@@ -197,8 +197,8 @@ onMounted(async () => {
       <article v-for="event in events" :key="event.id" class="event-card">
         <img v-if="event.mediaIds?.length" class="cover-thumb" loading="lazy" :src="mediaThumbnailUrl(event.mediaIds[0])" alt="">
         <div class="card-main">
+          <p class="card-date"><Flag aria-hidden="true" />{{ event.eventDate }}{{ event.eventDate > todayKey() ? " · 计划" : "" }}</p>
           <h2 class="card-title">{{ event.title }}</h2>
-          <p class="card-date">{{ event.eventDate }}{{ event.eventDate > todayKey() ? " · 计划" : "" }}</p>
           <p v-if="event.description" class="card-desc">{{ event.description }}</p>
 
         </div>
@@ -260,9 +260,12 @@ onMounted(async () => {
 .card-title {
   font: var(--type-subtitle);
 }
+.card-date svg { width: 16px; }
 .card-date {
-  margin-top: 6px;
-  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--type-meta);
   color: var(--mark-event);
   font-weight: 600;
 }

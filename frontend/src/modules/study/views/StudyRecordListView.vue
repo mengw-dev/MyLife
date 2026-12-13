@@ -195,11 +195,11 @@ onMounted(async () => {
     <div v-else class="record-list scroll-content" tabindex="0" aria-label="学习记录列表">
       <article v-for="r in list" :key="r.id" class="record-card">
         <div class="card-main">
-          <h2 class="card-title">{{ r.title || '学习记录' }}</h2>
           <p class="card-meta">
-            <span class="date">{{ r.studyDate }}</span>
+            <span class="date"><Reading aria-hidden="true" />{{ r.studyDate }}</span>
             <span v-if="r.noteTitleSnapshot" class="note">{{ r.noteTitleSnapshot }}</span>
           </p>
+          <h2 class="card-title">{{ r.title || '学习记录' }}</h2>
           <p class="card-excerpt">{{ r.content }}</p>
           <p v-if="r.understanding" class="understanding">我的理解　{{ r.understanding }}</p>
 
@@ -262,15 +262,18 @@ onMounted(async () => {
   font-size: 15px;
 }
 .card-meta {
-  margin-top: 6px;
   display: flex;
   gap: 12px;
-  font-size: 12.5px;
+  font: var(--type-meta);
   color: var(--muted);
 }
+.card-meta .date svg { width: 16px; color: var(--mark-study); }
 .card-meta .date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-serif);
-  color: var(--ink-2);
+  color: var(--mark-study);
 }
 .card-excerpt {
   margin-top: 8px;
@@ -285,7 +288,7 @@ onMounted(async () => {
   justify-content: center;
 }
 summary {cursor:pointer;text-align:center;min-width:36px;color:var(--muted)}.card-main{min-width:0;overflow-wrap:anywhere}
-.understanding { font:var(--type-meta); color:var(--mark-study); max-width:100%; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; }
+.understanding { border-left:2px solid var(--mark-study); padding-left:10px; margin-top:8px; font:var(--type-meta); color:var(--mark-study); max-width:100%; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; }
 @media(max-width:580px) {
   .card-meta { flex-wrap:wrap; gap:4px 12px; }
   .understanding { -webkit-line-clamp:2; }
