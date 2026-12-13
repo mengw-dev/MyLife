@@ -61,9 +61,11 @@ public class DiaryController {
         @RequestParam(required = false)
         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
         LocalDate to,
-        @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId
+        @Parameter(description = "人生阶段筛选") @RequestParam(required = false) Long stageId,
+        @Parameter(description = "仅本人拥有的日记，含体验私有副本")
+        @RequestParam(defaultValue = "false") boolean ownedOnly
     ) {
-        return ApiResponse.success(diaryService.page(page, pageSize, keyword, from, to, stageId));
+        return ApiResponse.success(diaryService.page(page, pageSize, keyword, from, to, stageId, ownedOnly));
     }
 
     @Operation(summary = "创建日记", description = "Idempotency-Key 可选；同账号用相同标识重试原请求时返回原 ID")

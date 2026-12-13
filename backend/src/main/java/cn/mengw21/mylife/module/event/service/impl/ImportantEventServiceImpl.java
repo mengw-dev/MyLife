@@ -109,7 +109,7 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         var records = trialRecords.loadPageRecords(page.getRecords(), eventMapper);
         var privateEvents = records.values().stream().filter(event -> event.getUserId() == userId).toList();
         var diaryIds = privateEvents.stream().map(ImportantEvent::getDiaryId).filter(Objects::nonNull).toList();
-        var visibleDiaryIds = trialRecords.findVisibleDiaryIds(userId, diaryIds);
+        var visibleDiaryIds = trialRecords.findVisibleIds(EntryType.DIARY, userId, diaryIds);
         var media = findMediaIdsByEventId(privateEvents);
         return PageResponse.of(page, reference -> {
             var event = records.get(reference.recordId());
@@ -133,7 +133,8 @@ public class ImportantEventServiceImpl implements ImportantEventService {
         }
         Long diaryId = event.getDiaryId();
         if (diaryId != null) {
-            diaryId = trialRecords.findVisibleDiaryIds(userId, List.of(diaryId)).getOrDefault(diaryId, diaryId);
+            diaryId = trialRecords.findVisibleIds(EntryType.DIARY, userId, List.of(diaryId))
+                .getOrDefault(diaryId, diaryId);
         }
         var media = findMediaIdsByEventId(List.of(event)).getOrDefault(event.getId(), List.of());
         return toEventVO(reference.visibleId(), event, true, diaryId, media);
@@ -287,7 +288,9 @@ public class ImportantEventServiceImpl implements ImportantEventService {
             .map(ImportantEvent::getId)
             .toList();
         List<EventMediaLink> links = eventMediaLinkMapper.selectList(
-            Wrappers.<EventMediaLink>lambdaQuery().in(EventMediaLink::getEventId, eventIds)
+            Wrappers.<EventMediaLink>lambdaQuery()
+                .in(EventMediaLink::getEventId, eventIds)
+                .orderByAsc(EventMediaLink::getId)
         );
         return links.stream()
             .collect(Collectors.groupingBy(

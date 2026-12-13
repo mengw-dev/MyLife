@@ -14,6 +14,18 @@ import java.time.LocalDate;
  */
 public interface DiaryService {
 
+    /** 默认范围包含未修改的体验模板日记。 */
+    default PageResponse<DiaryVO> page(
+        long pageNo,
+        long pageSize,
+        String keyword,
+        LocalDate from,
+        LocalDate to,
+        Long stageId
+    ) {
+        return page(pageNo, pageSize, keyword, from, to, stageId, false);
+    }
+
     /**
      * 日记分页查询（默认 20 条/页，最大 100）
      *
@@ -23,6 +35,7 @@ public interface DiaryService {
      * @param from     记录日期下限，可空
      * @param to       记录日期上限，可空
      * @param stageId  人生阶段筛选，可空
+     * @param ownedOnly 仅返回当前用户拥有的记录（含体验私有副本）
      */
     PageResponse<DiaryVO> page(
         long pageNo,
@@ -30,7 +43,8 @@ public interface DiaryService {
         String keyword,
         LocalDate from,
         LocalDate to,
-        Long stageId
+        Long stageId,
+        boolean ownedOnly
     );
 
     /** 日记详情 */

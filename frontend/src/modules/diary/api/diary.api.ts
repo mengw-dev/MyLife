@@ -6,6 +6,7 @@ import type { PageResponse } from '@/shared/types/http'
 export interface DiaryQuery {
   page?: number
   pageSize?: number
+  ownedOnly?: boolean
   keyword?: string
   from?: string
   to?: string

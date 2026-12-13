@@ -7,6 +7,10 @@ public record TrialRecordFilter(
     LocalDate to,
     Long stageId,
     Long noteId,
-    String keyword
+    String keyword,
+    boolean ownedOnly
 ) {
+    public TrialRecordFilter(LocalDate from, LocalDate to, Long stageId, Long noteId, String keyword) {
+        this(from, to, stageId, noteId, keyword, false);
+    }
 }

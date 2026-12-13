@@ -69,6 +69,9 @@
 
     <select id="selectVisiblePage" resultMap="recordReference">
         <include refid="trialReferences"/>
+        <if test="filter.ownedOnly">
+          AND source_record.user_id = #{userId}
+        </if>
         <if test="filter.from != null">
           AND <include refid="recordDate"/> &gt;= #{filter.from}
         </if>

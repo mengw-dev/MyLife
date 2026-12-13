@@ -5,7 +5,7 @@ import cn.mengw21.mylife.common.entity.BaseEntity;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.trial.mapper.TrialRecordMapper;
-import cn.mengw21.mylife.module.trial.mapper.TrialRecordMapper.DiaryCopyMapping;
+import cn.mengw21.mylife.module.trial.mapper.TrialRecordMapper.CopyMapping;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -86,11 +86,11 @@ public class TrialRecordService {
         }
     }
 
-    public Map<Long, Long> findVisibleDiaryIds(long userId, Collection<Long> physicalIds) {
+    public Map<Long, Long> findVisibleIds(EntryType type, long userId, Collection<Long> physicalIds) {
         if (CurrentUser.getTrialTemplateUserId() == null || physicalIds.isEmpty()) {
             return Map.of();
         }
-        return mapper.selectDiaryCopyMappings(userId, physicalIds).stream()
-            .collect(Collectors.toMap(DiaryCopyMapping::copiedRecordId, DiaryCopyMapping::templateRecordId));
+        return mapper.selectCopyMappings(type.getCode(), userId, physicalIds).stream()
+            .collect(Collectors.toMap(CopyMapping::copiedRecordId, CopyMapping::templateRecordId));
     }
 }

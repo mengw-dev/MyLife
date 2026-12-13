@@ -39,7 +39,8 @@ public class TrialSessionFilter extends OncePerRequestFilter {
         boolean renew = path.startsWith("/api/v1/")
             && !path.startsWith("/api/v1/auth/")
             && !path.startsWith("/api/v1/trial/")
-            && !(path.startsWith("/api/v1/media/") && path.endsWith("/content"))
+            && !(path.startsWith("/api/v1/media/")
+                && (path.endsWith("/content") || path.endsWith("/thumbnail")))
             && !"OPTIONS".equals(request.getMethod());
         if (!lifecycle.validateTrialSession(CurrentUser.requireUserId(), CurrentUser.getTrialTemplateUserId(), renew)) {
             loginSessions.endLoginSession(request, response);

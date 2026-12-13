@@ -56,17 +56,18 @@ public interface TrialRecordMapper {
         SELECT copied_record_id, template_record_id
         FROM trial_record_override
         WHERE trial_user_id = #{userId}
-          AND record_type = 'diary'
+          AND record_type = #{type}
           AND copied_record_id IN
           <foreach collection="copyIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         </script>
         """)
-    List<DiaryCopyMapping> selectDiaryCopyMappings(
+    List<CopyMapping> selectCopyMappings(
+        @Param("type") String type,
         @Param("userId") long userId,
         @Param("copyIds") Collection<Long> copyIds
     );
 
-    record DiaryCopyMapping(
+    record CopyMapping(
         Long copiedRecordId,
         Long templateRecordId
     ) {

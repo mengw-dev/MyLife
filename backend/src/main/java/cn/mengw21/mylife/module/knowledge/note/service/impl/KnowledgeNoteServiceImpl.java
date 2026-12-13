@@ -19,6 +19,8 @@ import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.study.entity.StudyRecord;
 import cn.mengw21.mylife.module.study.mapper.StudyRecordMapper;
 import cn.mengw21.mylife.module.study.vo.StudyRecordVO;
+import cn.mengw21.mylife.module.timeline.enums.EntryType;
+import cn.mengw21.mylife.module.trial.service.record.TrialRecordService;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -45,6 +47,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     private final KnowledgeNoteMediaLinkMapper noteMediaLinkMapper;
     private final KnowledgeCategoryMapper categoryMapper;
     private final StudyRecordMapper studyRecordMapper;
+    private final TrialRecordService trialRecords;
     private final MediaOwnershipGuard mediaOwnershipGuard;
     private final DeletedRecordService deletedRecords;
     private final AccountWriteLock accountWriteLock;
@@ -172,6 +175,7 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<StudyRecordVO> listStudyRecords(Long id) {
         long userId = CurrentUser.requireUserId();
         requireOwnedNote(userId, id);
@@ -182,8 +186,13 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
                 .orderByDesc(StudyRecord::getStudyDate)
                 .orderByDesc(StudyRecord::getId)
         );
+        var visibleIds = trialRecords.findVisibleIds(
+            EntryType.STUDY, userId, records.stream().map(StudyRecord::getId).toList()
+        );
         return records.stream()
-            .map(StudyRecordVO::from)
+            .map(record -> StudyRecordVO.from(
+                visibleIds.getOrDefault(record.getId(), record.getId()), record, true
+            ))
             .toList();
     }
 
@@ -251,7 +260,9 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
             return Map.of();
         }
         List<KnowledgeNoteMediaLink> links = noteMediaLinkMapper.selectList(
-            Wrappers.<KnowledgeNoteMediaLink>lambdaQuery().in(KnowledgeNoteMediaLink::getNoteId, noteIds)
+            Wrappers.<KnowledgeNoteMediaLink>lambdaQuery()
+                .in(KnowledgeNoteMediaLink::getNoteId, noteIds)
+                .orderByAsc(KnowledgeNoteMediaLink::getId)
         );
         return links.stream()
             .collect(Collectors.groupingBy(

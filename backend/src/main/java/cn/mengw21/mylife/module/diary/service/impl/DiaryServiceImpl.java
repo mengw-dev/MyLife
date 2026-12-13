@@ -63,14 +63,17 @@ public class DiaryServiceImpl implements DiaryService {
         String keyword,
         LocalDate from,
         LocalDate to,
-        Long stageId
+        Long stageId,
+        boolean ownedOnly
     ) {
         RecordDates.validateRange(from, to);
         Long userId = CurrentUser.requireUserId();
 
         Long templateUserId = CurrentUser.getTrialTemplateUserId();
         if (templateUserId != null) {
-            return pageTrialDiaries(userId, templateUserId, pageNo, pageSize, keyword, from, to, stageId);
+            return pageTrialDiaries(
+                userId, templateUserId, pageNo, pageSize, keyword, from, to, stageId, ownedOnly
+            );
         }
 
         var query = Wrappers.<Diary>lambdaQuery().eq(Diary::getUserId, userId);
@@ -112,12 +115,13 @@ public class DiaryServiceImpl implements DiaryService {
         String keyword,
         LocalDate from,
         LocalDate to,
-        Long stageId
+        Long stageId,
+        boolean ownedOnly
     ) {
         String term = StringUtils.hasText(keyword) ? keyword.strip() : null;
         var page = trialRecords.pageVisibleRecords(
             EntryType.DIARY, userId, templateUserId, pageNo, pageSize == 0 ? DEFAULT_PAGE_SIZE : pageSize,
-            new TrialRecordFilter(from, to, stageId, null, term)
+            new TrialRecordFilter(from, to, stageId, null, term, ownedOnly)
         );
         var records = trialRecords.loadPageRecords(page.getRecords(), diaryMapper);
         var media = findMediaIdsByDiaryId(records.values().stream()
@@ -295,7 +299,9 @@ public class DiaryServiceImpl implements DiaryService {
             return Map.of();
         }
         List<DiaryMediaLink> links = diaryMediaLinkMapper.selectList(
-            Wrappers.<DiaryMediaLink>lambdaQuery().in(DiaryMediaLink::getDiaryId, diaryIds)
+            Wrappers.<DiaryMediaLink>lambdaQuery()
+                .in(DiaryMediaLink::getDiaryId, diaryIds)
+                .orderByAsc(DiaryMediaLink::getId)
         );
         return links.stream()
             .collect(Collectors.groupingBy(

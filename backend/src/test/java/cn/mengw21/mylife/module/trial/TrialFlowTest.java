@@ -193,6 +193,14 @@ class TrialFlowTest extends BaseIntegrationTest {
         assertEquals(1, count("SELECT COUNT(*) FROM diary WHERE user_id = ?", userA));
         mockMvc.perform(get(DIARIES + "/{id}", copyId).session(b)).andExpect(status().isNotFound());
 
+        mockMvc.perform(get(DIARIES).session(a).param("ownedOnly", "true").param("pageSize", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.records[0].id").value(Long.toString(original)));
+        mockMvc.perform(get(DIARIES).session(b).param("ownedOnly", "true"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(0));
+
         mockMvc.perform(get(DIARIES).session(a).param("keyword", "第二次").param("pageSize", "1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.total").value(1))
@@ -218,6 +226,28 @@ class TrialFlowTest extends BaseIntegrationTest {
         MockHttpSession fresh = enterTrial("programmer");
         assertNotEquals(userA, currentUserId(fresh));
         assertTitle(fresh, DIARIES, original, "模板原文");
+    }
+
+    @Test
+    void noteLinksUseTheSameStudyIdAsTheTrialDetail() throws Exception {
+        long original = createRecord(loginTemplate(), STUDY, """
+            {"title":"模板学习","content":"正文","studyDate":"2025-04-01"}
+            """);
+        MockHttpSession visitor = enterTrial("programmer");
+        long category = createRecord(visitor, "/api/v1/knowledge/categories", """
+            {"name":"课程"}
+            """);
+        long note = createRecord(visitor, "/api/v1/knowledge/notes", """
+            {"title":"课堂笔记","contentMarkdown":"正文","categoryId":"%d"}
+            """.formatted(category));
+        updateRecord(visitor, STUDY, original, """
+            {"expectedVersion":0,"title":"课后复习","content":"正文","studyDate":"2025-04-01","noteId":"%d"}
+            """.formatted(note));
+
+        mockMvc.perform(get("/api/v1/knowledge/notes/{id}/study-records", note).session(visitor))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].id").value(Long.toString(original)));
+        assertTitle(visitor, STUDY, original, "课后复习");
     }
 
     @Test
@@ -272,10 +302,12 @@ class TrialFlowTest extends BaseIntegrationTest {
         MockHttpSession a = enterTrial("programmer");
         long userId = currentUserId(a);
         createRecord(a, DIARIES, diary("体验日记", "2025-04-01"));
+        long photo = uploadPng(a);
         LocalDateTime soon = LocalDateTime.now(ZoneOffset.UTC).plusMinutes(1).withNano(0);
         jdbc.update("UPDATE t_user SET trial_expires_at = ? WHERE id = ?", soon, userId);
 
         currentUserId(a);
+        mockMvc.perform(get("/api/v1/media/{id}/thumbnail", photo).session(a)).andExpect(status().isOk());
         assertEquals(soon, expiryOf(userId));
         mockMvc.perform(get(DIARIES).session(a)).andExpect(status().isOk());
         assertTrue(expiryOf(userId).isAfter(soon.plusMinutes(25)));
