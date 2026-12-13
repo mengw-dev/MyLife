@@ -103,6 +103,40 @@ test('切换会话后忽略先前恢复请求，业务请求只带当前账号�
   assert.equal(await readHeader(), undefined)
 })
 
+test('设备会话接口只发送设备键，列表与退出均由页面反馈结果', async t => {
+  const { default: http } = await server.ssrLoadModule('/src/shared/api/http.ts')
+  const previous = http.defaults.adapter
+  const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  t.after(() => {
+    http.defaults.adapter = previous
+    if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor)
+    else delete globalThis.document
+  })
+  globalThis.document = { cookie: 'XSRF-TOKEN=local-fixture' }
+  const requests = []
+  const sessions = [{ key: 'test-key', current: false, lastActiveAt: '2026-01-01T00:00:00Z' }]
+  http.defaults.adapter = async config => {
+    requests.push([config.method, config.url, config.quiet])
+    return { config, data: { code: 0, data: config.method === 'get' ? sessions : null } }
+  }
+  assert.deepEqual(await authApi.listDeviceSessions(), sessions)
+  assert.equal(await authApi.revokeDeviceSession(sessions[0].key), null)
+  assert.deepEqual(requests, [['get', '/auth/sessions', true], ['delete', '/auth/sessions/test-key', true]])
+})
+
+test('日记与笔记草稿保留各自入口，编辑键不丢长整型 ID', async () => {
+  const { cloudDraftLocation } = await server.ssrLoadModule('/src/shared/utils/cloudDraftLocation.ts')
+  const id = '9007199254740993'
+  const draft = '00000000-1111-2222-3333-444444444444'
+  for (const routes of [
+    { edit: 'library-edit', create: 'library-new' },
+    { edit: 'manage-note-edit', create: 'manage-note-new' },
+  ]) {
+    assert.deepEqual(cloudDraftLocation('edit.' + id, routes), { name: routes.edit, params: { id } })
+    assert.deepEqual(cloudDraftLocation('new.' + draft, routes), { name: routes.create, query: { draft } })
+  }
+})
+
 after(() => server?.close())
 
 test('会话查询暂时失败后可以重试，两个同时打开的入口共享恢复请求', async (t) => {

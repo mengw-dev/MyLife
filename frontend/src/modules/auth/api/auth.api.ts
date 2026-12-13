@@ -29,6 +29,12 @@ export interface TrialTemplates {
   templates: { key: string; name: string }[]
 }
 
+export interface DeviceSession {
+  key: string
+  lastActiveAt: string
+  current: boolean
+}
+
 export const authApi = {
   csrf: () => get<{ token: string }>('/auth/csrf'),
   registrationStatus: () => get<{ enabled: boolean; inviteRequired: boolean }>('/auth/registration', undefined, { quiet: true }),
@@ -38,6 +44,8 @@ export const authApi = {
   startTrial: (templateKey?: string) => post<User>('/trial/session', { templateKey }),
   logout: () => post<null>('/auth/logout'),
   me: () => get<User>('/auth/me'),
+  listDeviceSessions: () => get<DeviceSession[]>('/auth/sessions', undefined, { quiet: true }),
+  revokeDeviceSession: (key: string) => del<null>('/auth/sessions/' + encodeURIComponent(key), { quiet: true }),
   changePassword: (payload: ChangePasswordRequest) => put<null>('/auth/password', payload),
   issueRecoveryCode: (password: string) => post<{ recoveryCode: string }>('/account/recovery-code', { password }),
   resetPassword: (payload: ResetPasswordRequest) => post<null>('/auth/password/reset', payload),

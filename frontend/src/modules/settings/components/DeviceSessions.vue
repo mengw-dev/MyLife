@@ -1,19 +1,11 @@
 <script setup lang="ts">
 import { displayTimestamp } from '@/shared/utils/date'
 import { ref } from 'vue'
-import { del, get } from '@/shared/api/http'
+import { authApi } from '@/modules/auth/api/auth.api'
 import { useResource } from '@/shared/composables/useResource'
 import ResourceState from '@/shared/components/ResourceState.vue'
 
-interface DeviceSession {
-  key: string
-  lastActiveAt: string
-  current: boolean
-}
-
-const quiet = { quiet:true }
-const { data, loading, error, retry } = useResource(() =>
-  get<DeviceSession[]>('/auth/sessions', undefined, quiet))
+const { data, loading, error, retry } = useResource(authApi.listDeviceSessions)
 const busy = ref(false)
 const message = ref('')
 
@@ -21,7 +13,7 @@ async function revoke(key: string) {
   busy.value = true
   message.value = ''
   try {
-    await del('/auth/sessions/' + key, quiet)
+    await authApi.revokeDeviceSession(key)
     message.value = '已结束所选会话。'
     retry()
   } catch (cause) {

@@ -6,6 +6,7 @@ import { ElMessageBox } from 'element-plus'
 import DraftListItem from '@/shared/components/DraftListItem.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { useResource } from '@/shared/composables/useResource'
+import { cloudDraftLocation } from '@/shared/utils/cloudDraftLocation'
 import { useAuthStore } from '@/stores/auth'
 import { cloudDiaryAvailable, diaryDraftApi, type DiaryDraftSummary } from '../api/diaryDraft.api'
 
@@ -18,9 +19,7 @@ const { data: drafts, loading, error, retry } = useResource(async () => {
 })
 
 function draftLocation(key: string) {
-  return key.startsWith('edit.')
-    ? { name: 'library-edit', params: { id: key.slice(5) } }
-    : { name: 'library-new', query: { draft: key.slice(4) } }
+  return cloudDraftLocation(key, { edit: 'library-edit', create: 'library-new' })
 }
 
 async function discard(draft: DiaryDraftSummary) {

@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 import DraftListItem from '@/shared/components/DraftListItem.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { useResource } from '@/shared/composables/useResource'
+import { cloudDraftLocation } from '@/shared/utils/cloudDraftLocation'
 import { cloudNoteAvailable, noteDraftApi, type NoteDraftSummary } from '../api/noteDraft.api'
 
 const auth = useAuthStore()
@@ -17,9 +18,7 @@ const activeKey = ref('')
 const message = ref('')
 
 function draftLocation(key: string) {
-  return key.startsWith('edit.')
-    ? { name: 'manage-note-edit', params: { id: key.slice(5) } }
-    : { name: 'manage-note-new', query: { draft: key.slice(4) } }
+  return cloudDraftLocation(key, { edit: 'manage-note-edit', create: 'manage-note-new' })
 }
 
 async function discard(draft: NoteDraftSummary) {
