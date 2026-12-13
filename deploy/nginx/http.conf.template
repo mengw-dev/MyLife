@@ -5,6 +5,7 @@ map "${MYLIFE_HTTPS_PORT}" $mylife_https_port_suffix {
 
 server {
     listen 80;
+    access_log /var/log/nginx/access.log mylife_private;
     server_name ${MYLIFE_SITE_ADDRESS};
 
     location ^~ /.well-known/acme-challenge/ {

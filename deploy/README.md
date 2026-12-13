@@ -26,11 +26,11 @@ MySQL 默认使用 8.4。已有 MySQL 8.0 数据先在与源相同的大版本�
 
 ## HTTPS 续期
 
-Certbot 和 Nginx 共用 ACME 验证目录与证书卷。Nginx 只读证书。续期后向 Nginx 发送重载信号，已有连接可继续处理。项目放在 `/opt/mylife` 时，可使用仓库中的 systemd 定时器。其他部署目录同步调整服务文件的工作路径。
+Certbot 和 Nginx 共用 ACME 验证目录与证书卷。Nginx 只读证书。续期后向 Nginx 发送重载信号，已有连接可继续处理。项目放在 `/opt/mylife` 时，可使用仓库中的 systemd 定时器。其他部署目录同步调整服务文件的工作路径。启用前按下文“备份、恢复与告警”配置 /etc/mylife/maintenance.env 并安装告警单元。续期命令、Nginx 配置检查或发送重载信号任一步失败都会触发该单元；未配置告警地址时只记录本机日志。定时任务成功不代表线上证书已切换，仍需从外部核对有效期。
 
 ```bash
 docker compose run --rm certbot renew --dry-run
-sudo install -m 0644 systemd/mylife-certificate-renewal.{service,timer} /etc/systemd/system/
+sudo install -m 0644 systemd/mylife-certificate-renewal.{service,timer} systemd/mylife-alert@.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now mylife-certificate-renewal.timer
 journalctl -u mylife-certificate-renewal.service
@@ -93,6 +93,8 @@ python3 maintenance.py --env-file .env audit-media --compose-file compose.cluste
 S3 对账遍历对象清单，排除专用于 ZIP 的 `_exports/`。扫描前后各读取一次原图与待删除队列，用于识别扫描期间并行完成的上传或删除。发现差异返回 2，数据库或存储清单无法完整读取时返回 1。恢复后另从应用下载已知原图，按备份前的 SHA-256 校验内容。
 
 ## 请求与归档任务排查
+
+项目镜像中的 HTTP 重定向、HTTPS 入口和集群入口统一使用精简的 Nginx 访问日志，只记录时间、请求方法、状态、响应体字节数、耗时和响应中的请求 ID，不记录请求路径、查询参数和来源地址。Nginx 错误日志及外部代理不受此格式控制，仍应限制其访问和保留期限。
 
 API 响应的 `X-Request-Id` 对应一条 `api_request` 日志，含实例标识、请求方法、路由模板、HTTP 状态和毫秒耗时。`MYLIFE_INSTANCE_ID` 用于标识当前实例。日志记录路由模板，保留日记正文、查询参数和凭据在业务处理范围内。用响应中的请求 ID 在 `docker compose logs` 查找对应行。后台归档使用共享 MySQL 时，用以下只读查询查看积压数和最早更新时间。
 

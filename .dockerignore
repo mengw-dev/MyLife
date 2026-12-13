@@ -9,5 +9,10 @@
 **/uploads
 **/logs
 **/.env
+**/.env.local
+**/.env.*.local
+**/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
 **/*.log
 docs

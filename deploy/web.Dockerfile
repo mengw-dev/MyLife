@@ -5,7 +5,9 @@ FROM ${NODE_IMAGE} AS build
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-COPY frontend/ ./
+COPY frontend/index.html frontend/.env.production frontend/vite.config.ts frontend/tsconfig*.json ./
+COPY frontend/public/ public/
+COPY frontend/src/ src/
 ARG VITE_SUPPORT_EMAIL
 RUN npm run build
 
@@ -13,7 +15,7 @@ FROM ${NGINX_IMAGE} AS web
 USER root
 RUN rm /etc/nginx/conf.d/default.conf
 COPY deploy/nginx/site.conf deploy/nginx/proxy.conf /etc/nginx/snippets/
-COPY deploy/nginx/static-cache.conf /etc/nginx/conf.d/
+COPY deploy/nginx/00-access-log.conf deploy/nginx/static-cache.conf /etc/nginx/conf.d/
 COPY --from=build /src/dist/ /usr/share/nginx/html/
 
 FROM web AS cluster
