@@ -216,7 +216,7 @@ async function deleteAccount() {
         <section v-show="chapter === 'scene'" class="settings-panel" aria-label="时间线场景">
           <div class="chapter-body">
             <p class="panel-hint">只改变时间线的氛围背景，不影响记录内容。</p>
-            <TimelineScenePicker />
+            <TimelineScenePicker v-if="chapter === 'scene'" />
           </div>
         </section>
         <section v-show="chapter === 'account'" class="settings-panel" aria-label="账号与安全">
@@ -324,7 +324,11 @@ async function deleteAccount() {
 .night-options :checked + span { color:var(--accent-deep); background:var(--accent-soft); font-weight:600; }
 .night-options :focus-visible + span { outline:2px solid var(--accent); }
 .exit-action { color:var(--danger); border-color:color-mix(in srgb,var(--danger) 45%,var(--line)); }
-@media (min-width:600px) { .chapter-body :deep(.scene-picker) { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (min-width:600px) {
+  .chapter-body :deep(.scene-picker) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .chapter-body :deep(.scene-picker .panorama) { grid-column:auto; }
+  .chapter-body :deep(.scene-picker .panorama .sample) { height:84px; }
+}
 .identity { display:flex; align-items:center; gap:16px; margin:0 0 12px; padding:4px 0; overflow-wrap:anywhere; }
 .profile-avatar { --account-avatar-size: 44px; }
 .identity strong { font:600 19px/1.4 var(--font-sans); }

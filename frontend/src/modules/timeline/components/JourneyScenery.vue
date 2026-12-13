@@ -4,12 +4,15 @@ import type { TimelineScene } from '../composables/useJourneyPreferences'
 import WindowWeather from './WindowWeather.vue'
 import Starfield from './scenery/Starfield.vue'
 import CityLights from './scenery/CityLights.vue'
+import type { CameraPosition } from '../utils/journeyTime'
+import StepsScene from './scenery/steps/StepsScene.vue'
 import LakeBackdrop from './LakeBackdrop.vue'
 
 const props = withDefaults(defineProps<{
   scene: TimelineScene
   level: 'year' | 'month' | 'day'
   month?: number
+  position?: CameraPosition
   animated?: boolean
 }>(), { animated: false })
 
@@ -34,6 +37,8 @@ const sceneryClass = computed(() => [`scene-${props.scene}`, `level-${props.leve
       <LakeBackdrop :scene="scene" :animated="animated" :month="level === 'year' ? undefined : month" />
       <WindowWeather v-if="scene !== 'lake'" :animated="animated" :snow="scene === 'snow'" />
     </template>
+    <StepsScene v-else-if="scene === 'steps'" :month="level === 'year' ? undefined : month"
+      :position="position" :animated="animated" />
     <Starfield v-else-if="scene === 'stars'" class="vista" />
     <CityLights v-else-if="scene === 'city'" class="vista" />
     <template v-else-if="scene === 'ribbon'">

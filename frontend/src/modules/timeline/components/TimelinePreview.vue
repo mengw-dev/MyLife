@@ -100,7 +100,7 @@ const focused = computed(() => Number.isFinite(center.value) ? memory(center.val
     <div v-if="focused" role="img" :aria-label="focused.label + '，' + focused.title">
       <CurvedJourney :position="position" :preview-level="level" :memory="memory" @resize="width = $event || width">
         <template v-if="weather" #scenery>
-          <DiaryPreviewScenery :weather="weather" />
+          <DiaryPreviewScenery :weather="weather" :month="calendar(center).month" />
         </template>
       </CurvedJourney>
     </div>

@@ -5,7 +5,7 @@ import { journeyReduced, showPreviewWeather, timelineScene } from '../composable
 import JourneyScenery from './JourneyScenery.vue'
 import WindowWeather from './WindowWeather.vue'
 
-const props = defineProps<{ weather: WeatherCode }>()
+const props = defineProps<{ weather: WeatherCode; month: number }>()
 // 复用窗雨、初雪的湖景底图，避免场景的降水与手选天气重叠。
 const backdrop = computed(() => {
   const scene = timelineScene.value
@@ -17,7 +17,7 @@ const heavy = computed(() => props.weather.startsWith('HEAVY_') || props.weather
 </script>
 
 <template>
-  <JourneyScenery :scene="backdrop" level="day" />
+  <JourneyScenery :scene="backdrop" :month="backdrop === 'steps' ? month : undefined" level="day" />
   <span v-if="showPreviewWeather && !journeyReduced"
     class="preview-weather" :class="weather.toLowerCase()" aria-hidden="true">
     <WindowWeather v-if="rain || snow" :snow="snow" :heavy="heavy" animated />

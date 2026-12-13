@@ -3,6 +3,7 @@ import { readonly, ref } from 'vue'
 export { reducedMotion as journeyReduced } from '@/shared/composables/useMotionPreference'
 
 export const timelineScenes = [
+  { value: 'steps', label: '花下石阶', description: '随月份换季，滑动时风过枝头' },
   { value: 'plain', label: '纸间', description: '温暖纸色与安静星光' },
   { value: 'lake', label: '湖畔', description: '远山、湖面与柔软水纹' },
   { value: 'stars', label: '星野', description: '群山之上，偶有流星划过' },

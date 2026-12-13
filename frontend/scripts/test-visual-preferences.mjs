@@ -86,3 +86,39 @@ test('湖畔按年鉴月份改变景物，年份总览不指定季节', async t 
   assert.ok(lakeMonth(11).maple < lakeMonth(10).maple)
   assert.ok(lakeMonth(1).frost > lakeMonth(2).frost)
 })
+
+test('花下石阶的保存与四季分界，年份视图固定春景', async t => {
+  const stored = new Map([['mylife.timeline.scene', 'steps']])
+  const { timeline } = await loadPreferences(t, {
+    getItem: key => stored.get(key),
+    setItem: (key, value) => stored.set(key, value),
+  })
+  assert.equal(timeline.timelineScene.value, 'steps')
+  timeline.setTimelineScene('lake')
+  timeline.setTimelineScene('steps')
+  assert.equal(stored.get('mylife.timeline.scene'), 'steps')
+  const server = await startTestServer(t)
+  const { seasonForMonth } = await server.ssrLoadModule('/src/modules/timeline/components/scenery/steps/wind.ts')
+  assert.equal(seasonForMonth(), 'spring')
+  assert.deepEqual(Array.from({ length: 12 }, (_, i) => seasonForMonth(i + 1)), [
+    'winter', 'winter', 'spring', 'spring', 'spring', 'summer',
+    'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter',
+  ])
+})
+
+test('花下石阶按画面位移起风，反向有惯性，停下后衰减，缩放不触发', async t => {
+  const server = await startTestServer(t)
+  const { travel, HillsideWind } = await server.ssrLoadModule('/src/modules/timeline/components/scenery/steps/wind.ts')
+  const from = { center: 21, scale: 10 }
+  assert.equal(travel(from, { center: 31, scale: 10 }), -100)
+  assert.equal(travel(from, { center: 1, scale: 11 }), 0)
+  assert.equal(travel(from, { center: -400, scale: 10 }), 200)
+  const wind = new HillsideWind()
+  wind.advance(200, .04, 0)
+  assert.equal(wind.gust, 1)
+  assert.ok(wind.sway > 0 && wind.sway < 1)
+  wind.advance(-200, .04, .04)
+  assert.ok(wind.gust < 0 && wind.sway > 0)
+  for (let i = 2; i < 90; i++) wind.advance(0, .04, i * .04)
+  assert.ok(Math.abs(wind.gust) < .001 && Math.abs(wind.sway) < .35)
+})

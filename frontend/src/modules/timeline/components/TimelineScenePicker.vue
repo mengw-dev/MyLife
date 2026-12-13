@@ -11,7 +11,7 @@ const group = useId()
 
 <template>
   <fieldset class="scene-picker" aria-label="时间线场景">
-    <label v-for="scene in timelineScenes" :key="scene.value">
+    <label v-for="scene in timelineScenes" :key="scene.value" :class="{ panorama: scene.value === 'steps' }">
       <input type="radio" :name="group" :checked="timelineScene === scene.value"
         @change="setTimelineScene(scene.value)">
       <span class="sample">
@@ -50,6 +50,8 @@ const group = useId()
 <style scoped>
 .scene-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; padding:0; border:0; min-width:0; }
 .scene-picker label { position:relative; cursor:pointer; display:grid; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--surface); transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease); }
+.scene-picker .panorama { grid-column: 1 / -1; }
+.panorama .sample { height: clamp(94px, 14vh, 158px); }
 .scene-picker label:hover { border-color:var(--line-strong); transform:translateY(-2px); box-shadow:var(--shadow-panel); }
 .scene-picker label:has(:checked) { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
 label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }

@@ -112,7 +112,7 @@ const chapter = computed(() => {
   }
 })
 const showSceneMotion = computed(() => !props.previewLevel && !journeyReduced.value
-  && (activeLevel.value !== 'day' || ['lake', 'rain', 'snow'].includes(timelineScene.value)))
+  && (activeLevel.value !== 'day' || ['lake', 'steps', 'rain', 'snow'].includes(timelineScene.value)))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const yearPreview = computed(() => {
   if (props.previewLevel || activeLevel.value !== 'year' || props.position.scale > 1.5
@@ -278,7 +278,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 
     <slot name="scenery">
       <JourneyScenery :month="calendar(position.center).month" :scene="timelineScene" :level="activeLevel" :animated="showSceneMotion"
-        :style="{ '--pan': shift + 'px' }" />
+        :position="timelineScene === 'steps' ? position : undefined" :style="{ '--pan': shift + 'px' }" />
     </slot>
     <svg class="journey-route" aria-hidden="true"><path :d="route.path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="route.path" pathLength="1" />
@@ -381,6 +381,9 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 .journey-intro > div > span { display:block; margin-bottom:8px; color:var(--warm); font:600 10px/1.5 var(--font-sans); letter-spacing:.17em; }
 .journey-intro h1 { font:550 clamp(26px,3vw,40px)/1.2 var(--font-serif); letter-spacing:-.055em; }
 .dragging { cursor:grabbing; }
+.journey-viewport:has(.scene-steps) :is(.journey-label, .node-memory, .period-heading, .year-excerpt) {
+  text-shadow: 0 1px 3px var(--bg), 0 0 9px var(--bg);
+}
 .journey-route { position:absolute; z-index:1; inset:0; width:100%; height:100%; pointer-events:none; fill:none; }
 .route-line { stroke:color-mix(in srgb, var(--accent) 48%, var(--line-strong)); stroke-width:1.8; opacity:.68; stroke-linecap:round; }
 .route-glow { stroke:var(--accent); stroke-width:9; stroke-opacity:.09; stroke-linecap:round; }
