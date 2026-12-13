@@ -2,29 +2,46 @@ package cn.mengw21.mylife.web;
 
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @TestPropertySource(properties = "mylife.public-write-limit-enabled=true")
+@Import(PublicWriteRateLimitTest.TestTime.class)
 class PublicWriteRateLimitTest extends BaseIntegrationTest {
+
+    @TestConfiguration
+    static class TestTime {
+        @Bean
+        Clock fixedClock() {
+            return Clock.fixed(Instant.parse("2026-01-01T10:00:15Z"), ZoneOffset.UTC);
+        }
+    }
 
     @Test
     void rateLimitsPublicWritesByAddressAndEndpoint() throws Exception {
-        int rejected = 0;
-        for (int attempt = 0; attempt < 20; attempt++) {
-            var response = mockMvc.perform(withCsrf(post("/api/v1/auth/register"), fetchCsrfToken())
+        // MockMvc 只调用本地校验逻辑；固定窗口，避免碰巧跨分钟。
+        var csrf = fetchCsrfToken();
+        for (int request = 1; request <= 8; request++) {
+            mockMvc.perform(withCsrf(post("/api/v1/auth/register"), csrf)
                     .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andReturn().getResponse();
-            if (response.getStatus() == 429) {
-                assertTrue(Integer.parseInt(response.getHeader("Retry-After")) > 0);
-                rejected++;
-            }
+                .andExpect(status().isBadRequest())
+                .andExpect(header().doesNotExist("Retry-After"));
         }
-        assertTrue(rejected > 0);
+        mockMvc.perform(withCsrf(post("/api/v1/auth/register"), csrf)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isTooManyRequests())
+            .andExpect(header().string("Retry-After", "45"));
         mockMvc.perform(withCsrf(post("/api/v1/auth/register"), fetchCsrfToken())
                 .with(request -> {
                     request.setRemoteAddr("192.0.2.10");

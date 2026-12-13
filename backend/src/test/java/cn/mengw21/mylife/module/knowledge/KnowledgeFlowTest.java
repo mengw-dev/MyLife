@@ -1,29 +1,33 @@
 package cn.mengw21.mylife.module.knowledge;
 
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
-import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,6 +44,7 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactionManager;
+    @MockitoSpyBean AccountWriteLock accountWriteLock;
 
     @Test
     void concurrentNoteEditsRequireTheLastReadVersionAndPreserveAttachments() throws Exception {
@@ -89,7 +94,7 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
     }
 
     @Test
-    void creatingNoteWaitsForCategoryDeletionAndReturnsNotFound() throws Exception {
+    void creatingNoteRechecksCategoryAfterAccountLockContention() throws Exception {
         var session = registerAndLogin(randomUsername(), "pass12345");
         long userId = currentUserId(session);
         var csrf = fetchCsrfToken();
@@ -105,20 +110,32 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
                 """.formatted(categoryId));
 
         var transaction = new TransactionTemplate(transactionManager);
-        var createStarted = new CountDownLatch(1);
+        // 仅对底层 spy 装配观察逻辑，不能在测试线程上调用要求已有事务的 Spring 代理。
+        AccountWriteLock lockObserver = AopTestUtils.getUltimateTargetObject(accountWriteLock);
+        var contentionObserved = new CountDownLatch(1);
+        // 在创建请求实际进入账号锁时，从该事务对同一行发起非阻塞检查。
+        // 3572 是 MySQL 的 ER_LOCK_NOWAIT，其他 SQL 错误不能当作锁竞争。
+        doAnswer(call -> {
+            var conflict = assertThrows(DataAccessException.class, () ->
+                jdbc.queryForObject("SELECT id FROM t_user WHERE id = ? FOR UPDATE NOWAIT", Long.class, userId)
+            );
+            assertThat(conflict.getMostSpecificCause()).isInstanceOfSatisfying(
+                SQLException.class, cause -> assertThat(cause.getErrorCode()).isEqualTo(3572)
+            );
+            contentionObserved.countDown();
+            return call.callRealMethod();
+        }).when(lockObserver).lockCurrentUser();
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var create = transaction.execute(ignored -> {
                 jdbc.queryForObject("SELECT id FROM t_user WHERE id = ? FOR UPDATE", Long.class, userId);
                 var request = executor.submit(() -> {
-                    createStarted.countDown();
                     return mockMvc.perform(createRequest)
                         .andExpect(status().isNotFound())
                         .andExpect(jsonPath("$.message").value("分类不存在"))
                         .andReturn();
                 });
                 try {
-                    assertTrue(createStarted.await(5, SECONDS));
-                    assertThrows(TimeoutException.class, () -> request.get(250, MILLISECONDS));
+                    assertTrue(contentionObserved.await(10, SECONDS), "未观察到账号行锁竞争");
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException(e);
@@ -127,6 +144,8 @@ class KnowledgeFlowTest extends BaseIntegrationTest {
                 return request;
             });
             create.get(5, SECONDS);
+        } finally {
+            org.mockito.Mockito.reset(lockObserver);
         }
     }
 

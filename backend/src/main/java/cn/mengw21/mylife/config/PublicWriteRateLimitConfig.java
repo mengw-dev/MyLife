@@ -18,8 +18,8 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.HandlerMapping;
 
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Map;
 
 /** 限制单实例公开写入端点的请求速率，按客户端地址和端点分别计数。 */
@@ -34,6 +34,7 @@ public class PublicWriteRateLimitConfig implements WebMvcConfigurer {
         "/api/v1/trial/session", 12
     );
     private final ObjectProvider<SharedRateLimitStore> sharedStore;
+    private final ObjectProvider<Clock> clocks;
 
     private final Cache<ClientEndpoint, Window> requests = Caffeine.newBuilder()
         .expireAfterWrite(Duration.ofMinutes(2))
@@ -61,7 +62,7 @@ public class PublicWriteRateLimitConfig implements WebMvcConfigurer {
     private void limitPublicWrite(HttpServletRequest request, HttpServletResponse response) {
         String path = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
         int maximum = REQUESTS_PER_MINUTE.get(path);
-        long now = Instant.now().getEpochSecond();
+        long now = clocks.getIfAvailable(Clock::systemUTC).instant().getEpochSecond();
         long windowStart = now - now % 60;
         var client = new ClientEndpoint(request.getRemoteAddr(), path);
         var store = sharedStore.getIfAvailable();
