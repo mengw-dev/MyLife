@@ -12,7 +12,7 @@ import { useAuthStore } from '@/stores/auth'
 import type { KnowledgeNote } from '@/shared/types/entities'
 import { noteDraftPrefix, readNoteDraft, storeNoteDraft, type NoteEditDraft } from '../noteDraft'
 import { isNoteDraftConflict, type NoteDraftFields } from '../api/noteDraft.api'
-import { useCloudNoteDraft } from '../useCloudNoteDraft'
+import { noteDraftLimit, useCloudNoteDraft } from '../useCloudNoteDraft'
 import KnowledgeNoteVersionReview from '../components/KnowledgeNoteVersionReview.vue'
 import MarkdownEditor from '@/modules/knowledge/components/MarkdownEditor.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
@@ -101,10 +101,13 @@ function serializeNoteDraft(note: NoteFields = { ...form, mediaIds: mediaIds.val
 }
 
 const dirty = computed(() => !loading.value && !loadFailed.value && serializeNoteDraft() !== savedSnapshot.value)
+const tooLongToSync = computed(() => cloud.enabled && form.contentMarkdown.length > noteDraftLimit)
 const draftConflict = computed(() => cloud.status.value === 'conflict')
 const cloudStatus = computed(() => ({
   idle: '', waiting: '正在同步笔记草稿…', syncing: '正在同步笔记草稿…',
-  saved: '笔记草稿已同步，可换设备继续。', local: '云端暂未同步，当前输入仍然保留。',
+  saved: '笔记草稿已同步，可换设备继续。', local: tooLongToSync.value
+    ? '正文超过云草稿的 10 万字符上限，当前输入尚未同步，可直接保存正式笔记。'
+    : '云端暂未同步，当前输入仍然保留。',
   conflict: '另一处已修改笔记草稿。请核对云端内容，或另存当前输入。',
 })[cloud.status.value])
 useUnsavedGuard(() => !leaving.value && (saving.value || (dirty.value && !cloud.safelySynced.value)))
@@ -333,7 +336,7 @@ async function resolveDraft(useRemote: boolean) {
         <ElButton :disabled="draftAction" @click="resolveDraft(true)">使用云端内容</ElButton>
         <ElButton :disabled="draftAction || !dirty" @click="resolveDraft(false)">另存当前输入</ElButton>
       </div>
-      <ElButton v-else-if="cloud.status.value === 'local'" @click="cloud.retry">重试同步</ElButton>
+      <ElButton v-else-if="cloud.status.value === 'local' && !tooLongToSync" @click="cloud.retry">重试同步</ElButton>
       <div class="writing-tools">
         <ElFormItem prop="categoryId" class="form-cat">
           <ElSelect v-if="categoryOptions.length" ref="categorySelect" v-model="form.categoryId" aria-label="所属分类（必填）" placeholder="选择分类">
