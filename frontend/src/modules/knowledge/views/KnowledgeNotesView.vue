@@ -4,14 +4,14 @@ import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 知识笔记列表：分页 + 关键字/分类筛选 + 增删改入口。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import { cloudNoteAvailable } from '@/modules/knowledge/api/noteDraft.api'
 import { useAuthStore } from '@/stores/auth'
 import { flatCategories, type FlatCategory } from '@/modules/knowledge/utils/category'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
@@ -27,6 +27,13 @@ const categoryOptions = ref<FlatCategory[]>([])
 
 const query = reactive({ page: 1, pageSize: 10, keyword: '', categoryId: '' })
 const applied = ref({ keyword: '', categoryId: '' })
+const firstNote = computed(() => !loading.value && !failed.value && total.value === 0
+  && !applied.value.keyword && !applied.value.categoryId)
+
+function clearNoteFilters() {
+  query.keyword = ''
+  selectCategory('')
+}
 
 function loadNotePage() {
   return loadPage(() => knowledgeApi.listNotes({
@@ -105,17 +112,19 @@ function formatNoteDate(iso: string): string {
 </script>
 
 <template>
-  <section class="page scroll-page">
+  <section class="page scroll-page" :class="{ introductory: firstNote }">
     <header class="page-head">
       <h1 class="page-title">知识笔记</h1>
       <div class="note-tools">
         <RouterLink :to="PATHS.knowledgeCategories">整理分类</RouterLink>
         <ElButton v-if="cloudNoteAvailable && auth.user && !auth.user.trial" @click="router.push({ name: 'note-drafts' })">云草稿</ElButton>
-        <ElButton type="primary" @click="addNote">新建笔记</ElButton>
+        <ElButton v-if="!firstNote" type="primary" @click="addNote">新建笔记</ElButton>
       </div>
     </header>
 
-    <div class="notebook scroll-content">
+    <CollectionEmpty v-if="firstNote" title="写下第一篇笔记" description="记下一句喜欢的话，或一个新想法。"
+      action="新建笔记" @action="addNote" />
+    <div v-else class="notebook scroll-content">
       <nav v-if="categoryOptions.length" class="categories" aria-label="笔记分类">
         <button type="button" :aria-pressed="!query.categoryId" @click="selectCategory('')">全部笔记</button>
         <button v-for="opt in categoryOptions" :key="opt.id" type="button" :aria-pressed="query.categoryId === opt.id"
@@ -133,12 +142,12 @@ function formatNoteDate(iso: string): string {
 
         <AppLoading v-if="loading" />
         <div v-else-if="failed" class="state">
-          <AppEmpty text="笔记加载失败" />
+          <p role="alert">暂时无法读取笔记</p>
           <ElButton class="state-btn" @click="loadNotePage">重试</ElButton>
         </div>
-        <div v-else-if="notes.length === 0" class="state">
-          <AppEmpty text="没有找到笔记，换个筛选条件或新建一篇吧" />
-        </div>
+        <CollectionEmpty v-else-if="notes.length === 0" filtered
+          :title="applied.keyword ? '没找到与「' + applied.keyword + '」相关的笔记' : '这个分类下还没有笔记'"
+          description="换个关键词，或回到全部笔记。" action="清除筛选" @action="clearNoteFilters" />
         <ul v-else class="note-list scroll-content" tabindex="0" aria-label="知识笔记列表">
           <li v-for="note in notes" :key="note.id" class="note-item">
             <div class="note-main">
@@ -170,6 +179,7 @@ function formatNoteDate(iso: string): string {
   flex-direction: column;
   gap: 16px;
 }
+.introductory { min-height: min(70dvh, 720px); }
 .page-head {
   display: flex;
   align-items: center;
