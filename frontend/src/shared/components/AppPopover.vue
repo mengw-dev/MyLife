@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { nextTick, ref, useId, watch } from 'vue'
 const props = withDefaults(defineProps<{ title: string; width?: number; compact?: boolean }>(), { width:360 })
 const open = defineModel<boolean>({ default:false })
 const root = ref<HTMLElement>(), trigger = ref<HTMLButtonElement>(), panel = ref<HTMLElement>()
 const id = useId(), left = ref(16), top = ref(70)
 function positionPanel() {
-  if (!trigger.value) return
+  if (!open.value || !trigger.value) return
   const rect = trigger.value.getBoundingClientRect(), width = Math.min(props.width, innerWidth - 32)
   left.value = Math.max(16, Math.min(innerWidth - width - 16, rect.right - width))
   const height = Math.min(panel.value?.scrollHeight || 320, innerHeight - 32)
@@ -15,18 +15,29 @@ function positionPanel() {
 function closePopover(restore = true) { open.value = false; if (restore) trigger.value?.focus({preventScroll:true}) }
 function handleOutsidePointerDown(e: PointerEvent) { if (open.value && !root.value?.contains(e.target as Node)) closePopover(false) }
 function handleEscapeKey(e: KeyboardEvent) { if (open.value && e.key === 'Escape') { e.preventDefault(); closePopover() } }
-watch(open, async value => {
+watch(open, async (value, _previous, onCleanup) => {
   if (value) {
+    let current = true
+    onCleanup(() => {
+      current = false
+      document.removeEventListener('pointerdown', handleOutsidePointerDown)
+      document.removeEventListener('keydown', handleEscapeKey)
+      window.removeEventListener('resize', positionPanel)
+      window.removeEventListener('scroll', positionPanel, true)
+    })
     await nextTick()
+    if (!current || !open.value || !panel.value) return
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    document.addEventListener('keydown', handleEscapeKey)
+    window.addEventListener('resize', positionPanel)
+    window.addEventListener('scroll', positionPanel, true)
     positionPanel()
     const firstLink = props.compact ? panel.value?.querySelector<HTMLElement>('a[href]') : null
     const focusTarget = firstLink ?? panel.value
     focusTarget?.focus({preventScroll:true})
   }
   else if (root.value?.contains(document.activeElement)) { await nextTick(); trigger.value?.focus({preventScroll:true}) }
-})
-onMounted(() => { document.addEventListener('pointerdown', handleOutsidePointerDown); document.addEventListener('keydown', handleEscapeKey); window.addEventListener('resize', positionPanel); window.addEventListener('scroll', positionPanel, true) })
-onBeforeUnmount(() => { document.removeEventListener('pointerdown', handleOutsidePointerDown); document.removeEventListener('keydown', handleEscapeKey); window.removeEventListener('resize', positionPanel); window.removeEventListener('scroll', positionPanel, true) })
+}, { immediate: true })
 </script>
 <template>
   <div ref="root" class="popover-anchor">

@@ -31,7 +31,8 @@ function onError() {
       decoding="async"
       @error="onError"
     />
-    <div v-else class="image-fallback" aria-label="图片不可用">
+    <div v-else class="image-fallback" :role="alt ? 'img' : undefined"
+      :aria-label="alt ? alt + '（图片不可用）' : undefined" :aria-hidden="alt ? undefined : true">
       <span aria-hidden="true">▧</span>
     </div>
   </div>
