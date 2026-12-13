@@ -23,7 +23,7 @@ const organizeOpen = ref(false)
 const organizeLinks = [
   { name: 'manage-trash', label: '最近删除' },
   { name: 'search', label: '搜索全部内容' },
-  { name: 'manage-diaries', label: '日记高级筛选', kind:'diary' },
+  { name: 'manage-diaries', label: '查找日记', kind:'diary' },
   { name: 'manage-study', label: '整理学习记录', kind:'study' },
   { name: 'manage-events', label: '整理重要事件', kind:'event' },
   { name: 'manage-notes', label: '知识笔记', paths: ['M5 3.5h7L16.5 8V16.5H5z', 'M11.5 3.5V8H16.5'] },

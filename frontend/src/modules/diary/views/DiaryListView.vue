@@ -9,10 +9,10 @@ import RecordActions from '@/shared/components/RecordActions.vue'
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElButton, ElDatePicker, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
-import DateRangeFields from '@/shared/components/DateRangeFields.vue'
+import { ElButton, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
+import DiaryDateRange from '../components/DiaryDateRange.vue'
 import { validDateKey } from '@/shared/utils/date'
-import AppEmpty from '@/shared/components/AppEmpty.vue'
+import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
@@ -37,13 +37,20 @@ const filters = reactive({
   stageId: '',
 })
 
-const range = computed({
-  get: () => filters.from && filters.to ? [filters.from, filters.to] : null,
-  set: (value: string[] | null) => {
-    filters.from = value?.[0] ?? ''
-    filters.to = value?.[1] ?? ''
-  },
+const pickingDates = ref(false)
+const dateLabel = computed(() => {
+  if (filters.from && filters.to) return filters.from === filters.to ? filters.from : filters.from + ' 至 ' + filters.to
+  if (filters.from) return filters.from + ' 起'
+  if (filters.to) return '截至 ' + filters.to
+  return '全部日期'
 })
+
+function applyDates(from: string, to: string) {
+  filters.from = from
+  filters.to = to
+  pickingDates.value = false
+  applyDiaryFilters()
+}
 
 function readFilters() {
   return {
@@ -54,6 +61,8 @@ function readFilters() {
   }
 }
 const applied = ref(readFilters())
+const firstDiary = computed(() => !loading.value && !error.value && total.value === 0
+  && !Object.values(applied.value).some(Boolean))
 
 function loadDiaryPage() {
   return loadPage(() => diaryApi.list({ ...applied.value, page: page.value, pageSize: pageSize.value }))
@@ -72,7 +81,8 @@ function applyDiaryFilters() {
 
 function resetDiaryFilters() {
   filters.keyword = ''
-  range.value = null
+  filters.from = ''
+  filters.to = ''
   filters.stageId = ''
   applyDiaryFilters()
 }
@@ -120,36 +130,36 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="list-page scroll-page">
-    <CatalogToolHeader title="日记高级筛选" :count="total + ' 篇日记'">
-      <ElButton type="primary" @click="newDiary">新建日记</ElButton>
+  <div class="list-page scroll-page" :class="{ introductory: firstDiary }">
+    <CatalogToolHeader title="查找日记" :count="firstDiary || error ? undefined : total + ' 篇日记'">
+      <button v-if="!firstDiary" type="button" class="primary-link" @click="newDiary">＋ 写日记</button>
     </CatalogToolHeader>
 
-    <div class="filter-bar">
+    <div v-if="!firstDiary" class="filter-bar">
       <ElInput v-model="filters.keyword" aria-label="日记关键词" placeholder="搜索日记标题或正文" clearable class="keyword-filter" @keyup.enter="applyDiaryFilters" @clear="applyDiaryFilters" />
-      <ElDatePicker
-        v-model="range"
-        type="daterange"
-        range-separator="至"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        value-format="YYYY-MM-DD"
-      />
-      <DateRangeFields class="mobile-dates" v-model:from="filters.from" v-model:to="filters.to" />
+      <button class="date-trigger" type="button" aria-haspopup="dialog" @click="pickingDates = true">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18M8 15h3" />
+        </svg>
+        <span>{{ dateLabel }}</span>
+      </button>
       <ElSelect v-model="filters.stageId" aria-label="按人生阶段筛选" placeholder="全部阶段" clearable class="stage-filter">
         <ElOption v-for="s in stageOptions" :key="s.id" :label="s.name" :value="s.id" />
       </ElSelect>
-      <ElButton @click="applyDiaryFilters">搜索</ElButton>
-      <ElButton @click="resetDiaryFilters">重置</ElButton>
+      <button type="button" class="quiet-button" @click="applyDiaryFilters">搜索</button>
+      <button type="button" class="reset" @click="resetDiaryFilters">重置</button>
     </div>
+    <DiaryDateRange v-if="pickingDates" :from="filters.from" :to="filters.to" @apply="applyDates" @close="pickingDates = false" />
 
     <AppLoading v-if="loading" text="正在加载日记…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
       <ElButton @click="loadDiaryPage">重试</ElButton>
     </div>
-    <div v-else-if="!list.length && (applied.keyword || applied.from || applied.to || applied.stageId)" class="state-error"><p>没有符合条件的记录</p><ElButton @click="resetDiaryFilters">清除筛选</ElButton></div>
-    <AppEmpty v-else-if="!list.length" text="还没有日记，写一篇记录当下吧" />
+    <CollectionEmpty v-else-if="firstDiary" title="写下第一篇日记" description="今天有什么小事，想留给以后的自己？"
+      action="写日记" @action="newDiary" />
+    <CollectionEmpty v-else-if="!list.length" filtered title="没有符合条件的日记"
+      description="换个关键词，或扩大日期范围再找找。" action="清除筛选" @action="resetDiaryFilters" />
     <div v-else class="diary-list scroll-content" tabindex="0" aria-label="日记列表">
       <article v-for="d in list" :key="d.id" class="diary-card">
         <img v-if="d.mediaIds?.length || d.illustrationId" class="cover-thumb" loading="lazy"
@@ -169,17 +179,18 @@ onMounted(async () => {
       </article>
     </div>
 
-    <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+    <AppPagination v-if="!error" class="diary-pages" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
   </div>
 </template>
 
 <style scoped>
+.introductory { min-height: min(70dvh, 720px); }
 .filter-bar {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, auto) minmax(130px, 174px) auto auto;
+  gap: 10px;
   align-items: center;
-  margin: 18px 0;
+  margin: 0 0 18px;
 }
 .state-error {
   padding: 48px 16px;
@@ -228,28 +239,30 @@ onMounted(async () => {
   font-size: 13.5px;
   white-space: pre-wrap;
 }
-.card-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  justify-content: center;
+.card-main { min-width:0; overflow-wrap:anywhere; }
+.filter-bar > * { min-width: 0; }
+.filter-bar :deep(.el-input__wrapper), .filter-bar :deep(.el-select__wrapper), .date-trigger {
+  min-height: 44px; border-radius: 13px; background: var(--surface); padding-inline: 14px;
 }
-summary{cursor:pointer;text-align:center}.filter-bar>*{max-width:100%}.card-main{min-width:0;overflow-wrap:anywhere}
-.keyword-filter { width:180px; }
-.stage-filter { width:150px; }
-@media (max-width:560px) {
-  .filter-bar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; }
-  .filter-bar > .el-input, .filter-bar :deep(.el-date-editor--daterange) { grid-column:1 / -1; width:100%; min-width:0; box-sizing:border-box; }
-  .filter-bar > .el-select { width:100%; min-width:0; }
-  .filter-bar > .el-button { margin:0; }
+.date-trigger {
+  display: flex; gap: 9px; align-items: center; color: var(--ink-2); font-size: 14px;
+  border: 1px solid var(--line); font-variant-numeric: tabular-nums;
 }
-.mobile-dates { display:none; }
+.date-trigger svg { color: var(--accent); flex: none; }
+.date-trigger:hover { border-color: var(--accent); }
+.filter-bar .quiet-button { min-height: 44px; padding-inline: 22px; }
+.reset { border: none; background: none; color: var(--accent-deep); min-height: 44px; font: var(--type-meta); }
+.reset:hover { text-decoration: underline; }
+.diary-pages :deep(.el-pagination) { --el-pagination-button-bg-color: transparent; --el-pagination-button-disabled-bg-color: transparent; }
+.diary-pages :deep(.el-pagination.is-background :is(button, .el-pager li)) { border-radius: 50%; }
+.diary-pages :deep(.el-pagination__total) { display: none; }
+.diary-pages :deep(.el-select__wrapper) { background: transparent; box-shadow: none; }
 .card-title a { color:inherit; }
 .card-title a:hover { color:var(--accent-deep); }
 .card-meta { flex-wrap:wrap; align-items:center; }
-@media(max-width:720px) {
-  .filter-bar :deep(.el-date-editor--daterange) { display:none; }
-  .filter-bar .mobile-dates { display:grid; width:100%; grid-column:1 / -1; }
-  .filter-bar .keyword-filter { width:100%; }
+@media(max-width:850px) {
+  .filter-bar { grid-template-columns:minmax(0,1fr) auto auto; gap:8px; }
+  .keyword-filter, .date-trigger { grid-column: 1/-1; }
+  .filter-bar .quiet-button { padding-inline: 14px; }
 }
 </style>
