@@ -198,6 +198,7 @@ public class MediaServiceImpl implements MediaService {
             throw new BusinessException(ApiResponse.CONFLICT, "照片仍在日记或笔记云草稿中，请先移除引用或处理草稿");
         }
 
+        mediaReferenceGuard.removeAnnualHighlights(userId, id);
         mediaFileMapper.deleteById(media.getId());
         mediaStorageService.deleteAfterCommit(media.getStorageKey());
     }

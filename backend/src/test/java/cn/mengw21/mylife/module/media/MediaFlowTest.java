@@ -50,6 +50,37 @@ class MediaFlowTest extends BaseIntegrationTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
+    void deletingSelectedPhotoAdvancesReviewVersionOnlyOnCommit() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "password123");
+        long photo = uploadPng(owner);
+        String reviewPath = "/api/v1/year-profiles/2026";
+        String request = """
+            {"title":"精选照片","expectedVersion":0,"highlights":[{"type":"photo","id":"%d"}]}
+            """.formatted(photo);
+        mockMvc.perform(withCsrf(put(reviewPath), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(request))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.version").value(1));
+        var csrf = fetchCsrfToken();
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            assertDoesNotThrow(() ->
+                mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", photo), csrf).session(owner))
+                    .andExpect(status().isOk()));
+            transaction.setRollbackOnly();
+        });
+        mockMvc.perform(get(reviewPath).session(owner))
+            .andExpect(jsonPath("$.data.version").value(1))
+            .andExpect(jsonPath("$.data.highlights.length()").value(1));
+        mockMvc.perform(withCsrf(delete("/api/v1/media/{id}", photo), csrf).session(owner))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(reviewPath).session(owner))
+            .andExpect(jsonPath("$.data.version").value(2))
+            .andExpect(jsonPath("$.data.highlights.length()").value(0));
+        assertEquals(0, jdbc.queryForObject("""
+            SELECT COUNT(*) FROM year_profile_highlight WHERE record_type = 'photo' AND record_id = ?
+            """, Integer.class, photo));
+    }
+
+    @Test
     void photoDateUpdatesPreserveLegacyRequestsAndThumbnailsUseTheSameAccessRules() throws Exception {
         var owner = registerAndLogin(randomUsername(), "a-long-test-password");
         var other = registerAndLogin(randomUsername(), "a-long-test-password");
