@@ -23,7 +23,18 @@ function available(userId: string) {
   byAccount.set(userId, rows)
   return rows
 }
-export function archiveMockRecord(userId: string, snapshot: Snapshot) {
+export function archiveMockRecord(
+  userId: string, snapshot: Snapshot, config: InternalAxiosRequestConfig, expectedVersion?: string,
+) {
+  if (expectedVersion !== undefined) {
+    if (!/^\d+$/.test(expectedVersion) || !Number.isSafeInteger(Number(expectedVersion))) {
+      throw mockFail(config, 400, 40001, '记录版本无效')
+    }
+    if (Number(expectedVersion) !== (snapshot.row.version ?? 0)) {
+      const code = { diary: 40902, note: 40903, event: 40905, study: 40905 }[snapshot.type]
+      throw mockFail(config, 409, code, '记录已更新，请核对后再删除')
+    }
+  }
   const now = Date.now()
   const references = new Map<string, number>()
   if (snapshot.type === 'diary') {

@@ -92,13 +92,14 @@ function rejectResponseFromPreviousSession(config?: AxiosRequestConfig) {
 http.interceptors.response.use(
   (response) => {
     rejectResponseFromPreviousSession(response.config)
-    const payload = response.data as ApiResponse<unknown>
-    if (payload && typeof payload.code === 'number') {
-      if (payload.code === 0) return payload.data as never
-      if (!response.config.quiet) ElMessage.error(payload.message || '操作失败')
-      throw new ApiError(payload.code, payload.message)
+    if (response.config.responseType === 'blob' && response.data instanceof Blob) return response.data as never
+    const payload = response.data as ApiResponse<unknown> | null
+    if (!payload || !Number.isInteger(payload.code) || (payload.code === 0 && !Object.hasOwn(payload, 'data'))) {
+      throw invalidResponse(response.config)
     }
-    return response.data
+    if (payload.code === 0) return payload.data as never
+    if (!response.config.quiet) ElMessage.error(payload.message || '操作失败')
+    throw new ApiError(payload.code, payload.message)
   },
   async (error) => {
     if (axios.isCancel(error)) throw error
@@ -129,6 +130,19 @@ export class ApiError extends Error {
   get writeUncertain() {
     return this.code === -1 || (this.status !== undefined && this.status >= 500)
   }
+}
+
+// 网关可能返回 2xx HTML 或不完整的 JSON。无法据此判断写入结果，必须保留重试凭据。
+function invalidResponse(config?: AxiosRequestConfig) {
+  const message = '服务返回的结果不完整，请核对后重试。'
+  if (!config?.quiet) ElMessage.error(message)
+  return new ApiError(-1, message)
+}
+
+export async function postForId(url: string, data: unknown, config?: AxiosRequestConfig) {
+  const result = await post<{ id: string }>(url, data, config)
+  if (typeof result?.id !== 'string' || !/^[1-9]\d{0,18}$/.test(result.id)) throw invalidResponse(config)
+  return result
 }
 
 export function get<T>(url: string, params?: object, config?: AxiosRequestConfig): Promise<T> {

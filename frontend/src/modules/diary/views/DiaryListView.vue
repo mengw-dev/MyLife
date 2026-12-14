@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ApiError } from '@/shared/api/http'
 import { mediaThumbnailUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
@@ -108,13 +109,13 @@ async function removeDiary(d: Diary) {
     return
   }
   try {
-    await diaryApi.remove(d.id)
+    await diaryApi.remove(d.id, d.version)
     timeline.invalidateTimelineData()
     ElMessage.success('已删除')
     if (list.value.length === 1 && page.value > 1) page.value -= 1
     loadDiaryPage()
-  } catch {
-    /* 错误提示由 http 拦截器统一处理 */
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.code === 40902) void loadDiaryPage()
   }
 }
 

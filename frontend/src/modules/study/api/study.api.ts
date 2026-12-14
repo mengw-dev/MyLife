@@ -1,4 +1,4 @@
-import { get, post, put, del } from '@/shared/api/http'
+import { get, postForId, put, del } from '@/shared/api/http'
 import type { StudyRecord } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 
@@ -31,7 +31,8 @@ export const studyApi = {
   list: (query: StudyRecordQuery) => get<PageResponse<StudyRecord>>('/study-records', query, { quiet: true }),
   get: (id: string) => get<StudyRecord>(`/study-records/${id}`),
   create: (payload: StudyRecordSaveRequest, requestKey: string) =>
-    post<{ id: string }>('/study-records', payload, { headers: { 'Idempotency-Key': requestKey } }),
+    postForId('/study-records', payload, { headers: { 'Idempotency-Key': requestKey } }),
   update: (id: string, payload: StudyRecordUpdateRequest) => put<null>(`/study-records/${id}`, payload),
-  remove: (id: string) => del<null>(`/study-records/${id}`),
+  remove: (id: string, expectedVersion?: number) =>
+    del<null>(`/study-records/${id}`, { params: { expectedVersion } }),
 }

@@ -78,11 +78,11 @@ export function registerEventMock(): void {
     return ok(null)
   })
 
-  registerMock('DELETE', '/events/:id', (p, _b, _q, cfg) => {
+  registerMock('DELETE', '/events/:id', (p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
     const event = mockDb.events.find((e) => e.id === p.id)
     if (!event) throw notFound(cfg)
-    archiveMockRecord(userId, { type: 'event', row: event })
+    archiveMockRecord(userId, { type: 'event', row: event }, cfg, q.expectedVersion)
     mockDb.events = mockDb.events.filter((e) => e.id !== p.id)
     return ok(null)
   })

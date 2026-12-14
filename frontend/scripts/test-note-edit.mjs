@@ -40,4 +40,8 @@ test('Mock 笔记只接受当前版本，失败的修改保留正文、分类和
   assert.deepEqual(await read(), accepted)
   await api.put(path, { ...fields, expectedVersion: 1 })
   assert.equal((await read()).version, 2)
+  await assert.rejects(api.delete(path, { params: { expectedVersion: 1 } }),
+    error => error.response.data.code === 40903)
+  assert.equal((await read()).version, 2)
+  await api.delete(path, { params: { expectedVersion: 2 } })
 })

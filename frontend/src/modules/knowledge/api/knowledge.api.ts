@@ -1,4 +1,4 @@
-import { ApiError, get, post, put, del } from '@/shared/api/http'
+import { ApiError, get, postForId, put, del } from '@/shared/api/http'
 import type { KnowledgeCategory, KnowledgeNote, StudyRecord } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 
@@ -46,7 +46,7 @@ export const knowledgeApi = {
   /** 分类树 */
   getCategoryTree: () => get<KnowledgeCategory[]>(`${BASE}/categories`),
   /** 新建分类 → {id} */
-  createCategory: (payload: KnowledgeCategorySaveRequest) => post<{ id: string }>(`${BASE}/categories`, payload),
+  createCategory: (payload: KnowledgeCategorySaveRequest) => postForId(`${BASE}/categories`, payload),
   /** 修改分类 */
   updateCategory: (id: string, payload: KnowledgeCategorySaveRequest) => put<null>(`${BASE}/categories/${id}`, payload),
   /** 删除分类 */
@@ -58,14 +58,15 @@ export const knowledgeApi = {
     get<PageResponse<KnowledgeNoteOption>>(`${BASE}/notes/options`, params, { quiet: true }),
   /** 新建笔记 → {id} */
   createNote: (payload: KnowledgeNoteSaveRequest, revision?: number, key?: string) =>
-    post<{ id: string }>(`${BASE}/notes`, payload, noteDraftHeaders(revision, key)),
+    postForId(`${BASE}/notes`, payload, noteDraftHeaders(revision, key)),
   /** 笔记详情 */
   getNote: (id: string) => get<KnowledgeNote>(`${BASE}/notes/${id}`),
   /** 修改笔记 */
   updateNote: (id: string, payload: KnowledgeNoteUpdateRequest, revision?: number) =>
     put<null>(`${BASE}/notes/${id}`, payload, noteDraftHeaders(revision)),
   /** 删除笔记 */
-  deleteNote: (id: string) => del<null>(`${BASE}/notes/${id}`),
+  deleteNote: (id: string, expectedVersion?: number) =>
+    del<null>(`${BASE}/notes/${id}`, { params: { expectedVersion } }),
   /** 笔记关联的学习记录 */
   listStudyRecords: (noteId: string, page = 1, pageSize = 20) =>
     get<StudyRecord[]>(`${BASE}/notes/${noteId}/study-records`, { page, pageSize }),

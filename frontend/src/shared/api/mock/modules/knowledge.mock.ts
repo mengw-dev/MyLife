@@ -172,11 +172,11 @@ export function registerKnowledgeMock(): void {
     return ok(null)
   })
 
-  registerMock('DELETE', '/knowledge/notes/:id', (p, _b, _q, cfg) => {
+  registerMock('DELETE', '/knowledge/notes/:id', (p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
     const note = mockDb.notes.find(item => item.id === p.id)
     if (!note) throw mockFail(cfg, 404, 40401, '笔记不存在')
-    archiveMockRecord(userId, { type: 'note', row: note })
+    archiveMockRecord(userId, { type: 'note', row: note }, cfg, q.expectedVersion)
     mockDb.notes = mockDb.notes.filter((n) => n.id !== p.id)
     return ok(null)
   })

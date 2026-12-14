@@ -88,11 +88,11 @@ export function registerStudyMock(): void {
     return ok(null)
   })
 
-  registerMock('DELETE', '/study-records/:id', (p, _b, _q, cfg) => {
+  registerMock('DELETE', '/study-records/:id', (p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
     const record = mockDb.records.find((r) => r.id === p.id)
     if (!record) throw notFound(cfg)
-    archiveMockRecord(userId, { type: 'study', row: record })
+    archiveMockRecord(userId, { type: 'study', row: record }, cfg, q.expectedVersion)
     mockDb.records = mockDb.records.filter((r) => r.id !== p.id)
     return ok(null)
   })

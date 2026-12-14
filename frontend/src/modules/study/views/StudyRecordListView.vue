@@ -163,13 +163,13 @@ async function removeRecord(r: StudyRecord) {
     return
   }
   try {
-    await studyApi.remove(r.id)
+    await studyApi.remove(r.id, r.version)
     timeline.invalidateTimelineData()
     ElMessage.success('已删除')
     if (list.value.length === 1 && page.value > 1) page.value -= 1
     loadStudyRecordPage()
-  } catch {
-    /* 错误提示由 http 拦截器统一处理 */
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.code === 40905) void loadStudyRecordPage()
   }
 }
 

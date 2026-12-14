@@ -1,5 +1,5 @@
 import type { WeatherCode } from '@/shared/types/weather'
-import { ApiError, get, post, put, del } from '@/shared/api/http'
+import { ApiError, get, postForId, put, del } from '@/shared/api/http'
 import type { Diary } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 
@@ -38,10 +38,11 @@ export const diaryApi = {
   list: (query: DiaryQuery) => get<PageResponse<Diary>>('/diaries', query),
   get: (id: string) => get<Diary>(`/diaries/${id}`, undefined, { quiet: true }),
   create: (payload: DiarySaveRequest, requestKey: string, revision?: number) =>
-    post<{ id: string }>('/diaries', payload, {
+    postForId('/diaries', payload, {
       headers: { 'Idempotency-Key': requestKey, ...draftRevision(revision) }, quiet: true,
     }),
   update: (id: string, payload: DiaryUpdateRequest, revision?: number) =>
     put<null>(`/diaries/${id}`, payload, { headers: draftRevision(revision), quiet: true }),
-  remove: (id: string) => del<null>(`/diaries/${id}`),
+  remove: (id: string, expectedVersion?: number) =>
+    del<null>(`/diaries/${id}`, { params: { expectedVersion } }),
 }

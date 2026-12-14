@@ -94,11 +94,11 @@ export function registerDiaryMock(): void {
     return ok(null)
   })
 
-  registerMock('DELETE', '/diaries/:id', (p, _b, _q, cfg) => {
+  registerMock('DELETE', '/diaries/:id', (p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
     const diary = mockDb.diaries.find((d) => d.id === p.id)
     if (!diary) throw notFound(cfg)
-    archiveMockRecord(userId, { type: 'diary', row: diary })
+    archiveMockRecord(userId, { type: 'diary', row: diary }, cfg, q.expectedVersion)
     mockDb.diaries = mockDb.diaries.filter((d) => d.id !== p.id)
     return ok(null)
   })

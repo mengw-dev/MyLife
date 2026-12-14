@@ -160,13 +160,13 @@ async function removeEvent(event: ImportantEvent) {
     return
   }
   try {
-    await eventApi.remove(event.id)
+    await eventApi.remove(event.id, event.version)
     timeline.invalidateTimelineData()
     ElMessage.success('已删除')
     if (events.value.length === 1 && page.value > 1) page.value -= 1
     loadEventPage()
-  } catch {
-    /* 错误提示由 http 拦截器统一处理 */
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.code === 40905) void loadEventPage()
   }
 }
 

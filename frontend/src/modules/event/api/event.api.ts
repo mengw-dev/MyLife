@@ -1,4 +1,4 @@
-import { get, post, put, del } from '@/shared/api/http'
+import { get, postForId, put, del } from '@/shared/api/http'
 import type { ImportantEvent } from '@/shared/types/entities'
 import type { PageResponse } from '@/shared/types/http'
 
@@ -29,7 +29,8 @@ export const eventApi = {
     get<PageResponse<ImportantEvent>>('/events', query, { quiet: true }),
   get: (id: string) => get<ImportantEvent>(`/events/${id}`),
   create: (payload: EventSaveRequest, requestKey: string) =>
-    post<{ id: string }>('/events', payload, { headers: { 'Idempotency-Key': requestKey } }),
+    postForId('/events', payload, { headers: { 'Idempotency-Key': requestKey } }),
   update: (id: string, payload: EventUpdateRequest) => put<null>(`/events/${id}`, payload),
-  remove: (id: string) => del<null>(`/events/${id}`),
+  remove: (id: string, expectedVersion?: number) =>
+    del<null>(`/events/${id}`, { params: { expectedVersion } }),
 }

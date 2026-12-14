@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ApiError } from '@/shared/api/http'
 import { Folder } from '@element-plus/icons-vue'
 import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
 import RecordActions from '@/shared/components/RecordActions.vue'
@@ -93,12 +94,12 @@ async function removeNote(note: KnowledgeNote) {
     return
   }
   try {
-    await knowledgeApi.deleteNote(note.id)
+    await knowledgeApi.deleteNote(note.id, note.version)
     ElMessage.success('笔记已删除')
     if (notes.value.length === 1 && query.page > 1) query.page--
     loadNotePage()
-  } catch {
-    // 业务错误已由拦截器提示
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.code === 40903) void loadNotePage()
   }
 }
 

@@ -61,9 +61,22 @@ for (const scenario of scenarios) test(scenario.title + '创建响应丢失后�
   assert.equal(replay.id, accepted[0].id)
   assert.equal(useCreation(draft).pending.value, null)
   await assert.rejects(api.create({ ...request, title: '另一篇' }, accepted[0].key), error => error.code === scenario.conflict)
-  await api.remove(replay.id)
+  await assert.rejects(api.remove(replay.id, 1), error => error.status === 409)
+  assert.equal((await api.get(replay.id)).id, replay.id)
+  await api.remove(replay.id, 0)
   await assert.rejects(api.create(request, accepted[0].key), error => error.code === scenario.conflict)
   const next = await reopened.create(request)
   assert.notEqual(next.id, replay.id)
   assert.notEqual(accepted.at(-1).key, accepted[0].key)
+
+  if (scenario.module === 'diary') {
+    for (const data of ['<html>maintenance</html>', { message: 'busy' }, { code: 0 }, { code: 0, data: {} },
+      { code: 0, data: { id: 91 } }, { code: 0, data: { id: '' } }]) {
+      http.defaults.adapter = async config => ({ config, data, status: 200, headers: {} })
+      const invalid = useCreation(draft)
+      await assert.rejects(invalid.create(request), error => error.writeUncertain)
+      assert.deepEqual(useCreation(draft).pending.value.request, request)
+      invalid.discard()
+    }
+  }
 })
