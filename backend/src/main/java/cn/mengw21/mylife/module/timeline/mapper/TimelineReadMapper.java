@@ -2,6 +2,8 @@ package cn.mengw21.mylife.module.timeline.mapper;
 
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
+import cn.mengw21.mylife.module.timeline.vo.LibraryDayMarkVO;
+import cn.mengw21.mylife.module.timeline.vo.LibraryPositionVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO;
 import org.apache.ibatis.annotations.Mapper;
@@ -43,6 +45,23 @@ public interface TimelineReadMapper {
         @Param("stageId") Long stageId,
         @Param("start") LocalDate start,
         @Param("end") LocalDate end
+    );
+
+    List<LibraryDayMarkVO> selectLibraryDayMarks(
+        @Param("types") Set<String> types,
+        @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
+        @Param("keyword") String keyword,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to
+    );
+
+    LibraryPositionVO selectLibraryPosition(
+        @Param("types") Set<String> types,
+        @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
+        @Param("keyword") String keyword,
+        @Param("date") LocalDate date
     );
 
     long countRecords(

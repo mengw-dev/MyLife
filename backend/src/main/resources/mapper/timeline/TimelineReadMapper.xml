@@ -260,6 +260,38 @@
         WHERE matched_record.matched_text IS NOT NULL
     </sql>
 
+    <sql id="librarySource">
+        <include refid="visibleRecordSource"/>
+        <if test="keyword != ''">
+            AND (<include refid="firstMatchingSearchText"/>) IS NOT NULL
+        </if>
+    </sql>
+
+    <select id="selectLibraryDayMarks" resultType="cn.mengw21.mylife.module.timeline.vo.LibraryDayMarkVO">
+        <foreach collection="types" item="type" separator=" UNION ALL ">
+            SELECT DISTINCT #{type} AS kind, <include refid="sourceRecordDate"/> AS record_date
+            <include refid="librarySource"/>
+            <include refid="searchDateRange"/>
+        </foreach>
+    </select>
+
+    <!-- 先在各类内部聚合，外层只合并至多三行；偏移量与目录按日期倒序的排列一致。 -->
+    <select id="selectLibraryPosition" resultType="cn.mengw21.mylife.module.timeline.vo.LibraryPositionVO">
+        SELECT SUM(newer_count) AS newer_count, SUM(day_count) AS day_count,
+               MAX(previous_date) AS previous_date, MIN(next_date) AS next_date
+        FROM (
+            <foreach collection="types" item="type" separator=" UNION ALL ">
+                SELECT COUNT(CASE WHEN <include refid="sourceRecordDate"/> &gt; #{date} THEN 1 END) AS newer_count,
+                       COUNT(CASE WHEN <include refid="sourceRecordDate"/> = #{date} THEN 1 END) AS day_count,
+                       MAX(CASE WHEN <include refid="sourceRecordDate"/> &lt; #{date}
+                                THEN <include refid="sourceRecordDate"/> END) AS previous_date,
+                       MIN(CASE WHEN <include refid="sourceRecordDate"/> &gt; #{date}
+                                THEN <include refid="sourceRecordDate"/> END) AS next_date
+                <include refid="librarySource"/>
+            </foreach>
+        ) AS positions
+    </select>
+
     <select id="countRecords" resultType="long">
         SELECT SUM(record_count)
         FROM (

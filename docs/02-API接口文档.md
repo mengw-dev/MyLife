@@ -738,6 +738,11 @@ firstDate/lastDate为当前用户、当前筛选下的业务记录日期及本�
 
 `GET /api/v1/timeline/records` 使用当前会话，types 沿用三类时间线筛选，q 最多 200 字符，按字面匹配标题、正文和学习理解/问题。page 从 1 开始，pageSize 默认 20、最大 100。返回统一分页结构，records 每条含 type、字符串 id、date、可空 title、snippet 和可空的字符串 coverMediaId。按业务日期降序、类型代码升序、数值 ID 降序稳定混排，统计与分页使用同一账号和条件。全文与照片按选中项另行读取。
 
+目录日期定位的两个 GET 接口均需登录。必填 date 为 1000—9999 年的有效日期（YYYY-MM-DD），可选 q、types 与目录同义。两者都使用会话内账号及体验模板可见性，不接受外部账号 ID，不返回正文。
+
+- `/api/v1/timeline/records/calendar`：date 所在月份的标记数组，每条含 date、type（diary、study 或 event）。同日同类仅一条，最多 93 条。
+- `/api/v1/timeline/records/position`：offset 为日期严格晚于 date 的记录数，count 为当天条数；previousDate、nextDate 为更早、更晚最近的有记录日期，不存在时省略。count 非零时日期首条所在页为 floor(offset / pageSize) + 1。读取原目录页时仍沿用原筛选，不把 date 作为过滤条件。
+
 ### 私人年鉴
 
 下表路径相对 `/api/v1/yearbook`。均需登录，写入沿用 CSRF。只读取本人可见的生活日记、学习记录和重要事件。体验账号沿用模板可见 ID，封面、折角和补写对每个体验账号独立。日期为上海日历日，记录 ID 为字符串。

@@ -146,3 +146,21 @@ test('阶段关联照片必须显式传数组，拒绝无效引用时保留原�
   await set({ mediaIds: [] })
   assert.deepEqual((await api.get(path)).data.data.mediaIds, [])
 })
+
+test('目录按日期跨页定位，月历去重，过滤后前后邻近日期按时间而非翻页方向排列', async () => {
+  mockLogin('day-locator')
+  const create = recordDate => api.post('/diaries', { title: '旧校门', content: '从前', recordDate, mediaIds: [] })
+  for (let i = 0; i < 21; i++) await create('2026-02-03')
+  await create('2024-12-31')
+  await create('2023-09-01')
+  const read = async (action, date, q = '校门') =>
+    (await api.get('/timeline/records/' + action, { params: { date, q } })).data.data
+  assert.deepEqual(await read('calendar', '2026-02-01'), [{ type: 'diary', date: '2026-02-03' }])
+  const result = await read('position', '2024-12-31')
+  assert.equal(result.offset, 21)
+  assert.equal(result.count, 1)
+  assert.equal(result.previousDate, '2023-09-01')
+  assert.equal(result.nextDate, '2026-02-03')
+  assert.equal((await read('position', '2024-12-31', '别处')).count, 0)
+  await assert.rejects(read('calendar', '2024-02-31'), invalid)
+})

@@ -6,6 +6,8 @@ import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper;
+import cn.mengw21.mylife.module.timeline.vo.LibraryDayMarkVO;
+import cn.mengw21.mylife.module.timeline.vo.LibraryPositionVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import cn.mengw21.mylife.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
@@ -31,8 +33,27 @@ public class RecordQueryService {
         int page,
         int size
     ) {
-        var codes = EntryType.parse(types).stream().map(EntryType::getCode).collect(Collectors.toSet());
+        var codes = libraryTypes(types);
         return queryRecordPage(codes, q, null, null, null, page, size);
+    }
+
+    private Set<String> libraryTypes(String types) {
+        return EntryType.parse(types).stream().map(EntryType::getCode).collect(Collectors.toSet());
+    }
+
+    public List<LibraryDayMarkVO> listLibraryDayMarks(String types, String q, LocalDate date) {
+        RecordDates.validateRange(date, date);
+        return mapper.selectLibraryDayMarks(
+            libraryTypes(types), CurrentUser.requireUserId(), CurrentUser.getTrialTemplateUserId(),
+            q, date.withDayOfMonth(1), date.withDayOfMonth(date.lengthOfMonth())
+        );
+    }
+
+    public LibraryPositionVO getLibraryPosition(String types, String q, LocalDate date) {
+        RecordDates.validateRange(date, date);
+        return mapper.selectLibraryPosition(
+            libraryTypes(types), CurrentUser.requireUserId(), CurrentUser.getTrialTemplateUserId(), q, date
+        );
     }
 
     public PageResponse<TimelineLibraryItemVO> searchRecords(

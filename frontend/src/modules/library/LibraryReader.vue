@@ -23,8 +23,9 @@ import ResourceState from '@/shared/components/ResourceState.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
 import { mediaThumbnailUrl, mediaUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import { todayKey } from '@/shared/utils/date'
-import { itemKey, type LibraryItem, type LibraryTarget } from './library'
-const props = defineProps<{ item?: LibraryTarget; prev?: LibraryItem; next?: LibraryItem }>()
+import { readLibraryTarget, itemKey, type LibraryItem, type LibraryTarget } from './library'
+const props = defineProps<{ item?: LibraryTarget; prev?: LibraryItem; next?: LibraryItem; previousPage?: boolean; nextPage?: boolean }>()
+const emit = defineEmits<{ previousPage: []; nextPage: [] }>()
 const auth = useAuthStore()
 const afterthoughts = ref<InstanceType<typeof DiaryAfterthoughts>>()
 let active = true
@@ -32,7 +33,7 @@ onScopeDispose(() => { active = false })
 const route=useRoute(), router=useRouter(), timeline=useTimelineStore()
 const target = computed(() => props.item && itemKey(props.item))
 const { data, loading, error, retry } = useResource(async () => {
-  const row = props.item
+  const row = readLibraryTarget(target.value)
   return row ? fetchEntry(row.type, row.id) : null
 })
 const body = computed(() => renderMarkdown(data.value?.content || ''))
@@ -41,7 +42,7 @@ const busy = ref(false)
 const photo = ref<{ src: string; id?: string }>()
 watch(target, () => { photo.value = undefined })
 function goRecord(row: LibraryItem) {
-  void router.push({name:'library', query:{...route.query, item:itemKey(row)}})
+  void router.push({name:'library', query:{...route.query, item:itemKey(row), focusDate:row.date}})
 }
 function openRecordEditor() {
   const row=props.item
@@ -118,9 +119,11 @@ async function deleteSelectedRecord() {
     <DiaryAfterthoughts v-if="item.type === 'diary'" ref="afterthoughts" :key="item.id" :id="item.id" :date="data.date" :disabled="busy" />
       <nav class="reading-next" aria-label="继续读">
         <button v-if="prev" type="button" class="quiet-button" :title="prev.title || prev.date" @click="goRecord(prev)">← 上一篇</button>
+        <button v-else-if="previousPage" type="button" class="quiet-button" @click="emit('previousPage')">← 上一篇</button>
         <RouterLink :to="{path:'/timeline',query:{center:data.date,scale:'55'}}">在年鉴中查看 ↗</RouterLink>
         <RouterLink :to="{path:'/timeline/year/' + data.date.slice(0,4) + '/month/' + Number(data.date.slice(5,7))}">查看本月 ↗</RouterLink>
         <button v-if="next" type="button" class="quiet-button" :title="next.title || next.date" @click="goRecord(next)">下一篇 →</button>
+        <button v-else-if="nextPage" type="button" class="quiet-button" @click="emit('nextPage')">下一篇 →</button>
       </nav>
     </article>
   </ResourceState>

@@ -8,6 +8,7 @@ const props = withDefaults(defineProps<{
   to?: string
   firstYear?: number
   lastYear?: number
+  dayDescription?: (date: string) => string
 }>(), { firstYear: 1000, lastYear: 9999 })
 const emit = defineEmits<{ change: [month: string]; select: [date: string] }>()
 const monthMode = ref(false)
@@ -70,11 +71,11 @@ async function moveFocus(event: KeyboardEvent, day: number) {
     <div v-else ref="grid" class="days">
       <span v-for="weekday in '一二三四五六日'" :key="weekday">{{ weekday }}</span>
       <button v-for="d in days" :key="d" type="button" :data-date="key(d)"
-        :aria-label="key(d)" :aria-current="today === key(d) ? 'date' : undefined"
+        :aria-label="dayDescription?.(key(d)) || key(d)" :aria-current="today === key(d) ? 'date' : undefined"
         :aria-pressed="from === key(d) || to === key(d)" :tabindex="tabDate === key(d) ? 0 : -1"
         :class="{ between: from && to && key(d) > from && key(d) < to }"
         :style="d === 1 ? { gridColumnStart: offset + 1 } : undefined"
-        @keydown="moveFocus($event, d)" @click="emit('select', key(d))">{{ d }}</button>
+        @keydown="moveFocus($event, d)" @click="emit('select', key(d))">{{ d }}<slot name="mark" :date="key(d)" /></button>
     </div>
   </section>
 </template>
@@ -82,7 +83,9 @@ async function moveFocus(event: KeyboardEvent, day: number) {
 <style scoped>
 .calendar-month { min-width: 0; color: var(--ink); font: 500 14px/1.4 var(--font-sans); }
 button, input { border: none; background: none; color: inherit; font: inherit; border-radius: 10px; padding: 0; }
-button { min-height: 38px; }
+button { min-height: 38px; position: relative; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
+@media (pointer:coarse) { button, input { min-height:44px; } }
 button:disabled { opacity: .25; cursor: default; }
 button:not(:disabled):hover, input:hover, input:focus { background: var(--accent-soft); color: var(--accent-deep); }
 .month-head, .month-name { display: flex; align-items: center; justify-content: space-between; }

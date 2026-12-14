@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
-import { ElSelect, ElOption } from 'element-plus'
+import { ElSelect, ElOption, ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { useResource } from '@/shared/composables/useResource'
-import { todayKey } from '@/shared/utils/date'
+import { Calendar } from '@element-plus/icons-vue'
+import LibraryDateDialog from './LibraryDateDialog.vue'
+import { todayKey, validDateKey } from '@/shared/utils/date'
 import { readPageNumber } from '@/shared/utils/pagination'
 import { itemKey, readLibrary, readLibraryTarget, type LibraryItem } from './library'
 import { ENTRY_LABELS, ENTRY_TYPES } from '@/modules/timeline/types/timeline'
@@ -20,6 +22,9 @@ const keyword = computed(() => String(route.query.q || ''))
 const type = computed(() => String(route.query.types || ''))
 const page = computed(() => readPageNumber(route.query.page))
 const term = ref(keyword.value)
+const calendarOpen = ref(false)
+watch(() => route.fullPath, () => { calendarOpen.value = false })
+const calendarButton = ref<HTMLButtonElement>()
 const organizeOpen = ref(false)
 const organizeLinks = [
   { name: 'manage-trash', label: '最近删除' },
@@ -45,8 +50,9 @@ async function toggleCatalog() {
 const editor = computed(() => route.name !== 'library')
 let catalogScroll = 0
 async function returnToCatalog() {
-  const failure = await navigateToCatalog({...route.query,item:undefined,focusDate:undefined})
-  if (!failure) requestAnimationFrame(() => window.scrollTo({top:catalogScroll}))
+  const cursor = route.query.focusDate ? route.query.item : undefined
+  const failure = await navigateToCatalog({ ...route.query, cursor, item: undefined, focusDate: undefined })
+  if (!failure && !cursor) requestAnimationFrame(() => window.scrollTo({top:catalogScroll}))
 }
 const filterActive = computed(() => !!keyword.value || !!type.value)
 const { data, loading, error, retry } = useResource(() => {
@@ -82,7 +88,9 @@ const selected = computed(() => {
   // 深链指向的记录可能不在当前页；不能用第一页的其他记录代替。
   const target = readLibraryTarget(route.query.item)
   if (target) return target
-  return rows.value.find(r => r.date <= todayKey()) || rows.value[0]
+  if (route.query.locate || route.query.edge) return undefined
+  return rows.value.find(row => itemKey(row) === route.query.cursor)
+    || rows.value.find(r => r.date <= todayKey()) || rows.value[0]
 })
 const currentIndex = computed(() => {
   const key = typeof route.query.item === 'string' ? route.query.item : selected.value ? itemKey(selected.value) : ''
@@ -121,7 +129,60 @@ async function selectRecord(item: LibraryItem) {
   const failure = await navigateToCatalog({...route.query,focusDate:undefined,item:itemKey(item)})
   if (!failure && matchMedia('(max-width:720px)').matches) window.scrollTo({top:0})
 }
-function changePage(value: number) { void navigateToCatalog({...route.query,page:String(value),item:undefined}) }
+function changePage(value: number, edge?: 'first' | 'last') {
+  void navigateToCatalog({ ...route.query, page: String(value), cursor: undefined, item: undefined, focusDate: undefined, edge })
+}
+
+const readingDate = computed(() => rows.value[currentIndex.value]?.date ||
+  (typeof route.query.focusDate === 'string' && validDateKey(route.query.focusDate) ? route.query.focusDate : ''))
+
+function closeCalendar() {
+  calendarOpen.value = false
+  calendarButton.value?.focus({ preventScroll: true })
+}
+async function locateDate(date: string, targetPage: number, clear: boolean) {
+  closeCalendar()
+  if (clear) term.value = ''
+  const query = clear ? {} : { q: keyword.value || undefined, types: type.value || undefined }
+  if (page.value === targetPage && !(clear && filterActive.value)) retry()
+  await navigateToCatalog({ ...query, page: targetPage > 1 ? targetPage : undefined, locate: date })
+}
+
+// 分页只读一次；用实际返回的同日首条记录落定 URL，避免并发增删后误开其他日期。
+watch([rows, () => route.fullPath, loading], () => {
+  if (editor.value || loading.value || !data.value || page.value > Math.max(1, data.value.pages)) return
+  const { locate, edge } = route.query
+  if (!locate && !edge) return
+  const row = locate ? rows.value.find(item => item.date === locate)
+    : edge === 'last' ? rows.value.at(-1) : rows.value[0]
+  if (!row) ElMessage.info('目录刚刚发生了变化，请重新按日期定位。')
+  void router.replace({ name: 'library', query: {
+    ...route.query, locate: undefined, edge: undefined,
+    item: row && itemKey(row), focusDate: row?.date,
+  } })
+}, { flush: 'post' })
+
+watch([catalogRecords, currentIndex, () => route.fullPath], async () => {
+  if (editor.value || currentIndex.value < 0 || (!route.query.item && !route.query.cursor)) return
+  const path = route.fullPath
+  closedMonths.value.delete(readingDate.value.slice(0, 7))
+  await nextTick()
+  requestAnimationFrame(() => {
+    if (route.fullPath !== path) return
+    const mobile = matchMedia('(max-width:720px)').matches
+    if (mobile && route.query.item) {
+      window.scrollTo({ top: 0 })
+      return
+    }
+    const row = catalogRecords.value?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!row) return
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches && !!route.query.focusDate
+      && !document.documentElement.classList.contains('reduce-motion')
+    row.scrollIntoView({ block: mobile || route.query.focusDate ? 'center' : 'nearest', behavior: smooth ? 'smooth' : 'auto' })
+    if (smooth) row.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 24%, var(--surface))' },
+      { backgroundColor: 'color-mix(in srgb, var(--accent) 10%, var(--surface))' }], { duration: 850 })
+  })
+}, { flush: 'post' })
 watch(() => [route.name,route.fullPath], () => {
   if (route.name !== 'library') return
   try { sessionStorage.setItem(storageKey, JSON.stringify(route.query)) } catch { /* Optional navigation memory. */ }
@@ -136,9 +197,15 @@ onMounted(() => {
 </script>
 <template>
   <section class="library" :class="{firstPage: !editor && !loading && data && !rows.length && !filterActive && page === 1, collapsed,detail:!!route.query.item || editor,editing:editor, unmatched:filterActive && !rows.length && !loading && !error}">
+    <LibraryDateDialog v-if="calendarOpen" :keyword="keyword" :types="type" :selected="readingDate"
+      @close="closeCalendar" @locate="locateDate" />
     <BookmarkList v-if="bookmarksOpen" @close="bookmarksOpen = false" />
     <aside class="catalog" id="record-catalog" aria-label="记录目录">
       <div class="catalog-heading"><div><h1>我的记录</h1></div>
+        <button v-if="!editor && (rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
+          type="button" aria-label="按日期定位" aria-haspopup="dialog" title="按日期定位" @click="calendarOpen = true">
+          <Calendar aria-hidden="true" width="19" height="19" />
+        </button>
         <button ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14m6-10-3 3 3 3"/></svg>
         </button><RouterLink v-if="!editor" class="primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink></div>
@@ -197,7 +264,8 @@ onMounted(() => {
         <button class="mobile-back" @click="returnToCatalog">← 目录</button>
         <RouterLink v-if="!editor && collapsed" class="desktop-only primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink>
       </div>
-      <section v-if="!editor && !loading && data && !selected && filterActive" class="library-welcome no-match">
+      <p v-if="!editor && !error && (route.query.locate || route.query.edge)" role="status">正在定位…</p>
+      <section v-else-if="!editor && !loading && data && !selected && filterActive" class="library-welcome no-match">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
           <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
         </svg>
@@ -211,7 +279,9 @@ onMounted(() => {
         <p>不必是盛大的时刻。一顿晚餐、一段路、一个新的想法，都值得留下。</p>
         <RouterLink class="primary-link" :to="{name:'library-new'}">写下第一篇日记</RouterLink>
       </section>
-      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path + ':' + (route.name === 'library-new' ? route.query.draft : '') : 'reader'" v-bind="editor ? {} : { item:selected, prev:prevItem, next:nextItem }" /></RouterView>
+      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path + ':' + (route.name === 'library-new' ? route.query.draft : '') : 'reader'" v-bind="editor ? {} : { item:selected, prev:prevItem, next:nextItem,
+        previousPage:currentIndex === 0 && page > 1, nextPage:currentIndex >= 0 && currentIndex === rows.length - 1 && page < (data?.pages || 1),
+        onPreviousPage:() => changePage(page - 1, 'last'), onNextPage:() => changePage(page + 1, 'first') }" /></RouterView>
     </div>
   </section>
 </template>
@@ -279,6 +349,10 @@ button:disabled { opacity:.5; }
 .library-welcome h2 { margin:10px 0 14px; font:600 clamp(30px,4vw,42px)/1.25 var(--font-serif); letter-spacing:-.04em; }
 .library-welcome p { max-width:32em; margin-bottom:26px; color:var(--muted); font:400 15px/1.9 var(--font-sans); text-wrap:balance; }
 .sheet-nav { padding-bottom:10px; margin-bottom:12px; border-bottom:1px solid var(--line); font-size:13px; }
+.catalog-calendar { display:grid; place-items:center; width:36px; height:36px; margin-left:auto; border-radius:9px; color:var(--ink-2); }
+.catalog-calendar:hover, .catalog-calendar:focus-visible { color:var(--accent-deep); background:var(--accent-soft); }
+.catalog-calendar + .catalog-fold { margin-left:0; }
+@media(pointer:coarse) { .catalog-calendar { width:44px; height:44px; } }
 .catalog-fold { display:grid; place-items:center; width:36px; height:36px; border-radius:6px; color:var(--muted); margin-left:auto; }
 .catalog-fold:hover { background:var(--bg-soft); }
 .sheet-nav.catalog-open,.mobile-back { display:none; }

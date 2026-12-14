@@ -1,4 +1,5 @@
 import { registerMock, ok, mockFail, paginate, paginationValue } from '@/shared/api/mock/registry'
+import { validDateKey } from '@/shared/utils/date'
 import { listMatchingRecords } from '../recordSearch'
 import { mockDb, nextId } from '@/shared/api/mock/db'
 import type { MonthProfile, MonthProfileSaveRequest } from '@/modules/timeline/types/timeline'
@@ -151,14 +152,32 @@ export function registerTimelineMock() {
     mockDb.reviewVersions.set(String(year), version)
     return ok(null)
   })
-  registerMock('GET', '/timeline/records', (_p, _b, q, cfg) => {
+  function catalog(q: Record<string, string>, cfg: Parameters<typeof mockFail>[0]) {
     requireMockUser(cfg)
     const keyword = q.q ?? ''
     const types = q.types?.split(',') ?? ['diary', 'study', 'event']
     if (keyword.length > 200 || types.some(type => !['diary', 'study', 'event'].includes(type))) {
       throw mockFail(cfg, 400, 40001, '目录筛选条件不合法')
     }
-    return ok(paginate(listMatchingRecords(types, keyword), q, cfg))
+    return listMatchingRecords(types, keyword)
+  }
+  registerMock('GET', '/timeline/records', (_p, _b, q, cfg) => ok(paginate(catalog(q, cfg), q, cfg)))
+  registerMock('GET', '/timeline/records/calendar', (_p, _b, q, cfg) => {
+    const records = catalog(q, cfg)
+    if (!validDateKey(q.date)) throw mockFail(cfg, 400, 40001, '日期无效')
+    const month = q.date.slice(0, 7)
+    const marks = new Map<string, { type: string; date: string }>()
+    for (const { type, date } of records) {
+      if (date.startsWith(month)) marks.set(type + date, { type, date })
+    }
+    return ok([...marks.values()])
+  })
+  registerMock('GET', '/timeline/records/position', (_p, _b, q, cfg) => {
+    const records = catalog(q, cfg)
+    if (!validDateKey(q.date)) throw mockFail(cfg, 400, 40001, '日期无效')
+    const offset = records.filter(row => row.date > q.date).length
+    const count = records.filter(row => row.date === q.date).length
+    return ok({ offset, count, previousDate: records[offset + count]?.date, nextDate: records[offset - 1]?.date })
   })
   registerMock('GET', '/timeline/bounds', (_p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)

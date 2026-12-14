@@ -6,6 +6,8 @@ import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.timeline.service.RecordQueryService;
 import cn.mengw21.mylife.module.timeline.service.TimelineService;
 import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
+import cn.mengw21.mylife.module.timeline.vo.LibraryDayMarkVO;
+import cn.mengw21.mylife.module.timeline.vo.LibraryPositionVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.month.TimelineMonthDetailVO;
@@ -15,6 +17,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +44,24 @@ public class TimelineController {
         @RequestParam(defaultValue = "1") @Min(1) int page,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize) {
         return ApiResponse.success(recordQueries.listLibraryRecords(types, q.strip(), page, pageSize));
+    }
+
+    @GetMapping("/records/calendar")
+    public ApiResponse<List<LibraryDayMarkVO>> libraryCalendar(
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @RequestParam(required = false) String types,
+        @RequestParam(defaultValue = "") @jakarta.validation.constraints.Size(max = 200) String q
+    ) {
+        return ApiResponse.success(recordQueries.listLibraryDayMarks(types, q.strip(), date));
+    }
+
+    @GetMapping("/records/position")
+    public ApiResponse<LibraryPositionVO> libraryPosition(
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @RequestParam(required = false) String types,
+        @RequestParam(defaultValue = "") @jakarta.validation.constraints.Size(max = 200) String q
+    ) {
+        return ApiResponse.success(recordQueries.getLibraryPosition(types, q.strip(), date));
     }
 
     @GetMapping("/bounds")

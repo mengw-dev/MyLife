@@ -50,6 +50,39 @@ class RecordQueryFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void calendarUsesFilteredLibraryOrderAndNeverIncludesAnotherOwner() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        createDiary(other, "2024-02-28", List.of());
+        createDiary(owner, "2023-12-31", List.of());
+        createDiary(owner, "2024-02-29", List.of());
+        createDiary(owner, "2024-02-29", List.of());
+        createDiary(owner, "2025-01-01", List.of());
+        String calendar = TIMELINE + "/records/calendar?date=2024-02-01";
+        mockMvc.perform(get(calendar).session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(1))
+            .andExpect(jsonPath("$.data[0].date").value("2024-02-29"))
+            .andExpect(jsonPath("$.data[0].type").value("diary"));
+        mockMvc.perform(get(calendar).param("types", "study").session(owner))
+            .andExpect(jsonPath("$.data.length()").value(0));
+        String position = TIMELINE + "/records/position";
+        mockMvc.perform(get(position).param("date", "2024-02-29").session(owner))
+            .andExpect(jsonPath("$.data.offset").value(1))
+            .andExpect(jsonPath("$.data.count").value(2))
+            .andExpect(jsonPath("$.data.previousDate").value("2023-12-31"))
+            .andExpect(jsonPath("$.data.nextDate").value("2025-01-01"));
+        mockMvc.perform(get(position).param("date", "2024-02-28").session(owner))
+            .andExpect(jsonPath("$.data.count").value(0))
+            .andExpect(jsonPath("$.data.nextDate").value("2024-02-29"));
+        mockMvc.perform(get(position).param("date", "2024-02-29").param("q", "%_").session(owner))
+            .andExpect(jsonPath("$.data.offset").value(0))
+            .andExpect(jsonPath("$.data.count").value(0));
+        mockMvc.perform(get(position).param("date", "2024-02-30").session(owner)).andExpect(status().isBadRequest());
+        mockMvc.perform(get(calendar)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void libraryMergesSameDayCandidatesAndSearchKeepsTheFirstMatchingField() throws Exception {
         var owner = registerAndLogin(randomUsername(), "a-long-test-password");
         String date = "2025-03-15";
