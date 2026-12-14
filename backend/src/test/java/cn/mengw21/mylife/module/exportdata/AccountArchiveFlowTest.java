@@ -1,5 +1,6 @@
 package cn.mengw21.mylife.module.exportdata;
 
+import cn.mengw21.mylife.module.media.service.MediaDecodeBudget;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,41 @@ class AccountArchiveFlowTest extends BaseIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private MediaDecodeBudget decodeBudget;
+
+    @Test
+    void replayUsesVerifiedReceiptEvenWhenNoDecoderIsAvailable() throws Exception {
+        var source = registerAndLogin(randomUsername(), "password123");
+        var target = registerAndLogin(randomUsername(), "password123");
+        uploadPng(source);
+        String categories = "/api/v1/knowledge/categories";
+        long parent = createRecord(source, categories, Map.of("name", "课程"));
+        createRecord(source, categories, Map.of("name", "语文", "parentId", Long.toString(parent)));
+        String path = "/api/v1/imports/archive";
+        byte[] payload = export(source);
+        var preview = mockMvc.perform(withCsrf(post(path + "/inspect"), fetchCsrfToken()).session(target)
+                .contentType("application/zip").content(payload))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.counts.knowledgeCategories").value(2))
+            .andReturn();
+        String key = objectMapper.readTree(preview.getResponse().getContentAsByteArray())
+            .at("/data/confirmation").asText();
+        var first = mockMvc.perform(withCsrf(post(path), fetchCsrfToken()).session(target)
+                .header("X-Archive-Confirmation", key).contentType("application/zip").content(payload))
+            .andExpect(status().isOk()).andReturn();
+        var expected = objectMapper.readTree(first.getResponse().getContentAsByteArray()).path("data");
+        try (var lease = decodeBudget.acquireUpload()) {
+            for (String endpoint : List.of(path + "/inspect", path)) {
+                var replay = mockMvc.perform(withCsrf(post(endpoint), fetchCsrfToken()).session(target)
+                        .header("X-Archive-Confirmation", key).contentType("application/zip").content(payload))
+                    .andExpect(status().isOk()).andReturn();
+                assertEquals(expected, objectMapper.readTree(replay.getResponse().getContentAsByteArray()).path("data"));
+            }
+        }
+        assertEquals(1, archiveEntries(export(target)).path("photos").size());
+    }
 
     @Test
     void exportDoesNotReplaceTheRegisteredChecksumWithAChangedOriginal() throws Exception {

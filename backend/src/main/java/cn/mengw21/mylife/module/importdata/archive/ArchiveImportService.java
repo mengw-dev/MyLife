@@ -40,13 +40,13 @@ public class ArchiveImportService {
         long userId = CurrentUser.requireUserId();
         var archive = packages.read(file);
         var receipt = findReceipt(userId, archive.fingerprint());
-        if (receipt == null) {
-            requirePhotoSpace(archive.manifest());
+        if (receipt != null) {
+            return overview(userId, archive, receipt, true);
         }
-        var conflicts = receipt == null ? findExistingPeriods(archive.manifest()) : receipt;
-        var counts = records.transfer(file, archive.manifest(), userId, false, conflicts);
-        return new ArchiveImportOverview(archive.fingerprint(), confirmKey(userId, archive.fingerprint(), conflicts),
-            archive.manifest().schemaVersion(), counts, List.copyOf(conflicts), receipt != null);
+        requirePhotoSpace(archive.manifest());
+        var conflicts = findExistingPeriods(archive.manifest());
+        records.transfer(file, archive.manifest(), userId, false, conflicts);
+        return overview(userId, archive, conflicts, false);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -55,9 +55,8 @@ public class ArchiveImportService {
         long userId = accounts.lockCurrentUser();
         var receipt = findReceipt(userId, archive.fingerprint());
         if (receipt != null) {
-            var counts = records.transfer(file, archive.manifest(), userId, false, receipt);
-            return new ArchiveImportOverview(archive.fingerprint(), confirmation, archive.manifest().schemaVersion(),
-                counts, List.copyOf(receipt), true);
+            // read 已核对清单和每张原图的指纹。重复确认不再解码照片或按新规则重验旧记录。
+            return overview(userId, archive, receipt, true);
         }
 
         var conflicts = findExistingPeriods(archive.manifest());
@@ -65,13 +64,28 @@ public class ArchiveImportService {
             throw new BusinessException(PREVIEW_CHANGED, "资料包或已存在的回顾发生变化，请重新检查后确认");
         }
         requirePhotoSpace(archive.manifest());
-        var counts = records.transfer(file, archive.manifest(), userId, true, conflicts);
+        records.transfer(file, archive.manifest(), userId, true, conflicts);
         jdbc.update("""
             INSERT INTO archive_import_receipt (user_id, fingerprint, skipped_periods)
             VALUES (?, ?, ?)
             """, userId, archive.fingerprint(), String.join("\n", conflicts));
-        return new ArchiveImportOverview(archive.fingerprint(), confirmation, archive.manifest().schemaVersion(),
-            counts, List.copyOf(conflicts), true);
+        return overview(userId, archive, conflicts, true);
+    }
+
+    private ArchiveImportOverview overview(
+        long userId,
+        ArchivePackageReader.CheckedPackage archive,
+        Set<String> conflicts,
+        boolean imported
+    ) {
+        return new ArchiveImportOverview(
+            archive.fingerprint(),
+            confirmKey(userId, archive.fingerprint(), conflicts),
+            archive.manifest().schemaVersion(),
+            archive.manifest().recordCounts(),
+            List.copyOf(conflicts),
+            imported
+        );
     }
 
     private void requirePhotoSpace(ArchiveManifest manifest) {

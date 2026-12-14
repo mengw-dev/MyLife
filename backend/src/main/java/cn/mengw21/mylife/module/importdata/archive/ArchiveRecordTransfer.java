@@ -40,6 +40,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -67,8 +68,13 @@ class ArchiveRecordTransfer {
     private final JdbcTemplate jdbc;
     private final Validator validator;
 
-    Map<String, Integer> transfer(ZipFile zip, ArchiveManifest archive, long userId, boolean apply, Set<String> skip)
-        throws IOException {
+    void transfer(
+        ZipFile zip,
+        ArchiveManifest archive,
+        long userId,
+        boolean apply,
+        Set<String> skip
+    ) throws IOException {
         var photoIds = new IdMap("照片");
         var stageIds = new IdMap("人生阶段");
         var categoryIds = new IdMap("知识分类");
@@ -159,10 +165,6 @@ class ArchiveRecordTransfer {
                 .forEach(date -> summaries.refreshDate(userId, EntryType.EVENT, date));
         }
 
-        return Map.of("photos", photoIds.size(), "lifeStages", stageIds.size(), "knowledgeCategories", categoryIds.size(),
-            "knowledgeNotes", noteIds.size(), "diaries", diaryIds.size(), "studyRecords", studyIds.size(),
-            "events", eventIds.size(), "yearProfiles", archive.yearProfiles().size(),
-            "monthProfiles", archive.monthProfiles().size());
     }
 
     private void transferCategories(List<ArchiveRows.KnowledgeCategory> rows, Long parent, int depth, IdMap ids, boolean apply) {
@@ -225,7 +227,7 @@ class ArchiveRecordTransfer {
     }
 
     static String monthKey(int year, int month) {
-        return "%04d-%02d".formatted(year, month);
+        return String.format(Locale.ROOT, "%04d-%02d", year, month);
     }
 
     private void validatePeriod(Integer year, Integer month) {
@@ -277,7 +279,10 @@ class ArchiveRecordTransfer {
         if (id == null || id <= 0) throw invalid("资料包缺少有效的记录标识");
     }
 
-    private record IdMap(String label, Map<Long, Long> ids) {
+    private record IdMap(
+        String label,
+        Map<Long, Long> ids
+    ) {
         IdMap(String label) {
             this(label, new HashMap<>());
         }
@@ -306,7 +311,11 @@ class ArchiveRecordTransfer {
         }
     }
 
-    private record ArchivePhoto(String filename, String mimeType, byte[] bytes) implements MultipartFile {
+    private record ArchivePhoto(
+        String filename,
+        String mimeType,
+        byte[] bytes
+    ) implements MultipartFile {
         @Override public String getName() { return "photo"; }
         @Override public String getOriginalFilename() { return filename; }
         @Override public String getContentType() { return mimeType; }
