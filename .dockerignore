@@ -16,3 +16,10 @@ frontend/vite.config.js
 frontend/vite.config.d.ts
 **/*.log
 docs
+
+# 仅供本地挑选的头像与登录页旧稿
+backend/src/main/resources/trial/temp-avatar/
+frontend/src/modules/auth/assets/riverside-journal.webp
+frontend/src/modules/auth/assets/riverside-journal-night.webp
+frontend/src/modules/auth/assets/riverside-journal-v2.webp
+frontend/src/modules/auth/assets/riverside-journal-v2-night.webp
