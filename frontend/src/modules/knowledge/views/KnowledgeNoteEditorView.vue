@@ -19,6 +19,7 @@ import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import DraftTextRecovery from '@/shared/components/DraftTextRecovery.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
+import { isRejectedCreation } from '@/shared/composables/useRecordCreation'
 import { PATHS } from '@/shared/constants/paths'
 import { useSearchReturn } from '@/modules/search/composables/useSearchReturn'
 import { ApiError } from '@/shared/api/http'
@@ -259,10 +260,10 @@ async function retryCreation() {
     await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
   } catch (cause) {
     if (!isCurrent()) return
-    if (isNoteDraftConflict(cause)) {
+    if (isNoteDraftConflict(cause) || isRejectedCreation(cause)) {
       pendingCreation.value = undefined
       createUncertain.value = false
-      await cloud.publishConflict()
+      if (isNoteDraftConflict(cause)) await cloud.publishConflict()
     }
   } finally {
     saving.value = false

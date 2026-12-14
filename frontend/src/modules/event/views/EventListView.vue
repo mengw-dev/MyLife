@@ -14,7 +14,6 @@ import { ApiError } from '@/shared/api/http'
 import { useRecordDialog } from '@/shared/composables/useRecordDialog'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
-import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import EventForm from '../components/EventForm.vue'
@@ -30,7 +29,6 @@ import { useEventCreation } from '../useEventCreation'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const preview = usePreviewStore()
 const timeline = useTimelineStore()
 
 const { loading, failed: error, records: events, total, loadPage } = useLatestPage<ImportantEvent>()
@@ -47,7 +45,7 @@ const creation = shallowRef<ReturnType<typeof useEventCreation>>()
 const creationUncertain = ref(false)
 const uploading = ref(false)
 
-const { dirty, opening, openFailed, confirmDiscard, openLinkedRecord } = useRecordDialog(
+const { isActive, dirty, opening, openFailed, confirmDiscard, openLinkedRecord } = useRecordDialog(
   eventApi.get, openEdit, () => dialogOpen.value,
   () => submitting.value || uploading.value, () => creationUncertain.value,
 )
@@ -110,7 +108,6 @@ async function closeDialog() {
     void loadEventPage()
   }
   if (!creationUncertain.value) forgetRecordDraft(draftKey.value)
-  preview.discard()
   dialogOpen.value = false
   dialogInitial.value = null
   const back = route.query.back
@@ -120,15 +117,14 @@ async function closeDialog() {
 async function saveEventFromForm(submission: EventFormSubmission) {
   if (submitting.value || creationUncertain.value || submission.mode !== dialogMode.value) return
   submitting.value = true
-  preview.markSaving()
   try {
     if (submission.mode === 'edit') {
       await eventApi.update(dialogInitial.value!.id!, submission.request)
     } else {
       await creation.value!.create(submission.request)
     }
+    if (!isActive()) return
     forgetRecordDraft(draftKey.value)
-    preview.commit()
     timeline.invalidateTimelineData()
     ElMessage.success(dialogMode.value === 'edit' ? '已保存' : '已创建')
     dialogOpen.value = false
@@ -138,9 +134,9 @@ async function saveEventFromForm(submission: EventFormSubmission) {
       await router.push(back)
     } else void loadEventPage()
   } catch (cause) {
+    if (!isActive()) return
     versionConflict.value = cause instanceof ApiError && cause.code === 40905
     creationUncertain.value = dialogMode.value === 'create' && Boolean(creation.value?.pending.value)
-    if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
     submitting.value = false
   }

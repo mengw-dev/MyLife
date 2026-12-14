@@ -69,6 +69,19 @@ for (const scenario of scenarios) test(scenario.title + '创建响应丢失后�
   assert.notEqual(next.id, replay.id)
   assert.notEqual(accepted.at(-1).key, accepted[0].key)
 
+  const { ApiError } = await server.ssrLoadModule('/src/shared/api/http.ts')
+  http.defaults.adapter = async () => { throw new ApiError(-1, 'offline') }
+  await assert.rejects(reopened.create(request))
+  const savedKey = reopened.pending.value.requestKey
+  for (const [code, status] of [[40101, 401], [42901, 429], [50000, 503]]) {
+    http.defaults.adapter = async () => { throw new ApiError(code, 'retry', status) }
+    await assert.rejects(reopened.create(request))
+    assert.equal(reopened.pending.value.requestKey, savedKey)
+  }
+  http.defaults.adapter = async () => { throw new ApiError(40401, '关联记录不存在', 404) }
+  await assert.rejects(reopened.create(request))
+  assert.equal(useCreation(draft).pending.value, null)
+
   if (scenario.module === 'diary') {
     for (const data of ['<html>maintenance</html>', { message: 'busy' }, { code: 0 }, { code: 0, data: {} },
       { code: 0, data: { id: 91 } }, { code: 0, data: { id: '' } }]) {

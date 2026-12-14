@@ -1,5 +1,11 @@
 import { shallowRef } from 'vue'
 import { ApiError } from '@/shared/api/http'
+
+// 仅对明确的参数、关联记录或业务冲突解除重试锁。断网、未登录和限流不能证明首次写入失败。
+export function isRejectedCreation(cause: unknown) {
+  return cause instanceof ApiError && !cause.writeUncertain
+    && [40001, 40401, 40901, 41301, 41501].includes(cause.code)
+}
 interface PendingCreation<T> {
   requestKey: string
   request: T
@@ -40,8 +46,8 @@ export function useRecordCreation<T>(
       remember(null)
       return result
     } catch (cause) {
-      // 重试时的鉴权或网络失败，无法否定首次请求已经写入。
-      if (cause instanceof ApiError && (cause.code === conflictCode || (!previous && !cause.writeUncertain))) {
+      if (cause instanceof ApiError && (cause.code === conflictCode || isRejectedCreation(cause)
+          || (!previous && !cause.writeUncertain))) {
         remember(null)
       }
       throw cause

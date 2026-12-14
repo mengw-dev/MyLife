@@ -1,6 +1,7 @@
 import { onScopeDispose, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useUnsavedGuard } from './useUnsavedGuard'
+import { useAuthStore } from '@/stores/auth'
 
 export function useRecordDialog<T>(
   read: (id: string) => Promise<T>,
@@ -13,7 +14,10 @@ export function useRecordDialog<T>(
   const opening = ref(false)
   const openFailed = ref(false)
   let confirming = false
+  const auth = useAuthStore()
+  const generation = auth.generation
   let active = true
+  const isActive = () => active && auth.generation === generation
   onScopeDispose(() => { active = false })
 
   useUnsavedGuard(() => isOpen() && (busy() || dirty.value))
@@ -26,7 +30,7 @@ export function useRecordDialog<T>(
       await ElMessageBox.confirm('放弃这次未保存的修改？', '关闭编辑', {
         confirmButtonText: '放弃修改', cancelButtonText: '继续写', type: 'warning',
       })
-      return active && isOpen() && !busy()
+      return isActive() && isOpen() && !busy()
     } catch { return false }
     finally { confirming = false }
   }
@@ -38,13 +42,13 @@ export function useRecordDialog<T>(
     openFailed.value = false
     try {
       const record = await read(id)
-      if (active && !isOpen()) open(record)
+      if (isActive() && !isOpen()) open(record)
     } catch {
-      if (active && !isOpen()) openFailed.value = true
+      if (isActive() && !isOpen()) openFailed.value = true
     } finally {
       opening.value = false
     }
   }
 
-  return { dirty, opening, openFailed, confirmDiscard, openLinkedRecord }
+  return { isActive, dirty, opening, openFailed, confirmDiscard, openLinkedRecord }
 }
