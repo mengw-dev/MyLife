@@ -27,13 +27,20 @@ export function useTimeline() {
   const href = (suffix = '', extra: LocationQueryRaw = {}) => ({ path: '/timeline' + suffix, query: { ...filterQuery(), ...extra } })
   const yearLink = (year: number) => href(`/year/${year}`)
   const monthLink = (year: number, month: number) => href(`/year/${year}/month/${month}`)
+  const departure = computed(() => {
+    const value = route.query.fromYearbook
+    if (typeof value !== 'string' || !/^\/timeline(?:\/year\/\d{4}(?:\/month\/\d{1,2})?)?\?/.test(value)) return
+    const target = router.resolve(value)
+    if (['timeline', 'timeline-year', 'timeline-month'].includes(String(target.name))) return target.fullPath
+  })
   // Carry the departure camera through days, reading, pagination and reloads.
   function readCameraQuery(): LocationQueryRaw {
+    if (departure.value) return { fromYearbook: departure.value }
     const { center, scale, offset } = route.query
     if (typeof center !== 'string' || typeof scale !== 'string' || !Number.isFinite(Number(scale)) || Number(scale) <= 0) return {}
     return { center, scale, offset: typeof offset === 'string' ? offset : undefined }
   }
-  const returnLink = (date: string) => href('', { center: date, scale: '65', ...readCameraQuery() })
+  const returnLink = (date: string) => departure.value || href('', { center: date, scale: '65', ...readCameraQuery() })
   const dayLink = (date: string) => href(`/day/${date}`, readCameraQuery())
   const entryLink = (entry: TimelineEntrySummary) =>
     href(`/day/${entry.date}/${entry.type}/${encodeURIComponent(entry.id)}`, readCameraQuery())
@@ -62,7 +69,7 @@ export function useTimeline() {
   })
 
   return {
-    types, stageId, filterQuery, href, returnLink, yearLink, monthLink, dayLink, entryLink, filter, filterStage, paginate, load,
+    types, stageId, filterQuery, href, departure, returnLink, yearLink, monthLink, dayLink, entryLink, filter, filterStage, paginate, load,
     bounds: () => fetchTimelineBounds(types.value, stageId.value),
     cover: mediaThumbnailUrl,
     years: (from?: number, to?: number) => fetchTimelineYears(types.value, from, to, stageId.value),

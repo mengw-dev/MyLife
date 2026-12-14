@@ -153,6 +153,7 @@ async function downloadRecords(kind: 'text' | 'archive') {
     <p v-else-if="archiveMode === 'queue' && archiveJob?.status === 'failed'" role="alert">{{ archiveJob.error || '资料包生成失败。' }}</p>
     <button v-if="archiveMode === 'unavailable'" type="button" class="quiet-button" @click="readArchiveJob">重新读取导出状态</button>
     </div>
+    <p>本次导出不包含年鉴封面、扉页寄语、折角书签和日记「后来」。</p>
     <p v-if="notice" role="status" :class="{error:failed}">{{ notice }}</p>
     <template #footer>
       <button type="button" class="quiet-button" :disabled="!!busy" @click="emit('close')">关闭</button>

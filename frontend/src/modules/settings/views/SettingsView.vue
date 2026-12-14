@@ -27,6 +27,7 @@ import RecordKind from '@/shared/components/RecordKind.vue'
 import samplePhoto from '@/assets/reading-sample.webp'
 import { PATHS } from '@/shared/constants/paths'
 import { timestampDate } from '@/shared/utils/date'
+import CoverSettings from '@/modules/yearbook/components/CoverSettings.vue'
 import ReadingPreferences from '../components/ReadingPreferences.vue'
 import RecoveryCodeSetting from '../components/RecoveryCodeSetting.vue'
 
@@ -212,6 +213,7 @@ async function deleteAccount() {
               </fieldset>
             </div>
             <ReadingPreferences class="reading-controls" />
+            <CoverSettings />
           </div>
         </section>
         <section v-show="chapter === 'scene'" class="settings-panel" aria-label="时间线场景">

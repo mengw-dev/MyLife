@@ -7,7 +7,7 @@ const timeline = useTimeline()
 
 <template>
   <nav class="reading-nav" aria-label="阅读导航">
-    <RouterLink :to="timeline.returnLink(date)" class="back-link"><span aria-hidden="true">←</span> 返回时间线</RouterLink>
+    <RouterLink :to="timeline.returnLink(date)" class="back-link"><span aria-hidden="true">←</span> {{ timeline.departure.value ? '回到刚才' : '返回时间线' }}</RouterLink>
     <div class="adjacent"><slot /></div>
   </nav>
 </template>

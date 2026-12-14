@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useBookmarks } from '@/modules/yearbook/reading'
 import { Reading } from '@element-plus/icons-vue'
 import TimelineScenePicker from '../components/TimelineScenePicker.vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import type { LifeStage } from '@/shared/types/entities'
@@ -22,6 +23,24 @@ import { useTimelineStore } from '../stores/timeline'
 import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
 
 const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = useTimelineStore(), timeline = useTimeline()
+const BookOpening = defineAsyncComponent(() => import('@/modules/yearbook/components/BookOpening.vue'))
+const MemoryPicker = defineAsyncComponent(() => import('@/modules/yearbook/components/MemoryPicker.vue'))
+const page = ref<HTMLElement>()
+const coverOpen = ref(false)
+const discovery = ref<'random' | 'today'>()
+const bookmarks = useBookmarks()
+const foldedDays = computed(() => {
+  const types = timeline.types.value?.split(',')
+  return new Set(bookmarks.data.value?.filter(row => !timeline.stageId.value && (!types || types.includes(row.type)))
+    .map(row => row.date))
+})
+async function readMemory(date: string) {
+  const previousScope = scope.value
+  await location.saveCameraLocation(camera.position.value)
+  if (!discovery.value || previousScope !== scope.value || !page.value) return
+  discovery.value = undefined
+  await router.push({ path: '/timeline/day/' + date, query: { fromYearbook: route.fullPath } })
+}
 const width = ref(900), options = ref(false), events = ref(false)
 // 只在用户主动选择阶段并合上菜单后展示，拖动年鉴时不推测记录所属阶段。
 const pickedStage = ref<LifeStage>()
@@ -116,7 +135,10 @@ watch(camera.position, () => {
   }, 120)
 })
 watch(scope, () => { selected.value = null; destinationSequence++; destinationBusy.value = false; destinationError.value = ''; events.value = false; pushOnSettle = false })
-watch(() => auth.generation, () => { options.value = false })
+watch(() => auth.generation, () => {
+  options.value = coverOpen.value = false
+  discovery.value = undefined
+})
 watch(options, value => {
   destinationSequence++; destinationBusy.value = false; destinationError.value = ''
   if (value) { camera.cancelCameraInteraction(); settled.value = { ...camera.position.value }; data.loadVisiblePeriods(settled.value, width.value) }
@@ -177,8 +199,10 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 </script>
 
 <template>
-  <div class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
-    <CurvedJourney :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
+  <div ref="page" class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
+    <BookOpening v-if="coverOpen && page" :page="page" @close="coverOpen = false" />
+    <MemoryPicker v-if="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
+    <CurvedJourney :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
       <template #tools>
         <div class="journey-actions">
           <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
@@ -186,6 +210,11 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
             :busy="destinationBusy" :error="destinationError" :event-year="data.getPeriodPreview(settled.center,'year').eventCount ? currentYear : undefined"
             @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="selectStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
             @events="options = false; events = true">
+            <div class="book-tools">
+              <button @click="options = false; coverOpen = true">翻到封面</button>
+              <button @click="options = false; discovery = 'today'">那年今日</button>
+              <button @click="options = false; discovery = 'random'">随手翻一页</button>
+            </div>
             <JourneyHelp :camera="camera" />
             <details>
               <summary>时间线场景</summary>
@@ -216,6 +245,9 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 <style scoped>
 :root:not(.reduce-motion) .focused-period { animation: year-turn .38s ease-out; }
 @keyframes year-turn { from { opacity: .36; translate: 0 4px; } }
+.book-tools { display:flex; align-items:center; gap:4px; padding:10px 0; border-bottom:1px solid var(--line) }
+.book-tools button { flex:1; min-height:40px; background:none; border:none; border-radius:9px; color:var(--accent-deep); font:600 13px var(--font-sans) }
+.book-tools button:hover { background:var(--accent-soft) }
 .journey-page {
   box-sizing: border-box;
   width: 100%;
