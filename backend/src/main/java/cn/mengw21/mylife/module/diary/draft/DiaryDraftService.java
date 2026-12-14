@@ -59,7 +59,13 @@ public class DiaryDraftService {
     public DraftSnapshot save(String key, long expectedRevision, DiaryDraftFields fields) {
         long userId = lockCloudUser();
         if (key.startsWith("edit.")) {
-            diaries.getDetail(parseDiaryId(key));
+            // 云草稿只供普通账号使用。自动保存只核对归属，不重复装载正文和照片。
+            if (!Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM diary WHERE user_id = ? AND id = ?)",
+                Boolean.class, userId, parseDiaryId(key)
+            ))) {
+                throw new BusinessException(ApiResponse.NOT_FOUND, "日记不存在");
+            }
             if (fields.baseVersion() == null) {
                 throw new BusinessException(ApiResponse.PARAM_ERROR, "已有日记的云草稿需要正式记录版本");
             }

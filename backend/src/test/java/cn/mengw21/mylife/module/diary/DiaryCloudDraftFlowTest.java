@@ -68,6 +68,19 @@ class DiaryCloudDraftFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void editingDraftOnlyAcceptsAnExistingDiaryOfItsOwner() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "password123");
+        var other = registerAndLogin(randomUsername(), "password123");
+        long id = createDiary(owner, "2026-04-01", List.of());
+        String draft = "/api/v1/diary-drafts/edit." + id;
+        var request = Map.of("expectedRevision", 0, "fields", Map.of(
+            "title", "草稿", "content", "片段", "recordDate", "2026-04-01", "baseVersion", 0, "mediaIds", List.of()
+        ));
+        mockMvc.perform(json(put(draft), other, request)).andExpect(status().isNotFound());
+        mockMvc.perform(json(put(draft), owner, request)).andExpect(status().isOk());
+    }
+
+    @Test
     void monthVersionSurvivesClearingReview() throws Exception {
         var user = registerAndLogin(randomUsername(), "password123");
         String path = "/api/v1/month-profiles/2026/12";

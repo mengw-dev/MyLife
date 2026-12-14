@@ -82,6 +82,12 @@ class KnowledgeNoteDraftFlowTest extends BaseIntegrationTest {
                     .header("X-Note-Draft-Key", key).header("X-Note-Draft-Revision", 2))
                 .andExpect(status().isCreated());
         }
+        var noAttachments = Map.of(
+            "title", "手机续写", "contentMarkdown", "继续记录", "categoryId", category, "expectedVersion", 0
+        );
+        mockMvc.perform(json(post("/api/v1/knowledge/notes"), desktop, noAttachments)
+                .header("X-Note-Draft-Key", key).header("X-Note-Draft-Revision", 2))
+            .andExpect(status().isCreated());
         mockMvc.perform(json(post("/api/v1/knowledge/notes"), desktop, original)
                 .header("X-Note-Draft-Key", key).header("X-Note-Draft-Revision", 2))
             .andExpect(status().isConflict());
@@ -91,6 +97,12 @@ class KnowledgeNoteDraftFlowTest extends BaseIntegrationTest {
 
         var published = mockMvc.perform(get("/api/v1/knowledge/notes").session(phone)).andReturn();
         long id = idOf(published.getResponse().getContentAsString(), "$.data.records[0].id");
+        var editDraft = Map.of("expectedRevision", 0, "fields", Map.of(
+            "title", "新输入", "contentMarkdown", "继续写", "baseVersion", 0, "mediaIds", List.of()
+        ));
+        String editPath = "/api/v1/knowledge/note-drafts/edit." + id;
+        mockMvc.perform(json(put(editPath), outsider, editDraft)).andExpect(status().isNotFound());
+        mockMvc.perform(json(put(editPath), desktop, editDraft)).andExpect(status().isOk());
         mockMvc.perform(withCsrf(delete("/api/v1/knowledge/notes/{id}", id), fetchCsrfToken()).session(desktop))
             .andExpect(status().isOk());
         mockMvc.perform(json(post("/api/v1/knowledge/notes"), phone, continued)

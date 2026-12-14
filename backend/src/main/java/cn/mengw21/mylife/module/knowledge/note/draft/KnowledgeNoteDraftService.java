@@ -59,7 +59,7 @@ public class KnowledgeNoteDraftService {
         if (editing != (fields.baseVersion() != null)) {
             throw new BusinessException(ApiResponse.PARAM_ERROR, "编辑已有笔记的草稿须携带正式记录版本");
         }
-        if (editing) notes.getDetail(parseNoteId(key));
+        if (editing) requireOwnedNote(userId, parseNoteId(key));
         var stored = findDraft(userId, key);
         var current = stored.snapshot();
         if (stored.publishedId() != null) throw conflict();
@@ -95,13 +95,15 @@ public class KnowledgeNoteDraftService {
         }
         long userId = lockCloudUser();
         var stored = findDraft(userId, key);
-        String requestHash = hashRequest(request);
+        String requestHash = hashCreation(request);
         if (stored.publishedId() != null) {
-            if (!requestHash.equals(stored.publicationHash())) {
+            // 旧回执直接摘要原请求。升级前已发出的请求仍可按原内容重试。
+            if (!requestHash.equals(stored.publicationHash())
+                && !hashRequest(request).equals(stored.publicationHash())) {
                 throw conflict();
             }
             // 回执只证明当时创建成功；笔记已删除时，不能再返回一个打不开的 ID。
-            notes.getDetail(stored.publishedId());
+            requireOwnedNote(userId, stored.publishedId());
             return stored.publishedId();
         }
         if (stored.snapshot().revision() != revision) throw conflict();
@@ -172,6 +174,23 @@ public class KnowledgeNoteDraftService {
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException(exception);
         }
+    }
+
+    private void requireOwnedNote(long userId, long noteId) {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM knowledge_note WHERE user_id = ? AND id = ?)",
+            Boolean.class, userId, noteId
+        ))) {
+            throw new BusinessException(ApiResponse.NOT_FOUND, "知识笔记不存在");
+        }
+    }
+
+    /** 只比较创建时实际写入的字段；照片按首次出现的顺序去重，空附件统一为空列表。 */
+    private String hashCreation(KnowledgeNoteSaveRequest request) {
+        List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds().stream().distinct().toList();
+        return hashRequest(new KnowledgeNoteSaveRequest(
+            request.title(), request.contentMarkdown(), request.categoryId(), mediaIds, null
+        ));
     }
 
     private String hashRequest(KnowledgeNoteSaveRequest request) {
