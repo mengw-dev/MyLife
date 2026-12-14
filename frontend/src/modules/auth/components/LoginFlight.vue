@@ -33,8 +33,9 @@ defineProps<{ night: boolean }>()
   pointer-events: none;
   transition: opacity .25s ease;
 }
-:global(.auth-spread:has(input:focus, details[open], .is-error) .login-flight) {
-  opacity: 0;
+@media (max-width: 780px) {
+  /* 窄屏题图收起时同步隐藏飞行动画，避免飞到表单上。 */
+  :global(.auth-spread:has(details[open], .is-error) .login-flight) { opacity: 0; }
 }
 .login-flight.night {
   --light: #ffda8052;

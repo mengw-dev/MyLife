@@ -181,7 +181,6 @@ h1 { margin-bottom:22px; }
 @media (prefers-reduced-motion:no-preference) {
   :global(:root:not(.reduce-motion) body:has(.auth-page)) { transition:background-color 1.25s ease; }
 }
-.auth-spread:has(.auth-card input:focus) { --lake-motion:.3; }
 @media (prefers-reduced-motion:no-preference) {
   /* 字色在底色越过中间亮度时快速交接，避免灰底上长时间停着灰字。 */
   .changing-theme { --ink-delay:.235s; }

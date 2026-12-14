@@ -109,8 +109,6 @@ const { isDark } = useTheme()
   inset:0;
   width:100%;
   height:100%;
-  opacity:var(--lake-motion, 1);
-  transition:opacity .55s ease;
 }
 .glints {
   stroke:#ffedb5;
