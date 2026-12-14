@@ -22,7 +22,8 @@ export function useJourneyLocation(width: Ref<number>, range: Ref<JourneyRange>,
     const center = typeof route.query.center === 'string' ? dayNumber(route.query.center) : NaN
     const offset = typeof route.query.offset === 'string' ? Number(route.query.offset) : 0
     const scale = typeof route.query.scale === 'string' ? Number(route.query.scale) : NaN
-    if (Number.isFinite(center) && Number.isFinite(offset) && offset >= 0 && offset < 1 && Number.isFinite(scale) && scale > 0) return constrain({ center: center + offset, scale }, width.value)
+    // 在下方按实际资料范围统一裁剪；预先扣除半屏会把 1000/9999 年的边界日期挪走。
+    if (Number.isFinite(center) && Number.isFinite(offset) && offset >= 0 && offset < 1 && Number.isFinite(scale) && scale > 0) return { center: center + offset, scale }
     const at = typeof route.query.at === 'string' ? route.query.at : ''
     const legacy = dayNumber(at.length === 4 ? `${at}-01-01` : at.length === 7 ? `${at}-01` : at)
     const periodCamera = cameraForRoutePeriod(route.params.year, route.params.month, legacy, width.value)
@@ -33,7 +34,7 @@ export function useJourneyLocation(width: Ref<number>, range: Ref<JourneyRange>,
     const user = auth.user
     if (user && readJourneyStartPreference(user.id, user.trial).mode === 'continue') {
       const saved = readJourneyCamera(user.id, user.trial)
-      if (saved) return constrain(saved, width.value)
+      if (saved) return saved
     }
     const year = Number(todayKey().slice(0, 4))
     return constrain({ center: dayNumber(`${year - 2}-07-01`), scale: .65 }, width.value)

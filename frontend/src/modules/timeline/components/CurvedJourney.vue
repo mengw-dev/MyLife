@@ -140,7 +140,8 @@ const labels = computed(() => {
   const dropped = new Set<string>()
   for (const label of [...laid].sort((a, b) => b.priority - a.priority)) {
     const rect = { x: label.x, y: label.y, w: label.width, h: label.fontSize * 1.3 }
-    const hit = kept.some(k => Math.abs(k.y - rect.y) < (k.h + rect.h) / 2 && rect.x < k.x + k.w && k.x < rect.x + rect.w)
+    const hit = kept.some(k => Math.abs(k.y - rect.y) < (k.h + rect.h) / 2
+      && Math.abs(k.x - rect.x) < (k.w + rect.w) / 2)
     if (hit) dropped.add(label.level + label.key)
     else kept.push(rect)
   }
@@ -237,7 +238,8 @@ function handleMemoryClick(tick: TimeTick, event: MouseEvent) {
   if (!props.camera?.shouldSuppressClick(event)) emit('inspect', tick)
 }
 function handleTimelineKeydown(e: KeyboardEvent) {
-  if (!props.camera || e.ctrlKey || e.metaKey || (e.target as Element).closest('input,textarea,select')) return
+  if (!props.camera || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey
+    || (e.target as Element).closest('input,textarea,select')) return
   if (!['ArrowLeft', 'ArrowRight', '+', '=', '-', 'Escape'].includes(e.key)) return
   e.preventDefault()
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') props.camera.panByPixels(width.value * (e.key === 'ArrowLeft' ? -.45 : .45))

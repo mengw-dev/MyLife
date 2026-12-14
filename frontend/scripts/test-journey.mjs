@@ -54,6 +54,18 @@ test('越界定位、拖动后首末节点仍能居中，屏幕不生成范围�
   }
 })
 
+test('日期定位在窄屏与年鉴边界保持日层，普通日期也可点击', () => {
+  const range = time.journeyRange(2026)
+  for (const width of [286, 288, 356, 1360]) {
+    for (const key of ['1900-01-01', '2024-02-29', '2027-12-31']) {
+      const camera = time.constrain(time.cameraForDate(time.dayNumber(key), width), width, range)
+      assert.equal(time.detailLevel(camera.scale), 'day')
+      assert.equal(time.dateKey(camera.center), key)
+      assert.ok(time.visibleTicks(camera, width, range).find(t => t.key === key).labelOpacity > .2)
+    }
+  }
+})
+
 test('calendar bounds and minimum scale keep the whole viewport within allowed time', () => {
   for (const center of [time.MIN_DAY - 5000, time.MIN_DAY, time.MAX_DAY, time.MAX_DAY + 5000]) {
     const c = time.constrain({ center, scale: .0001 }, 3840)

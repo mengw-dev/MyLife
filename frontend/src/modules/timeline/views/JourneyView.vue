@@ -22,7 +22,7 @@ import { useJourneyLocation } from '../composables/useJourneyLocation'
 import { journeyReduced, takeSceneMotionHint } from '../composables/useJourneyPreferences'
 import { useTimeline } from '../composables/useTimeline'
 import { useTimelineStore } from '../stores/timeline'
-import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
+import { calendar, cameraForDate, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
 
 const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = useTimelineStore(), timeline = useTimeline()
 const MemoryPicker = defineAsyncComponent(() => import('@/modules/yearbook/components/MemoryPicker.vue'))
@@ -41,8 +41,9 @@ const foldedDays = computed(() => {
 })
 async function readMemory(date: string) {
   const previousScope = scope.value
+  const mode = discovery.value
   await location.saveCameraLocation(camera.position.value)
-  if (!discovery.value || previousScope !== scope.value || !page.value) return
+  if (!mode || discovery.value !== mode || previousScope !== scope.value || !page.value) return
   discovery.value = undefined
   await router.push({ path: '/timeline/day/' + date, query: { fromYearbook: route.fullPath } })
 }
@@ -108,7 +109,10 @@ const focusedLabel = computed(() => {
 const focusedSummaryLabel = computed(() => level.value === 'year' ? '查看年度概览' : level.value === 'month' ? '查看月度概览' : '查看当日记录')
 function openFocusedSummary() {
   const center = camera.position.value.center
-  if (level.value === 'day') { void router.push(timeline.dayLink(dateKey(center))); return }
+  if (level.value === 'day') {
+    enterTimelinePeriod({ day: Math.floor(center), level: 'day' })
+    return
+  }
   showPeriodPreview({ day: period(center, level.value === 'year' ? 'year' : 'month').start, level: level.value === 'year' ? 'year' : 'month' })
 }
 const motionHint = ref(false)
@@ -144,7 +148,15 @@ watch(camera.position, () => {
     data.loadVisiblePeriods(position, width.value)
   }, 120)
 })
-watch(scope, () => { selected.value = null; destinationSequence++; destinationBusy.value = false; destinationError.value = ''; events.value = false; pushOnSettle = false })
+watch(scope, () => {
+  selected.value = null
+  discovery.value = undefined
+  destinationSequence++
+  destinationBusy.value = false
+  destinationError.value = ''
+  events.value = false
+  pushOnSettle = false
+})
 watch(() => auth.generation, () => {
   options.value = coverOpen.value = false
   discovery.value = undefined
@@ -180,7 +192,7 @@ function centerOnDate(date: string) {
   const day = dayNumber(date)
   if (!Number.isFinite(day)) return
   options.value = false; pushOnSettle = true
-  camera.animateCameraTo({ center: day, scale: Math.min(80, width.value / 9) })
+  camera.animateCameraTo(cameraForDate(day, width.value))
 }
 function applyRecordTypeFilter(types?: string) {
   void router.replace({ path: route.path, query: { ...route.query, types: types || undefined } })
@@ -211,7 +223,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 <template>
   <div ref="page" class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
     <BookOpening v-if="coverOpen && page" :page="page" @close="coverOpen = false" />
-    <MemoryPicker v-if="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
+    <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
     <CurvedJourney :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
       <template #tools>
         <div class="journey-actions">

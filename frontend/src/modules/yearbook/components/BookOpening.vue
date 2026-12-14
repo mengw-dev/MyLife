@@ -70,8 +70,8 @@ function advance() {
   <dialog ref="dialog" class="yearbook-dialog" aria-label="年鉴封面与扉页"
     :style="{ '--turn-time': turnMs + 'ms' }" :class="[step, { still: reducedMotion }]"
     @keydown.enter.self.prevent="advance" @keydown.space.self.prevent="advance"
-    @cancel.prevent="emit('close')" @keydown.right.prevent="advance"
-    @keydown.left.prevent="step === 'spread' && turn('closed')">
+    @cancel.prevent="emit('close')" @keydown.right.exact.prevent="advance"
+    @keydown.left.exact.prevent="step === 'spread' && turn('closed')">
     <header>
       <CoverSwitch />
       <button class="skip" @click="emit('close')">跳过　×</button>

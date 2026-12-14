@@ -17,7 +17,7 @@ const heavy = computed(() => props.weather.startsWith('HEAVY_') || props.weather
 </script>
 
 <template>
-  <JourneyScenery :scene="backdrop" :month="backdrop === 'steps' ? month : undefined" level="day" />
+  <JourneyScenery :scene="backdrop" :month="month" level="day" />
   <span v-if="showPreviewWeather && !journeyReduced"
     class="preview-weather" :class="weather.toLowerCase()" aria-hidden="true">
     <WindowWeather v-if="rain || snow" :snow="snow" :heavy="heavy" animated />

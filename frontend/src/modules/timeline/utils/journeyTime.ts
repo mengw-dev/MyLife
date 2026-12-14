@@ -58,6 +58,10 @@ export function anchoredZoom(camera: CameraPosition, scale: number, x: number, w
   return constrain({ center: timeAt(x, camera, width) - (x - width / 2) / next, scale: next }, width)
 }
 export function detailLevel(scale: number): JourneyLevel { return scale >= 32 ? 'day' : scale >= 2.5 ? 'month' : 'year' }
+// 主动定位必须落到日层，即使窄屏也让普通日期的标签保持可点。
+export function cameraForDate(day: number, width: number): CameraPosition {
+  return { center: day, scale: clamp(width / 9, 60, 80) }
+}
 export function period(day: number, level: JourneyLevel) {
   const { year, month } = calendar(clamp(day, MIN_DAY, MAX_DAY))
   const start = level === 'year' ? Date.UTC(year, 0, 1) / DAY_MS : level === 'month' ? Date.UTC(year, month - 1, 1) / DAY_MS : Math.floor(day)

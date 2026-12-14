@@ -48,14 +48,28 @@ export function useJourneyCamera(
     targetScale = position.value.scale
   }
 
-  function cancelCameraInteraction() {
-    stopCameraAnimation()
+  function releasePointer() {
     const drag = pointer
     pointer = undefined
     dragging.value = false
+    if (!drag) return
+    window.removeEventListener('pointerup', handlePointerEnd)
+    window.removeEventListener('pointercancel', handlePointerEnd)
+    window.removeEventListener('blur', interruptDrag)
     if (drag?.element.hasPointerCapture(drag.id)) {
       drag.element.releasePointerCapture(drag.id)
     }
+  }
+
+  function interruptDrag() {
+    const moved = pointer?.moved
+    releasePointer()
+    if (moved) notifyCameraSettled()
+  }
+
+  function cancelCameraInteraction() {
+    stopCameraAnimation()
+    releasePointer()
   }
 
   function restoreCameraPosition(value: CameraPosition) {
@@ -164,16 +178,21 @@ export function useJourneyCamera(
       moved: false,
       element: e.currentTarget as HTMLElement,
     }
+    // 达到拖动阈值之前不能捕获指针，否则会吞掉子按钮的点击。
+    window.addEventListener('pointerup', handlePointerEnd)
+    window.addEventListener('pointercancel', handlePointerEnd)
+    window.addEventListener('blur', interruptDrag)
   }
 
   function handlePointerMove(e: PointerEvent) {
     const drag = pointer
     if (!drag || drag.id !== e.pointerId) return
+    if (e.buttons === 0) return interruptDrag()
     const dx = e.clientX - drag.startX
     const dy = e.clientY - drag.startY
     if (!drag.moved) {
       if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
-        pointer = undefined
+        releasePointer()
         return
       }
       if (Math.abs(dx) < 7) return
@@ -193,9 +212,7 @@ export function useJourneyCamera(
   function handlePointerEnd(e: PointerEvent) {
     const drag = pointer
     if (!drag || drag.id !== e.pointerId) return
-    pointer = undefined
-    dragging.value = false
-    if (drag.element.hasPointerCapture(drag.id)) drag.element.releasePointerCapture(drag.id)
+    releasePointer()
     if (!drag.moved) return
     // 只吞掉拖动自身合成的那次 click；下一次 pointerdown 会清除标记，拖完立刻点选不受影响。
     suppressClickAfterDrag = true
