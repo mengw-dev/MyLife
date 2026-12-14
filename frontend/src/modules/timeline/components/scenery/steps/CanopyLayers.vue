@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { separateCanopy } from './canopy'
+import { canopyLayout, separateCanopy } from './canopy'
 
-const props = defineProps<{ source: string }>()
+const props = defineProps<{ source: string; layout: ReturnType<typeof canopyLayout> }>()
 const sky = ref<HTMLCanvasElement>()
 const branch = ref<HTMLCanvasElement>()
-const ready = ref(false)
+const state = ref<'pending' | 'ready' | 'fallback'>('pending')
 
 onMounted(async () => {
   const image = new Image()
@@ -27,35 +27,37 @@ onMounted(async () => {
     const background = separateCanopy(leaves.data, width, height)
     backdrop.putImageData(new ImageData(background, width, height), 0, 0)
     foreground.putImageData(leaves, 0, 0)
-    ready.value = true
+    state.value = 'ready'
   } catch {
     // 解码失败或浏览器限制像素读取时保留原始静态插画。
+  } finally {
+    if (state.value === 'pending') state.value = 'fallback'
   }
 })
 </script>
 
 <template>
-  <span v-show="ready" class="crown">
+  <span v-if="state !== 'fallback'" class="crown" :class="{ pending: state === 'pending' }">
     <canvas ref="sky" />
-    <canvas ref="branch" class="canopy" />
+    <canvas ref="branch" class="canopy" :style="{
+      left: layout.left + 'px', top: layout.top + 'px',
+      width: layout.width + 'px', height: layout.height + 'px',
+    }" />
   </span>
 </template>
 
 <style scoped>
-.crown {
-  position: absolute;
+.crown { position: absolute; inset: 0; }
+canvas { position: absolute; }
+canvas:first-child {
   top: 0;
   right: 0;
   width: 72%;
   height: 28%;
 }
-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
 .canopy {
+  /* 枝条相对视口定位，补色层仍须覆盖原图右上角。 */
+  translate: var(--painting-offset) 3cqh;
   transform-origin: 100% 43%;
   transform: rotate(var(--sway, 0deg));
 }

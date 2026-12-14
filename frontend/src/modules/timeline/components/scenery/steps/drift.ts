@@ -1,3 +1,4 @@
+import { canopyLayout } from './canopy'
 import type { Season } from './wind'
 
 interface Flake {
@@ -10,8 +11,9 @@ interface Flake {
   vx: number
 }
 
-// 对应原画上五簇花叶。窄屏先裁出可见的枝段，再抽取飘落起点。
-const sprays = [[.34, .06], [.42, .04], [.5, .13], [.68, .07], [.91, .18]]
+// 以分离后的枝条为坐标系，匹配五簇花叶。只从视口内的枝梢飘落。
+const sprays = [[.08, .28], [.19, .18], [.31, .54], [.56, .34], [.88, .72]]
+
 export class Drift {
   private petal = new Path2D('M-6 0 Q-3 -6 5 -3 L4 -1 L6 0 Q3 5 -6 0')
   private leaf = new Path2D('M-8 0 Q-3 -7 8 0 Q0 7 -8 0')
@@ -20,13 +22,14 @@ export class Drift {
   private credit = 1
 
   private release(width: number, height: number) {
-    const span = Math.max(width * 1.02, height * 1.94)
-    const visible = sprays.filter(([x]) => Math.abs((x - .38) * span - .12 * width) < width * .5)
-    const [x, y] = visible[Math.floor(Math.random() * visible.length)] ?? sprays[1]
+    const branch = canopyLayout(width, height)
+    const visible = sprays.filter(([x]) => branch.left + x * branch.width < width - 8)
+    if (!visible.length) return
+    const [x, y] = visible[Math.floor(Math.random() * visible.length)]
     const size = .55 + Math.random() * .68
     this.flakes.push({
-      x: width * .38 + (x - .38) * span + (Math.random() - .5) * 32,
-      y: y * height, age: 0, phase: Math.random() * 6.28, size,
+      x: branch.left + x * branch.width + (Math.random() - .5) * 16,
+      y: branch.top + y * branch.height, age: 0, phase: Math.random() * 6.28, size,
       speed: height * (.12 + size * .068), vx: 0,
     })
   }

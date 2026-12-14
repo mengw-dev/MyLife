@@ -10,28 +10,23 @@ interface View {
   night: boolean
 }
 
-export function animateHillside(canvas: HTMLCanvasElement, stage: HTMLElement, current: () => View) {
+export function animateHillside(
+  canvas: HTMLCanvasElement, stage: HTMLElement,
+  { width, height }: { width: number; height: number }, current: () => View,
+) {
   const ctx = canvas.getContext('2d')
   if (!ctx || typeof Path2D === 'undefined') return () => {}
   const wind = new HillsideWind()
   let drift = new Drift()
   let previous = current()
-  let width = 0
-  let height = 0
   let frame = 0
   let last = 0
   let time = 0
 
-  const resize = new ResizeObserver(([entry]) => {
-    width = entry.contentRect.width
-    height = entry.contentRect.height
-    const ratio = Math.min(window.devicePixelRatio, 1.5)
-    canvas.width = Math.round(width * ratio)
-    canvas.height = Math.round(height * ratio)
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-    drift = new Drift()
-  })
-  resize.observe(stage)
+  const ratio = Math.min(window.devicePixelRatio, 1.5)
+  canvas.width = Math.round(width * ratio)
+  canvas.height = Math.round(height * ratio)
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
 
   function draw(now: number) {
     frame = requestAnimationFrame(draw)
@@ -64,7 +59,6 @@ export function animateHillside(canvas: HTMLCanvasElement, stage: HTMLElement, c
   return () => {
     document.removeEventListener('visibilitychange', updateVisibility)
     cancelAnimationFrame(frame)
-    resize.disconnect()
     stage.style.removeProperty('--sway')
   }
 }

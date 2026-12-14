@@ -128,6 +128,19 @@ test('湖畔按年鉴月份改变景物，年份总览不指定季节', async t 
   assert.ok(lakeMonth(1).frost > lakeMonth(2).frost)
 })
 
+test('花下石阶按视口留出左侧天空，在窄屏保持花叶比例', async t => {
+  const server = await startTestServer(t)
+  const { canopyLayout } = await server.ssrLoadModule('/src/modules/timeline/components/scenery/steps/canopy.ts')
+  for (const [width, height] of [[358, 625], [320, 720], [768, 560], [1252, 618], [1520, 646]]) {
+    const branch = canopyLayout(width, height)
+    const visible = 1 - (branch.left + branch.width * .03) / width
+    assert.ok(visible >= .55 && visible <= .65)
+    assert.ok(branch.left + branch.width > width)
+    assert.ok(branch.top < 0 && branch.top + branch.height < height * .25)
+    if (width < height) assert.ok(Math.abs(branch.height / branch.width - .195) < .001)
+  }
+})
+
 test('花枝转动时云纹留在原位，枝后补色不残留原来的枝条', async t => {
   const server = await startTestServer(t)
   const { separateCanopy } = await server.ssrLoadModule('/src/modules/timeline/components/scenery/steps/canopy.ts')

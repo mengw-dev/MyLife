@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useTheme } from '@/shared/composables/useTheme'
 import type { CameraPosition } from '../../../utils/journeyTime'
 import { seasonForMonth } from './wind'
+import { canopyLayout } from './canopy'
 import CanopyLayers from './CanopyLayers.vue'
 import { animateHillside } from './animateHillside'
 
@@ -24,6 +25,17 @@ const source = computed(() => {
 const displayed = ref(source.value)
 const canvas = ref<HTMLCanvasElement>()
 const stage = ref<HTMLElement>()
+const viewport = ref({ width: 0, height: 0 })
+const layout = computed(() => canopyLayout(viewport.value.width, viewport.value.height))
+
+watch(stage, (element, _, cleanup) => {
+  if (!element) return
+  const resize = new ResizeObserver(([{ contentRect }]) => {
+    viewport.value = { width: contentRect.width, height: contentRect.height }
+  })
+  resize.observe(element)
+  cleanup(() => resize.disconnect())
+})
 
 // 飞快滑过的月份不请求图片。等下一景解码成功再交接，过期结果不能覆盖新位置。
 watch(source, (url, _, cleanup) => {
@@ -43,9 +55,9 @@ watch(source, (url, _, cleanup) => {
   })
 })
 
-watch([canvas, stage], ([surface, element], _, cleanup) => {
-  if (!surface || !element) return
-  cleanup(animateHillside(surface, element, () => ({
+watch([canvas, stage, viewport], ([surface, element, size], _, cleanup) => {
+  if (!surface || !element || !size.width || !size.height) return
+  cleanup(animateHillside(surface, element, size, () => ({
     season: season.value,
     month: props.month,
     night: isDark.value,
@@ -56,9 +68,9 @@ watch([canvas, stage], ([surface, element], _, cleanup) => {
 
 <template>
   <span ref="stage" class="steps" :data-season="season">
-    <Transition name="season" :css="animated">
+    <Transition v-if="layout.width" name="season" :css="animated">
       <span :key="displayed" class="painting" :style="{ backgroundImage: 'url(' + displayed + ')' }">
-        <CanopyLayers v-if="animated && position" :source="displayed" />
+        <CanopyLayers :source="displayed" :layout="layout" />
       </span>
     </Transition>
     <canvas v-if="animated" ref="canvas" />
@@ -89,14 +101,17 @@ watch([canvas, stage], ([surface, element], _, cleanup) => {
 :root.dark[data-night="neutral"] .steps { --edge: 18%; }
 .painting {
   position: absolute;
-  width: max(102%, 194cqh);
+  --painting-width: max(102cqw, 194cqh);
+  --painting-offset: calc((var(--painting-width) - 100cqw) * .38);
+  width: var(--painting-width);
   height: 103%;
   top: -3%;
-  left: 38%;
-  transform: translateX(-38%);
+  left: calc(-1 * var(--painting-offset));
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
+/* 分层就绪前不闪现原画中的长枝条。 */
+.painting:has(.pending) { visibility: hidden; }
 :root.dark[data-night="warm"] .painting { filter: sepia(.4) saturate(1.08) brightness(.91); }
 :root.dark[data-night="neutral"] .painting { filter: saturate(.43); }
 .season-enter-active { transition: opacity .8s ease-in-out; }
