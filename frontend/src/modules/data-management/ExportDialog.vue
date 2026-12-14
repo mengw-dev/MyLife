@@ -53,6 +53,7 @@ const archiveMode = ref<'loading' | 'direct' | 'queue' | 'unavailable'>('loading
 const queueBusy = computed(() => archiveJob.value?.status === 'queued' || archiveJob.value?.status === 'running')
 let poll: ReturnType<typeof setTimeout> | undefined
 let mounted = true
+let jobRequest = 0
 
 function schedulePoll() {
   clearTimeout(poll)
@@ -60,27 +61,59 @@ function schedulePoll() {
 }
 
 async function readArchiveJob() {
+  const request = ++jobRequest
+  clearTimeout(poll)
   try {
     const job = await dataApi.latestArchiveJob()
-    if (!mounted) return
+    if (!mounted || request !== jobRequest) return
     archiveMode.value = 'queue'
     archiveJob.value = job
     schedulePoll()
+    return job
   } catch (cause) {
-    if (!mounted) return
+    if (!mounted || request !== jobRequest) return
     archiveMode.value = cause instanceof ApiError && cause.status === 404 ? 'direct' : 'unavailable'
   }
 }
 
 async function enqueueArchive() {
+  if (busy.value || queueBusy.value) return
+  const request = ++jobRequest
+  clearTimeout(poll)
   busy.value = 'archive'
   notice.value = ''
   try {
-    archiveJob.value = await dataApi.createArchiveJob()
+    const job = await dataApi.createArchiveJob()
+    if (!mounted || request !== jobRequest) return
+    archiveJob.value = job
     schedulePoll()
   } catch (cause) {
+    if (!mounted || request !== jobRequest) return
     failed.value = true
     notice.value = cause instanceof Error ? cause.message : '暂时无法创建导出任务。'
+  } finally {
+    busy.value = null
+  }
+}
+
+async function downloadReadyArchive(event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  event.preventDefault()
+  if (busy.value || archiveJob.value?.status !== 'ready') return
+  const selected = archiveJob.value.id
+  const generation = auth.generation
+  busy.value = 'archive'
+  notice.value = ''
+  try {
+    // 弹窗停留期间产物可能已过期，或另一标签页已启动新任务；不静默下载另一份资料。
+    const latest = await readArchiveJob()
+    if (!mounted || generation !== auth.generation || latest === undefined) return
+    if (latest?.id !== selected || latest.status !== 'ready') {
+      failed.value = true
+      notice.value = latest ? '备份状态已变化，请核对后再下载。' : '备份已过期，请重新生成。'
+      return
+    }
+    window.location.assign(dataApi.archiveJobUrl(selected))
   } finally {
     busy.value = null
   }
@@ -160,7 +193,7 @@ async function downloadRecords(kind: 'text' | 'archive') {
       <button type="button" v-if="tab === 'text'" class="primary-link" :disabled="!!busy || !include.length" @click="downloadRecords('text')">{{ busy === 'text' ? '准备中…' : '下载所选记录' }}</button>
       <button v-else-if="archiveMode === 'direct'" type="button" class="primary-link" :disabled="!!busy" @click="downloadRecords('archive')">{{ busy === 'archive' ? '准备中…' : '下载完整 ZIP' }}</button>
       <template v-else-if="archiveMode === 'queue'">
-        <a v-if="archiveJob?.status === 'ready'" class="primary-link" :href="dataApi.archiveJobUrl(archiveJob.id)">下载完整 ZIP</a>
+        <a v-if="archiveJob?.status === 'ready'" class="primary-link" :href="dataApi.archiveJobUrl(archiveJob.id)" @click="downloadReadyArchive">下载完整 ZIP</a>
         <button type="button" :class="archiveJob?.status === 'ready' ? 'quiet-button' : 'primary-link'" :disabled="!!busy || queueBusy" @click="enqueueArchive">
           {{ archiveJob?.status === 'ready' ? '重新生成 ZIP' : '生成完整 ZIP' }}
         </button>
