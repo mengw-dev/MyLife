@@ -55,6 +55,7 @@
 <a class="toc-link toc-h3" href="#117-v12-长廊代表记录扩展">11.7 V1.2 长廊代表记录扩展</a>
 <a class="toc-link toc-h3" href="#118-已实现浏览定位范围">11.8 已实现：浏览定位范围</a>
 <a class="toc-link toc-h3" href="#119-私人记录库目录">11.9 私人记录库目录</a>
+<a class="toc-link toc-h3" href="#私人年鉴">私人年鉴</a>
 <a class="toc-link toc-h2" href="#12-搜索接口">12. 搜索接口</a>
 <a class="toc-link toc-h2" href="#13-数据导出与备份">13. 数据导出与备份</a>
 <a class="toc-link toc-h3" href="#131-文字导出json-与-markdown">13.1 文字导出（JSON 与 Markdown）</a>
@@ -104,6 +105,7 @@
 <a class="toc-link toc-h3" href="#117-v12-长廊代表记录扩展">11.7 V1.2 长廊代表记录扩展</a>
 <a class="toc-link toc-h3" href="#118-已实现浏览定位范围">11.8 已实现：浏览定位范围</a>
 <a class="toc-link toc-h3" href="#119-私人记录库目录">11.9 私人记录库目录</a>
+<a class="toc-link toc-h3" href="#私人年鉴">私人年鉴</a>
 <a class="toc-link toc-h2" href="#12-搜索接口">12. 搜索接口</a>
 <a class="toc-link toc-h2" href="#13-数据导出与备份">13. 数据导出与备份</a>
 <a class="toc-link toc-h3" href="#131-文字导出json-与-markdown">13.1 文字导出（JSON 与 Markdown）</a>
@@ -1067,6 +1069,53 @@
 <p>“查看全部记录”按真实范围拟合；前端单个视口最多200年，更长跨度明确提示分段定位，不假装已经显示全部。宽范围按20年桶加载摘要，普通范围按4年桶；不是在每个滚轮事件请求bounds。“回到最近记录”在recentDate为null时提示当前筛选没有已发生记录，失败不跳到今天代替。</p>
 <h3 id="119-私人记录库目录">11.9 私人记录库目录</h3>
 <p><code>GET /api/v1/timeline/records</code> 使用当前会话，types 沿用三类时间线筛选，q 最多 200 字符，按字面匹配标题、正文和学习理解/问题。page 从 1 开始，pageSize 默认 20、最大 100。返回统一分页结构，records 每条含 type、字符串 id、date、可空 title、snippet 和可空的字符串 coverMediaId。按业务日期降序、类型代码升序、数值 ID 降序稳定混排，统计与分页使用同一账号和条件。全文与照片按选中项另行读取。</p>
+<h3 id="私人年鉴">私人年鉴</h3>
+<p>下表路径相对 <code>/api/v1/yearbook</code>。均需登录，写入沿用 CSRF。只读取本人可见的生活日记、学习记录和重要事件。体验账号沿用模板可见 ID，封面、折角和补写对每个体验账号独立。日期为上海日历日，记录 ID 为字符串。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法和路径</th>
+<th>输入及返回的 data</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET /cover</td>
+<td>cover 包含 title、dedication、version。外层 firstYear 和 lastYear 是全部可见记录的年份边界，空年鉴均为 null。</td>
+</tr>
+<tr>
+<td>PUT /cover</td>
+<td>title 非空最多 24 字符，dedication 可空串最多 500 字符，expectedVersion 首次为 0。返回新版封面，版本过期返回 409。</td>
+</tr>
+<tr>
+<td>GET /memories</td>
+<td>默认返回往年同月同日的日期数组，按日期倒序。random=true 时在今天之前按有记录的日期等概率抽一天，previous 可传上次日期。没有候选时返回空数组。</td>
+</tr>
+<tr>
+<td>GET /bookmarks</td>
+<td>返回折页列表，每项包括 type、id、date、title。</td>
+</tr>
+<tr>
+<td>PUT /bookmarks/{type}/{id}?folded=true</td>
+<td>type 为 diary、study、event。true 折起，false 取消，重复设置效果相同。</td>
+</tr>
+<tr>
+<td>GET /photos/{mediaId}/entries</td>
+<td>返回关联日记和事件，结构同折页列表，先校验照片访问权限。</td>
+</tr>
+<tr>
+<td>GET /diaries/{diaryId}/afterthoughts</td>
+<td>按追加顺序返回 id、writtenOn、content。</td>
+</tr>
+<tr>
+<td>PUT /diaries/{diaryId}/afterthoughts/{key}</td>
+<td>请求体 content 非空最多 2000 字符。key 为一次提交的 UUID，同内容重试返回列表，换内容复用返回 409。未来日记不可补写。</td>
+</tr>
+<tr>
+<td>DELETE /diaries/{diaryId}/afterthoughts/{id}</td>
+<td>永久删除本人指定补写，不改原文。</td>
+</tr>
+</tbody></table></div>
+<p>年鉴附加资料独立于原记录，当前文字导出和个人 ZIP 不包含封面、折角及补写。</p>
 <h2 id="12-搜索接口">12. 搜索接口</h2>
 <p>GET /api/v1/search，参数 q、types、stageId、from、to、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event,media，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。</p>
 <p><code>from</code> 和 <code>to</code> 可分别省略，格式为 <code>YYYY-MM-DD</code>，包含边界；笔记按 UTC 创建日期，照片优先按拍摄日期、未设置时按入库日期，其余记录按业务日期筛选。<code>stageId</code> 可省略，匹配属于当前账号且显式关联该阶段的记录。笔记和照片没有人生阶段，指定阶段时不会命中这两类结果。日期范围无效或阶段 ID 非正整数时返回 400。</p>
