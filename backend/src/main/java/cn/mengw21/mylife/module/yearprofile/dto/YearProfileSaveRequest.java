@@ -1,6 +1,7 @@
 package cn.mengw21.mylife.module.yearprofile.dto;
 
 import cn.mengw21.mylife.module.yearprofile.highlight.YearHighlightSaveRequest;
+import cn.mengw21.mylife.module.yearprofile.highlight.YearHighlights;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -30,7 +31,8 @@ public record YearProfileSaveRequest(
     @Schema(description = "代表照片 ID", example = "100")
     Long coverMediaId,
     @PositiveOrZero Long expectedVersion,
-    @Size(max = 20, message = "年度精选最多 20 项") List<@NotNull @Valid YearHighlightSaveRequest> highlights
+    @Size(max = YearHighlights.MAX_ITEMS, message = "年度精选最多 {max} 项")
+    List<@NotNull @Valid YearHighlightSaveRequest> highlights
 ) {
     public YearProfileSaveRequest(String title, String summary, Long coverMediaId) {
         this(title, summary, coverMediaId, null, null);

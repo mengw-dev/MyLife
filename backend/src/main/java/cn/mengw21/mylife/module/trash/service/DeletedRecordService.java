@@ -1,10 +1,9 @@
 package cn.mengw21.mylife.module.trash.service;
 
-import cn.mengw21.mylife.common.tasks.ScheduledJobLock;
-
 import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
+import cn.mengw21.mylife.common.tasks.ScheduledJobLock;
 import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.media.service.MediaOwnershipGuard;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
@@ -14,6 +13,7 @@ import cn.mengw21.mylife.module.trash.model.DeletedRecordReference;
 import cn.mengw21.mylife.module.trash.model.DeletedRecordType;
 import cn.mengw21.mylife.module.trash.vo.DeletedRecordVO;
 import cn.mengw21.mylife.module.trash.vo.RestoreResultVO;
+import cn.mengw21.mylife.module.yearprofile.highlight.YearHighlights;
 import cn.mengw21.mylife.security.CurrentUser;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -30,11 +30,16 @@ public class DeletedRecordService {
     private final AccountWriteLock accountWriteLock;
     private final MediaOwnershipGuard mediaOwnership;
     private final TimelineDailySummaryService timeline;
+    private final YearHighlights highlights;
+    private final ScheduledJobLock jobLock;
 
     /** 业务删除已取得账号锁。在外键解除关联之前，保存记录和当时仍指向它的引用。 */
     @Transactional(propagation = Propagation.MANDATORY)
     public void archiveBeforeDelete(long userId, DeletedRecordType type, long recordId) {
         if (CurrentUser.getTrialTemplateUserId() != null) {
+            if (type == DeletedRecordType.DIARY || type == DeletedRecordType.EVENT) {
+                highlights.removePermanently(userId, EntryType.valueOf(type.name()).getCode(), recordId);
+            }
             return;
         }
         if (mapper.archiveRecord(userId, type, recordId) != 1) {
@@ -95,7 +100,11 @@ public class DeletedRecordService {
         if (type == DeletedRecordType.NOTE) {
             return;
         }
-        mapper.setBookmarkArchive(userId, EntryType.valueOf(type.name()).getCode(), recordId, archiveId);
+        String code = EntryType.valueOf(type.name()).getCode();
+        mapper.setBookmarkArchive(userId, code, recordId, archiveId);
+        if (type == DeletedRecordType.DIARY || type == DeletedRecordType.EVENT) {
+            highlights.setRecordArchive(userId, code, recordId, archiveId);
+        }
         if (type == DeletedRecordType.DIARY) {
             mapper.setAfterthoughtArchive(userId, recordId, archiveId);
         }
@@ -107,8 +116,6 @@ public class DeletedRecordService {
         lockAvailableRecord(userId, id);
         mapper.deleteArchive(userId, id);
     }
-
-    private final ScheduledJobLock jobLock;
 
     @Scheduled(cron = "${mylife.trash-cleanup-cron:0 * * * * *}")
     public void purgeExpired() {
