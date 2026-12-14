@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="cn.mengw21.mylife.module.yearbook.YearbookMapper">
+    <select id="selectCover" resultType="cn.mengw21.mylife.module.yearbook.CoverVO">
+        SELECT title, dedication, version FROM yearbook_cover WHERE user_id = #{userId}
+    </select>
+
+    <insert id="saveCover">
+        INSERT INTO yearbook_cover (user_id, title, dedication, version)
+        VALUES (#{userId}, #{cover.title}, #{cover.dedication}, 1)
+        ON DUPLICATE KEY UPDATE title = #{cover.title}, dedication = #{cover.dedication}, version = version + 1
+    </insert>
+
+    <!-- 普通账号按日汇总去重。体验账号合并模板和私有副本，沿用时间线的可见性规则。 -->
+    <sql id="visibleDates">
+        <choose>
+            <when test="templateUserId == null">
+                SELECT DISTINCT record_date
+                FROM timeline_daily_summary
+                WHERE user_id = #{userId}
+            </when>
+            <otherwise>
+                <foreach collection="types" item="type" separator=" UNION ">
+                    SELECT DISTINCT <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.sourceRecordDate"/> AS record_date
+                    <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.visibleRecordSource"/>
+                </foreach>
+            </otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectMemoryDates" resultType="java.time.LocalDate">
+        SELECT record_date
+        FROM (<include refid="visibleDates"/>) AS days_with_records
+        WHERE record_date &lt; #{today}
+        <choose>
+            <when test="random">
+                ORDER BY
+                    <if test="previous != null">record_date = #{previous},</if>
+                    RAND()
+                LIMIT 1
+            </when>
+            <otherwise>
+                AND MONTH(record_date) = MONTH(#{today}) AND DAY(record_date) = DAY(#{today})
+                ORDER BY record_date DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectVisibleDate" resultType="java.time.LocalDate">
+        SELECT <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.sourceRecordDate"/>
+        <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.visibleRecordSource"/>
+        AND <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.visibleRecordId"/> = #{recordId}
+    </select>
+
+    <select id="selectBookmarks" resultType="cn.mengw21.mylife.module.yearbook.YearbookEntryVO">
+        <foreach collection="types" item="type" separator=" UNION ALL ">
+            SELECT #{type} AS type, CAST(<include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.visibleRecordId"/> AS CHAR) AS id,
+                   <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.sourceRecordDate"/> AS date, source_record.title
+            <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.visibleRecordSource"/>
+            AND <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.visibleRecordId"/> IN (
+                SELECT record_id FROM yearbook_bookmark
+                WHERE user_id = #{userId} AND record_type = #{type} AND deleted_id IS NULL
+            )
+        </foreach>
+        ORDER BY date DESC, type, id
+    </select>
+
+    <select id="selectPhotoEntries" resultType="cn.mengw21.mylife.module.yearbook.YearbookEntryVO">
+        <foreach collection="types" item="type" separator=" UNION ALL ">
+            SELECT #{type} AS type, CAST(<include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.visibleRecordId"/> AS CHAR) AS id,
+                   <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.sourceRecordDate"/> AS date, source_record.title
+            <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.visibleRecordSource"/>
+            AND source_record.id IN (
+                <choose>
+                    <when test='type == "diary"'>SELECT diary_id FROM diary_media</when>
+                    <otherwise>SELECT event_id FROM event_media</otherwise>
+                </choose>
+                WHERE media_id = #{mediaId}
+            )
+        </foreach>
+        ORDER BY date DESC, type, id
+    </select>
+
+    <insert id="insertBookmark">
+        INSERT INTO yearbook_bookmark (user_id, record_type, record_id)
+        VALUES (#{userId}, #{type}, #{recordId})
+        ON DUPLICATE KEY UPDATE record_id = #{recordId}
+    </insert>
+    <delete id="deleteBookmark">
+        DELETE FROM yearbook_bookmark
+        WHERE user_id = #{userId} AND record_type = #{type} AND record_id = #{recordId}
+    </delete>
+
+    <select id="selectAfterthoughts" resultType="cn.mengw21.mylife.module.yearbook.AfterthoughtVO">
+        SELECT CAST(id AS CHAR) AS id, written_on AS writtenOn, content
+        FROM diary_afterthought
+        WHERE user_id = #{userId} AND diary_id = #{diaryId} AND deleted_id IS NULL
+        ORDER BY id
+    </select>
+    <insert id="insertAfterthought">
+        INSERT INTO diary_afterthought (user_id, diary_id, request_key, written_on, content)
+        VALUES (#{userId}, #{diaryId}, #{key}, #{writtenOn}, #{content})
+        ON DUPLICATE KEY UPDATE request_key = #{key}
+    </insert>
+    <select id="matchesAfterthought" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM diary_afterthought
+            WHERE user_id = #{userId} AND diary_id = #{diaryId} AND request_key = #{key}
+                AND BINARY content = BINARY #{content} AND deleted_id IS NULL
+        )
+    </select>
+    <delete id="deleteAfterthought">
+        DELETE FROM diary_afterthought
+        WHERE user_id = #{userId} AND diary_id = #{diaryId} AND id = #{id} AND deleted_id IS NULL
+    </delete>
+</mapper>

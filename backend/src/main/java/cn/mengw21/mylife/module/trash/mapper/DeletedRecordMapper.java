@@ -7,11 +7,32 @@ import cn.mengw21.mylife.module.trash.vo.RestoreResultVO;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
 @Mapper
 public interface DeletedRecordMapper {
+    @Update("""
+        UPDATE yearbook_bookmark SET deleted_id = #{archiveId}
+        WHERE user_id = #{userId} AND record_type = #{type} AND record_id = #{recordId}
+        """)
+    void setBookmarkArchive(
+        @Param("userId") long userId,
+        @Param("type") String type,
+        @Param("recordId") long recordId,
+        @Param("archiveId") Long archiveId
+    );
+
+    @Update("""
+        UPDATE diary_afterthought SET deleted_id = #{archiveId}
+        WHERE user_id = #{userId} AND diary_id = #{recordId}
+        """)
+    void setAfterthoughtArchive(
+        @Param("userId") long userId,
+        @Param("recordId") long recordId,
+        @Param("archiveId") Long archiveId
+    );
 
     int archiveRecord(
         @Param("userId") long userId,

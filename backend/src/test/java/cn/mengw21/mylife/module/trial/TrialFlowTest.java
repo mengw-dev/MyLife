@@ -170,6 +170,25 @@ class TrialFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void keepsFoldedPagesPrivateAndFollowsTemplateEdits() throws Exception {
+        MockHttpSession template = loginTemplate();
+        long original = createRecord(template, DIARIES, diary("旧页", "2023-01-01"));
+        MockHttpSession reader = enterTrial("programmer");
+        String book = "/api/v1/yearbook";
+        mockMvc.perform(withCsrf(put(book + "/bookmarks/diary/{id}", original), fetchCsrfToken())
+                .session(reader).param("folded", "true"))
+            .andExpect(status().isOk());
+        updateRecord(reader, DIARIES, original, withDiaryVersion(diary("改过的页", "2024-01-01"), 0));
+        mockMvc.perform(get(book + "/bookmarks").session(reader))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].title").value("改过的页"));
+        mockMvc.perform(get(book + "/bookmarks").session(template))
+            .andExpect(jsonPath("$.data").isEmpty());
+        mockMvc.perform(get(book + "/memories").param("random", "true").session(reader))
+            .andExpect(jsonPath("$.data[0]").value("2024-01-01"));
+    }
+
+    @Test
     void updatesOnePrivateDiaryCopyAndKeepsTheTemplateIdInDetailsAndLists() throws Exception {
         MockHttpSession template = loginTemplate();
         long original = createRecord(template, DIARIES, diary("模板原文", "2025-04-01"));

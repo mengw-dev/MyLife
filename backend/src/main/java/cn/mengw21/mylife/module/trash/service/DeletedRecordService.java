@@ -41,6 +41,7 @@ public class DeletedRecordService {
             throw unavailable();
         }
         long id = mapper.findArchivedId(userId, type, recordId);
+        setYearbookArchive(userId, type, recordId, id);
         if (type.getMediaTable() != null) {
             mapper.archiveMediaLinks(id, type, recordId);
         }
@@ -84,8 +85,20 @@ public class DeletedRecordService {
             mapper.restoreCreationReceipt(userId, type, id);
             timeline.refreshDate(userId, EntryType.valueOf(type.name()), record.recordDate());
         }
+        setYearbookArchive(userId, type, recordId, null);
         mapper.deleteArchive(userId, id);
         return result;
+    }
+
+    // 回收站到期或彻底删除时随档案级联清理，恢复时先解除绑定。
+    private void setYearbookArchive(long userId, DeletedRecordType type, long recordId, Long archiveId) {
+        if (type == DeletedRecordType.NOTE) {
+            return;
+        }
+        mapper.setBookmarkArchive(userId, EntryType.valueOf(type.name()).getCode(), recordId, archiveId);
+        if (type == DeletedRecordType.DIARY) {
+            mapper.setAfterthoughtArchive(userId, recordId, archiveId);
+        }
     }
 
     @Transactional

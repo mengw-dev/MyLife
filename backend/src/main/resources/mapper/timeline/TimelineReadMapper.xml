@@ -186,7 +186,7 @@
                 WHERE 1 = 1
             </when>
             <otherwise>
-                FROM <include refid="sourceRecordTable"/> AS source_record
+                FROM <include refid="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.sourceRecordTable"/> AS source_record
                 <choose>
                     <when test='templateUserId != null and type != "note"'>
                         <include refid="cn.mengw21.mylife.module.trial.mapper.TrialRecordMapper.trialRecordJoins"/>

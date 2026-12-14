@@ -738,6 +738,24 @@ firstDate/lastDate为当前用户、当前筛选下的业务记录日期及本�
 
 `GET /api/v1/timeline/records` 使用当前会话，types 沿用三类时间线筛选，q 最多 200 字符，按字面匹配标题、正文和学习理解/问题。page 从 1 开始，pageSize 默认 20、最大 100。返回统一分页结构，records 每条含 type、字符串 id、date、可空 title、snippet 和可空的字符串 coverMediaId。按业务日期降序、类型代码升序、数值 ID 降序稳定混排，统计与分页使用同一账号和条件。全文与照片按选中项另行读取。
 
+### 私人年鉴
+
+下表路径相对 `/api/v1/yearbook`。均需登录，写入沿用 CSRF。只读取本人可见的生活日记、学习记录和重要事件。体验账号沿用模板可见 ID，封面、折角和补写对每个体验账号独立。日期为上海日历日，记录 ID 为字符串。
+
+| 方法和路径 | 输入及返回的 data |
+| --- | --- |
+| GET /cover | cover 包含 title、dedication、version。外层 firstYear 和 lastYear 是全部可见记录的年份边界，空年鉴均为 null。 |
+| PUT /cover | title 非空最多 24 字符，dedication 可空串最多 500 字符，expectedVersion 首次为 0。返回新版封面，版本过期返回 409。 |
+| GET /memories | 默认返回往年同月同日的日期数组，按日期倒序。random=true 时在今天之前按有记录的日期等概率抽一天，previous 可传上次日期。没有候选时返回空数组。 |
+| GET /bookmarks | 返回折页列表，每项包括 type、id、date、title。 |
+| PUT /bookmarks/{type}/{id}?folded=true | type 为 diary、study、event。true 折起，false 取消，重复设置效果相同。 |
+| GET /photos/{mediaId}/entries | 返回关联日记和事件，结构同折页列表，先校验照片访问权限。 |
+| GET /diaries/{diaryId}/afterthoughts | 按追加顺序返回 id、writtenOn、content。 |
+| PUT /diaries/{diaryId}/afterthoughts/{key} | 请求体 content 非空最多 2000 字符。key 为一次提交的 UUID，同内容重试返回列表，换内容复用返回 409。未来日记不可补写。 |
+| DELETE /diaries/{diaryId}/afterthoughts/{id} | 永久删除本人指定补写，不改原文。 |
+
+年鉴附加资料独立于原记录，当前文字导出和个人 ZIP 不包含封面、折角及补写。
+
 ## 12. 搜索接口
 
 GET /api/v1/search，参数 q、types、stageId、from、to、page、pageSize。需要登录。q 必传，原始输入最多 100 字符。去首尾空白后为空时按日期浏览当前账号的内容，返回正文开头作为摘要。types 可选 diary,note,study,event,media，支持逗号分隔，省略表示全部，空值或未知值返回 400。分页从 1 开始，pageSize 默认 10，最大 100。
