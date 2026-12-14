@@ -4,7 +4,7 @@ import { useCoverPreference } from '@/modules/yearbook/coverPreference'
 import { useBookmarks } from '@/modules/yearbook/reading'
 import { Reading } from '@element-plus/icons-vue'
 import TimelineScenePicker from '../components/TimelineScenePicker.vue'
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import type { LifeStage } from '@/shared/types/entities'
@@ -16,6 +16,7 @@ import JourneyMemory from '../components/JourneyMemory.vue'
 import JourneyOptions from '../components/JourneyOptions.vue'
 import JourneyEvents from '../components/JourneyEvents.vue'
 import JourneyHelp from '../components/JourneyHelp.vue'
+import { useBookArrival } from '../composables/useBookArrival'
 import { useJourneyCamera } from '../composables/useJourneyCamera'
 import { useJourneyData } from '../composables/useJourneyData'
 import { useJourneyLocation } from '../composables/useJourneyLocation'
@@ -32,6 +33,11 @@ const { takeFirstOpening } = useCoverPreference()
 const entry = route.redirectedFrom ?? route
 const coverOpen = ref(['/', '/timeline', '/login'].includes(entry.path) &&
   !Object.keys(entry.query).length && !entry.hash && takeFirstOpening())
+const arrival = useBookArrival(coverOpen)
+function openTimeline() {
+  arrival.finishTurn()
+  void nextTick(() => page.value?.querySelector<HTMLElement>('.journey-viewport')?.focus({ preventScroll: true }))
+}
 const discovery = ref<'random' | 'today'>()
 const bookmarks = useBookmarks()
 const foldedDays = computed(() => {
@@ -118,12 +124,12 @@ function openFocusedSummary() {
 const motionHint = ref(false)
 let hintTimer: number | undefined
 function showMotionHint() {
-  if (coverOpen.value || !takeSceneMotionHint()) return
+  if (coverOpen.value || arrival.phase.value !== 'live' || !takeSceneMotionHint()) return
   motionHint.value = true
   hintTimer = window.setTimeout(() => { motionHint.value = false }, 7000)
 }
 onMounted(showMotionHint)
-watch(coverOpen, open => {
+watch([coverOpen, arrival.phase], ([open]) => {
   if (open) motionHint.value = false
   else showMotionHint()
 })
@@ -149,6 +155,7 @@ watch(camera.position, () => {
   }, 120)
 })
 watch(scope, () => {
+  arrival.reset()
   selected.value = null
   discovery.value = undefined
   destinationSequence++
@@ -158,7 +165,8 @@ watch(scope, () => {
   pushOnSettle = false
 })
 watch(() => auth.generation, () => {
-  options.value = coverOpen.value = false
+  arrival.skip()
+  options.value = false
   discovery.value = undefined
 })
 watch(options, value => {
@@ -222,9 +230,11 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 
 <template>
   <div ref="page" class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
-    <BookOpening v-if="coverOpen && page" :page="page" @close="coverOpen = false" />
+    <BookOpening v-if="coverOpen && page" :page="page"
+      @print="arrival.print" @opened="openTimeline" @close="arrival.skip" />
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
+    <CurvedJourney :arrival="arrival.phase.value" @awaken="arrival.awaken"
+      :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
       <template #tools>
         <div class="journey-actions">
           <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>

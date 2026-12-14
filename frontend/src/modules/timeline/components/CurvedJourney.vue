@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { journeyReduced, sceneMotionActive, showWeatherMotion, timelineScene } from '../composables/useJourneyPreferences'
+import type { BookArrival } from '../composables/useBookArrival'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useJourneyEffects } from '../composables/useJourneyEffects'
 import { ENTRY_LABELS } from '../types/timeline'
@@ -7,6 +8,7 @@ import AppImage from '@/shared/components/AppImage.vue'
 import { weatherLabels } from '@/shared/types/weather'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import WindowWeather from './WindowWeather.vue'
+import JourneyPageLight from './JourneyPageLight.vue'
 import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
 import type { LifeStage } from '@/shared/types/entities'
@@ -21,9 +23,10 @@ const props = defineProps<{
   foldedDays?: Set<string>
   stageChapter?: LifeStage
   previewLevel?: TimeTick['level']
+  arrival?: BookArrival
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
 }>()
-const emit = defineEmits<{ resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
+const emit = defineEmits<{ awaken: []; resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
 const { opening, shift, resting, skipOpening } = useJourneyEffects(() => props.position, !!props.previewLevel)
@@ -112,7 +115,24 @@ const chapter = computed(() => {
     description: '每一天，都值得被认真看见。',
   }
 })
-const showSceneMotion = computed(() => !props.previewLevel && sceneMotionActive.value
+const printed = computed(() => props.arrival === 'printed')
+const awakening = computed(() => props.arrival === 'awakening')
+const lightOrigin = ref(0)
+const lightHeight = ref(0)
+watch(printed, value => {
+  if (value) skipOpening()
+})
+watch(awakening, value => {
+  if (!value) return
+  const selected = ticks.value.find(tick => tick.key === selectedKey.value)
+  lightHeight.value = selected?.y ?? routeY(props.position.center)
+  lightOrigin.value = Math.max(0, Math.min(width.value, selected?.x ?? width.value / 2))
+})
+function takeControl() {
+  skipOpening()
+  if (printed.value) emit('awaken')
+}
+const showSceneMotion = computed(() => !printed.value && !props.previewLevel && sceneMotionActive.value
   && (activeLevel.value !== 'day' || ['lake', 'steps', 'rain', 'snow'].includes(timelineScene.value)))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const yearPreview = computed(() => {
@@ -273,10 +293,12 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       </div>
       <slot name="tools" />
     </header>
-    <section ref="viewport" class="journey-viewport" :class="{ opening, resting, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
+    <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && !printed && !awakening, printed, awakening,
+      single: width / height < 1.3, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
+    :style="awakening ? { '--pulse-origin': lightOrigin + 'px ' + lightHeight + 'px' } : undefined"
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
-    @wheel.passive="skipOpening" @keydown.capture="skipOpening" @pointerdown.capture="skipOpening"
+    @wheel.passive="takeControl" @keydown.capture="takeControl" @pointerdown.capture="takeControl"
     @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
 
     <slot name="scenery">
@@ -286,6 +308,8 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     </slot>
     <svg class="journey-route" aria-hidden="true"><path :d="route.path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="route.path" pathLength="1" />
+      <JourneyPageLight v-if="awakening" :path="route.path" :origin="lightOrigin"
+        :start="route.start" :end="route.start + route.length" />
       <g v-if="showSceneMotion && timelineScene === 'ribbon'" class="route-light">
         <path :d="route.path" class="light-halo" pathLength="1" />
         <path :d="route.path" class="light-core" pathLength="1" />
@@ -324,7 +348,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       @click="handleMemoryClick(note.label, $event)">
       <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha, '--arrival': entryDelay(note.label.x) }">
         <AppImage :src="note.memory.cover" alt="" ratio="3 / 2" />
-        <span v-if="note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
+        <span v-if="!printed && note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
           && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true"
           @animationend.self="finishedVisit = true">
           <WindowWeather v-if="/RAIN$|SNOW$|THUNDERSTORM/.test(note.memory.weatherCode)"
@@ -517,4 +541,74 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 .year-excerpt:hover small { text-decoration:underline; }
 .day-weather { white-space: nowrap; font-size: 12px; gap: 3px; }
 .day-weather :deep(svg) { width: 16px; height: 16px; }
+/* 纸背和静止的跨页共用刻度与墨色，记录内容在唤醒后显现。 */
+.print-copy { position:absolute; top:0; height:100%; border:1px solid transparent }
+.printed {
+  --ink:#443634; --ink-2:#645046; --muted:#695850; --warm:#985023;
+  --accent:#95663c; --accent-deep:#743b1b; --surface:#faf1de; --bg:#faf1de;
+  --line-strong:#997652; --accent-blue:#6b6057;
+}
+.journey-viewport.printed :is(.journey-label,.period-heading) { text-shadow:none }
+.printed :is(.node-memory,.kind-marks),.printed ~ .year-excerpt { visibility:hidden }
+.printed .journey-node:not(.selected) .node-dot {
+  inset:18px; border:1px solid #997652; border-radius:50%; background:#f8efdb;
+  box-shadow:none; transform:none;
+}
+.printed :is(.journey-node,.node-memory,.node-cover,.node-dot) { transition:none }
+.journey-viewport:is(.printed,.awakening)::before,
+.journey-viewport:is(.printed,.awakening)::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+}
+.journey-viewport:is(.printed,.awakening)::before {
+  z-index:1;
+  background:
+    repeating-linear-gradient(0deg,#79582705 0 1px,transparent 1px 3px),
+    linear-gradient(90deg,#f3e9d5,#fffbf1 11%,#f6efde 25%,#eee4cd 46%,#f6efde 55%,#fffbf1 89%,#f3e9d5);
+}
+.journey-viewport:is(.printed,.awakening)::after {
+  z-index:4;
+  background:linear-gradient(90deg,transparent 46%,#65411f30 49.8%,#4428154a 50%,#fff6 50.3%,#91592019 51%,transparent 54%);
+}
+.journey-viewport.single::after { background:none }
+@property --ink-radius {
+  syntax:"<percentage>";
+  inherits:false;
+  initial-value:0%;
+}
+.awakening::before {
+  mask-image:radial-gradient(ellipse farthest-corner at var(--pulse-origin),
+    transparent calc(var(--ink-radius) - 65%), black var(--ink-radius));
+  animation:ink-spread 1.24s ease-in-out both;
+}
+.awakening::after { animation:ink-lift .85s ease-in-out both }
+@keyframes ink-spread {
+  from { --ink-radius:0%; opacity:1 }
+  to { --ink-radius:165%; opacity:0 }
+}
+.awakening :is(.journey-label,.period-heading) { transition:color .9s ease-in-out,text-shadow 1s ease-in-out }
+.awakening :is(.node-memory,.kind-marks) { animation:excerpt-in .58s ease-out .42s backwards }
+.awakening .node-cover { animation:restore-color .78s ease-out .42s backwards }
+@keyframes restore-color { from { filter:grayscale(.9) sepia(.35) } }
+.awakening ~ .year-excerpt { animation:excerpt-in .56s ease-out .55s both }
+@keyframes ink-lift { to { opacity:0 } }
+@keyframes excerpt-in { from { opacity:0 } }
+.awakening .selected .node-dot::before {
+  content:''; position:absolute; inset:-13px; background:#fff2b6;
+  clip-path:polygon(50% 0,57% 42%,100% 50%,57% 58%,50% 100%,43% 58%,0 50%,43% 42%);
+  animation:page-star .77s ease-out both;
+}
+@keyframes page-star {
+  0%,100% { opacity:0; transform:scale(.2) }
+  28% { opacity:1; transform:scale(1) }
+}
+.awakening .selected .node-dot::after {
+  content:''; position:absolute; inset:-5px; border-radius:50%; border:1px solid #ffdc91;
+  box-shadow:0 0 10px #ffc265, inset 0 0 8px #ffeac0;
+  animation:ink-pulse .92s ease-out both;
+}
+@keyframes ink-pulse {
+  0% { opacity:0; transform:scale(.55) }
+  20% { opacity:1 }
+  100% { opacity:0; transform:scale(3.4) }
+}
 </style>

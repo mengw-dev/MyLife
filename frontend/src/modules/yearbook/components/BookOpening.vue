@@ -5,9 +5,10 @@ import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { yearbookApi } from '../api/yearbook.api'
 import CoverSwitch from './CoverSwitch.vue'
 import BookEmblem from './BookEmblem.vue'
+import TurningPage from './TurningPage.vue'
 
 const props = defineProps<{ page: HTMLElement }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; print: []; opened: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const viewport = props.page.querySelector<HTMLElement>('.journey-viewport')
 const step = ref<'closed' | 'spread' | 'revealing'>('closed')
@@ -19,7 +20,9 @@ const years = computed(() => {
 })
 let observer: ResizeObserver | undefined
 const turning = ref(false)
+const paper = ref<HTMLElement>()
 const turnMs = 970
+const revealMs = 1000
 let timer: ReturnType<typeof setTimeout> | undefined
 // 把书脊对齐真实画布。翻完最后一页时直接露出下层的交互场景，不缩放图片。
 function align() {
@@ -56,10 +59,14 @@ function turn(next: typeof step.value) {
   }
   // 翻到一半时忽略连击，避免封面和扉页同时绕书脊转动。
   turning.value = true
-  timer = setTimeout(() => {
-    turning.value = false
-    if (next === 'revealing') emit('close')
-  }, turnMs)
+  if (next === 'revealing') {
+    emit('print')
+    // 窄屏只展示单页。纸边翻出视口后即可交还操作，不必等它在屏外落平。
+    const single = dialog.value!.clientWidth / dialog.value!.clientHeight < 1.3
+    timer = setTimeout(() => emit('opened'), single ? revealMs * .79 : revealMs)
+  } else {
+    timer = setTimeout(() => { turning.value = false }, turnMs)
+  }
 }
 function advance() {
   turn(step.value === 'closed' ? 'spread' : 'revealing')
@@ -68,7 +75,7 @@ function advance() {
 
 <template>
   <dialog ref="dialog" class="yearbook-dialog" aria-label="年鉴封面与扉页"
-    :style="{ '--turn-time': turnMs + 'ms' }" :class="[step, { still: reducedMotion }]"
+    :style="{ '--turn-time': turnMs + 'ms', '--reveal-time': revealMs + 'ms' }" :class="[step, { still: reducedMotion }]"
     @keydown.enter.self.prevent="advance" @keydown.space.self.prevent="advance"
     @cancel.prevent="emit('close')" @keydown.right.exact.prevent="advance"
     @keydown.left.exact.prevent="step === 'spread' && turn('closed')">
@@ -83,7 +90,7 @@ function advance() {
     <template v-else>
       <div class="volume">
         <div class="flyleaf">
-          <section class="paper" :inert="step !== 'spread'">
+          <section ref="paper" class="paper" :inert="step !== 'spread'">
             <div class="letter" tabindex="0">
               <em>MyLife　 /　 序</em>
               <h2>写给未来的自己</h2>
@@ -91,7 +98,8 @@ function advance() {
             </div>
             <span aria-hidden="true">—　✧　—</span>
           </section>
-          <div aria-hidden="true" class="reverse"></div>
+          <TurningPage v-if="step === 'revealing' && paper && viewport"
+            :source="paper" :viewport="viewport" :duration="revealMs" />
         </div>
         <div class="leaf">
           <button class="cover" :inert="step !== 'closed'" aria-label="翻开封面" @click="advance">
@@ -136,18 +144,15 @@ header { position:absolute; bottom:calc(100% + 9px); inset-inline:0; display:fle
 .notice,footer { position:absolute; display:flex; align-items:center; justify-content:center; inset:0 }
 footer { inset:calc(100% + 12px) 0 auto; gap:10px }
 .next { color:var(--bg); background:var(--ink); border-radius:24px; padding:0 22px }
-.volume,.leaf,.flyleaf,.paper,.reverse,.cover,.inside { position:absolute; inset:0; border-radius:2px var(--round) var(--round) 2px }
+.volume,.leaf,.flyleaf,.paper,.cover,.inside { position:absolute; inset:0; border-radius:2px var(--round) var(--round) 2px }
 .volume { left:50%; transform-style:preserve-3d; transition:transform var(--turn); pointer-events:none }
 .cover,.paper { pointer-events:auto }
 .closed .volume { transform:translateX(-50%) }
-.leaf,.flyleaf { transform-style:preserve-3d; transform-origin:left center; transition:transform var(--turn) }
-.leaf { transform:translateZ(1px) rotateY(0deg) }
-.flyleaf { transform:rotateY(0deg) }
-.reverse {
-  transform:rotateY(180deg); backface-visibility:hidden; border-radius:var(--round) 2px 2px var(--round);
-  background:linear-gradient(90deg,#f7efdc,#eadfca 90%,#cebaa0);
-  box-shadow:-8px 0 26px #24162830;
+.leaf {
+  transform-style:preserve-3d; transform-origin:left center; transition:transform var(--turn);
+  transform:translateZ(1px) rotateY(0deg);
 }
+.flyleaf { isolation:isolate }
 .cover,.inside,.paper { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4cqh; backface-visibility:hidden }
 .cover {
   width:100%; height:100%; padding:6cqh 9% 5cqh 12%; color:#ffdfa0; font-family:inherit;
@@ -181,11 +186,16 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
 .paper span { position:absolute; bottom:4cqh; font-size:14px }
 .closed .flyleaf { visibility:hidden; transition:visibility 0s var(--turn-time) }
 .spread .leaf,.revealing .leaf { transform:translateZ(1px) rotateY(-180deg) }
-.revealing .flyleaf { transform:translateZ(2px) rotateY(-180deg) }
-.revealing .inside > * { opacity:0; transition:opacity .28s ease-out }
-.revealing .inside,.revealing .reverse { animation:settle var(--turn-time) both }
+.revealing .flyleaf {
+  transform:translateZ(2px);
+  animation:settle var(--reveal-time) linear both;
+}
+.revealing .flyleaf > .paper { visibility:hidden }
+/* 纸背落稳后接回原画布，左侧衬页被覆盖前始终保持原样。 */
+.revealing .inside { visibility:hidden; transition:visibility 0s calc(var(--reveal-time) * .93) }
+.revealing::backdrop { transition-duration:.32s }
 @keyframes settle {
-  0%, 48% { opacity:1 }
+  0%, 93% { opacity:1; animation-timing-function:ease-in-out }
   100% { opacity:0 }
 }
 .revealing::backdrop,.revealing footer,.revealing header { opacity:0; pointer-events:none }
@@ -196,13 +206,15 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
   transition:opacity var(--turn);
 }
 .closed .cover::before,.spread .paper::before { opacity:0 }
+.revealing .paper::before { animation:fold-light .42s ease-in both }
+@keyframes fold-light { from { opacity:0 } to { opacity:1 } }
 .still *,.still::backdrop { transition:none !important }
 @container (aspect-ratio < 1.3) {
   .volume { left:0 }
   .emblem { width:96% }
   .closed .volume { transform:none }
-  .inside,.reverse { display:none }
-  .revealing .flyleaf { transform:rotateY(-105deg) }
+  .inside { display:none }
+  .revealing .flyleaf { animation-duration:calc(var(--reveal-time) * .78) }
   .paper,.cover { border-radius:18px }
   .paper { padding-inline:9% }
   strong { font-size:10cqw }

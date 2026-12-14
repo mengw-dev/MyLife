@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createServer } from 'vite'
+import { effectScope, nextTick, ref } from 'vue'
 
 async function loadPreferences(t, storage) {
   const globals = {
@@ -19,8 +20,46 @@ async function loadPreferences(t, storage) {
   const server = await startTestServer(t)
   const timeline = await server.ssrLoadModule('/src/modules/timeline/composables/useJourneyPreferences.ts')
   const reading = await server.ssrLoadModule('/src/shared/composables/useReadingLight.ts')
-  return { timeline, reading }
+  return { timeline, reading, server }
 }
+
+test('书页落稳后自动点亮，手势可提前接管，跳过和减少动效不留定时器', async t => {
+  const { server, timeline } = await loadPreferences(t, { getItem: () => null, setItem() {} })
+  const { useBookArrival } = await server.ssrLoadModule('/src/modules/timeline/composables/useBookArrival.ts')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const scope = effectScope()
+  const cover = ref(true)
+  const arrival = scope.run(() => useBookArrival(cover))
+  t.after(() => scope.stop())
+
+  arrival.print()
+  arrival.awaken()
+  assert.equal(arrival.phase.value, 'printed')
+  arrival.finishTurn()
+  assert.equal(cover.value, false)
+  t.mock.timers.tick(520)
+  assert.equal(arrival.phase.value, 'awakening')
+  t.mock.timers.tick(1400)
+  assert.equal(arrival.phase.value, 'live')
+
+  cover.value = true
+  await nextTick()
+  arrival.print()
+  arrival.finishTurn()
+  arrival.awaken()
+  assert.equal(arrival.phase.value, 'awakening')
+  arrival.skip()
+  t.mock.timers.tick(600)
+  assert.equal(arrival.phase.value, 'live')
+  arrival.print()
+  arrival.finishTurn()
+  timeline.journeyReduced.value = true
+  await nextTick()
+  t.mock.timers.tick(600)
+  assert.equal(arrival.phase.value, 'live')
+  arrival.print()
+  assert.equal(arrival.phase.value, 'live')
+})
 
 test('湖畔四季、日记预览、照片天气和页边光影分别保存', async t => {
   const stored = new Map([
