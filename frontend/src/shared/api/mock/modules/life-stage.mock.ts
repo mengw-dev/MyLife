@@ -97,7 +97,14 @@ export function registerLifeStageMock(): void {
     requireMockUser(cfg)
     const stage = mockDb.stages.find((s) => s.id === p.id)
     if (!stage) throw notFound(cfg)
-    stage.mediaIds = ((body as { mediaIds?: string[] })?.mediaIds) ?? []
+    const ids = (body as { mediaIds?: unknown } | null)?.mediaIds
+    if (!Array.isArray(ids) || ids.length > 50 || ids.some(id => typeof id !== 'string' || !id)) {
+      throw mockFail(cfg, 400, 40001, '请提供最多 50 张阶段照片，清空请传空数组')
+    }
+    if (ids.some(id => !mockDb.medias.some(media => media.id === id))) {
+      throw mockFail(cfg, 404, 40401, '照片不存在')
+    }
+    stage.mediaIds = [...new Set(ids)]
     stage.updatedAt = new Date().toISOString()
     return ok(null)
   })

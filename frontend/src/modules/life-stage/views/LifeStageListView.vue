@@ -15,7 +15,8 @@ import AppLoading from '@/shared/components/AppLoading.vue'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
-import { lifeStageApi, type LifeStageSaveRequest, type LifeStageSnapshot } from '../api/life-stage.api'
+import { lifeStageApi, type LifeStageSnapshot } from '../api/life-stage.api'
+import { mergeStageFields } from '../mergeStageFields'
 import type { LifeStage } from '@/shared/types/entities'
 import { ApiError } from '@/shared/api/http'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
@@ -50,10 +51,17 @@ const form = reactive({
 const snapshot = () => JSON.stringify({ ...form, cover: cover.value })
 const dirty = computed(() => dialogOpen.value && snapshot() !== initialSnapshot.value)
 useUnsavedGuard(() => auth.isLoggedIn && dialogOpen.value && (dirty.value || submitting.value || uploadingCover.value))
-onBeforeUnmount(() => { if (preview.draft?.kind === 'stage') preview.discard() })
+let active = true
+const generation = auth.generation
+const isCurrent = () => active && auth.generation === generation
+onBeforeUnmount(() => {
+  active = false
+  if (preview.draft?.kind === 'stage') preview.discard()
+})
 
 const rules: FormRules = {
-  name: [{ required: true, message: '请输入阶段名称', trigger: 'blur' }],
+  name: [{ required: true, whitespace: true, message: '请输入阶段名称', trigger: 'blur' }],
+  sortOrder: [{ required: true, type: 'integer', min: 1, max: 2147483647, message: '请输入有效的排序数字' }],
   startDate: [{ required: true, message: '请选择开始日期', trigger: 'change' }],
   endDate: [{
     validator: (_rule, end, done) => done(end && form.startDate > end ? new Error('结束日期须等于或晚于开始日期') : undefined),
@@ -109,19 +117,40 @@ function openCreate() {
   startEditing()
 }
 
-function openEdit(s: LifeStage) {
-  editId.value = s.id
-  original.value = {
-    name: s.name, startDate: s.startDate, endDate: s.endDate ?? null, description: s.description ?? null,
-    coverMediaId: s.coverMediaId ?? null, sortOrder: s.sortOrder,
-  }
+function applyStageFields(s: LifeStageSnapshot) {
   cover.value = s.coverMediaId ? [s.coverMediaId] : []
   form.name = s.name
   form.startDate = s.startDate
   form.endDate = s.endDate ?? ''
   form.description = s.description ?? ''
   form.sortOrder = s.sortOrder
+}
+
+function openEdit(s: LifeStage) {
+  editId.value = s.id
+  original.value = {
+    name: s.name, startDate: s.startDate, endDate: s.endDate ?? null, description: s.description ?? null,
+    coverMediaId: s.coverMediaId ?? null, sortOrder: s.sortOrder,
+  }
+  applyStageFields(original.value)
   startEditing()
+}
+
+async function reviewStageConflict(id: string, local: LifeStageSnapshot) {
+  const base = original.value
+  if (!base) return
+  const latest = await lifeStageApi.get(id).catch(() => null)
+  if (!latest || !isCurrent() || !dialogOpen.value || editId.value !== id) return
+  const { fields, conflicts } = mergeStageFields(base, local, latest)
+  const changes = conflicts.length ? '两边同时改过的字段，另一处保存的是：' + conflicts.join('；') + '。' : ''
+  try {
+    await ElMessageBox.confirm(changes + '保留你改过的字段，其余使用最新值。核对表单并再次保存才会写入。', '阶段已有更新', {
+      confirmButtonText: '合并到表单', cancelButtonText: '暂不合并',
+    })
+  } catch { return }
+  if (!isCurrent() || !dialogOpen.value || editId.value !== id) return
+  openEdit(latest)
+  applyStageFields(fields)
 }
 
 function closeDialog() {
@@ -146,8 +175,8 @@ async function confirmCloseDialog(done = closeDialog) {
 async function saveLifeStage() {
   if (submitting.value || uploadingCover.value || createUncertain.value) return
   const valid = await formRef.value?.validate().catch(() => false)
-  if (!valid || submitting.value || !dialogOpen.value) return
-  const payload: LifeStageSaveRequest = {
+  if (!valid || submitting.value || uploadingCover.value || !dialogOpen.value || !isCurrent()) return
+  const payload: LifeStageSnapshot = {
     name: form.name,
     startDate: form.startDate,
     endDate: form.endDate || null,
@@ -162,15 +191,20 @@ async function saveLifeStage() {
       if (!original.value) throw new Error('缺少阶段原值')
       await lifeStageApi.update(editId.value, { ...payload, expected: original.value })
     } else await lifeStageApi.create(payload)
+    if (!isCurrent()) return
     preview.commit()
     timeline.invalidateTimelineData()
     ElMessage.success(editId.value ? '已保存' : '已创建')
     dialogOpen.value = false
     loadLifeStages()
   } catch (cause) {
-    if (cause instanceof ApiError && cause.code === 40901) void loadLifeStages()
+    if (!isCurrent()) return
+    preview.saving = false
+    if (cause instanceof ApiError && cause.code === 40901) {
+      void loadLifeStages()
+      if (editId.value) await reviewStageConflict(editId.value, payload)
+    }
     createUncertain.value = !editId.value && cause instanceof ApiError && cause.writeUncertain
-    if (preview.draft) preview.setDraft({ ...preview.draft })
   } finally {
     submitting.value = false
   }
@@ -294,7 +328,7 @@ onMounted(loadLifeStages)
         <ElFormItem label="阶段封面（可选）" class="stage-cover">
           <AttachmentPicker v-model="cover" ratio="16 / 9" :limit="1" :disabled="submitting || createUncertain" @uploading="uploadingCover = $event" />
         </ElFormItem>
-        <ElFormItem label="排序">
+        <ElFormItem label="排序" prop="sortOrder">
           <ElInputNumber v-model="form.sortOrder" :min="1" :max="2147483647" :step="1" step-strictly />
         </ElFormItem>
       </ElForm>

@@ -119,3 +119,30 @@ test('阶段原值冲突时保留较新的排序，笔记选择器仅返回最�
   assert.equal(result.total, 1)
   assert.deepEqual(Object.keys(result.records[0]).sort(), ['createdAt', 'id', 'title'])
 })
+
+test('阶段冲突保留本次输入，带回未改动的最新字段，标明双方都改过的内容', async () => {
+  const { mergeStageFields } = await server.ssrLoadModule('/src/modules/life-stage/mergeStageFields.ts')
+  const base = { name: '大学', description: '开学', sortOrder: 3, coverMediaId: '10', startDate: '2022-09-01', endDate: null }
+  const local = { ...base, name: '大学四年', description: null }
+  const latest = { ...base, name: '校园', sortOrder: 1, coverMediaId: '11' }
+  const { fields, conflicts } = mergeStageFields(base, local, latest)
+  assert.deepEqual(fields, { ...local, sortOrder: 1, coverMediaId: '11' })
+  assert.deepEqual(conflicts, ['名称：校园'])
+  assert.equal(latest.description, '开学')
+})
+
+test('阶段关联照片必须显式传数组，拒绝无效引用时保留原图', async () => {
+  mockLogin('stage-photos')
+  const { id } = (await api.post('/life-stages', { name: '假期', startDate: '2026-07-01' })).data.data
+  const photo = (await api.post('/media', { originalName: '雨.jpg' })).data.data.id
+  const path = '/life-stages/' + id
+  const set = body => api.put(path + '/media', body)
+  await set({ mediaIds: [photo, photo] })
+  for (const body of [{}, { mediaIds: null }, { mediaIds: Array(51).fill(photo) }]) {
+    await assert.rejects(set(body), invalid)
+  }
+  await assert.rejects(set({ mediaIds: ['missing'] }), missing)
+  assert.deepEqual((await api.get(path)).data.data.mediaIds, [photo])
+  await set({ mediaIds: [] })
+  assert.deepEqual((await api.get(path)).data.data.mediaIds, [])
+})
