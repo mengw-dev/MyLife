@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import type { LakeMonth } from './lakeCalendar'
-import LakeBranch from './LakeBranch.vue'
 import LakeShore from './LakeShore.vue'
 
 defineProps<{ month: LakeMonth; animated: boolean }>()
 
-// 从枝梢飘落，落点避开时间线中部。落物与涟漪使用相同的动画周期和落点。
+// 花瓣和落叶从画外飘入，落点靠近两岸，与水面的涟漪共用周期。
 const drift = [
-  [188, 112, 86, 10, -3.8], [61, 83, 91, 12, -9.2], [255, 89, 92, 11, -1.1],
-  [87, 115, 88, 13, -6], [350, 75, 87, 12, -8], [159, 98, 94, 11, -3],
-  [24, 62, 93, 9, -6],
-].map(([x, y, water, duration, delay]) => ({
-  left: `calc(var(--branch-width) * ${x / 420} + 3cqw)`,
+  [13, 86, 10, -3.8], [91, 91, 12, -9.2], [81, 92, 11, -1.1],
+  [7, 88, 13, -6], [22, 87, 12, -8], [95, 94, 11, -3], [17, 93, 9, -6],
+].map(([x, water, duration, delay]) => ({
+  left: x + '%',
   top: water + '%',
-  '--rise': `calc(var(--branch-width) * ${y / 420} - ${water}cqh)`,
+  '--rise': `calc(-${water}cqh - 12px)`,
   '--cycle': `${duration}s`,
   '--delay': `${delay}s`,
 }))
@@ -22,7 +20,6 @@ const drift = [
 <template>
   <span class="season" :class="{ moving: animated }">
     <LakeShore :month="month" :animated="animated" />
-    <LakeBranch :month="month" :animated="animated" />
     <span class="frost-mist" :class="{ visible: !!month.frost }" :style="{ opacity: month.frost ?? 0 }" />
     <template v-if="animated">
       <Transition name="drift-fade">
@@ -47,7 +44,6 @@ const drift = [
 .season {
   position: absolute;
   inset: 0;
-  --branch-width: min(39cqw, 74cqh, 520px);
 }
 .frost-mist {
   position: absolute;
@@ -116,7 +112,6 @@ const drift = [
 }
 @keyframes mist { to { transform: translateX(12%); } }
 @container (max-width: 680px) {
-  .season { --branch-width: min(61cqw, 62cqh); }
   .drift:nth-child(3n), .firefly:nth-child(3n) { display: none; }
 }
 </style>

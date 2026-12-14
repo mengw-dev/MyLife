@@ -27,8 +27,8 @@ defineProps<{ month: LakeMonth; animated: boolean }>()
     <g :opacity="month.frost ?? 0" :mask="`url(#${id}-rime)`">
       <image class="snowcap" :href="lake" width="960" height="362" preserveAspectRatio="none" />
     </g>
-    <g class="grove" :opacity="month.maple ?? month.willow ?? 0"
-      :style="{ color: month.maple ? '#c78539' : '#699666' }">
+    <g class="grove" :opacity="month.maple ?? month.willow ?? month.flowers ?? 0"
+      :style="{ color: month.maple ? '#c78539' : month.willow ? '#699666' : '#df9cb0' }">
       <path d="M-4 172L32 178L58 193L78 185L106 189L139 214L169 203L186 211L180 231L132 238L93 215L0 206Z
         M248 205L276 204L297 218L324 213L371 234L296 227L242 219Z
         M808 224L849 208L860 182L898 169L911 176L955 145L972 168L951 214L894 224L863 211L840 228Z" />
