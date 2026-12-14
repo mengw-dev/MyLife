@@ -100,6 +100,8 @@ async function runSearch(p: number) {
     if (saved?.path !== route.fullPath) return
     list.value?.scrollTo({ top: saved.listTop })
     window.scrollTo({ top: saved.pageTop })
+    const hits = list.value?.querySelectorAll<HTMLButtonElement>('.result-hit')
+    Array.from(hits || []).find(hit => hit.dataset.hit === saved.hit)?.focus({ preventScroll: true })
     sessionStorage.removeItem(scrollKey.value)
   } catch { /* Scroll restoration is optional when storage is disabled. */ }
 }
@@ -161,7 +163,7 @@ function splitTextAtKeyword(text: string, keyword: string): string[] {
 function openSearchResult(item: SearchItem) {
   try {
     sessionStorage.setItem(scrollKey.value, JSON.stringify({
-      path: route.fullPath, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
+      path: route.fullPath, hit: item.type + '-' + item.id, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
     }))
   } catch { /* The query still restores the search results. */ }
   const fromSearch = route.fullPath
@@ -233,7 +235,7 @@ function openSearchResult(item: SearchItem) {
       description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
     <ul v-else ref="list" class="result-list scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="item in records" :key="`${item.type}-${item.id}`">
-        <button type="button" class="result-hit" @click="openSearchResult(item)">
+        <button type="button" class="result-hit" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
           <img v-if="item.coverMediaId || item.type === 'media'" class="hit-photo"
             :src="mediaThumbnailUrl(item.coverMediaId || item.id)" alt="" loading="lazy">
           <div class="result-line">
@@ -298,6 +300,7 @@ function openSearchResult(item: SearchItem) {
   display:flow-root; width:100%; padding:20px 0; text-align:left;
   background:transparent; border:0; cursor:pointer;
 }
+.result-hit:focus { background: var(--accent-soft); border-radius: 12px; }
 .result-hit:hover .result-title { color:var(--accent-deep); }
 .result-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; }
 .result-line .result-title { grid-row:2; grid-column:1/-1; font:600 19px/1.5 var(--font-serif); }

@@ -2,7 +2,7 @@
 import WeatherPicker from './WeatherPicker.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary-form'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { forgetDraft, keepDraft, readDraft, type WrittenFields } from '../draft'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
@@ -45,6 +45,26 @@ function reviewVersion(latest: Diary) {
 }
 const draftNote = ref('')
 const bodyInput = ref<HTMLTextAreaElement>()
+// 旧浏览器无法按正文自动撑高时，仅在文字或排版宽度改变时重新量高。
+let observer: ResizeObserver | undefined
+function fitPaper() {
+  const field = bodyInput.value
+  if (!field || CSS.supports('field-sizing', 'content')) return
+  field.style.height = 'auto'
+  field.style.height = field.scrollHeight + 'px'
+}
+onMounted(() => {
+  if (!bodyInput.value || CSS.supports('field-sizing', 'content')) return
+  let width = 0
+  observer = new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width === width) return
+    width = entry.contentRect.width
+    fitPaper()
+  })
+  observer.observe(bodyInput.value)
+})
+watch(() => form.content, fitPaper, { flush: 'post' })
+onBeforeUnmount(() => observer?.disconnect())
 onMounted(() => { if (props.mode === 'create') bodyInput.value?.focus({preventScroll:true}) })
 const suggestedTitle = computed(() => Array.from(form.content.trim().split(/[。！？\n]/u)[0] || form.content.trim()).slice(0,32).join(''))
 const uploading = ref(false)
@@ -143,7 +163,7 @@ input, textarea { max-width:100%; border:0; padding:0; background:none; color:va
 input[type=date] { color:var(--warm); min-height:44px; font:600 15px/1.5 var(--font-sans); }
 .writing-title { width:100%; padding:10px 0 16px; border-bottom:1px solid var(--line); font:600 clamp(23px,2.4vw,30px)/1.45 var(--font-serif); }
 .writing-title:focus { border-color:var(--accent); outline:0; }
-textarea { display:block; width:100%; min-height:clamp(210px,31dvh,460px); margin:16px 0; resize:vertical; font:var(--type-reading); caret-color:var(--accent); }
+textarea { display:block; width:100%; min-height:clamp(210px,31dvh,460px); margin:16px 0; resize:none; field-sizing:content; overflow-y:hidden; scroll-margin-block:96px; font:var(--type-reading); caret-color:var(--accent); }
 textarea:focus { outline:0; box-shadow:none; }
 textarea:focus-visible { outline:1px solid var(--line); outline-offset:6px; }
 .stage-field { float:right; max-width:64%; }
