@@ -1,6 +1,23 @@
-# MyLife
+# MyLife · 私人年鉴
 
-MyLife 是以人生时间线为首页的私人年鉴。你可以按年、月、日回顾生活、学习与重要事件，再到「记录库」查找和编辑内容。日记改期时，预览会标出记录从哪一天移到哪一天。
+MyLife 把生活日记、学习记录和重要事件串成一条可以缩放的时间线，既能回顾一年，也能翻到某一天。
+
+前端使用 Vue 3 和 TypeScript，后端使用 Java 21 和 Spring Boot 3。Flyway 管理 MySQL 数据库变更，GitHub Actions 自动构建前后端并运行测试。
+
+**快速体验** · 在登录页展开「体验示例年鉴」，选定一个模板或让系统随机选择，再点击「开始体验」。
+
+示例年鉴采用**写时复制（Copy-on-Write）**。访客共享同一份模板，首次修改某条记录时才创建该记录的私人副本，改动只对本次体验可见。
+
+![MyLife 登录页与体验示例年鉴入口](docs/screenshots/login.png)
+
+![按月份回顾这一年的时间线](docs/screenshots/timeline.png)
+
+![记录库目录与日记阅读页](docs/screenshots/library.png)
+
+![日记编辑与年鉴天气预览](docs/screenshots/diary.png)
+
+<details>
+<summary>本地运行、开发文档与部署</summary>
 
 ## 在本机打开
 
@@ -28,13 +45,9 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 .\mvnw.cmd spring-boot:run
 ```
 
-开发环境首次启动会准备「大学四年」体验年鉴。在登录页选择「一名普通计算机专业学生的大学四年」或「随机选择」，再点「开始体验」，即可浏览 2022 年 9 月至 2026 年 6 月的日记、学习记录和重要事件。[体验配置](backend/README.md#启用体验账号)
+开发环境首次启动会准备「大学四年」体验年鉴。详见[体验配置](backend/README.md#启用体验账号)。
 
 后端监听本机的 8080 端口。前端默认通过本机开发代理请求后端。已有 MyLife 账号可以直接登录。首次在**本机开发环境**创建账号时，在启动后端前加上 `$env:MYLIFE_REGISTRATION_ENABLED = 'true'`。创建后移除该设置并重启后端，账号仍可使用。
-
-从「记录库」进入记录目录，或在「回顾」切换月度与年度。月度回顾支持标题、正文和可选封面。目录的「整理选项」可进入全局搜索、日记高级筛选、学习记录、重要事件、人生阶段和相册。搜索可按日期和人生阶段缩小范围，年鉴可在「浏览选项」按阶段浏览。相册支持添加或修改拍摄日期。
-
-右上角头像菜单可按日期和知识分类导出 JSON 或 Markdown，也可下载包含照片原件与关联的个人 ZIP。可在账号设置生成一次性密码恢复码，或调整本设备的正文字号与年鉴打开位置。
 
 ## 项目入口
 
@@ -59,5 +72,7 @@ $env:DB_PASSWORD = Read-Host 'MySQL 密码' -MaskInput
 ## Linux 云服务器部署
 
 域名与 HTTPS、版本升级、数据库和照片备份、隔离恢复和监测见 [部署手册](deploy/README.md)。
+
+</details>
 
 [项目 MIT 许可证](LICENSE) · [阅读版第三方字体与 OFL 许可](docs/mylife-docs/_shared/fonts/README.md)
