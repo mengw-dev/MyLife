@@ -49,6 +49,7 @@ public class TrialLoginService {
                 principal.getAuthorities()
             );
             loginSessions.establishLoginSession(authentication, request, response);
+            request.getSession().setMaxInactiveInterval(properties.sessionTimeoutSeconds());
             return UserVO.from(user);
         } catch (RuntimeException exception) {
             try {

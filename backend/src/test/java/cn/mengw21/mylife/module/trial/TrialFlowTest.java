@@ -4,6 +4,7 @@ import cn.mengw21.mylife.module.auth.dto.LoginRequest;
 import cn.mengw21.mylife.module.auth.entity.User;
 import cn.mengw21.mylife.module.auth.mapper.UserMapper;
 import cn.mengw21.mylife.module.trial.service.ExpiredTrialCleanupJob;
+import cn.mengw21.mylife.module.trial.service.TrialLifecycleService;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @TestPropertySource(properties = {
     "mylife.trial.enabled=true",
+    "mylife.trial.idle-timeout=45m",
     "mylife.trial.templates[0].key=programmer",
     "mylife.trial.templates[0].name=程序员的一生",
     "mylife.trial.templates[0].user-id=780001",
@@ -65,6 +67,9 @@ class TrialFlowTest extends BaseIntegrationTest {
 
     @Autowired
     private ExpiredTrialCleanupJob cleanupJob;
+
+    @Autowired
+    private TrialLifecycleService lifecycle;
 
     @BeforeEach
     void prepareTemplates() {
@@ -317,8 +322,23 @@ class TrialFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void scansPastAnUndeletedTrialWithAnIdenticalExpiry() throws Exception {
+        long first = currentUserId(enterTrial("programmer"));
+        long second = currentUserId(enterTrial("teacher"));
+        LocalDateTime cutoff = LocalDateTime.now(ZoneOffset.UTC).withNano(0);
+        jdbc.update("UPDATE t_user SET trial_expires_at = ? WHERE id IN (?, ?)", cutoff, first, second);
+
+        var batch = lifecycle.findExpiredTrials(cutoff, null, 1);
+        assertEquals(first, batch.getFirst().userId());
+        var next = lifecycle.findExpiredTrials(cutoff, batch.getFirst(), 1);
+        assertEquals(second, next.getFirst().userId());
+        assertTrue(lifecycle.findExpiredTrials(cutoff, next.getFirst(), 1).isEmpty());
+    }
+
+    @Test
     void renewsOnRecordAccessAndDeletesExpiredTrialData() throws Exception {
         MockHttpSession a = enterTrial("programmer");
+        assertEquals(45 * 60, a.getMaxInactiveInterval());
         long userId = currentUserId(a);
         createRecord(a, DIARIES, diary("体验日记", "2025-04-01"));
         long photo = uploadPng(a);
@@ -329,7 +349,7 @@ class TrialFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/media/{id}/thumbnail", photo).session(a)).andExpect(status().isOk());
         assertEquals(soon, expiryOf(userId));
         mockMvc.perform(get(DIARIES).session(a)).andExpect(status().isOk());
-        assertTrue(expiryOf(userId).isAfter(soon.plusMinutes(25)));
+        assertTrue(expiryOf(userId).isAfter(soon.plusMinutes(40)));
 
         jdbc.update("UPDATE t_user SET trial_expires_at = ? WHERE id = ?", soon.minusHours(1), userId);
         mockMvc.perform(get(DIARIES).session(a)).andExpect(status().isUnauthorized());

@@ -58,16 +58,27 @@ public class TrialLifecycleService {
         }
     }
 
-    public List<Long> findExpiredTrialUserIds(LocalDateTime cutoff, int limit) {
-        return userMapper.selectPage(
-            new Page<>(1, limit, false),
-            Wrappers.<User>lambdaQuery()
-                .select(User::getId)
-                .le(User::getTrialExpiresAt, cutoff)
-                .isNotNull(User::getTrialTemplateUserId)
-                .orderByAsc(User::getTrialExpiresAt)
-                .orderByAsc(User::getId)
-        ).getRecords().stream().map(User::getId).toList();
+    public record ExpiredTrial(
+        LocalDateTime expiresAt,
+        long userId
+    ) {
+    }
+
+    public List<ExpiredTrial> findExpiredTrials(LocalDateTime cutoff, ExpiredTrial after, int limit) {
+        var query = Wrappers.<User>lambdaQuery()
+            .select(User::getId, User::getTrialExpiresAt)
+            .le(User::getTrialExpiresAt, cutoff)
+            .isNotNull(User::getTrialTemplateUserId);
+        if (after != null) {
+            query.and(next -> next.gt(User::getTrialExpiresAt, after.expiresAt())
+                .or(same -> same.eq(User::getTrialExpiresAt, after.expiresAt())
+                    .gt(User::getId, after.userId())));
+        }
+        query.orderByAsc(User::getTrialExpiresAt).orderByAsc(User::getId);
+        return userMapper.selectPage(new Page<>(1, limit, false), query)
+            .getRecords().stream()
+            .map(user -> new ExpiredTrial(user.getTrialExpiresAt(), user.getId()))
+            .toList();
     }
 
     @Transactional

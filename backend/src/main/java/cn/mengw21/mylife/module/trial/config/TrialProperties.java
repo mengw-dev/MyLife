@@ -16,7 +16,15 @@ public record TrialProperties(
         if (idleTimeout.isZero() || idleTimeout.isNegative()) {
             throw new IllegalArgumentException("体验空闲时限必须大于零");
         }
+        if (idleTimeout.compareTo(Duration.ofSeconds(Integer.MAX_VALUE)) > 0) {
+            throw new IllegalArgumentException("体验空闲时限超过会话支持的范围");
+        }
         templates = templates == null ? List.of() : List.copyOf(templates);
+    }
+
+    /** Servlet 会话按整秒过期，向上取整以免提前退出；精确期限仍以数据库为准。 */
+    public int sessionTimeoutSeconds() {
+        return Math.toIntExact(idleTimeout.getSeconds() + (idleTimeout.getNano() == 0 ? 0 : 1));
     }
 
     public record Template(
