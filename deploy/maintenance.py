@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import gzip
 import hashlib
+from http.client import HTTPException
 import json
 import os
 import re
@@ -52,16 +53,36 @@ def checksums(folder):
     return "".join(f"{digest(folder / name)}  {name}\n" for name in BACKUP_FILES)
 
 
+def start_backend(command, restart_marker):
+    run(command, "start", "--wait", "--wait-timeout", "120", "backend", timeout=150)
+    if restart_marker is not None:
+        restart_marker.unlink()
+
+
+def resume_backend(command, restart_marker):
+    # systemd 在备份进程被终止后仍执行 ExecStopPost；只恢复本次暂停的同一容器。
+    if not restart_marker.exists():
+        return
+    expected = restart_marker.read_bytes()
+    current = run(command, "ps", "--all", "-q", "backend", capture_output=True, timeout=15).stdout.strip()
+    if not expected or current != expected:
+        raise RuntimeError("后端容器已变更，未自动启动，请人工确认")
+    start_backend(command, restart_marker)
+
+
 @contextmanager
-def pause_backend(command):
-    running = run(command, "ps", "--status", "running", "-q", "backend", capture_output=True).stdout
+def pause_backend(command, restart_marker=None):
+    running = run(command, "ps", "--status", "running", "-q", "backend", capture_output=True).stdout.strip()
+    if running and restart_marker is not None:
+        with restart_marker.open("xb") as marker:
+            marker.write(running)
     try:
-        if running.strip():
+        if running:
             run(command, "stop", "backend")
         yield
     finally:
-        if running.strip():
-            run(command, "start", "--wait", "--wait-timeout", "120", "backend")
+        if running:
+            start_backend(command, restart_marker)
 
 
 def save_database(command, output):
@@ -80,7 +101,7 @@ def require_offsite_mount(path):
         raise ValueError("异地存储未挂载")
 
 
-def backup(command, destination, offsite, retention_days=None, *, require_mount=False):
+def backup(command, destination, offsite, retention_days=None, *, require_mount=False, restart_marker=None):
     if require_mount and offsite is None:
         raise ValueError("启用挂载校验时必须指定异地目录")
     if retention_days is not None and retention_days < 1:
@@ -93,13 +114,13 @@ def backup(command, destination, offsite, retention_days=None, *, require_mount=
         folder.mkdir(mode=0o700)
         snapshot_saved = False
         try:
-            with pause_backend(command):
+            with pause_backend(command, restart_marker):
                 save_database(command, folder / BACKUP_FILES[0])
                 with (folder / BACKUP_FILES[1]).open("wb") as media:
                     run(command, "run", "--pull", "never", "-T", "--rm", "--no-deps", "--entrypoint", "tar",
                         "backend", "-C", "/var/lib/mylife/media", "-I", "gzip -1", "-cf", "-", ".", stdout=media)
                 snapshot_saved = True
-        except (OSError, subprocess.CalledProcessError) as error:
+        except (OSError, subprocess.SubprocessError) as error:
             if not snapshot_saved:
                 raise
             restart_failure = error
@@ -228,7 +249,7 @@ def monitor(health_url, backup_directory, maximum_age_hours, *, require_mount=Fa
             result = json.load(response)
             if not isinstance(result, dict) or result.get("status") != "UP":
                 raise RuntimeError("生产健康检查未通过")
-    except (OSError, ValueError, RuntimeError) as error:
+    except (OSError, ValueError, RuntimeError, HTTPException) as error:
         health_error = error
     try:
         check_latest_backup(backup_directory, maximum_age_hours, require_mount, metadata_only)
@@ -370,6 +391,9 @@ def main():
         "--retention-days", type=int, default=os.getenv("MYLIFE_BACKUP_RETENTION_DAYS") or None,
         help="成功发布备份后清理超过指定天数的旧备份，默认不清理",
     )
+    backup_args.add_argument("--restart-marker", type=Path, help="供 systemd 在异常退出后恢复本次暂停的容器")
+    resume_args = subcommands.add_parser("resume-backend", help="仅供备份服务的 ExecStopPost 使用")
+    resume_args.add_argument("restart_marker", type=Path)
     restore_args = subcommands.add_parser("restore")
     restore_args.add_argument("backup_folder", type=Path)
     monitor_args = subcommands.add_parser("monitor")
@@ -393,6 +417,8 @@ def main():
     try:
         if args.command == "restore":
             restore(args.env_file, args.backup_folder)
+        elif args.command == "resume-backend":
+            resume_backend(compose(args.env_file), args.restart_marker)
         elif args.command == "monitor":
             monitor(args.health_url, args.backup_directory, args.maximum_age_hours,
                     require_mount=args.require_mount, metadata_only=args.metadata_only)
@@ -413,8 +439,8 @@ def main():
             notify_failure(args.unit)
         else:
             backup(compose(args.env_file), args.destination, args.offsite, args.retention_days,
-                   require_mount=args.require_mount)
-    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+                   require_mount=args.require_mount, restart_marker=args.restart_marker)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         parser.exit(1, f"维护失败：{error}\n")
 
 

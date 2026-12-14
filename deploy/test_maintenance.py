@@ -238,7 +238,43 @@ class BackupMonitorTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "test dump failure"):
                 with maintenance.pause_backend(command):
                     raise RuntimeError("test dump failure")
-            run.assert_called_with(command, "start", "--wait", "--wait-timeout", "120", "backend")
+            run.assert_called_with(command, "start", "--wait", "--wait-timeout", "120", "backend", timeout=150)
+
+    def test_automatic_resume_only_for_initially_running_backend(self):
+        marker = self.root / "backend.id"
+        for running in (b"", b"backend-id\n"):
+            with self.subTest(running=running), patch.object(
+                maintenance, "run", return_value=CompletedProcess([], 0, stdout=running),
+            ) as run:
+                with maintenance.pause_backend(["docker"], marker):
+                    self.assertEqual(marker.exists(), bool(running))
+                self.assertFalse(marker.exists())
+                maintenance.resume_backend(["docker"], marker)
+                self.assertEqual(run.call_count, 3 if running else 1)
+
+    def test_stop_post_retries_failed_restart_of_original_backend(self):
+        marker = self.root / "backend.id"
+        command = ["docker", "compose"]
+        with patch.object(maintenance, "run", side_effect=[
+            CompletedProcess([], 0, stdout=b"backend-id\n"), None, CalledProcessError(1, command),
+        ]), self.assertRaises(CalledProcessError):
+            with maintenance.pause_backend(command, marker):
+                pass
+        self.assertEqual(marker.read_bytes(), b"backend-id")
+        with patch.object(maintenance, "run", return_value=CompletedProcess([], 0, stdout=b"backend-id\n")) as run:
+            maintenance.resume_backend(command, marker)
+            run.assert_called_with(command, "start", "--wait", "--wait-timeout", "120", "backend", timeout=150)
+        self.assertFalse(marker.exists())
+
+    def test_stop_post_refuses_replaced_backend(self):
+        marker = self.root / "backend.id"
+        marker.write_bytes(b"original")
+        with (
+            patch.object(maintenance, "run", return_value=CompletedProcess([], 0, stdout=b"other")) as run,
+            self.assertRaisesRegex(RuntimeError, "容器已变更"),
+        ):
+            maintenance.resume_backend(["docker"], marker)
+        self.assertEqual(run.call_count, 1)
 
     def test_backend_restart_failure_keeps_both_published_copies(self):
         old_backup = self.publish(31 * 24)
@@ -246,7 +282,7 @@ class BackupMonitorTest(unittest.TestCase):
         replica.mkdir()
 
         @contextmanager
-        def fail_restart(command):
+        def fail_restart(command, restart_marker):
             yield
             raise CalledProcessError(1, command)
 
