@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
-import DateRangeFields from '@/shared/components/DateRangeFields.vue'
+import SearchDateRange from '../components/SearchDateRange.vue'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import { validDateKey } from '@/shared/utils/date'
 import AppLoading from '@/shared/components/AppLoading.vue'
@@ -32,6 +32,18 @@ const to = ref('')
 const stageId = ref('')
 const filterError = ref('')
 const filtersOpen = ref(false)
+const dates = ref<InstanceType<typeof SearchDateRange>>()
+const stagePicker = ref<InstanceType<typeof LifeStageSelect>>()
+const scopeLabel = computed(() => {
+  const { from, to, stageId } = appliedScope.value
+  const range = from && to ? from + ' 至 ' + to : from ? from + ' 起' : to ? '截至 ' + to : ''
+  return [range, stageId && '已选人生阶段'].filter(Boolean).join(' · ')
+})
+function resetScope() {
+  from.value = to.value = stageId.value = filterError.value = ''
+  dates.value?.close()
+}
+watch([from, to], () => { filterError.value = '' })
 const type = ref<'' | SearchType>('')
 const page = computed(() => readPageNumber(route.query.page))
 const pageSize = computed(() => readPageNumber(route.query.pageSize, 10, 100))
@@ -197,25 +209,26 @@ function openSearchResult(item: SearchItem) {
         aria-label="搜索关键词"
         @clear="submitSearch"
       />
-      <button type="button" class="quiet-button" @click="filtersOpen = true">
-        {{ from || to || stageId ? '已筛选' : '日期与阶段' }}
+      <button type="button" class="quiet-button scope-trigger" :class="{ active: !!scopeLabel }" :title="scopeLabel" @click="filtersOpen = true">
+        {{ scopeLabel ? '已筛选' : '日期与阶段' }}
       </button>
       <ElButton type="primary" size="large" native-type="submit">搜索</ElButton>
       </div>
     </form>
+    <p v-if="scopeLabel" class="scope-caption">{{ scopeLabel }}</p>
     <AppDialog :icon="Calendar" :visible="filtersOpen" width="480px" title="日期与阶段" @close="closeFilters">
-      <form @submit.prevent="submitSearch">
+      <form id="search-scope" @submit.prevent="submitSearch">
         <div class="scope-fields">
-          <DateRangeFields v-model:from="from" v-model:to="to" />
-          <LifeStageSelect v-if="filtersOpen" v-model="stageId" empty-label="全部阶段" />
+          <SearchDateRange ref="dates" @collapsed="stagePicker?.reposition()" v-model:from="from" v-model:to="to" />
+          <LifeStageSelect v-if="filtersOpen" ref="stagePicker" themed @open="dates?.close()" v-model="stageId" empty-label="全部阶段" />
           <small v-if="stageId">知识笔记和照片未按人生阶段归类。</small>
           <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
         </div>
-        <div class="editor-actions">
-          <button type="button" class="quiet-button" @click="from = ''; to = ''; stageId = ''; filterError = ''">重置</button>
-          <button type="submit" class="primary-link">应用筛选</button>
-        </div>
       </form>
+      <template #footer>
+        <button type="button" class="quiet-button" @click="resetScope">重置</button>
+        <button type="submit" form="search-scope" class="primary-link">应用筛选</button>
+      </template>
     </AppDialog>
 
     <div class="type-filter" role="radiogroup" aria-label="搜索内容类型">
@@ -276,9 +289,11 @@ function openSearchResult(item: SearchItem) {
 .search-bar .el-input {
   flex: 1;
 }
-.scope-fields { display:grid; gap:18px; }
+.scope-fields { display:grid; gap:18px; padding:4px; }
+.scope-caption { color:var(--muted); font:var(--type-meta); margin:8px 0 0; }
+.scope-trigger.active { color:var(--accent-deep); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,transparent); }
+.scope-fields small { color:var(--muted); }
 .filter-error { color: var(--danger); }
-@media (max-width: 540px) { .search-scope-fields { grid-template-columns: 1fr; } }
 .type-filter { display:flex; flex-wrap:wrap; gap:4px; margin:14px 0 4px; }
 .type-filter label { position:relative; cursor:pointer; }
 .type-filter input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }

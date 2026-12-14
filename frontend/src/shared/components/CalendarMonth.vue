@@ -73,7 +73,9 @@ async function moveFocus(event: KeyboardEvent, day: number) {
       <button v-for="d in days" :key="d" type="button" :data-date="key(d)"
         :aria-label="dayDescription?.(key(d)) || key(d)" :aria-current="today === key(d) ? 'date' : undefined"
         :aria-pressed="from === key(d) || to === key(d)" :tabindex="tabDate === key(d) ? 0 : -1"
-        :class="{ between: from && to && key(d) > from && key(d) < to }"
+        :class="{ between: from && to && key(d) > from && key(d) < to,
+          start: from && to && from < to && key(d) === from,
+          end: from && to && from < to && key(d) === to }"
         :style="d === 1 ? { gridColumnStart: offset + 1 } : undefined"
         @keydown="moveFocus($event, d)" @click="emit('select', key(d))">{{ d }}<slot name="mark" :date="key(d)" /></button>
     </div>
@@ -99,7 +101,9 @@ i { display: inline-block; width: 7px; height: 7px; border: solid currentColor; 
 .months { grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 0; }
 .months button { min-height: 52px; }
 .days span { text-align: center; color: var(--muted); font-size: 12px; padding: 6px 0 10px; }
-.between { border-radius: 0; background: var(--accent-soft); color: var(--accent-deep); }
+.start { border-start-end-radius:0; border-end-end-radius:0; }
+.end { border-start-start-radius:0; border-end-start-radius:0; }
+.between { border-radius: 0; background: color-mix(in srgb,var(--accent) 13%,transparent); color: var(--accent-deep); }
 button[aria-current=date] { color: var(--warm); text-decoration: underline; text-underline-offset: 4px; }
 button[aria-pressed=true], button[aria-pressed=true]:hover { background: var(--accent); color: var(--on-accent); }
 </style>
