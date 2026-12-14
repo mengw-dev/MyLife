@@ -36,7 +36,7 @@ function collectHeadings(md) {
     return {...t,id:base+(n?`-${n}`:'')};
   });
 }
-function replaceMarkdownToc(md) {
+export function replaceMarkdownToc(md) {
   const body=removeMarkdownToc(md);
   const list=collectHeadings(body).filter(h=>h.depth===2).map(h=>`- [${h.text}](#${h.id})`).join('\n');
   const i=body.search(/^## /m);
@@ -67,6 +67,9 @@ function renderPageLayout(title,active,body,hs=[]) {
 <div class="layout"><aside class="toc"><p class="toc-title">本页目录</p><nav id="toc-desktop" aria-label="本页目录">${toc}</nav></aside><main class="content"><!-- content:start -->${body}<!-- content:end --></main></div>
 <footer class="site-footer"><a href="17-almanac-library.html">年鉴与记录库设计背景</a> · <a href="00-guide.html">当前范围与阅读说明</a></footer><script src="assets/site.js"></script></body></html>\n`;
 }
+export function renderDocument(label, htmlFile, markdown) {
+  return renderPageLayout(label, htmlFile, renderMarkdownBody(markdown), collectHeadings(markdown));
+}
 export function renderHomePage() {
   const guide = fs.readFileSync(path.join(docsDir, pages[0][0]), 'utf8');
   const summary = guide.match(/^### 现在可以做什么\s*\n([\s\S]*?)(?=^###? )/m);
@@ -88,8 +91,10 @@ export function buildDocumentation() {
   for(const [mdFile,htmlFile,label] of pages){
     const source=path.join(docsDir,mdFile),previous=fs.readFileSync(source,'utf8');
     const md=replaceMarkdownToc(previous);
-    if(md!==previous)fs.writeFileSync(source,md);
-    fs.writeFileSync(path.join(outDir,htmlFile),renderPageLayout(label,htmlFile,renderMarkdownBody(md),collectHeadings(md)));
+    if (md.replaceAll('\r\n', '\n') !== previous.replaceAll('\r\n', '\n')) {
+      fs.writeFileSync(source, md);
+    }
+    fs.writeFileSync(path.join(outDir, htmlFile), renderDocument(label, htmlFile, md));
   }
   fs.writeFileSync(path.join(outDir,'index.html'),renderHomePage());
   console.log(`Generated ${pages.length} documents and index from Markdown.`);

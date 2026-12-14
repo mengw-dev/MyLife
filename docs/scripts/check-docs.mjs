@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { docsDir, outDir, pages, renderHomePage, renderMarkdownBody } from './build-docs.mjs';
+import { docsDir, outDir, pages, renderHomePage, renderDocument, replaceMarkdownToc } from './build-docs.mjs';
 
 const normalizeLines = value => value.replace(/\r\n/g, '\n');
 const prototypePath = 'prototypes/curved-journey.html';
@@ -16,19 +16,26 @@ const htmlByFile = new Map(
   htmlFiles.map(file => [file, fs.readFileSync(path.join(outDir, file), 'utf8')]),
 );
 
-for (const [markdownFile, htmlFile] of pages) {
+const stale = [];
+for (const [markdownFile, htmlFile, label] of pages) {
   const markdown = fs.readFileSync(path.join(docsDir, markdownFile), 'utf8');
   assert.equal((markdown.match(/^```/gm) || []).length % 2, 0, `${markdownFile}: code fences`);
-  const renderedBody = htmlByFile.get(htmlFile).match(/<!-- content:start -->([\s\S]*?)<!-- content:end -->/);
-  assert(renderedBody, `${htmlFile}: missing content markers`);
-  assert.equal(normalizeLines(renderedBody[1]), normalizeLines(renderMarkdownBody(markdown)), `${htmlFile}: stale content`);
+  if (normalizeLines(markdown) !== normalizeLines(replaceMarkdownToc(markdown))) {
+    stale.push(markdownFile);
+  }
+  if (normalizeLines(htmlByFile.get(htmlFile)) !== normalizeLines(renderDocument(label, htmlFile, markdown))) {
+    stale.push(htmlFile);
+  }
 
   for (const [, example] of markdown.matchAll(/```json\s*\n([\s\S]*?)\n```/g)) {
     JSON.parse(example);
   }
 }
 
-assert.equal(normalizeLines(htmlByFile.get('index.html')), normalizeLines(renderHomePage()), '首页与阅读指南或导航不一致');
+if (normalizeLines(htmlByFile.get('index.html')) !== normalizeLines(renderHomePage())) {
+  stale.push('index.html');
+}
+assert.equal(stale.length, 0, `文档未同步：${stale.join('、')}。请运行 node docs/scripts/build-docs.mjs`);
 
 let links = 0;
 for (const [htmlFile, html] of htmlByFile) {
