@@ -23,7 +23,7 @@ async function read(row: Bookmark) {
   <AppDialog visible title="我的折页" width="480px" @close="emit('close')">
     <ResourceState :loading="loading" :error="error" @retry="retry">
       <p v-if="!data?.length">读到想再看一遍的记录，点一下右上角的折角，就能在这里找到它。</p>
-      <button v-for="row in data" :key="row.type + row.id" class="fold" @click="read(row)">
+      <button v-for="row in data" :key="row.type + row.id" class="fold reading-row" @click="read(row)">
         <RecordKind :type="row.type" /><time>{{ row.date }}</time>
         <strong>{{ row.title || '未命名记录' }}</strong>
       </button>
@@ -33,10 +33,13 @@ async function read(row: Bookmark) {
 
 <style scoped>
 .fold {
-  width:100%; padding:16px 10px; text-align:left; border:0; border-bottom:1px solid var(--line);
-  color:var(--ink); background:transparent; font:var(--type-meta);
+  display:block; width:100%; padding:13px; text-align:left; border:0;
+  color:var(--ink); font:var(--type-meta);
 }
-.fold:hover { background:var(--accent-soft) }
+.fold + .fold::before {
+  content:''; display:block; height:1px; margin:-17px 0 16px; background:var(--line);
+}
+.fold + .fold { margin-top:8px; }
 time { float:right; color:var(--muted) }
 strong { display:block; margin-top:6px; font:600 18px var(--font-serif); overflow-wrap:anywhere }
 p { line-height:1.9; color:var(--ink-2) }

@@ -21,7 +21,7 @@ function onChange(page: number, pageSize: number) {
   <div v-if="props.total > 0 && (props.total > 10 || props.total > props.pageSize || props.page > 1)" class="app-pagination">
     <nav class="compact-pages" aria-label="分页"><button class="quiet-button" :disabled="page <= 1" @click="onChange(page-1,pageSize)">上一页</button><span>{{ page }} / {{ Math.ceil(total/pageSize) }}</span><button class="quiet-button" :disabled="page * pageSize >= total" @click="onChange(page+1,pageSize)">下一页</button></nav>
     <ElPagination
-      background
+      popper-class="page-size-menu"
       layout="prev, pager, next, sizes, total"
       :total="props.total"
       :page-size="props.pageSize"
@@ -38,6 +38,30 @@ function onChange(page: number, pageSize: number) {
   display: flex;
   justify-content: center;
   padding: 18px 0 4px;
+}
+.app-pagination :deep(.el-pagination) {
+  --el-pagination-bg-color:transparent;
+  --el-pagination-button-bg-color:transparent;
+  --el-pagination-button-disabled-bg-color:transparent;
+  --el-pagination-button-color:var(--ink-2);
+  --el-pagination-text-color:var(--ink-2);
+  --el-pagination-hover-color:var(--accent-deep);
+}
+.app-pagination :deep(.el-pagination :is(.btn-prev,.btn-next,.el-pager li)) {
+  border-radius:10px; margin-inline:2px;
+  transition:background-color .17s var(--ease),color .17s var(--ease);
+}
+.app-pagination :deep(.el-pagination :is(.btn-prev,.btn-next,.el-pager li):not(:disabled):hover) {
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+}
+.app-pagination :deep(.el-pagination .el-pager li.is-active) {
+  color:var(--accent-deep); background:color-mix(in srgb,var(--accent) 16%,transparent);
+}
+:global(.el-popper.page-size-menu .el-select-dropdown__item.is-hovering) {
+  background:color-mix(in srgb,var(--accent) 7%,var(--surface));
+}
+:global(.el-popper.page-size-menu .el-select-dropdown__item.is-selected) {
+  background:color-mix(in srgb,var(--accent) 14%,var(--surface)); color:var(--accent-deep);
 }
 .compact-pages {display:none}.app-pagination{container-type:inline-size}@container(max-width:560px){.compact-pages{display:flex;align-items:center;gap:8px}.el-pagination{display:none}}
 </style>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Calendar } from '@element-plus/icons-vue'
+import { Calendar, Notebook, Picture } from '@element-plus/icons-vue'
 /**
  * 搜索页：跨日记/笔记/学习/事件的关键词检索，支持类型筛选与命中片段高亮。
  */
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import { search } from '../api/search.api'
@@ -75,6 +75,26 @@ const typeOptions: Array<{ label: string; value: '' | SearchType }> = [
   { label: '事件', value: 'event' },
   { label: '照片', value: 'media' },
 ]
+
+const categoryStrip = ref<HTMLElement>()
+const categoryIndex = computed(() => typeOptions.findIndex(option => option.value === type.value))
+// 只滚动分类条本身，避免小屏切换时连带移动结果区和页面。
+function revealCategory() {
+  const strip = categoryStrip.value
+  const label = strip?.querySelector('input:checked')?.parentElement
+  if (!strip || !label) return
+  const start = label.offsetLeft
+  const end = start + label.offsetWidth
+  if (start < strip.scrollLeft) strip.scrollLeft = start
+  else if (end > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = end - strip.clientWidth
+}
+let resize: ResizeObserver | undefined
+onMounted(() => {
+  resize = new ResizeObserver(revealCategory)
+  if (categoryStrip.value) resize.observe(categoryStrip.value)
+})
+watch(type, revealCategory, { flush: 'post' })
+onScopeDispose(() => resize?.disconnect())
 
 const typeLabel: Record<SearchType, string> = {
   diary: '日记',
@@ -205,7 +225,7 @@ function openSearchResult(item: SearchItem) {
         size="large"
         clearable
         maxlength="100"
-        :placeholder="type === 'media' ? '搜索照片文件名或描述' : '输入标题或正文中的词语'"
+        :placeholder="type === 'media' ? '文件名或描述' : '标题或正文'"
         aria-label="搜索关键词"
         @clear="submitSearch"
       />
@@ -231,14 +251,15 @@ function openSearchResult(item: SearchItem) {
       </template>
     </AppDialog>
 
-    <div class="type-filter" role="radiogroup" aria-label="搜索内容类型">
+    <div ref="categoryStrip" class="type-filter" :style="{ '--category-index': categoryIndex }" role="radiogroup" aria-label="搜索内容类型">
       <label v-for="t in typeOptions" :key="t.value">
         <input v-model="type" type="radio" name="searchType" :value="t.value" @change="changeType">
         <span>{{ t.label }}</span>
       </label>
+      <i class="category-line" aria-hidden="true" />
     </div>
 
-    <h2 class="results-heading">{{ appliedKeyword ? '搜索结果' : '按日期浏览' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
+    <h2 class="results-heading" aria-live="polite">{{ appliedKeyword ? '搜索结果' : '按日期浏览' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
     <AppLoading v-if="loading" text="正在读取记录…" />
     <div v-else-if="error" class="result-empty">
       <p role="alert">搜索失败，请稍后重试</p>
@@ -252,12 +273,12 @@ function openSearchResult(item: SearchItem) {
       description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
     <ul v-else ref="list" class="result-list scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="item in records" :key="`${item.type}-${item.id}`">
-        <button type="button" class="result-hit" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
+        <button type="button" class="result-hit reading-row" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
           <img v-if="item.coverMediaId || item.type === 'media'" class="hit-photo"
             :src="mediaThumbnailUrl(item.coverMediaId || item.id)" alt="" loading="lazy">
           <div class="result-line">
-            <span v-if="item.type === 'note'" class="note-kind">知识笔记</span>
-            <span v-else-if="item.type === 'media'" class="note-kind">照片</span>
+            <span v-if="item.type === 'note'" class="note-kind"><Notebook aria-hidden="true" />知识笔记</span>
+            <span v-else-if="item.type === 'media'" class="note-kind"><Picture aria-hidden="true" />照片</span>
             <RecordKind v-else :type="item.type" />
             <span class="result-title"><template v-for="(part, index) in splitTextAtKeyword(item.title || typeLabel[item.type], appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
             <span class="result-date">{{ item.type === 'note' ? '创建于 ' : '' }}{{ item.date }}</span>
@@ -278,8 +299,8 @@ function openSearchResult(item: SearchItem) {
 <style scoped>
 .search-page {
   max-width: 1020px;
+  padding-top:clamp(10px,1.6vh,16px);
 }
-.search-page { padding-top:clamp(10px,1.6vh,16px); }
 .results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:12px 0 0; }
 .results-heading small { color:var(--muted); font:var(--type-meta); }
 .search-bar {
@@ -294,16 +315,28 @@ function openSearchResult(item: SearchItem) {
 .scope-trigger.active { color:var(--accent-deep); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,transparent); }
 .scope-fields small { color:var(--muted); }
 .filter-error { color: var(--danger); }
-.type-filter { display:flex; flex-wrap:wrap; gap:4px; margin:14px 0 4px; }
-.type-filter label { position:relative; cursor:pointer; }
+.scope-trigger:not(:disabled):hover { background:color-mix(in srgb,var(--accent) 10%,var(--surface)); }
+.type-filter {
+  --slot:clamp(50px,15vw,64px);
+  position:relative; display:flex; overflow-x:auto; scrollbar-width:none; margin:14px 0 4px;
+}
+.type-filter label { position:relative; flex:0 0 var(--slot); }
 .type-filter input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
 .type-filter span {
-  display:grid; place-items:center; min-height:42px; padding:5px 12px;
-  border-bottom:2px solid transparent; color:var(--ink-2);
+  display:grid; place-items:center; height:44px; border-radius:10px; color:var(--ink-2);
+  font-size:15px; transition:color .17s, background-color .17s;
 }
-.type-filter label:hover span { color:var(--accent-deep); }
-.type-filter :checked + span { color:var(--accent-deep); border-color:var(--accent); font-weight:600; }
-.type-filter input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+@media (hover:hover) {
+  .type-filter label:hover span { color:var(--accent-deep); background:color-mix(in srgb,var(--accent) 5%,transparent); }
+}
+.type-filter :checked + span { color:var(--accent-deep); font-weight:650; }
+.type-filter input:focus-visible + span { outline:2px solid var(--accent); outline-offset:-2px; }
+.category-line {
+  position:absolute; bottom:0; left:calc(var(--slot) / 2 - 15px);
+  width:30px; height:3px; border-radius:3px; background:var(--accent);
+  transform:translateX(calc(var(--category-index) * var(--slot))); pointer-events:none;
+}
+:global(:root:not(.reduce-motion) .search-page .category-line) { transition:transform .2s var(--ease); }
 .result-empty {
   display: flex;
   flex-direction: column;
@@ -311,20 +344,23 @@ function openSearchResult(item: SearchItem) {
   gap: 12px;
 }
 .result-list {
-  margin-top:12px; padding:0 clamp(14px,2vw,30px); background:var(--surface);
+  --inset:clamp(12px,1vw,16px);
+  margin-top:12px; padding:0 clamp(18px,2vw,30px); background:var(--surface);
   border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card);
 }
+.result-list li { padding:5px 0; }
 .result-list li + li { border-top:1px solid var(--line); }
 .result-hit {
-  display:flow-root; width:100%; padding:20px 0; text-align:left;
-  background:transparent; border:0; cursor:pointer;
+  display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; align-items:start;
+  margin-inline:calc(-1 * var(--inset)); padding:15px var(--inset); border:0;
+  width:calc(100% + 2 * var(--inset));
 }
-.result-hit:focus { background: var(--accent-soft); border-radius: 12px; }
-.result-hit:hover .result-title { color:var(--accent-deep); }
+.result-hit :is(.result-line,.result-snippet) { grid-column:1; }
 .result-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; }
 .result-line .result-title { grid-row:2; grid-column:1/-1; font:600 19px/1.5 var(--font-serif); }
-.hit-photo { float:right; width:120px; aspect-ratio:1.5; object-fit:cover; margin-left:20px; border-radius:12px; }
-.note-kind { flex:none; color:var(--ink-2); font:600 12px/1.5 var(--font-sans); }
+.hit-photo { grid-column:2; grid-row:1/3; align-self:center; width:120px; aspect-ratio:1.5; object-fit:cover; margin-left:20px; border-radius:12px; }
+.note-kind svg { width:16px; height:16px; }
+.note-kind { display:inline-flex; align-items:center; gap:4px; color:var(--ink-2); font:600 12px/1.5 var(--font-sans); }
 .result-title {
   color: var(--ink);
   font-size: 14.5px;
@@ -341,7 +377,8 @@ function openSearchResult(item: SearchItem) {
   font-variant-numeric: tabular-nums;
 }
 .result-snippet {
-  overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; overflow-wrap:anywhere;
   margin: 8px 0 0;
   font-size: 13px;
   line-height: 1.6;
@@ -349,21 +386,24 @@ function openSearchResult(item: SearchItem) {
 }
 .result-hit mark {
   background:color-mix(in srgb,var(--warm) 14%,transparent);
-  color:var(--warm);
+  color:color-mix(in srgb,var(--warm) 65%,var(--ink));
   padding: 0 2px;
   border-radius: 2px;
 }
 @media (max-width:540px) {
-  .result-line { display:grid; grid-template-columns:1fr auto; gap:4px 10px; }
-  .result-title { grid-column:1 / -1; grid-row:2; white-space:normal; overflow-wrap:anywhere; }
+  .result-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 5px; }
+  .result-title { grid-column:1 / -1; grid-row:2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere; }
   .result-date { grid-column:2; grid-row:1; }
 }
 @media(max-width:600px) {
-  .hit-photo { width:74px; margin:22px 0 0 10px; }
-  .type-filter span { padding-inline:6px; }
+  .hit-photo { width:clamp(64px,20vw,88px); aspect-ratio:1.15; margin-left:10px; }
   .search-bar { gap:6px; }
   .search-bar :is(.quiet-button,.el-button) { padding-inline:10px; }
   .search-bar .el-input { min-width:0; }
   .result-line .result-title { font-size:17px; }
+}
+@media(max-width:360px) {
+  .result-hit:has(.hit-photo) .result-date { grid-column:1; grid-row:2; margin-left:0; }
+  .result-hit:has(.hit-photo) .result-title { grid-row:3; }
 }
 </style>

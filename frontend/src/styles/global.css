@@ -57,15 +57,13 @@ body {
 
 /* ---- 微交互：可点击卡片的悬浮反馈 ---- */
 .soft-card,
-.result-hit,
 .day-entry,
 .diary-card,
 .record-card,
 .event-card,
 .note-item,
 .stage-card,
-.media-card,
-.catalog .row {
+.media-card {
   transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
     border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
 }
@@ -75,7 +73,30 @@ body {
   box-shadow: var(--shadow-float);
   border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
 }
-:root:not(.reduce-motion) .catalog .row:hover { transform: translateX(3px); }
+
+/* 阅读式列表：仅在确有指针的设备上保留悬停，触摸结束即恢复。 */
+button.reading-row {
+  border-radius: 11px;
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 170ms var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  button.reading-row:hover { background-color: color-mix(in srgb, var(--accent) 7%, transparent); }
+}
+button.reading-row:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 80%, transparent);
+  outline-offset: -2px;
+}
+button.reading-row[aria-pressed=true] {
+  background-color: color-mix(in srgb, var(--accent) 11%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+button.reading-row:active {
+  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  transition-duration: 60ms;
+}
 
 /* ---- 输入框聚焦过渡 ---- */
 .el-input__wrapper,

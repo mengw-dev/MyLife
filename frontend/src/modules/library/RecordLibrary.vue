@@ -246,7 +246,7 @@ onMounted(() => {
               <span class="chevron" aria-hidden="true">›</span>
             </button></h2>
             <div :id="'month-'+key" v-show="!closedMonths.has(key)">
-              <button v-for="item in items" :key="itemKey(item)" class="row" :aria-pressed="!!selected && itemKey(selected)===itemKey(item)" @click="selectRecord(item)">
+              <button v-for="item in items" :key="itemKey(item)" class="row reading-row" :aria-pressed="!!selected && itemKey(selected)===itemKey(item)" @click="selectRecord(item)">
                 <time :datetime="item.date">{{ item.date.slice(8) }}</time>
                 <span><b>{{ item.title || ENTRY_LABELS[item.type] }} <em v-if="item.date > todayKey()">计划</em></b><small><RecordKind :type="item.type" /></small></span>
               </button>
@@ -322,17 +322,8 @@ button:disabled { opacity:.5; }
 .month-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:34px; color:var(--ink-2); font:600 12.5px var(--font-sans); }
 .chevron { font:20px/1 var(--font-sans); }
 [aria-expanded=true] .chevron { transform:rotate(90deg); }
-.row { display:grid; width:100%; grid-template-columns:28px minmax(0,1fr); gap:8px; align-items:baseline; padding:7px 8px; border:1px solid transparent; border-radius:10px; text-align:left; color:var(--ink); }
+.row { display:grid; width:100%; grid-template-columns:28px minmax(0,1fr); gap:8px; align-items:baseline; padding:7px 10px; border:1px solid transparent; text-align:left; color:var(--ink); }
 .month-toggle:hover { background:var(--bg-soft); }
-.catalog .month .row[aria-pressed]:is(:hover, :focus-visible) {
-  border-color: var(--line-strong);
-  background: var(--bg-soft);
-  transform: none;
-}
-.catalog .month .row[aria-pressed=true] {
-  border-left:3px solid var(--accent);
-  background:color-mix(in srgb,var(--accent) 10%,var(--surface));
-}
 .row > span { min-width:0; }
 .row b,.row small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .row b { margin-bottom:2px; font:580 14px/1.45 var(--font-sans); }
