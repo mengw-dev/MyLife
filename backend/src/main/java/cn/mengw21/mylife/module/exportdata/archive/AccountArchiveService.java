@@ -27,10 +27,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.io.FilterOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -189,25 +189,53 @@ public class AccountArchiveService {
 
     private String writePhoto(ZipOutputStream zip, MediaVO photo) throws IOException {
         var content = media.getContent(photo.id());
+        zip.putNextEntry(new ZipEntry(photoPath(photo)));
+        String checksum;
+        try (var source = content.resource().getInputStream()) {
+            checksum = copyVerifiedPhoto(source, zip, photo.sizeBytes(), content.storedSha256());
+        }
+        zip.closeEntry();
+        return checksum;
+    }
+
+    /** 原图与登记信息不符属于数据冲突，不等同于资料包超限或底层读写异常。 */
+    static String copyVerifiedPhoto(
+        InputStream source,
+        OutputStream destination,
+        long expectedSize,
+        String expectedChecksum
+    ) throws IOException {
+        if (expectedChecksum == null || expectedChecksum.isBlank()) {
+            throw new BusinessException(ApiResponse.CONFLICT, "原图缺少上传时的校验值，已停止导出");
+        }
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException(exception);
         }
-        zip.putNextEntry(new ZipEntry(photoPath(photo)));
-        try (var source = content.resource().getInputStream()) {
-            long size = source.transferTo(new DigestOutputStream(new BoundedOutput(zip, photo.sizeBytes()), digest));
-            if (size != photo.sizeBytes()) {
-                throw new IOException("照片长度与元数据不符");
+        byte[] buffer = new byte[(int) Math.min(expectedSize + 1, 64 * 1024)];
+        long remaining = expectedSize;
+        for (int read; (read = source.read(buffer)) != -1;) {
+            if (read > remaining) {
+                throw photoSizeConflict();
             }
+            remaining -= read;
+            digest.update(buffer, 0, read);
+            destination.write(buffer, 0, read);
         }
-        zip.closeEntry();
+        if (remaining != 0) {
+            throw photoSizeConflict();
+        }
         String actual = HexFormat.of().formatHex(digest.digest());
-        if (!actual.equalsIgnoreCase(content.storedSha256())) {
+        if (!actual.equalsIgnoreCase(expectedChecksum)) {
             throw new BusinessException(ApiResponse.CONFLICT, "原图与上传时的校验值不一致，已停止导出");
         }
         return actual;
+    }
+
+    private static BusinessException photoSizeConflict() {
+        return new BusinessException(ApiResponse.CONFLICT, "原图长度与上传记录不一致，已停止导出");
     }
 
     private static String photoPath(MediaVO photo) {
@@ -216,7 +244,7 @@ public class AccountArchiveService {
             case "image/png" -> ".png";
             case "image/gif" -> ".gif";
             case "image/webp" -> ".webp";
-            default -> ".bin";
+            default -> throw new BusinessException(ApiResponse.CONFLICT, "原图格式不受资料包支持，已停止导出");
         };
         return "photos/" + photo.id() + extension;
     }
