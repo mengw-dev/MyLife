@@ -44,7 +44,8 @@ export function useUnsavedGuard(isDirty: () => boolean, message = '当前有未�
   onBeforeRouteUpdate((to, from) => {
     const changingDraft = ['library-new', 'manage-diary-new', 'manage-note-new'].includes(String(from.name))
       && to.query.draft !== from.query.draft
-    if (changingDraft || to.params.id !== from.params.id) return confirmLeave()
+    const changingPage = from.name === 'library' && to.fullPath !== from.fullPath
+    if (changingPage || changingDraft || to.params.id !== from.params.id) return confirmLeave()
     return true
   })
 }

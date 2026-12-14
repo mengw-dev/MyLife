@@ -12,6 +12,7 @@ import { ENTRY_LABELS, ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
+import BookmarkList from '@/modules/yearbook/components/BookmarkList.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 
 const route = useRoute(), router = useRouter(), auth = useAuthStore(), timeline = useTimelineStore()
@@ -76,12 +77,14 @@ function toggleMonthGroup(key: string) {
   else closedMonths.value.add(key)
 }
 watch([keyword, type], () => closedMonths.value.clear())
+const bookmarksOpen = ref(false)
 const selected = computed(() => {
   const row = rows.value.find(r => itemKey(r) === route.query.item)
   if (row) return row
   const date = route.query.focusDate, key = route.query.item
-  if (typeof date === 'string' && validDateKey(date) && typeof key === 'string' && /^diary-[0-9]+$/.test(key)) {
-    return {id:key.slice(6),date,type:'diary' as const,title:null,snippet:''}
+  const match = typeof key === 'string' && /^(diary|study|event)-([0-9]+)$/.exec(key)
+  if (typeof date === 'string' && validDateKey(date) && match) {
+    return {id:match[2],date,type:match[1] as LibraryItem['type'],title:null,snippet:''}
   }
   return rows.value.find(r => r.date <= todayKey()) || rows.value[0]
 })
@@ -137,6 +140,7 @@ onMounted(() => {
 </script>
 <template>
   <section class="library" :class="{firstPage: !editor && !loading && data && !rows.length && !filterActive && page === 1, collapsed,detail:!!route.query.item || editor,editing:editor, unmatched:filterActive && !rows.length && !loading && !error}">
+    <BookmarkList v-if="bookmarksOpen" @close="bookmarksOpen = false" />
     <aside class="catalog" id="record-catalog" aria-label="记录目录">
       <div class="catalog-heading"><div><h1>我的记录</h1></div>
         <button ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">
@@ -153,7 +157,15 @@ onMounted(() => {
         </ElSelect></div>
         <AppPopover v-model="organizeOpen" class="organize" title="整理选项" :width="208" compact>
           <template #trigger>整理选项 <span aria-hidden="true" class="menu-caret">⌄</span></template>
-          <nav aria-label="整理记录"><RouterLink v-for="link in visibleOrganizeLinks" :key="link.name"
+          <nav aria-label="整理记录">
+            <button type="button" @click="organizeOpen = false; bookmarksOpen = true">
+              <span class="option-symbol" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M5 2h10v15l-5-3-5 3z"/>
+                </svg>
+              </span>我的折页
+            </button>
+            <RouterLink v-for="link in visibleOrganizeLinks" :key="link.name"
             :to="{name:link.name, query:{fromCatalog:route.fullPath}}" @click="leaveForOrganize">
             <span aria-hidden="true" class="option-symbol">
               <RecordKind v-if="'kind' in link" :type="link.kind" icon-only />
@@ -233,11 +245,11 @@ button:disabled { opacity:.5; }
 .menu-caret { display:inline-block; margin-inline-start:3px; }
 .organize :deep([aria-expanded=true]) .menu-caret { transform:rotate(180deg); }
 .tools nav { display:grid; gap:2px; }
-.tools nav a { display:flex; align-items:center; gap:10px; min-height:40px; padding:6px 9px; border-radius:7px; color:var(--ink); font:500 14px/1.5 var(--font-sans); }
-.tools nav a:first-child { position:relative; margin-bottom:6px; }
-.tools nav a:first-child::after { content:''; position:absolute; inset:auto 6px -4px; height:1px; background:var(--line); }
+.tools nav :is(a,button) { background:none; border:0; display:flex; align-items:center; gap:10px; min-height:40px; padding:6px 9px; border-radius:7px; color:var(--ink); font:500 14px/1.5 var(--font-sans); }
+.tools nav button:first-child { position:relative; margin-bottom:6px; }
+.tools nav button:first-child::after { content:''; position:absolute; inset:auto 6px -4px; height:1px; background:var(--line); }
 .option-symbol { display:grid; place-items:center; width:25px; height:25px; border-radius:6px; background:var(--bg-soft); color:var(--accent-deep); }
-.tools nav a:is(:hover,:focus-visible) { background:var(--bg-soft); color:var(--accent-deep); }
+.tools nav :is(a,button):is(:hover,:focus-visible) { background:var(--bg-soft); color:var(--accent-deep); }
 .month { border-top:1px solid var(--line); padding:4px 0; }
 .month:first-child { border-top:0; }
 .month h2 { margin:0; }

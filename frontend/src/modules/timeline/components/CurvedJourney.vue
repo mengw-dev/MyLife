@@ -18,6 +18,7 @@ const props = defineProps<{
   camera?: ReturnType<typeof useJourneyCamera>
   range?: JourneyRange
   position: CameraPosition
+  foldedDays?: Set<string>
   stageChapter?: LifeStage
   previewLevel?: TimeTick['level']
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
@@ -300,9 +301,10 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
         :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity, '--arrival': entryDelay(tick.x) }"
         :disabled="tick.level !== activeLevel || !hittable.has(tick.level + tick.key)" :tabindex="tick.level === activeLevel && hittable.has(tick.level + tick.key) ? 0 : -1"
         :aria-pressed="tick.key === selectedKey"
-        :aria-label="`${tick.memory.label}，${tick.memory.title}，${tick.level === 'day' ? tick.memory.kinds.map(k => ENTRY_LABELS[k.type] + k.count + '条').join('，') : ''}，${tick.level === 'day' ? '选择这一天' : '走近这段时间'}`"
+        :aria-label="`${tick.memory.label}，${foldedDays?.has(tick.key) ? '有折页，' : ''}${tick.memory.title}，${tick.level === 'day' ? tick.memory.kinds.map(k => ENTRY_LABELS[k.type] + k.count + '条').join('，') : ''}，${tick.level === 'day' ? '选择这一天' : '走近这段时间'}`"
         :data-time="tick.key" @click="handleTickClick(tick, $event)">
         <span v-if="tick.level === 'day' && tick.memory.kinds.length" class="kind-marks">
+          <span v-if="foldedDays?.has(tick.key)" class="fold-mark" title="有折页" />
           <i v-for="kind in tick.memory.kinds" :key="kind.type" :class="kind.type" />
         </span>
         <span class="node-dot" />
@@ -458,6 +460,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 
 .period-heading { position:absolute; z-index:3; padding:4px 0; background:none; border:0; color:var(--ink-2); font:500 15px/1.45 var(--font-serif); white-space:nowrap; }
 .kind-marks { display:inline-flex; gap:4px; align-items:center; position:absolute; bottom:calc(50% + 14px); left:50%; transform:translateX(-50%); }
+.fold-mark { width:7px; height:10px; background:var(--warm); clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%) }
 .kind-marks i { display:block; width:6px; height:6px; background:currentColor; }
 .kind-marks .diary { border-radius:50%; }
 .kind-marks .event { transform:rotate(45deg); }

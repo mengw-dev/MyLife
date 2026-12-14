@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import PageCorner from '@/modules/yearbook/components/PageCorner.vue'
+import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
+import DiaryAfterthoughts from '@/modules/yearbook/components/DiaryAfterthoughts.vue'
+import { elapsedDays } from '@/modules/yearbook/reading'
+import AppDialog from '@/shared/components/AppDialog.vue'
+
 import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -24,6 +30,7 @@ const {data,loading,error,retry} = useResource(async () => props.item ? fetchEnt
 const body = computed(() => renderMarkdown(data.value?.content || ''))
 const illustration = computed(() => trialIllustrationUrl(data.value?.illustrationId))
 const busy = ref(false)
+const photo = ref<{ src: string; id?: string }>()
 function goRecord(row: LibraryItem) {
   void router.push({name:'library', query:{...route.query, item:itemKey(row)}})
 }
@@ -54,9 +61,10 @@ async function deleteSelectedRecord() {
 <template>
   <ResourceState v-if="item" :loading="loading" :error="error" @retry="retry">
     <article v-if="data" class="library-reading" tabindex="0" :aria-label="data.title || '记录正文'">
+      <PageCorner :key="itemKey(item)" :type="item.type" :id="item.id" />
       <div class="reading-meta">
         <p class="reading-date">
-          <time :datetime="data.date">{{ data.date }}</time><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" />
+          <time :datetime="data.date">{{ data.date }}</time><span v-if="elapsedDays(data.date)">距今 {{ elapsedDays(data.date) }} 天</span><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" />
           <RecordKind :type="item.type" />
           <span v-if="data.date > todayKey()">计划</span>
         </p>
@@ -68,17 +76,25 @@ async function deleteSelectedRecord() {
       <div v-if="body" class="prose" v-html="body"></div>
       <section v-if="data.understanding" class="reading-note"><h3>当时的理解</h3><p>{{ data.understanding }}</p></section>
       <section v-if="data.questions" class="reading-note"><h3>还想弄明白</h3><p>{{ data.questions }}</p></section>
-      <a
+      <button
         v-if="illustration"
         class="reading-illustration"
-        :href="illustration"
-        target="_blank"
-        rel="noopener"
-        aria-label="查看日记插图原图（新标签页）"
+        type="button"
+        @click="photo = { src: illustration }"
+        aria-label="查看日记插图原图"
       >
         <AppImage :src="illustration" :alt="data.title + '插图'" natural />
-      </a>
-      <div v-if="data.mediaIds.length" class="photos"><a v-for="id in data.mediaIds" :key="id" :href="mediaUrl(id)" target="_blank" rel="noopener"><img :src="mediaThumbnailUrl(id, 'medium')" alt="查看记录原图" loading="lazy"></a></div>
+      </button>
+      <div v-if="data.mediaIds.length" class="photos"><button v-for="id in data.mediaIds" :key="id" type="button" @click="photo = { id, src: mediaUrl(id) }">
+        <img :src="mediaThumbnailUrl(id, 'medium')" alt="查看记录原图" loading="lazy">
+      </button></div>
+      <AppDialog v-if="photo" visible title="记录配图" width="880px" @close="photo = undefined">
+        <PhotoFlip :media-id="photo.id" :date="data.date" :caption="data.title || ''" @navigate="photo = undefined">
+          <img class="original" :src="photo.src" alt="记录配图原图">
+        </PhotoFlip>
+        <a :href="photo.src" target="_blank" rel="noopener">新窗口查看原图 ↗</a>
+      </AppDialog>
+      <DiaryAfterthoughts v-if="item.type === 'diary'" :key="item.id" :id="item.id" :date="data.date" />
       <nav class="reading-next" aria-label="继续读">
         <button v-if="prev" type="button" class="quiet-button" :title="prev.title || prev.date" @click="goRecord(prev)">← 上一篇</button>
         <RouterLink :to="{path:'/timeline',query:{center:data.date,scale:'55'}}">在年鉴中查看 ↗</RouterLink>
@@ -91,6 +107,7 @@ async function deleteSelectedRecord() {
 <style scoped>
 
 .library-reading {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -113,6 +130,7 @@ async function deleteSelectedRecord() {
   gap: 8px 12px;
 }
 .reading-meta {
+  padding-right: 18px;
   justify-content: space-between;
 }
 .reading-date {
@@ -153,14 +171,18 @@ async function deleteSelectedRecord() {
 .reading-note h3 { font: var(--type-subtitle); }
 .reading-note p { margin-top: 6px; white-space: pre-wrap; }
 .reading-illustration {
-  display: block;
+  background:transparent;
+  padding:0;
+  border:0;
+  display:block;
   margin-top: 22px;
   border-radius: var(--radius);
 }
 .photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:14px; margin-top:18px; }
-.photos a { min-width:0; display:grid; place-items:center; }
+.original { max-width:100%; max-height:60dvh; object-fit:contain }
+.photos button { border:0; background:none; padding:0; min-width:0; display:grid; place-items:center; }
 .photos img { width:auto; max-width:100%; max-height:min(42dvh,360px); object-fit:contain; border-radius:13px; }
-.photos a:only-child img { max-height:min(56dvh,560px); }
+.photos button:only-child img { max-height:min(56dvh,560px); }
 .reading-next {
   display:flex;
   justify-content:space-between;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
 import { Picture } from '@element-plus/icons-vue'
 import { computed, ref, watch } from 'vue'
 import { ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
@@ -140,13 +141,14 @@ async function confirmRemoval() {
 <template>
   <AppDialog :icon="Picture" :visible="!!media" :busy="busy" :title="editing ? '编辑照片资料' : '照片详情'" width="950px" @close="emit('close')">
     <div v-if="media" class="detail-body">
-      <img
-        v-if="!imageFailed"
-        class="detail-img"
-        :src="mediaApi.url(media.id)"
-        :alt="media.description || media.originalName"
-        @error="imageFailed = true"
-      />
+      <PhotoFlip v-if="!imageFailed" :key="media.id" class="album-print" :media="media">
+        <img
+          class="detail-img"
+          :src="mediaApi.url(media.id)"
+          :alt="media.description || media.originalName"
+          @error="imageFailed = true"
+        />
+      </PhotoFlip>
       <div v-else class="detail-error">
         <p role="status">未能加载这张照片</p>
         <ElButton @click="imageFailed = false">重新加载</ElButton>
@@ -271,7 +273,8 @@ async function confirmRemoval() {
     gap: 16px 26px;
     align-content: center;
   }
-  .detail-img, .detail-error { grid-row: 1 / span 2; align-self: center; max-height: 66dvh; }
+  .detail-img { max-height:58dvh }
+  .album-print, .detail-error { grid-row: 1 / span 2; align-self: center; max-height: 66dvh; }
   .detail-info, .description-editor { grid-row: 1 / span 2; align-self:center; }
   .description-editor { min-width: 0; }
 }

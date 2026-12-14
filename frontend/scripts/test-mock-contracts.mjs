@@ -22,6 +22,32 @@ after(() => server?.close())
 const invalid = error => error.response?.status === 400 && error.response.data.code === 40001
 const missing = error => error.response?.status === 404 && error.response.data.code === 40401
 
+test('年鉴按账号聚合日期，折角、照片关联和补写保留同一篇原文', async () => {
+  mockLogin('book-owner')
+  const get = async path => (await api.get('/yearbook/' + path)).data.data
+  assert.equal((await get('cover')).firstYear, null)
+  const mediaId = (await api.post('/media', { originalName: '夏日.jpg' })).data.data.id
+  const diary = { title: '夏天', content: '那天在湖边', recordDate: '2020-06-01', mediaIds: [mediaId] }
+  const id = (await api.post('/diaries', diary)).data.data.id
+  await api.post('/diaries', { ...diary, recordDate: '2022-01-03', mediaIds: [] })
+  const cover = await get('cover')
+  assert.deepEqual([cover.firstYear, cover.lastYear], [2020, 2022])
+  assert.deepEqual(await get('memories?random=true&previous=2020-06-01'), ['2022-01-03'])
+  await api.put('/yearbook/bookmarks/diary/' + id + '?folded=true')
+  assert.deepEqual(await get('bookmarks'), await get('photos/' + mediaId + '/entries'))
+  const path = 'diaries/' + id + '/afterthoughts'
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++) {
+    await api.put('/yearbook/' + path + '/' + key, { content: '又过了一年' })
+  }
+  assert.equal((await get(path)).length, 1)
+  assert.equal((await api.get('/diaries/' + id)).data.data.content, diary.content)
+  mockLogin('book-guest')
+  assert.deepEqual(await get('bookmarks'), [])
+  await assert.rejects(get(path), missing)
+  await assert.rejects(get('photos/' + mediaId + '/entries'), missing)
+})
+
 test('Mock 笔记创建检查正文、分类和当前账号照片，失败不产生记录', async () => {
   mockLogin('other')
   const foreign = (await api.post('/media', { originalName: 'other.jpg' })).data.data.id

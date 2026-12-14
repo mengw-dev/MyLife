@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import PageCorner from '@/modules/yearbook/components/PageCorner.vue'
+import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
+import DiaryAfterthoughts from '@/modules/yearbook/components/DiaryAfterthoughts.vue'
+import { elapsedDays } from '@/modules/yearbook/reading'
 import { Picture } from '@element-plus/icons-vue'
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -40,7 +44,9 @@ const displayedDate = computed(() => data.value?.date ?? date)
 const dayLabel = computed(() => `${Number(displayedDate.value.slice(5,7))}月${Number(displayedDate.value.slice(8))}日`)
 const openPhoto = ref(false)
 const photo = ref('')
-function showPhoto(src: string) {
+const photoId = ref<string>()
+function showPhoto(src: string, id?: string) {
+  photoId.value = id
   photo.value = src
   openPhoto.value = true
 }
@@ -85,7 +91,8 @@ watch(loading, async busy => {
     <p v-if="saved" class="save-notice" role="status">修改已保存。</p>
     <ResourceState :loading="loading" :error="error" label="正在读取这一页…" @retry="retry">
       <article v-if="data" class="reading-sheet">
-        <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" /></p>
+        <PageCorner :type="type" :id="id" />
+        <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time><span v-if="elapsedDays(data.date)">距今 {{ elapsedDays(data.date) }} 天</span><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" /></p>
           <button type="button" class="quiet-button" @click="editEntry">
             编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
           </button>
@@ -99,23 +106,27 @@ watch(loading, async busy => {
         </button>
         <div v-if="data.mediaIds.length" class="reading-photos">
           <template v-for="media in data.mediaIds" :key="media">
-            <button class="reading-photo" type="button" aria-label="查看原图" @click="showPhoto(mediaUrl(media))">
+            <button class="reading-photo" type="button" aria-label="查看原图" @click="showPhoto(mediaUrl(media), media)">
               <AppImage natural :src="timeline.cover(media, data.mediaIds.length <= 2 ? 'medium' : 'small')" alt="这条记录的照片" />
             </button>
           </template>
         </div>
 
+        <DiaryAfterthoughts v-if="type === 'diary'" :id="id" :date="data.date" />
       </article>
     </ResourceState>
     <DayRecordDialog v-if="editing" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"
       @close="editing = false" @saved="onSaved" @recheck="store.invalidateTimelineData()" />
     <AppDialog :icon="Picture" :visible="openPhoto" title="记录配图" width="880px" @close="openPhoto = false">
-      <img :src="photo" alt="记录配图原图" class="full-photo">
+      <PhotoFlip v-if="openPhoto" :media-id="photoId" :date="displayedDate" :caption="data?.title || ''" @navigate="openPhoto = false">
+        <img :src="photo" alt="记录配图原图" class="full-photo">
+      </PhotoFlip>
     </AppDialog>
   </div>
 </template>
 
 <style scoped>
+.reading-meta { padding-right:18px }
 @media (min-width:721px) and (min-height:620px) {
   .reading-page :deep(.reading-nav) {
     position:sticky;
