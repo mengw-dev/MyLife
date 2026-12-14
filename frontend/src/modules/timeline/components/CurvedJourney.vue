@@ -8,6 +8,7 @@ import AppImage from '@/shared/components/AppImage.vue'
 import { weatherLabels } from '@/shared/types/weather'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import WindowWeather from './WindowWeather.vue'
+import JourneyWriting from './opening/JourneyWriting.vue'
 import JourneyPageLight from './JourneyPageLight.vue'
 import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
@@ -26,7 +27,7 @@ const props = defineProps<{
   arrival?: BookArrival
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
 }>()
-const emit = defineEmits<{ awaken: []; resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
+const emit = defineEmits<{ contact: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
 const { opening, shift, resting, skipOpening } = useJourneyEffects(() => props.position, !!props.previewLevel)
@@ -115,24 +116,29 @@ const chapter = computed(() => {
     description: '每一天，都值得被认真看见。',
   }
 })
-const printed = computed(() => props.arrival === 'printed')
+const printed = computed(() => props.arrival === 'printed' || props.arrival === 'landing')
+const writing = computed(() => props.arrival === 'landing' || props.arrival === 'awakening')
 const awakening = computed(() => props.arrival === 'awakening')
-const lightOrigin = ref(0)
-const lightHeight = ref(0)
+const nib = ref({ x: 0, y: 0 })
+function lineAt(x: number) {
+  return routeY(timeAt(x, props.position, width.value))
+}
 watch(printed, value => {
   if (value) skipOpening()
 })
-watch(awakening, value => {
+watch(writing, value => {
   if (!value) return
-  const selected = ticks.value.find(tick => tick.key === selectedKey.value)
-  lightHeight.value = selected?.y ?? routeY(props.position.center)
-  lightOrigin.value = Math.max(0, Math.min(width.value, selected?.x ?? width.value / 2))
+  const selected = ticks.value.find(tick => tick.key === selectedKey.value &&
+    tick.x >= tick.nodeInset && tick.x <= width.value - tick.nodeInset)
+  const x = selected?.x ?? Math.min(route.value.start + route.value.length, Math.max(route.value.start, width.value / 2))
+  nib.value = { x, y: selected?.y ?? lineAt(x) }
 })
+watch([width, height], () => { if (writing.value) emit('finish') })
 function takeControl() {
   skipOpening()
-  if (printed.value) emit('awaken')
+  if (writing.value) emit('finish')
 }
-const showSceneMotion = computed(() => !printed.value && !props.previewLevel && sceneMotionActive.value
+const showSceneMotion = computed(() => !printed.value && !awakening.value && !props.previewLevel && sceneMotionActive.value
   && (activeLevel.value !== 'day' || ['lake', 'steps', 'rain', 'snow'].includes(timelineScene.value)))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const yearPreview = computed(() => {
@@ -296,7 +302,6 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && !printed && !awakening, printed, awakening,
       single: width / height < 1.3, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
-    :style="awakening ? { '--pulse-origin': lightOrigin + 'px ' + lightHeight + 'px' } : undefined"
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
     @wheel.passive="takeControl" @keydown.capture="takeControl" @pointerdown.capture="takeControl"
     @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
@@ -306,9 +311,12 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
         :position="showSceneMotion && timelineScene === 'steps' ? position : undefined"
         :style="showSceneMotion ? { '--pan': shift + 'px' } : undefined" />
     </slot>
+    <JourneyWriting v-if="writing" :sheet="{ width, height }" :node="nib" :route-y="lineAt"
+      :start="route.start" :end="route.start + route.length" :hillside="timelineScene === 'steps'"
+      @contact="emit('contact')" @finish="emit('finish')" />
     <svg class="journey-route" aria-hidden="true"><path :d="route.path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="route.path" pathLength="1" />
-      <JourneyPageLight v-if="awakening" :path="route.path" :origin="lightOrigin"
+      <JourneyPageLight v-if="awakening" :path="route.path" :origin="nib.x"
         :start="route.start" :end="route.start + route.length" />
       <g v-if="showSceneMotion && timelineScene === 'ribbon'" class="route-light">
         <path :d="route.path" class="light-halo" pathLength="1" />
@@ -348,7 +356,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       @click="handleMemoryClick(note.label, $event)">
       <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha, '--arrival': entryDelay(note.label.x) }">
         <AppImage :src="note.memory.cover" alt="" ratio="3 / 2" />
-        <span v-if="!printed && note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
+        <span v-if="!printed && !awakening && note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
           && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true"
           @animationend.self="finishedVisit = true">
           <WindowWeather v-if="/RAIN$|SNOW$|THUNDERSTORM/.test(note.memory.weatherCode)"
@@ -554,12 +562,15 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
   inset:18px; border:1px solid #997652; border-radius:50%; background:#f8efdb;
   box-shadow:none; transform:none;
 }
+.printed .journey-node.selected .node-dot {
+  background:#fff6e4; border:2px solid #a16a32; box-shadow:0 0 0 3px #e2cea7;
+}
 .printed :is(.journey-node,.node-memory,.node-cover,.node-dot) { transition:none }
-.journey-viewport:is(.printed,.awakening)::before,
+.journey-viewport.printed::before,
 .journey-viewport:is(.printed,.awakening)::after {
   content:''; position:absolute; inset:0; pointer-events:none;
 }
-.journey-viewport:is(.printed,.awakening)::before {
+.journey-viewport.printed::before {
   z-index:1;
   background:
     repeating-linear-gradient(0deg,#79582705 0 1px,transparent 1px 3px),
@@ -570,26 +581,15 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
   background:linear-gradient(90deg,transparent 46%,#65411f30 49.8%,#4428154a 50%,#fff6 50.3%,#91592019 51%,transparent 54%);
 }
 .journey-viewport.single::after { background:none }
-@property --ink-radius {
-  syntax:"<percentage>";
-  inherits:false;
-  initial-value:0%;
+.awakening::after { animation:ink-lift 1.28s ease-in-out both }
+.awakening :is(.journey-label,.period-heading) {
+  transition:color .28s ease-in var(--ink-at,0ms),text-shadow .4s ease var(--ink-at,0ms);
 }
-.awakening::before {
-  mask-image:radial-gradient(ellipse farthest-corner at var(--pulse-origin),
-    transparent calc(var(--ink-radius) - 65%), black var(--ink-radius));
-  animation:ink-spread 1.24s ease-in-out both;
-}
-.awakening::after { animation:ink-lift .85s ease-in-out both }
-@keyframes ink-spread {
-  from { --ink-radius:0%; opacity:1 }
-  to { --ink-radius:165%; opacity:0 }
-}
-.awakening :is(.journey-label,.period-heading) { transition:color .9s ease-in-out,text-shadow 1s ease-in-out }
-.awakening :is(.node-memory,.kind-marks) { animation:excerpt-in .58s ease-out .42s backwards }
-.awakening .node-cover { animation:restore-color .78s ease-out .42s backwards }
+.awakening :is(.node-memory,.kind-marks) { animation:excerpt-in .43s ease-out var(--ink-at,.8s) backwards }
+.awakening .node-memory { pointer-events:none }
+.awakening .node-cover { animation:restore-color .46s ease-out var(--ink-at,.8s) backwards }
 @keyframes restore-color { from { filter:grayscale(.9) sepia(.35) } }
-.awakening ~ .year-excerpt { animation:excerpt-in .56s ease-out .55s both }
+.awakening ~ .year-excerpt { animation:excerpt-in .42s ease-out 2.32s both }
 @keyframes ink-lift { to { opacity:0 } }
 @keyframes excerpt-in { from { opacity:0 } }
 .awakening .selected .node-dot::before {

@@ -23,42 +23,88 @@ async function loadPreferences(t, storage) {
   return { timeline, reading, server }
 }
 
-test('书页落稳后自动点亮，手势可提前接管，跳过和减少动效不留定时器', async t => {
+test('落笔才点亮时间线，接管、离开和减少动效均可退出', async t => {
+  const scope = effectScope()
+  t.after(() => scope.stop())
   const { server, timeline } = await loadPreferences(t, { getItem: () => null, setItem() {} })
   const { useBookArrival } = await server.ssrLoadModule('/src/modules/timeline/composables/useBookArrival.ts')
-  t.mock.timers.enable({ apis: ['setTimeout'] })
-  const scope = effectScope()
+  const events = new EventTarget()
+  document.addEventListener = events.addEventListener.bind(events)
+  document.removeEventListener = events.removeEventListener.bind(events)
   const cover = ref(true)
   const arrival = scope.run(() => useBookArrival(cover))
-  t.after(() => scope.stop())
 
   arrival.print()
-  arrival.awaken()
+  arrival.contact()
   assert.equal(arrival.phase.value, 'printed')
   arrival.finishTurn()
   assert.equal(cover.value, false)
-  t.mock.timers.tick(520)
+  assert.equal(arrival.phase.value, 'landing')
+  arrival.contact()
   assert.equal(arrival.phase.value, 'awakening')
-  t.mock.timers.tick(1400)
+  arrival.reset()
+  arrival.contact()
   assert.equal(arrival.phase.value, 'live')
 
   cover.value = true
   await nextTick()
   arrival.print()
+  document.hidden = true
+  events.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(cover.value, false)
+  assert.equal(arrival.phase.value, 'live')
+  document.hidden = false
+  arrival.print()
   arrival.finishTurn()
-  arrival.awaken()
-  assert.equal(arrival.phase.value, 'awakening')
   arrival.skip()
-  t.mock.timers.tick(600)
+  arrival.contact()
   assert.equal(arrival.phase.value, 'live')
   arrival.print()
   arrival.finishTurn()
   timeline.journeyReduced.value = true
   await nextTick()
-  t.mock.timers.tick(600)
   assert.equal(arrival.phase.value, 'live')
   arrival.print()
   assert.equal(arrival.phase.value, 'live')
+})
+
+test('钢笔在实际曲线上落笔，横竖屏和靠边的节点都能折返且不越界', async t => {
+  const server = await startTestServer(t)
+  const { createStroke, lowerPen, writePen, strokeMs } = await server.ssrLoadModule(
+    '/src/modules/yearbook/components/opening/penMotion.ts',
+  )
+  for (const sheet of [{ width: 1380, height: 625 }, { width: 360, height: 550 }]) {
+    const route = x => sheet.height / 2 + 9 * Math.sin(x / 56)
+    for (const x of [24, sheet.width / 2, sheet.width - 24]) {
+      const node = { x, y: route(x) }
+      const stroke = createStroke(sheet, node, 12, sheet.width - 12, route)
+      assert.deepEqual(stroke(0), node)
+      assert.deepEqual(lowerPen(sheet, node, 1), writePen(sheet, stroke, 0))
+      assert.equal(stroke(.1).y, route(stroke(.1).x))
+      for (let i = 0; i <= 100; i++) {
+        const point = writePen(sheet, stroke, strokeMs * i / 100)
+        assert.ok(point.x >= 0 && point.x <= sheet.width)
+        assert.ok(point.y >= 0 && point.y <= sheet.height)
+      }
+    }
+  }
+})
+
+test('水彩显影按笔迹先后展开，等距的左右两侧和下方留白不会随中心一起出现', async t => {
+  const server = await startTestServer(t)
+  const { createStroke, strokeMs } = await server.ssrLoadModule('/src/modules/yearbook/components/opening/penMotion.ts')
+  const { createInkTiming } = await server.ssrLoadModule('/src/modules/timeline/components/opening/watercolor.ts')
+  for (const sheet of [{ width: 1280, height: 560 }, { width: 360, height: 560 }]) {
+    const node = { x: sheet.width / 2, y: sheet.height / 2 }
+    const stroke = createStroke(sheet, node, 0, sheet.width, () => node.y)
+    const at = createInkTiming(sheet, stroke, false)
+    assert.equal(at(.5, .5), 0)
+    assert.ok(at(.64, .5) < at(.36, .5))
+    assert.ok(at(.84, .2) < at(.16, .2))
+    assert.ok(at(.5, .83) > strokeMs * .77)
+    assert.ok(at(.82, .8) < at(.12, .8))
+    assert.ok(createInkTiming(sheet, stroke, true)(.5, .88) > at(.5, .88))
+  }
 })
 
 test('湖畔四季、日记预览、照片天气和页边光影分别保存', async t => {

@@ -1,33 +1,26 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { journeyReduced } from './useJourneyPreferences'
 
-export type BookArrival = 'live' | 'printed' | 'awakening'
+export type BookArrival = 'live' | 'printed' | 'landing' | 'awakening'
 
 export function useBookArrival(coverOpen: Ref<boolean>) {
   const phase = ref<BookArrival>('live')
-  let timer: ReturnType<typeof setTimeout> | undefined
 
   function reset() {
-    clearTimeout(timer)
     phase.value = 'live'
   }
 
   function print() {
-    reset()
-    if (!journeyReduced.value) phase.value = 'printed'
-  }
-
-  // 不拦截手势，第一下按住、滚轮和键盘操作直接交给原有的时间线。
-  function awaken() {
-    if (coverOpen.value || phase.value !== 'printed') return
-    clearTimeout(timer)
-    phase.value = 'awakening'
-    timer = setTimeout(reset, 1380)
+    phase.value = journeyReduced.value ? 'live' : 'printed'
   }
 
   function finishTurn() {
     coverOpen.value = false
-    if (phase.value === 'printed') timer = setTimeout(awaken, 520)
+    if (phase.value === 'printed') phase.value = 'landing'
+  }
+
+  function contact() {
+    if (phase.value === 'landing') phase.value = 'awakening'
   }
 
   function skip() {
@@ -35,8 +28,14 @@ export function useBookArrival(coverOpen: Ref<boolean>) {
     coverOpen.value = false
   }
 
+  function leavePage() {
+    if (!document.hidden || phase.value === 'live') return
+    skip()
+  }
+
   watch(coverOpen, open => { if (open) reset() })
   watch(journeyReduced, reduced => { if (reduced) reset() })
-  onScopeDispose(reset)
-  return { phase, print, finishTurn, awaken, skip, reset }
+  document.addEventListener('visibilitychange', leavePage)
+  onScopeDispose(() => document.removeEventListener('visibilitychange', leavePage))
+  return { phase, print, finishTurn, contact, skip, reset }
 }

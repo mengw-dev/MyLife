@@ -6,6 +6,8 @@ import { yearbookApi } from '../api/yearbook.api'
 import CoverSwitch from './CoverSwitch.vue'
 import BookEmblem from './BookEmblem.vue'
 import TurningPage from './TurningPage.vue'
+import FountainPen from './opening/FountainPen.vue'
+import { raisedPen, restingPen } from './opening/penMotion'
 
 const props = defineProps<{ page: HTMLElement }>()
 const emit = defineEmits<{ close: []; print: []; opened: [] }>()
@@ -23,15 +25,19 @@ const turning = ref(false)
 const paper = ref<HTMLElement>()
 const turnMs = 970
 const revealMs = 1000
+const sheet = ref({ width: 0, height: 0 })
+const pen = computed(() => step.value === 'revealing' ? raisedPen(sheet.value) : restingPen(sheet.value))
 let timer: ReturnType<typeof setTimeout> | undefined
 // 把书脊对齐真实画布。翻完最后一页时直接露出下层的交互场景，不缩放图片。
 function align() {
   if (!viewport || !dialog.value) return
   const { top, left, width, height } = viewport.getBoundingClientRect()
   const y = Math.max(60, Math.min(top, window.innerHeight - 300))
+  const pageHeight = Math.min(height, window.innerHeight - y - 56)
+  sheet.value = { width, height: pageHeight }
   Object.assign(dialog.value.style, {
     left: left + 'px', top: y + 'px', width: width + 'px',
-    height: Math.min(height, window.innerHeight - y - 56) + 'px',
+    height: pageHeight + 'px',
   })
 }
 onMounted(() => {
@@ -96,7 +102,7 @@ function advance() {
               <h2>写给未来的自己</h2>
               <p>{{ data.cover.dedication || '愿你翻开这本年鉴时，依然记得那些平凡日子里的小事。' }}</p>
             </div>
-            <span aria-hidden="true">—　✧　—</span>
+            <span v-if="reducedMotion" aria-hidden="true">—　✧　—</span>
           </section>
           <TurningPage v-if="step === 'revealing' && paper && viewport"
             :source="paper" :viewport="viewport" :duration="revealMs" />
@@ -114,6 +120,7 @@ function advance() {
           </div>
         </div>
       </div>
+      <FountainPen v-if="step !== 'closed' && !reducedMotion" class="letter-pen" :pose="pen" />
       <footer>
         <button v-if="step === 'spread'" class="previous" :aria-disabled="turning" @click="turn('closed')">‹　封面</button>
         <button class="next" :aria-disabled="turning" @click="advance">{{ step === 'closed' ? '翻开年鉴' : '继续浏览' }}　→</button>
@@ -179,6 +186,14 @@ small { font:600 clamp(11px,2.35cqmin,18px) var(--font-numeral); letter-spacing:
   background:linear-gradient(90deg,#d2c6b3,#f3eddf 6%,#fffcf4 65%,#f8f2e5);
   padding:8cqh 12% 11cqh 14%; color:#493b4a; box-shadow:2px 4px 4px #1d16282b;
 }
+.yearbook-dialog:not(.still) .paper { padding-bottom:clamp(65px,19cqh,105px) }
+.letter-pen {
+  transition:transform .87s cubic-bezier(.37,.05,.16,1),filter .26s ease-out;
+  animation:pen-arrive .36s ease-out .5s backwards;
+}
+@keyframes pen-arrive {
+  from { opacity:0; translate:8px -6px }
+}
 .letter { width:100%; height:100%; overflow:auto; overscroll-behavior:contain; padding:4px; text-align:left }
 em,.paper span { color:#965c32; font:italic 500 clamp(12px,3cqmin,21px) var(--font-numeral) }
 h2 { color:#423449; margin:4cqh 0; font:600 clamp(18px,5cqmin,34px) var(--font-serif); letter-spacing:.07em }
@@ -215,6 +230,7 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
   .closed .volume { transform:none }
   .inside { display:none }
   .revealing .flyleaf { animation-duration:calc(var(--reveal-time) * .78) }
+  .letter-pen { transition-duration:.68s,.26s }
   .paper,.cover { border-radius:18px }
   .paper { padding-inline:9% }
   strong { font-size:10cqw }

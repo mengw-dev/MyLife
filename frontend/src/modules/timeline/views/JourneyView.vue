@@ -233,7 +233,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
     <BookOpening v-if="coverOpen && page" :page="page"
       @print="arrival.print" @opened="openTimeline" @close="arrival.skip" />
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :arrival="arrival.phase.value" @awaken="arrival.awaken"
+    <CurvedJourney :arrival="arrival.phase.value" @contact="arrival.contact" @finish="arrival.reset"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
       <template #tools>
         <div class="journey-actions">
