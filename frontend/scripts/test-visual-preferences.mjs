@@ -128,6 +128,27 @@ test('湖畔按年鉴月份改变景物，年份总览不指定季节', async t 
   assert.ok(lakeMonth(1).frost > lakeMonth(2).frost)
 })
 
+test('花枝转动时云纹留在原位，枝后补色不残留原来的枝条', async t => {
+  const server = await startTestServer(t)
+  const { separateCanopy } = await server.ssrLoadModule('/src/modules/timeline/components/scenery/steps/canopy.ts')
+  for (const sky of [[166, 203, 245], [80, 74, 110]]) {
+    const width = 40, height = 32
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    for (let i = 0; i < pixels.length; i += 4) pixels.set([...sky, 255], i)
+    const branch = (10 * width + 22) * 4
+    const cloud = (27 * width + 4) * 4
+    const cloudColor = [164, 156, 157, 255]
+    pixels.set([69, 49, 56, 255], branch)
+    pixels.set(cloudColor, cloud)
+    const backdrop = separateCanopy(pixels, width, height)
+    assert.deepEqual([...pixels.slice(branch, branch + 4)], [69, 49, 56, 255])
+    assert.deepEqual([...backdrop.slice(branch, branch + 4)], [...sky, 255])
+    assert.deepEqual([...backdrop.slice(cloud, cloud + 4)], cloudColor)
+    assert.equal(pixels[cloud + 3], 0)
+    assert.equal(pixels[3], 0)
+  }
+})
+
 test('花下石阶的保存与四季分界，年份视图固定春景', async t => {
   const stored = new Map([['mylife.timeline.scene', 'steps']])
   const { timeline } = await loadPreferences(t, {

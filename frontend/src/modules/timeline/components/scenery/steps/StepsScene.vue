@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useTheme } from '@/shared/composables/useTheme'
 import type { CameraPosition } from '../../../utils/journeyTime'
 import { seasonForMonth } from './wind'
+import CanopyLayers from './CanopyLayers.vue'
 import { animateHillside } from './animateHillside'
 
 const props = defineProps<{
@@ -57,7 +58,7 @@ watch([canvas, stage], ([surface, element], _, cleanup) => {
   <span ref="stage" class="steps" :data-season="season">
     <Transition name="season" :css="animated">
       <span :key="displayed" class="painting" :style="{ backgroundImage: 'url(' + displayed + ')' }">
-        <span class="canopy" />
+        <CanopyLayers v-if="animated && position" :source="displayed" />
       </span>
     </Transition>
     <canvas v-if="animated" ref="canvas" />
@@ -98,18 +99,6 @@ watch([canvas, stage], ([surface, element], _, cleanup) => {
 }
 :root.dark[data-night="warm"] .painting { filter: sepia(.4) saturate(1.08) brightness(.91); }
 :root.dark[data-night="neutral"] .painting { filter: saturate(.43); }
-/* 主枝从画面右侧约 12% 高处伸入。只在上沿天空内羽化，石阶、山脊与村灯保持静止。 */
-.canopy {
-  position: absolute;
-  inset: 0 0 66%;
-  background-image: inherit;
-  background-size: 100% calc(100% / .34);
-  transform-origin: 100% 35%;
-  transform: rotate(var(--sway, 0deg));
-  mask-image: linear-gradient(90deg, transparent 21%, black 29%),
-    linear-gradient(black 78%, transparent);
-  mask-composite: intersect;
-}
 .season-enter-active { transition: opacity .8s ease-in-out; }
 .season-enter-from { opacity: 0; }
 .season-leave-active { transition: opacity .8s step-end; }
