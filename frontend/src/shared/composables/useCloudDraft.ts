@@ -32,7 +32,10 @@ export function useCloudDraft<Fields>({
   const remote = shallowRef<Fields | null>(null)
   const revision = ref<number>()
   const status = ref<'idle' | 'waiting' | 'syncing' | 'saved' | 'local' | 'conflict'>('idle')
-  let local: Fields | null = null
+  const local = shallowRef<Fields | null>(null)
+  const pendingClear = ref(false)
+  let reconnecting: Promise<void> | undefined
+  let readSequence = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let request: Promise<void> | undefined
   let active = true
@@ -50,36 +53,44 @@ export function useCloudDraft<Fields>({
     try { sessionStorage.setItem(revisionKey, String(value)) } catch { /* Draft remains available in the editor. */ }
   }
 
-  async function initialize(localFields?: Fields) {
+  async function readSnapshot(localFields?: Fields, reconnect = false) {
     if (!enabled) return null
+    const sequence = ++readSequence
     try {
       const result = await gateway.get(key)
-      if (!active || auth.generation !== generation) return null
+      if (!active || auth.generation !== generation || sequence !== readSequence) return null
       remote.value = result.fields ?? null
-      if (localFields && lastKnownRevision !== result.revision && !equals(localFields, remote.value)) {
-        if (result.revision > 0) {
-          status.value = 'conflict'
-          return null
-        }
+      // 重连读取期间仍可输入：用此刻的内容核对，不能把刚读到的修订号当作用户已看过。
+      const current = reconnect ? local.value : localFields
+      const changedElsewhere = result.revision > 0 && lastKnownRevision !== result.revision
+      const unseen = reconnect && !localFields && !!remote.value
+      if (!equals(current, remote.value) && (unseen || (changedElsewhere && (!!current || reconnect)))) {
+        status.value = 'conflict'
+        return null
       }
       remember(result.revision)
       status.value = remote.value ? 'saved' : 'idle'
-      return localFields ? null : remote.value
+      return current ? null : remote.value
     } catch {
-      status.value = 'local'
+      if (active && auth.generation === generation && sequence === readSequence) status.value = 'local'
       return null
     }
+  }
+
+  function initialize(localFields?: Fields) {
+    return readSnapshot(localFields)
   }
 
   function schedule() {
     clearTimeout(timer)
     if (!enabled || !active || auth.generation !== generation || paused || request
       || status.value === 'conflict' || revision.value === undefined) return
-    if (equals(local, remote.value)) {
-      status.value = local ? 'saved' : 'idle'
+    if (equals(local.value, remote.value)) {
+      pendingClear.value = false
+      status.value = local.value ? 'saved' : 'idle'
       return
     }
-    if (local && !valid(local)) {
+    if (local.value && !valid(local.value)) {
       status.value = 'local'
       return
     }
@@ -89,9 +100,10 @@ export function useCloudDraft<Fields>({
 
   async function publishConflict() {
     status.value = 'conflict'
+    const sequence = ++readSequence
     try {
       const result = await gateway.get(key)
-      if (active && auth.generation === generation) {
+      if (active && auth.generation === generation && sequence === readSequence) {
         remote.value = result.fields ?? null
         revision.value = result.revision
       }
@@ -101,7 +113,7 @@ export function useCloudDraft<Fields>({
   async function sync() {
     if (!active || auth.generation !== generation || paused || request
       || revision.value === undefined || status.value === 'conflict') return
-    const sent = local
+    const sent = local.value
     const expected = revision.value
     status.value = 'syncing'
     request = (async () => {
@@ -112,6 +124,7 @@ export function useCloudDraft<Fields>({
         if (!active || auth.generation !== generation) return
         remote.value = result.fields ?? null
         remember(result.revision)
+        if (!sent) pendingClear.value = false
         status.value = sent ? 'saved' : 'idle'
       } catch (cause) {
         if (!active || auth.generation !== generation) return
@@ -121,30 +134,39 @@ export function useCloudDraft<Fields>({
     })()
     await request
     request = undefined
-    if (local !== sent) schedule()
+    if (local.value !== sent) schedule()
   }
 
   function setFields(fields: Fields | null) {
-    local = fields
+    pendingClear.value = enabled && !fields && (!!remote.value || !!request)
+    local.value = fields
     schedule()
   }
 
   async function retry() {
-    if (status.value === 'conflict') return
+    if (!enabled || !active || paused || status.value !== 'local' || auth.generation !== generation) return
+    if (reconnecting) return reconnecting
     if (revision.value === undefined) {
-      const recovered = await initialize(local ?? undefined)
-      if (recovered && !local) {
-        // 恢复连接时可能首次读到云稿。等待用户选择，空表单不能将它清空。
-        status.value = 'conflict'
-        return
-      }
+      reconnecting = readSnapshot(local.value ?? undefined, true).then(() => {})
+      try { await reconnecting }
+      finally { reconnecting = undefined }
     }
     schedule()
+  }
+
+  // 恢复到正式版本并快速离开时，先等正在保存的版本落定，再清除这一份云稿。
+  async function settleClear() {
+    if (!pendingClear.value) return
+    await request
+    if (!pendingClear.value || local.value || !remote.value) return
+    clearTimeout(timer)
+    await sync()
   }
 
   async function pause() {
     paused = true
     clearTimeout(timer)
+    await reconnecting
     await request
   }
 
@@ -156,24 +178,33 @@ export function useCloudDraft<Fields>({
   async function discard() {
     await pause()
     if (enabled && active && auth.generation === generation && revision.value !== undefined && remote.value && status.value !== 'conflict') {
-      try { await gateway.discard(key, revision.value) }
+      try {
+        const result = await gateway.discard(key, revision.value)
+        if (!active || auth.generation !== generation) return
+        remember(result.revision)
+        remote.value = null
+        pendingClear.value = false
+      }
       catch (cause) { resume(); throw cause }
     }
   }
 
   async function chooseRemote() {
+    const sequence = ++readSequence
     const result = await gateway.get(key)
+    if (!active || auth.generation !== generation || sequence !== readSequence) throw new Error('编辑页已切换')
     remember(result.revision)
     remote.value = result.fields ?? null
-    local = remote.value
-    status.value = local ? 'saved' : 'idle'
-    return local
+    local.value = remote.value
+    pendingClear.value = false
+    status.value = local.value ? 'saved' : 'idle'
+    return local.value
   }
 
   async function saveCopy() {
-    if (!local || !active || auth.generation !== generation) return null
+    if (!local.value || !active || auth.generation !== generation) return null
     const draft = 'new.' + crypto.randomUUID()
-    await gateway.save(draft, 0, forCopy(local))
+    await gateway.save(draft, 0, forCopy(local.value))
     return draft
   }
 
@@ -185,7 +216,7 @@ export function useCloudDraft<Fields>({
   })
 
   const publishRevision = computed(() => enabled && status.value !== 'conflict' ? revision.value ?? lastKnownRevision ?? 0 : undefined)
-  const safelySynced = computed(() => status.value === 'saved' && equals(local, remote.value))
+  const safelySynced = computed(() => status.value === 'saved' && equals(local.value, remote.value))
   return { enabled, status, remote, publishRevision, safelySynced, initialize, setFields, retry, pause, resume,
-    discard, chooseRemote, saveCopy, publishConflict }
+    discard, chooseRemote, saveCopy, publishConflict, pendingClear, settleClear }
 }

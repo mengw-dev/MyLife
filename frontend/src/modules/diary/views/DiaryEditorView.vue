@@ -25,6 +25,9 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const preview = usePreviewStore()
+const sessionGeneration = auth.generation
+let active = true
+const isCurrent = () => active && auth.generation === sessionGeneration
 const timeline = useTimelineStore()
 const isEdit = route.params.id != null
 const id = String(route.params.id ?? '')
@@ -43,8 +46,12 @@ const cloudMessage = ref('')
 const back = typeof route.query.back === 'string' && /^\/timeline\/day\//.test(route.query.back) ? route.query.back : ''
 const returnToCatalog = () => ({name:'library',query:{...route.query, draft:undefined, back:undefined,
   focusDate:submitted.value?.recordDate, item:savedId.value ? 'diary-'+savedId.value : route.query.item}})
+const cancelling = ref(false)
+const uploading = ref(false)
+const editorBusy = computed(() => cancelling.value || cloudAction.value || state.value === 'saving')
 async function cancel() {
-  if (loading.value || error.value) {
+  if (editorBusy.value || uploading.value) return
+  if (loading.value || error.value || state.value === 'saved' || state.value === 'saved-stale') {
     await router.push(back || returnToCatalog())
     return
   }
@@ -57,16 +64,22 @@ async function cancel() {
       })
     } catch { return }
   }
+  if (!isCurrent() || editorBusy.value || uploading.value) return
+  cancelling.value = true
   try {
     await cloud.discard()
+    if (!isCurrent()) return
+    creation.discard()
+    forgetDraft(key)
+    preview.discard()
+    const failure = await router.push(back || returnToCatalog())
+    if (failure) cloud.resume()
   } catch (cause) {
     message.value = cause instanceof Error ? cause.message : '暂时无法删除云草稿，请重试。'
-    return
+    cloud.resume()
+  } finally {
+    cancelling.value = false
   }
-  creation.discard()
-  forgetDraft(key)
-  preview.discard()
-  await router.push(back || returnToCatalog())
 }
 const state = ref<'idle' | 'saving' | 'uncertain' | 'saved' | 'saved-stale'>(resumed ? 'uncertain' : 'idle')
 const message = ref(resumed ? retryNotice : '')
@@ -96,6 +109,7 @@ const { data: initial, loading, error, retry } = useResource<DiaryFormInitialVal
     const fields = await cloud.initialize(local ? {
       ...local, stageId: local.stageId || null, baseVersion: local.expectedVersion ?? null,
     } : undefined)
+    if (!isCurrent()) throw new Error('编辑页已切换')
     if (fields) retainCloudFields(fields)
   }
   if (isEdit) {
@@ -109,8 +123,14 @@ const { data: initial, loading, error, retry } = useResource<DiaryFormInitialVal
     stageId: back && typeof stage === 'string' && /^[1-9]\d{0,18}$/.test(stage) ? stage : '', mediaIds: [] }
 })
 
-useUnsavedGuard(() => auth.isLoggedIn && (state.value === 'saving' || (preview.hasDraft && !cloud.safelySynced.value)))
-onBeforeUnmount(() => preview.discard())
+useUnsavedGuard(() => auth.isLoggedIn && (
+  state.value === 'saving' || uploading.value || cloud.pendingClear.value
+  || (preview.hasDraft && !cloud.safelySynced.value)
+), undefined, cloud.settleClear)
+onBeforeUnmount(() => {
+  active = false
+  preview.discard()
+})
 
 async function refreshSavedDiaryDay() {
   if (!submitted.value || checking.value) return
@@ -129,15 +149,14 @@ async function refreshSavedDiaryDay() {
 
 async function saveDiary(submission: DiaryFormSubmission) {
   const { request } = submission
-  if (state.value !== 'idle') return
-  const generation = auth.generation
+  if (state.value !== 'idle' || editorBusy.value || !isCurrent()) return
   state.value = 'saving'
   message.value = ''
   submitted.value = request
   preview.markSaving()
   try {
     await cloud.pause()
-    if (auth.generation !== generation) return
+    if (!isCurrent()) return
     if (cloud.status.value === 'conflict') {
       state.value = 'idle'
       preview.saving = false
@@ -147,7 +166,7 @@ async function saveDiary(submission: DiaryFormSubmission) {
     if (submission.mode === 'edit') await diaryApi.update(id, submission.request, cloud.publishRevision.value)
     else savedId.value = (await creation.create(request)).id
   } catch (cause) {
-    if (auth.generation !== generation) return
+    if (!isCurrent()) return
     preview.saving = false
     if (isCloudDraftConflict(cause)) {
       state.value = 'idle'
@@ -165,7 +184,7 @@ async function saveDiary(submission: DiaryFormSubmission) {
     if (state.value === 'idle') cloud.resume()
     return
   }
-  if (auth.generation !== generation) return
+  if (!isCurrent()) return
   forgetDraft(key)
   preview.commit()
   timeline.invalidateTimelineData()
@@ -173,7 +192,7 @@ async function saveDiary(submission: DiaryFormSubmission) {
 }
 
 async function resolveCloudDraft(choice: 'copy' | 'remote') {
-  if (cloudAction.value) return
+  if (editorBusy.value || uploading.value) return
   cloudAction.value = true
   cloudMessage.value = ''
   try {
@@ -187,6 +206,10 @@ async function resolveCloudDraft(choice: 'copy' | 'remote') {
       })
     } catch { return }
     const fields = await cloud.chooseRemote()
+    if (!isCurrent()) return
+    // 采用远端后，不能让下一次保存重放旧版待确认的请求。
+    creation.discard()
+    submitted.value = undefined
     restoredCloud.value = undefined
     forgetDraft(key)
     if (fields) retainCloudFields(fields)
@@ -220,7 +243,7 @@ function retryCreation() {
 
 <template>
   <section class="editor-page scroll-page">
-    <button type="button" class="back-link quiet-button" :disabled="state === 'saving'" @click="cancel">{{ back || savedId || route.query.item ? "← 返回阅读" : "← 返回记录目录" }}</button>
+    <button type="button" class="back-link quiet-button" :disabled="editorBusy || uploading" @click="cancel">{{ back || savedId || route.query.item ? "← 返回阅读" : "← 返回记录目录" }}</button>
 
     <h1 class="editor-title">{{ isEdit ? '编辑日记' : '写下一天' }}</h1>
     <DraftTextRecovery v-if="isEdit && error" :local="recoverableDraft" :remote="cloud.remote.value || undefined" />
@@ -257,8 +280,8 @@ function retryCreation() {
         <p v-if="cloudMessage" role="status">{{ cloudMessage }}</p>
       </div>
       <DiaryForm class="scroll-content" v-if="initial && state !== 'saved'" :key="editorVersion" :draft-key="key" :initial="initial" :mode="isEdit ? 'edit' : 'create'"
-        :submitting="state === 'saving'" :locked="locked" :version-conflict="versionConflict"
-        :cloud-conflict="cloud.status.value === 'conflict'" :restored-cloud="restoredCloud" @draft-changed="cloud.setFields"
+        :submitting="state === 'saving'" :locked="locked || cancelling || cloudAction" :version-conflict="versionConflict"
+        :cloud-conflict="cloud.status.value === 'conflict'" :restored-cloud="restoredCloud" @uploading="uploading = $event" @draft-changed="cloud.setFields"
         @reviewed-version="finishVersionReview" @submit="saveDiary" @cancel="cancel" />
     </ResourceState>
   </section>

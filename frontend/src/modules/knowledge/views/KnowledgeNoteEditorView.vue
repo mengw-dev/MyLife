@@ -2,7 +2,7 @@
 /**
  * 笔记编辑器：新建/编辑共用（/manage/knowledge/notes/new 与 /:id/edit）。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
@@ -30,6 +30,9 @@ const searchReturn = useSearchReturn()
 const noteId = typeof route.params.id === 'string' ? route.params.id : ''
 const auth = useAuthStore()
 const sessionGeneration = auth.generation
+let active = true
+onBeforeUnmount(() => { active = false })
+const isCurrent = () => active && auth.generation === sessionGeneration
 const cloudKey = noteId ? 'edit.' + noteId : 'new.' + String(route.query.draft ?? '')
 const draftKey = auth.user ? noteDraftPrefix + auth.user.id + '.' + (noteId || cloudKey) : ''
 const cloud = useCloudNoteDraft(cloudKey, draftKey)
@@ -58,10 +61,16 @@ const createUncertain = ref(false)
 const pendingCreation = ref<{ payload: KnowledgeNoteSaveRequest; revision: number }>()
 const leaving = ref(false)
 const draftAction = ref(false)
+const cancelling = ref(false)
+const editorBusy = computed(() => saving.value || cancelling.value || draftAction.value)
+const locked = computed(() => editorBusy.value || createUncertain.value)
 const draftMessage = ref('')
 
 const rules: FormRules = {
-  title: [{ required: true, whitespace: true, message: '请输入标题', trigger: 'blur' }],
+  title: [
+    { required: true, whitespace: true, message: '请输入标题', trigger: 'blur' },
+    { max: 200, message: '标题最长 200 字', trigger: 'blur' },
+  ],
   categoryId: [{ required: true, message: '请选择分类', trigger: 'change' }],
 }
 
@@ -110,7 +119,9 @@ const cloudStatus = computed(() => ({
     : '云端暂未同步，当前输入仍然保留。',
   conflict: '另一处已修改笔记草稿。请核对云端内容，或另存当前输入。',
 })[cloud.status.value])
-useUnsavedGuard(() => !leaving.value && (saving.value || (dirty.value && !cloud.safelySynced.value)))
+useUnsavedGuard(() => !leaving.value && (
+  saving.value || uploading.value || cloud.pendingClear.value || (dirty.value && !cloud.safelySynced.value)
+), undefined, cloud.settleClear)
 
 function applyNote(note: NoteFields) {
   form.title = note.title
@@ -165,7 +176,7 @@ async function loadNoteEditor() {
     }
     const [categories, note] = record
     categoryOptions.value = categories
-    if (auth.generation !== sessionGeneration) return
+    if (!isCurrent()) return
     if (note) {
       reviewNote(note, true)
     } else {
@@ -186,23 +197,29 @@ onMounted(loadNoteEditor)
 
 async function saveNote() {
   if (needsVersionReview.value || draftConflict.value) return
-  if (saving.value || uploading.value || createUncertain.value) return
+  if (locked.value || uploading.value || creatingCategory.value || !isCurrent()) return
+  if (!form.contentMarkdown.trim()) {
+    ElMessage.warning('请输入笔记正文')
+    return
+  }
   saving.value = true
   try {
     const valid = await formRef.value?.validate().catch(() => false)
-    if (!valid || auth.generation !== sessionGeneration) return
+    if (!valid || !isCurrent()) return
     await cloud.pause()
-    if (auth.generation !== sessionGeneration || draftConflict.value) return
+    if (!isCurrent() || draftConflict.value) return
     const snapshotAtSave = serializeNoteDraft()
     const payload = { ...form, mediaIds: [...mediaIds.value] }
     const revision = cloud.publishRevision.value
     if (isEdit.value) {
       if (expectedVersion.value === null) return
       await knowledgeApi.updateNote(noteId, { ...payload, expectedVersion: expectedVersion.value }, revision)
+      if (!isCurrent()) return
       expectedVersion.value++
     } else {
       if (revision !== undefined) pendingCreation.value = { payload, revision }
       await knowledgeApi.createNote(payload, revision, revision === undefined ? undefined : cloudKey)
+      if (!isCurrent()) return
       pendingCreation.value = undefined
     }
     savedSnapshot.value = snapshotAtSave
@@ -213,6 +230,7 @@ async function saveNote() {
       await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
     }
   } catch (cause) {
+    if (!isCurrent()) return
     if (isNoteVersionConflict(cause)) needsVersionReview.value = true
     if (isNoteDraftConflict(cause)) await cloud.publishConflict()
     createUncertain.value = !isEdit.value && cause instanceof ApiError && cause.writeUncertain
@@ -226,10 +244,11 @@ async function saveNote() {
 
 async function retryCreation() {
   const pending = pendingCreation.value
-  if (!pending || saving.value) return
+  if (!pending || editorBusy.value || !isCurrent()) return
   saving.value = true
   try {
     await knowledgeApi.createNote(pending.payload, pending.revision, cloudKey)
+    if (!isCurrent()) return
     pendingCreation.value = undefined
     createUncertain.value = false
     savedSnapshot.value = serializeNoteDraft()
@@ -239,6 +258,7 @@ async function retryCreation() {
     leaving.value = true
     await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
   } catch (cause) {
+    if (!isCurrent()) return
     if (isNoteDraftConflict(cause)) {
       pendingCreation.value = undefined
       createUncertain.value = false
@@ -252,7 +272,7 @@ async function retryCreation() {
 }
 
 async function cancelNoteEditing() {
-  if (saving.value || uploading.value) return
+  if (editorBusy.value || uploading.value || creatingCategory.value) return
   if (loading.value || loadFailed.value) {
     await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
     return
@@ -261,23 +281,26 @@ async function cancelNoteEditing() {
     try { await ElMessageBox.confirm('放弃这次未保存的笔记草稿？', '取消编辑') }
     catch { return }
   }
+  if (!isCurrent() || editorBusy.value || uploading.value || creatingCategory.value) return
+  cancelling.value = true
   try {
     if (!createUncertain.value) await cloud.discard()
-  } catch (cause) {
-    draftMessage.value = cause instanceof Error ? cause.message : '暂时无法删除云草稿，请重试。'
-    return
-  }
-  leaving.value = true
-  try {
+    if (!isCurrent()) return
+    leaving.value = true
     const failure = await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
     if (!failure && draftKey && !createUncertain.value) storeNoteDraft(draftKey, null)
-    if (failure) cloud.resume()
+    if (failure && !createUncertain.value) cloud.resume()
+  } catch (cause) {
+    draftMessage.value = cause instanceof Error ? cause.message : '暂时无法删除云草稿，请重试。'
+    if (!createUncertain.value) cloud.resume()
   } finally {
     leaving.value = false
+    cancelling.value = false
   }
 }
 
 async function resolveDraft(useRemote: boolean) {
+  if (locked.value || uploading.value || creatingCategory.value) return
   draftAction.value = true
   draftMessage.value = ''
   try {
@@ -305,14 +328,14 @@ async function resolveDraft(useRemote: boolean) {
     <header class="writing-head">
       <h1 class="page-title">{{ isEdit ? '编辑笔记' : '新建笔记' }}</h1>
       <div class="head-actions">
-        <ElButton :disabled="saving || uploading" @click="cancelNoteEditing">{{ createUncertain ? '返回列表核对' : searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
-        <ElButton type="primary" :loading="saving" :disabled="loading || loadFailed || uploading || creatingCategory || createUncertain || needsVersionReview || draftConflict" @click="saveNote">保存笔记</ElButton>
+        <ElButton :disabled="editorBusy || uploading || creatingCategory" @click="cancelNoteEditing">{{ createUncertain ? '返回列表核对' : searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
+        <ElButton type="primary" :loading="saving" :disabled="editorBusy || loading || loadFailed || uploading || creatingCategory || createUncertain || needsVersionReview || draftConflict" @click="saveNote">保存笔记</ElButton>
       </div>
     </header>
 
     <div v-if="createUncertain" role="alert">
-      <p>保存结果待确认，可以重试原请求或返回列表核对。</p>
-      <ElButton v-if="pendingCreation" :disabled="saving" @click="retryCreation">重试原请求</ElButton>
+      <p>保存结果待确认，{{ pendingCreation ? '可以重试原请求或返回列表核对。' : '请返回列表核对。' }}</p>
+      <ElButton v-if="pendingCreation" :disabled="editorBusy" @click="retryCreation">重试原请求</ElButton>
     </div>
     <AppLoading v-if="loading" />
     <div v-else-if="loadFailed" class="state">
@@ -320,9 +343,9 @@ async function resolveDraft(useRemote: boolean) {
       <DraftTextRecovery :local="recoverText(recoverableDraft)" :remote="recoverText(cloud.remote.value)" />
       <ElButton class="state-btn" @click="loadNoteEditor">重试</ElButton>
     </div>
-    <ElForm v-else ref="formRef" :disabled="saving || createUncertain" :model="form" :rules="rules" label-position="top" class="note-paper scroll-content" aria-label="笔记内容" @submit.prevent>
+    <ElForm v-else ref="formRef" :disabled="locked" :model="form" :rules="rules" label-position="top" class="note-paper scroll-content" aria-label="笔记内容" @submit.prevent>
       <KnowledgeNoteVersionReview v-if="needsVersionReview" :id="noteId" :categories="categoryOptions"
-        :disabled="saving || uploading"
+        :disabled="editorBusy || uploading"
         @reviewed="reviewNote($event)" @use-saved="reviewNote($event, true)" />
       <p v-if="draftStorageFailed" role="status">草稿仅保留在当前页面，关闭或刷新前请先复制内容。</p>
       <p v-if="cloudStatus" role="status">{{ cloudStatus }}</p>
@@ -333,8 +356,8 @@ async function resolveDraft(useRemote: boolean) {
           <p>{{ cloud.remote.value.title || '未命名笔记' }}</p>
           <pre>{{ cloud.remote.value.contentMarkdown }}</pre>
         </details>
-        <ElButton :disabled="draftAction" @click="resolveDraft(true)">使用云端内容</ElButton>
-        <ElButton :disabled="draftAction || !dirty" @click="resolveDraft(false)">另存当前输入</ElButton>
+        <ElButton :disabled="locked || uploading" @click="resolveDraft(true)">使用云端内容</ElButton>
+        <ElButton :disabled="locked || uploading || !dirty" @click="resolveDraft(false)">另存当前输入</ElButton>
       </div>
       <ElButton v-else-if="cloud.status.value === 'local' && !tooLongToSync" @click="cloud.retry">重试同步</ElButton>
       <div class="writing-tools">
@@ -342,10 +365,10 @@ async function resolveDraft(useRemote: boolean) {
           <ElSelect v-if="categoryOptions.length" ref="categorySelect" v-model="form.categoryId" aria-label="所属分类（必填）" placeholder="选择分类">
             <ElOption v-for="opt in categoryOptions" :key="opt.id" :label="`${'　'.repeat(opt.depth)}${opt.name}`" :value="opt.id" />
             <template #footer>
-              <button type="button" class="add-category" :disabled="creatingCategory || saving || createUncertain" @click="createRootCategory">＋ 新建分类</button>
+              <button type="button" class="add-category" :disabled="creatingCategory || locked" @click="createRootCategory">＋ 新建分类</button>
             </template>
           </ElSelect>
-          <button v-else type="button" class="add-category" :disabled="creatingCategory || saving || createUncertain" @click="createRootCategory">＋ 新建分类</button>
+          <button v-else type="button" class="add-category" :disabled="creatingCategory || locked" @click="createRootCategory">＋ 新建分类</button>
         </ElFormItem>
         <div class="mode" role="group" aria-label="笔记模式">
           <button type="button" :aria-pressed="!previewing" @click="previewing = false">编辑</button>
@@ -355,9 +378,9 @@ async function resolveDraft(useRemote: boolean) {
       <ElFormItem prop="title" class="note-heading">
         <ElInput v-model="form.title" placeholder="笔记标题" aria-label="笔记标题（必填）" />
       </ElFormItem>
-      <MarkdownEditor v-model="form.contentMarkdown" :previewing="previewing" :disabled="saving || createUncertain" />
+      <MarkdownEditor v-model="form.contentMarkdown" :previewing="previewing" :disabled="locked" />
       <div class="note-footer">
-        <AttachmentPicker v-model="mediaIds" :disabled="saving || createUncertain" @uploading="uploading = $event" />
+        <AttachmentPicker v-model="mediaIds" :disabled="locked" @uploading="uploading = $event" />
       </div>
     </ElForm>
   </section>
