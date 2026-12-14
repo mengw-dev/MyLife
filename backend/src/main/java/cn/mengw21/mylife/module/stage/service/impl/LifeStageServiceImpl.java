@@ -157,7 +157,7 @@ public class LifeStageServiceImpl implements LifeStageService {
     public void replaceMediaLinks(Long id, LifeStageMediaRequest request) {
         long userId = accountWriteLock.lockCurrentUser();
         requireOwnedLifeStage(userId, id);
-        List<Long> mediaIds = request.mediaIds() == null ? List.of() : request.mediaIds();
+        List<Long> mediaIds = request.mediaIds();
         mediaOwnershipGuard.lockOwnedMediaFiles(userId, mediaIds);
 
         lifeStageMediaLinkMapper.delete(

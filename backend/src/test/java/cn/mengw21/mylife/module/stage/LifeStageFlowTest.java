@@ -375,6 +375,12 @@ class LifeStageFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get("/api/v1/life-stages/{id}", a).session(session))
             .andExpect(jsonPath("$.data.mediaIds[0]").value(String.valueOf(mediaId)));
 
+        for (String invalid : java.util.List.of("{}", "{\"mediaIds\":null}")) {
+            mockMvc.perform(withCsrf(put("/api/v1/life-stages/{id}/media", a), fetchCsrfToken())
+                    .session(session).contentType(MediaType.APPLICATION_JSON).content(invalid))
+                .andExpect(status().isBadRequest());
+        }
+
         // 批量调整顺序：A→3、B→1
         csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(put("/api/v1/life-stages/order"), csrf)
@@ -390,6 +396,12 @@ class LifeStageFlowTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.description").value("阶段描述"))
             .andExpect(jsonPath("$.data.coverMediaId").value(Long.toString(mediaId)))
             .andExpect(jsonPath("$.data.mediaIds[0]").value(Long.toString(mediaId)));
+        mockMvc.perform(withCsrf(put("/api/v1/life-stages/{id}/media", a), fetchCsrfToken())
+                .session(session).contentType(MediaType.APPLICATION_JSON).content("{\"mediaIds\":[]}"))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/life-stages/{id}", a).session(session))
+            .andExpect(jsonPath("$.data.mediaIds").isEmpty())
+            .andExpect(jsonPath("$.data.coverMediaId").value(Long.toString(mediaId)));
     }
 
     @Test
