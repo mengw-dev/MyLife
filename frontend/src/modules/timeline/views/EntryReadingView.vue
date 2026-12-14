@@ -127,15 +127,6 @@ watch(loading, async busy => {
 
 <style scoped>
 .reading-meta { padding-right:18px }
-@media (min-width:721px) and (min-height:620px) {
-  .reading-page :deep(.reading-nav) {
-    position:sticky;
-    top:var(--header-height);
-    z-index:2;
-    background:var(--bg);
-    padding-block:8px;
-  }
-}
 .reading-page { width:100%; max-width:860px; }
 .reading-sheet { position:relative; border:1px solid var(--line); border-radius:24px; background:var(--surface); padding:clamp(20px,3.6vw,44px); overflow-wrap:anywhere; }
 .reading-sheet::before { content:''; position:absolute; top:0; left:clamp(20px,3.6vw,44px); width:46px; height:3px; border-radius:0 0 3px 3px; background:var(--accent); }
