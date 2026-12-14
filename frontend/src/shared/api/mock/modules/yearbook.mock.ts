@@ -9,6 +9,8 @@ interface MockBook {
   cover: Cover
   folded: Set<string>
   notes: Map<string, Afterthought[]>
+  nextNoteId: number
+  attempts: Map<string, string>
 }
 const books = new Map<string, MockBook>()
 type Config = Parameters<typeof requireMockUser>[0]
@@ -16,10 +18,13 @@ function book(cfg: Config) {
   const user = requireMockUser(cfg)
   if (!books.has(user)) books.set(user, {
     cover: { title: '岁月有迹', dedication: '', version: 0 }, folded: new Set(), notes: new Map(),
+    nextNoteId: 1, attempts: new Map(),
   })
   return books.get(user)!
 }
 const entries = () => listMatchingRecords(['diary', 'study', 'event'], '')
+  .sort((a, b) => b.date.localeCompare(a.date) || a.type.localeCompare(b.type)
+    || a.id.localeCompare(b.id, 'en', { numeric: true }))
 function find(cfg: Config, type: string, id: string) {
   const row = entries().find(r => r.type === type && r.id === id)
   if (!row) throw mockFail(cfg, 404, 40401, '记录不存在')
@@ -76,24 +81,32 @@ export function registerYearbookMock() {
     return ok(book(cfg).notes.get(id) || [])
   })
   registerMock('PUT', path + '/:key', ({ id, key }, data, _q, cfg) => {
-    const { notes } = book(cfg)
+    const state = book(cfg)
+    const { notes, attempts } = state
     const text = (data as { content?: unknown } | undefined)?.content
     const content = typeof text === 'string' ? text.trim() : ''
     if (find(cfg, 'diary', id).date > todayKey() || !content || content.length > 2000) {
       throw mockFail(cfg, 400, 40001, '请检查日期与内容')
     }
     const rows = notes.get(id) || []
-    const existing = rows.find(n => n.id === key)
-    if (existing && existing.content !== content) throw mockFail(cfg, 409, 40901, '这次提交的内容已经改变')
-    if (!existing) notes.set(id, [...rows, { id: key, content, writtenOn: todayKey() }])
+    const attempt = id + ':' + key
+    const noteId = attempts.get(attempt)
+    if (noteId) {
+      const existing = rows.find(n => n.id === noteId)
+      if (!existing || existing.content !== content) throw mockFail(cfg, 409, 40901, '这段后来已删除或内容已改变')
+    } else {
+      const next = String(state.nextNoteId++)
+      attempts.set(attempt, next)
+      notes.set(id, [...rows, { id: next, content, writtenOn: todayKey() }])
+    }
     return ok(notes.get(id))
   })
-  registerMock('DELETE', path + '/:key', ({ id, key }, _b, _q, cfg) => {
+  registerMock('DELETE', path + '/:noteId', ({ id, noteId }, _b, _q, cfg) => {
     find(cfg, 'diary', id)
     const { notes } = book(cfg)
     const rows = notes.get(id) || []
-    if (!rows.some(n => n.id === key)) throw mockFail(cfg, 404, 40401, '这段后来不存在')
-    notes.set(id, rows.filter(n => n.id !== key))
+    if (!rows.some(n => n.id === noteId)) throw mockFail(cfg, 404, 40401, '这段后来不存在')
+    notes.set(id, rows.filter(n => n.id !== noteId))
     return ok(null)
   })
 }
