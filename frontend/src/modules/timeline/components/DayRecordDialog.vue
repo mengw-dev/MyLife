@@ -75,15 +75,16 @@ onBeforeUnmount(() => { if (props.type === 'diary') preview.discard() })
 
 async function closeRecordEditor() {
   if (saving.value || uploading.value) return
-  if (dirty.value && !uncertain.value) {
+  // 未读到详情时表单还未恢复，不能把暂时没有 dirty 当作放弃已有草稿。
+  if (initial.value && dirty.value && !uncertain.value) {
     try {
       await ElMessageBox.confirm('放弃这次未保存的修改？', '返回当天', {
         confirmButtonText: '放弃修改', cancelButtonText: '继续写',
       })
     } catch { return }
+    if (props.type === 'diary') forgetDraft(key)
+    else forgetRecordDraft(recordKey)
   }
-  if (props.type === 'diary' && !uncertain.value) forgetDraft(key)
-  if (props.type !== 'diary' && !uncertain.value) forgetRecordDraft(recordKey)
   if (uncertain.value) emit('recheck')
   emit('close')
 }

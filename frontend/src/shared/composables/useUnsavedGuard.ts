@@ -1,4 +1,4 @@
-import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, type RouteLocationNormalized } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -8,7 +8,25 @@ export function hasUnsavedChanges() {
   return [...editors].some(check => check())
 }
 
-export function useUnsavedGuard(isDirty: () => boolean, message = '当前有未保存的修改，确定离开吗？') {
+type EditorRoute = Pick<RouteLocationNormalized, 'name' | 'params' | 'query' | 'fullPath'>
+
+export function changesEditor(to: EditorRoute, from: EditorRoute) {
+  const name = String(from.name)
+  if (['id', 'date', 'type'].some(key => to.params[key] !== from.params[key])) return true
+  if (name === 'library') return to.fullPath !== from.fullPath
+  if (name === 'manage-albums') return to.query.photo !== from.query.photo
+  if (['timeline', 'timeline-year', 'timeline-month'].includes(name)) {
+    return to.query.stageId !== from.query.stageId || to.query.types !== from.query.types
+  }
+  return ['library-new', 'manage-diary-new', 'manage-note-new'].includes(name)
+    && to.query.draft !== from.query.draft
+}
+
+export function useUnsavedGuard(
+  isDirty: () => boolean,
+  message = '当前有未保存的修改，确定离开吗？',
+  settle?: () => Promise<void>,
+) {
   const auth = useAuthStore()
   const generation = auth.generation
   const pending = () => auth.generation === generation && isDirty()
@@ -29,6 +47,10 @@ export function useUnsavedGuard(isDirty: () => boolean, message = '当前有未�
   })
   async function confirmLeave() {
     if (!pending()) return true
+    if (settle) {
+      await settle()
+      if (!pending()) return true
+    }
     try {
       await ElMessageBox.confirm(message, '未保存的修改', {
         type: 'warning',
@@ -41,11 +63,6 @@ export function useUnsavedGuard(isDirty: () => boolean, message = '当前有未�
     }
   }
   onBeforeRouteLeave(confirmLeave)
-  onBeforeRouteUpdate((to, from) => {
-    const changingDraft = ['library-new', 'manage-diary-new', 'manage-note-new'].includes(String(from.name))
-      && to.query.draft !== from.query.draft
-    const changingPage = from.name === 'library' && to.fullPath !== from.fullPath
-    if (changingPage || changingDraft || to.params.id !== from.params.id) return confirmLeave()
-    return true
-  })
+  onBeforeRouteUpdate((to, from) => changesEditor(to, from) ? confirmLeave() : true)
+  return confirmLeave
 }

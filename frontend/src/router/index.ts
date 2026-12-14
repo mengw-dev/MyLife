@@ -24,7 +24,10 @@ function invalidateSession(reason: 'expired' | 'changed') {
   const current = router.currentRoute.value
   auth.setSession(null, reason)
   ElMessageBox.close()
-  if (current.meta.public) return
+  if (current.meta.public) {
+    if (reason === 'changed') void auth.init()
+    return
+  }
   // 仅同账号过期允许回原位置；跨标签切换后不沿用旧账号的编辑链接。
   void router.replace({
     path: '/login',

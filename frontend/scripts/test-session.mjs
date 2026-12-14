@@ -120,6 +120,50 @@ test('被动过期保留同账号草稿和重试凭据，换号、退出或结�
   assert.equal(storage.theme, 'light')
 })
 
+test('收到无身份的跨标签通知后，先核对账号，再保留同账号草稿或清除已退出账号的数据', async t => {
+  const store = useAuthStore(createPinia())
+  const owner = { id: '7' }
+  const key = 'mylife.diaryDraft.7.edit.8'
+  const retry = key + ':pending-create'
+  const storage = { removeItem(name) { delete this[name] } }
+  globalThis.sessionStorage = storage
+  t.after(() => { delete globalThis.sessionStorage })
+  store.setSession(owner)
+  const me = t.mock.method(authApi, 'me', async () => { throw new ApiError(503, '离线', 503) })
+  storage[key] = 'local'
+  storage[retry] = 'pending'
+  store.setSession(null, 'changed')
+  await store.init()
+  assert.equal(store.restoreFailed, true)
+  assert.equal(storage[key], 'local')
+  me.mock.mockImplementation(async () => owner)
+  await store.init()
+  assert.equal(storage[retry], 'pending')
+  store.setSession(null, 'changed')
+  me.mock.mockImplementation(async () => ({ id: '8' }))
+  await store.init()
+  assert.equal(storage[key], undefined)
+  assert.equal(storage[retry], undefined)
+  const other = 'mylife.noteDraft.8.edit.9'
+  storage[other] = 'other'
+  store.setSession(null, 'changed')
+  me.mock.mockImplementation(async () => { throw new ApiError(40101, '已退出', 401) })
+  await store.init()
+  assert.equal(storage[other], undefined)
+})
+
+test('同路由切换日期、记录类型、照片或年鉴筛选应保护输入，镜头平移不打断编辑', async () => {
+  const { changesEditor } = await server.ssrLoadModule('/src/shared/composables/useUnsavedGuard.ts')
+  const route = (name, params = {}, query = {}) => ({ name, params, query })
+  for (const [name, key] of [['timeline-day', 'date'], ['timeline-entry', 'type']]) {
+    assert.equal(changesEditor(route(name, { [key]: 'new' }), route(name, { [key]: 'old' })), true)
+  }
+  for (const [name, key] of [['manage-albums', 'photo'], ['timeline', 'stageId'], ['timeline-year', 'types']]) {
+    assert.equal(changesEditor(route(name, {}, { [key]: 'new' }), route(name)), true)
+  }
+  assert.equal(changesEditor(route('timeline', {}, { center: '2026-12-10', scale: '25' }), route('timeline')), false)
+})
+
 test('切换会话后忽略先前恢复请求，业务请求只带当前账号标识', async t => {
   const { get } = await server.ssrLoadModule('/src/shared/api/http.ts')
   const store = useAuthStore(createPinia())
