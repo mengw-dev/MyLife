@@ -189,10 +189,13 @@ public class StudyRecordServiceImpl implements StudyRecordService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void delete(Long id) {
+    public void delete(Long id, Long expectedVersion) {
         long userId = accountWriteLock.lockCurrentUser();
         TrialRecordReference reference = trialRecords.requireRecord(EntryType.STUDY, userId, id, "学习记录不存在");
         StudyRecord record = requireOwnedStudyRecord(reference.ownerUserId(), reference.recordId());
+        if (expectedVersion != null && !expectedVersion.equals(record.getVersion())) {
+            throw RecordVersions.conflict();
+        }
         trialRecords.hideTemplateRecordIfPresent(EntryType.STUDY, userId, reference);
         if (reference.isOwnedBy(userId)) {
             deletedRecords.archiveBeforeDelete(userId, DeletedRecordType.STUDY, record.getId());

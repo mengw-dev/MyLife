@@ -224,10 +224,13 @@ public class DiaryServiceImpl implements DiaryService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void delete(Long id) {
+    public void delete(Long id, Long expectedVersion) {
         long userId = accountWriteLock.lockCurrentUser();
         TrialRecordReference reference = trialRecords.requireRecord(EntryType.DIARY, userId, id, "日记不存在");
         Diary diary = requireOwnedDiary(reference.ownerUserId(), reference.recordId());
+        if (expectedVersion != null && !expectedVersion.equals(diary.getVersion())) {
+            throw diaryVersionConflict();
+        }
         trialRecords.hideTemplateRecordIfPresent(EntryType.DIARY, userId, reference);
         if (reference.isOwnedBy(userId)) {
             // 关联表随外键级联删除；事件保留并解除 diary_id；被引用的照片不删除。

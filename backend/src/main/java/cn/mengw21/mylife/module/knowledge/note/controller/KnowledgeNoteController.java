@@ -96,8 +96,11 @@ public class KnowledgeNoteController {
 
     @Operation(summary = "删除笔记", description = "学习记录保留并解除关联，保留原笔记标题快照")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
-        noteService.delete(id);
+    public ApiResponse<Void> delete(
+        @PathVariable Long id,
+        @RequestParam(required = false) @PositiveOrZero Long expectedVersion
+    ) {
+        noteService.delete(id, expectedVersion);
         return ApiResponse.success("笔记已删除", null);
     }
 

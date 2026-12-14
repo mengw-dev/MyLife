@@ -215,10 +215,13 @@ public class ImportantEventServiceImpl implements ImportantEventService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void delete(Long id) {
+    public void delete(Long id, Long expectedVersion) {
         long userId = accountWriteLock.lockCurrentUser();
         TrialRecordReference reference = trialRecords.requireRecord(EntryType.EVENT, userId, id, "事件不存在");
         ImportantEvent event = requireOwnedEvent(reference.ownerUserId(), reference.recordId());
+        if (expectedVersion != null && !expectedVersion.equals(event.getVersion())) {
+            throw RecordVersions.conflict();
+        }
         trialRecords.hideTemplateRecordIfPresent(EntryType.EVENT, userId, reference);
         if (reference.isOwnedBy(userId)) {
             deletedRecords.archiveBeforeDelete(userId, DeletedRecordType.EVENT, event.getId());

@@ -38,5 +38,5 @@ public interface ImportantEventService {
     /** 修改事件（mediaIds 完整替换照片关联） */
     void update(Long id, ImportantEventSaveRequest request);
 
-    void delete(Long id);
+    void delete(Long id, Long expectedVersion);
 }

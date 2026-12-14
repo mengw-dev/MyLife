@@ -77,7 +77,17 @@ class DeletedRecordFlowTest extends BaseIntegrationTest {
                 Long.class, currentUserId(owner))).isEqualTo(1L);
         }
         perform(owner, post(TRASH + "/" + removed + "/restore"), 404);
-        long again = remove(owner, detail);
+        int conflictCode = switch (resource) {
+            case "diaries" -> 40902;
+            case "knowledge/notes" -> 40903;
+            default -> 40905;
+        };
+        mockMvc.perform(withCsrf(delete(detail), fetchCsrfToken()).session(owner).param("expectedVersion", "0"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value(conflictCode));
+        mockMvc.perform(get(detail).session(owner)).andExpect(jsonPath("$.data.version").value(1));
+        mockMvc.perform(get(TRASH).session(owner)).andExpect(jsonPath("$.data.total").value(0));
+        long again = remove(owner, detail + "?expectedVersion=1");
         perform(owner, delete(TRASH + "/" + again), 200);
         perform(owner, post(TRASH + "/" + again + "/restore"), 404);
     }

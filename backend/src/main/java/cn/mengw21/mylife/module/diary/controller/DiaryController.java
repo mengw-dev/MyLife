@@ -100,8 +100,11 @@ public class DiaryController {
 
     @Operation(summary = "删除日记", description = "关联的重要事件保留并解除关联；被引用的照片不删除")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
-        diaryService.delete(id);
+    public ApiResponse<Void> delete(
+        @PathVariable Long id,
+        @RequestParam(required = false) @PositiveOrZero Long expectedVersion
+    ) {
+        diaryService.delete(id, expectedVersion);
         return ApiResponse.success("日记已删除", null);
     }
 }

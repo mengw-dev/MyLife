@@ -57,5 +57,5 @@ public interface DiaryService {
     void update(Long id, DiarySaveRequest request);
 
     /** 删除日记：关联事件保留并解除关联，照片不删除 */
-    void delete(Long id);
+    void delete(Long id, Long expectedVersion);
 }

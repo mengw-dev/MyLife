@@ -45,5 +45,5 @@ public interface StudyRecordService {
     void update(Long id, StudyRecordSaveRequest request);
 
     /** 删除学习记录 */
-    void delete(Long id);
+    void delete(Long id, Long expectedVersion);
 }

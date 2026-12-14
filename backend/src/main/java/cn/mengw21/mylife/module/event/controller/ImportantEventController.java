@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Pattern;
 import org.springframework.web.bind.annotation.RequestHeader;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -93,8 +94,11 @@ public class ImportantEventController {
 
     @Operation(summary = "删除事件")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
-        eventService.delete(id);
+    public ApiResponse<Void> delete(
+        @PathVariable Long id,
+        @RequestParam(required = false) @PositiveOrZero Long expectedVersion
+    ) {
+        eventService.delete(id, expectedVersion);
         return ApiResponse.success("事件已删除", null);
     }
 }

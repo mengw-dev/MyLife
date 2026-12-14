@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Pattern;
 import org.springframework.web.bind.annotation.RequestHeader;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -92,8 +93,11 @@ public class StudyRecordController {
 
     @Operation(summary = "删除学习记录")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id) {
-        studyRecordService.delete(id);
+    public ApiResponse<Void> delete(
+        @PathVariable Long id,
+        @RequestParam(required = false) @PositiveOrZero Long expectedVersion
+    ) {
+        studyRecordService.delete(id, expectedVersion);
         return ApiResponse.success("学习记录已删除", null);
     }
 }

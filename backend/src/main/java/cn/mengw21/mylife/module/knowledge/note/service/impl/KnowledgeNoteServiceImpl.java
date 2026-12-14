@@ -180,9 +180,12 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void delete(Long id) {
+    public void delete(Long id, Long expectedVersion) {
         long userId = accountWriteLock.lockCurrentUser();
         KnowledgeNote note = requireOwnedNote(userId, id);
+        if (expectedVersion != null && !expectedVersion.equals(note.getVersion())) {
+            throw noteVersionConflict();
+        }
         // 外键将学习记录的 note_id 置空，标题快照保留。
         deletedRecords.archiveBeforeDelete(userId, DeletedRecordType.NOTE, note.getId());
         noteMapper.deleteById(note.getId());

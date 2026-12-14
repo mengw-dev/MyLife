@@ -46,7 +46,7 @@ public interface KnowledgeNoteService {
     void update(Long id, KnowledgeNoteSaveRequest request);
 
     /** 删除笔记：学习记录保留并解除关联，标题快照不丢 */
-    void delete(Long id);
+    void delete(Long id, Long expectedVersion);
 
     /** 查看某篇笔记的历史学习记录（按学习日期倒序） */
     List<StudyRecordVO> listStudyRecords(Long id, long page, long pageSize);
