@@ -6,12 +6,22 @@ from io import BytesIO
 from pathlib import Path
 from subprocess import CalledProcessError, CompletedProcess
 from tempfile import TemporaryDirectory
+import gzip
 import os
 import tarfile
 import unittest
 from unittest.mock import patch
 
 import maintenance
+
+
+def write_database(_command, output):
+    output.write_bytes(gzip.compress(b"CREATE TABLE `t_user` (id BIGINT);\n"))
+
+
+def write_media(_command, *_args, stdout):
+    with tarfile.open(fileobj=stdout, mode="w:gz"):
+        pass
 
 
 class BackupMonitorTest(unittest.TestCase):
@@ -24,8 +34,9 @@ class BackupMonitorTest(unittest.TestCase):
         stamp = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
         folder = self.root / stamp.strftime(maintenance.BACKUP_STAMP_FORMAT)
         folder.mkdir()
-        for name in maintenance.BACKUP_FILES:
-            (folder / name).write_bytes(name.encode())
+        write_database(None, folder / "database.sql.gz")
+        with (folder / "media.tar.gz").open("wb") as media:
+            write_media(None, stdout=media)
         (folder / "SHA256SUMS").write_text(maintenance.checksums(folder), encoding="ascii")
         return folder
 
@@ -99,6 +110,68 @@ class BackupMonitorTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "为空"):
                 maintenance.monitor("https://example.test/health", self.root, 18, metadata_only=True)
 
+    def test_restore_rejects_invalid_archives_even_with_matching_digests(self):
+        folder = self.publish(1)
+        for archive, content, error in (
+            ("database.sql.gz", b"not gzip", "数据库"),
+            ("database.sql.gz", gzip.compress(b""), "用户表"),
+            ("database.sql.gz", gzip.compress(b"-- empty schema"), "用户表"),
+            ("database.sql.gz", (folder / "database.sql.gz").read_bytes()[:-1], "数据库"),
+            ("media.tar.gz", (folder / "media.tar.gz").read_bytes()[:-1], "媒体"),
+            ("media.tar.gz", gzip.compress(b"not tar"), "媒体"),
+        ):
+            with self.subTest(archive=archive, error=error), patch.object(maintenance, "run") as run:
+                path = folder / archive
+                original = path.read_bytes()
+                path.write_bytes(content)
+                (folder / "SHA256SUMS").write_text(maintenance.checksums(folder), encoding="ascii")
+                with self.assertRaisesRegex(ValueError, error):
+                    maintenance.restore(self.root / "test.env", folder)
+                run.assert_not_called()
+                with self.assertRaisesRegex(ValueError, error):
+                    self.monitor()
+                path.write_bytes(original)
+
+    def test_restore_uses_isolated_project_and_checks_schema_before_media(self):
+        folder = self.publish(1)
+        with (
+            patch.object(maintenance, "run") as run,
+            patch.object(maintenance.subprocess, "Popen") as client,
+        ):
+            process = client.return_value.__enter__.return_value
+            process.stdin = BytesIO()
+            process.wait.return_value = 0
+            maintenance.restore(self.root / "test.env", folder)
+        up, schema, media = run.call_args_list
+        command = up.args[0]
+        self.assertEqual(command[-2], "--project-name")
+        self.assertTrue(command[-1].startswith("mylife-restore-"))
+        self.assertEqual(up.args[1:], ("up", "-d", "--wait", "mysql"))
+        self.assertEqual(client.call_args.args[0][:len(command)], command)
+        self.assertEqual(schema.args[0], command)
+        self.assertIn(b"flyway_schema_history", schema.kwargs["input"])
+        self.assertEqual(media.args[0], command)
+        self.assertIn("-xzf", media.args)
+
+    def test_corrupt_local_backup_cannot_publish_or_trigger_retention(self):
+        old = self.publish(31 * 24)
+        with (
+            patch.object(maintenance, "pause_backend"),
+            patch.object(maintenance, "save_database", side_effect=lambda _, output: output.touch()),
+            patch.object(maintenance, "run", write_media),
+            self.assertRaisesRegex(ValueError, "用户表"),
+        ):
+            maintenance.backup(["docker"], self.root, None, 30)
+        self.assertEqual(list(self.root.iterdir()), [old])
+
+    def test_service_outage_does_not_hide_backup_failure(self):
+        self.publish(48)
+        with (
+            patch.object(maintenance, "urlopen", side_effect=OSError("down")),
+            self.assertRaisesRegex(RuntimeError, "健康检查.*备份.*时间"),
+        ):
+            maintenance.monitor("https://example.test/health", self.root, 18)
+
     def test_backup_retention_is_opt_in(self):
         argv = ["maintenance.py", "backup", str(self.root), "--offsite", str(self.root / "replica"), "--require-mount"]
         for setting, expected in (("", None), ("30", 30)):
@@ -116,13 +189,9 @@ class BackupMonitorTest(unittest.TestCase):
         replica = self.root / "unmounted"
         replica.mkdir()
 
-        def write_media(command, *args, stdout):
-            with tarfile.open(fileobj=stdout, mode="w:gz"):
-                pass
-
         with (
             patch.object(maintenance, "pause_backend"),
-            patch.object(maintenance, "save_database", side_effect=lambda _command, output: output.write_bytes(b"db")),
+            patch.object(maintenance, "save_database", side_effect=write_database),
             patch.object(maintenance, "run", write_media),
             patch.object(maintenance.subprocess, "run", return_value=CompletedProcess([], 1)),
             self.assertRaisesRegex(ValueError, "未挂载"),
@@ -156,9 +225,8 @@ class BackupMonitorTest(unittest.TestCase):
         old_backup = self.publish(31 * 24)
         with (
             patch.object(maintenance, "pause_backend"),
-            patch.object(maintenance, "save_database"),
-            patch.object(maintenance, "run"),
-            patch.object(maintenance, "checksums", return_value=""),
+            patch.object(maintenance, "save_database", side_effect=write_database),
+            patch.object(maintenance, "run", write_media),
             self.assertRaisesRegex(ValueError, "异地加密存储"),
         ):
             maintenance.backup(["docker"], self.root, self.root / "unavailable", 30)
@@ -182,13 +250,9 @@ class BackupMonitorTest(unittest.TestCase):
             yield
             raise CalledProcessError(1, command)
 
-        def write_media(command, *args, stdout):
-            with tarfile.open(fileobj=stdout, mode="w:gz"):
-                pass
-
         with (
             patch.object(maintenance, "pause_backend", fail_restart),
-            patch.object(maintenance, "save_database", side_effect=lambda command, output: output.touch()),
+            patch.object(maintenance, "save_database", side_effect=write_database),
             patch.object(maintenance, "run", write_media),
             self.assertRaisesRegex(RuntimeError, "备份已发布，后端未恢复健康"),
         ):

@@ -15,6 +15,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
+import zlib
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -102,6 +103,7 @@ def backup(command, destination, offsite, retention_days=None, *, require_mount=
             if not snapshot_saved:
                 raise
             restart_failure = error
+        validate_archives(folder)
         (folder / "SHA256SUMS").write_text(checksums(folder), encoding="ascii", newline="\n")
         published = folder.rename(destination / stamp)
     print(published, flush=True)
@@ -162,13 +164,37 @@ def verify_backup_checksums(folder):
         raise ValueError(f"备份 SHA-256 校验失败：{folder.name}")
 
 
+def validate_archives(folder):
+    # SHA-256 只能验证发布后是否变化，无法识别生成时就是空包或残缺包的情况。
+    try:
+        with gzip.open(folder / BACKUP_FILES[0], "rb") as source:
+            has_users = False
+            for block in iter(lambda: source.readline(65536), b""):
+                # mysqldump 的 INSERT 可很长；限制单次读取，且读到 EOF 以核对 gzip 尾部。
+                if block.startswith(b"CREATE TABLE `t_user` "):
+                    has_users = True
+            if not has_users:
+                raise ValueError("数据库备份缺少 MyLife 用户表结构")
+    except (gzip.BadGzipFile, EOFError, zlib.error) as error:
+        raise ValueError("数据库备份损坏") from error
+
+    try:
+        with gzip.open(folder / BACKUP_FILES[1], "rb") as source:
+            with tarfile.open(fileobj=source, mode="r|") as archive:
+                for member in archive:
+                    path = PurePosixPath(member.name)
+                    if path.is_absolute() or ".." in path.parts or not (member.isfile() or member.isdir()):
+                        raise ValueError("媒体备份包含不安全路径或文件类型")
+            # tar 在结束块处停止；gzip 仍可能因截断或 CRC 不匹配而失败。
+            while source.read(65536):
+                pass
+    except (gzip.BadGzipFile, EOFError, zlib.error, tarfile.TarError) as error:
+        raise ValueError("媒体备份损坏") from error
+
+
 def validate_backup(folder):
     verify_backup_checksums(folder)
-    with tarfile.open(folder / BACKUP_FILES[1], "r:gz") as archive:
-        for member in archive:
-            path = PurePosixPath(member.name)
-            if path.is_absolute() or ".." in path.parts or not (member.isfile() or member.isdir()):
-                raise ValueError("媒体备份包含不安全路径或文件类型")
+    validate_archives(folder)
 
 
 def restore(env_file, folder):
@@ -185,6 +211,8 @@ def restore(env_file, folder):
             shutil.copyfileobj(source, client.stdin)
         if client.wait():
             raise RuntimeError("数据库恢复失败")
+    run(command, "exec", "-T", "mysql", "sh", "-ec", MYSQL_CLIENT,
+        input=b"SELECT 1 FROM t_user LIMIT 0; SELECT 1 FROM flyway_schema_history LIMIT 0;")
     with (folder / BACKUP_FILES[1]).open("rb") as source:
         run(command, "run", "--pull", "never", "-T", "--rm", "--no-deps", "--entrypoint", "tar",
             "backend", "-C", "/var/lib/mylife/media", "-xzf", "-", stdin=source)
@@ -194,9 +222,26 @@ def restore(env_file, folder):
 def monitor(health_url, backup_directory, maximum_age_hours, *, require_mount=False, metadata_only=False):
     if maximum_age_hours < 1:
         raise ValueError("备份告警时限至少为 1 小时")
-    with urlopen(health_url, timeout=8) as response:
-        if json.load(response).get("status") != "UP":
-            raise RuntimeError("生产健康检查未通过")
+    health_error = None
+    try:
+        with urlopen(health_url, timeout=8) as response:
+            result = json.load(response)
+            if not isinstance(result, dict) or result.get("status") != "UP":
+                raise RuntimeError("生产健康检查未通过")
+    except (OSError, ValueError, RuntimeError) as error:
+        health_error = error
+    try:
+        check_latest_backup(backup_directory, maximum_age_hours, require_mount, metadata_only)
+    except (OSError, ValueError, RuntimeError) as error:
+        if health_error:
+            raise RuntimeError(f"生产健康检查未通过，备份检查也失败：{error}") from health_error
+        raise
+    if health_error:
+        raise RuntimeError("生产健康检查未通过") from health_error
+    print("服务健康")
+
+
+def check_latest_backup(backup_directory, maximum_age_hours, require_mount, metadata_only):
     if require_mount:
         require_offsite_mount(backup_directory)
     # Published snapshots use UTC directory names. Temporary snapshots are dot-prefixed.
@@ -217,10 +262,10 @@ def monitor(health_url, backup_directory, maximum_age_hours, *, require_mount=Fa
             file = newest / name
             if not file.is_file() or file.stat().st_size == 0:
                 raise ValueError(f"备份文件缺失或为空：{newest.name}")
-        print(f"服务健康，最新备份时间及文件状态正常（未重算摘要）：{newest.name}")
+        print(f"最新备份时间及文件状态正常（未重算摘要）：{newest.name}")
     else:
-        verify_backup_checksums(newest)
-        print(f"服务健康，最新备份通过 SHA-256 校验：{newest.name}")
+        validate_backup(newest)
+        print(f"最新备份通过 SHA-256 和归档格式校验：{newest.name}")
 
 
 def read_media_storage_keys(command):
