@@ -1,19 +1,18 @@
 package cn.mengw21.mylife.module.cleanup;
 
 import cn.mengw21.mylife.module.auth.service.account.UserCleanupService;
-
-import cn.mengw21.mylife.module.exportdata.archive.jobs.AccountArchiveJobs;
 import cn.mengw21.mylife.module.diary.entity.Diary;
 import cn.mengw21.mylife.module.diary.mapper.DiaryMapper;
 import cn.mengw21.mylife.module.event.entity.ImportantEvent;
 import cn.mengw21.mylife.module.event.mapper.ImportantEventMapper;
+import cn.mengw21.mylife.module.exportdata.archive.jobs.AccountArchiveJobs;
 import cn.mengw21.mylife.module.knowledge.category.entity.KnowledgeCategory;
 import cn.mengw21.mylife.module.knowledge.category.mapper.KnowledgeCategoryMapper;
 import cn.mengw21.mylife.module.knowledge.note.entity.KnowledgeNote;
 import cn.mengw21.mylife.module.knowledge.note.mapper.KnowledgeNoteMapper;
 import cn.mengw21.mylife.module.media.entity.MediaFile;
 import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
-import cn.mengw21.mylife.module.media.service.MediaStorageService;
+import cn.mengw21.mylife.module.media.mapper.PendingMediaDeletionMapper;
 import cn.mengw21.mylife.module.stage.entity.LifeStage;
 import cn.mengw21.mylife.module.stage.mapper.LifeStageMapper;
 import cn.mengw21.mylife.module.study.entity.StudyRecord;
@@ -25,8 +24,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 /**
  * 用户数据清理实现
@@ -51,18 +48,13 @@ public class UserCleanupServiceImpl implements UserCleanupService {
     private final LifeStageMapper lifeStageMapper;
     private final YearProfileMapper yearProfileMapper;
     private final MediaFileMapper mediaFileMapper;
-    private final MediaStorageService mediaStorageService;
+    private final PendingMediaDeletionMapper pendingDeletions;
     private final AccountArchiveJobs archiveJobs;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteUserOwnedData(Long userId) {
         archiveJobs.queueAccountFilesForDeletion(userId);
-        // 先取出该用户全部媒体文件（数据库记录删除后再清理物理文件，
-        // 保证"数据库事务"与"文件系统"分离时即使文件删除失败也不影响数据一致性）
-        List<MediaFile> mediaFiles = mediaFileMapper.selectList(
-            Wrappers.<MediaFile>lambdaQuery().eq(MediaFile::getUserId, userId)
-        );
 
         // 1. 学习记录 / 重要事件 / 日记（关联表随外键级联删除）
         studyRecordMapper.delete(Wrappers.<StudyRecord>lambdaQuery().eq(StudyRecord::getUserId, userId));
@@ -78,14 +70,9 @@ public class UserCleanupServiceImpl implements UserCleanupService {
         lifeStageMapper.delete(Wrappers.<LifeStage>lambdaQuery().eq(LifeStage::getUserId, userId));
         yearProfileMapper.delete(Wrappers.<YearProfile>lambdaQuery().eq(YearProfile::getUserId, userId));
 
-        // 3. 媒体记录
+        // 3. 文件任务与元数据删除一起提交。物理删除交给后台，注销不等待逐个对象的存储请求。
+        int queuedFiles = pendingDeletions.enqueueUserUploads(userId);
         mediaFileMapper.delete(Wrappers.<MediaFile>lambdaQuery().eq(MediaFile::getUserId, userId));
-
-        // 外层注销事务提交后才清理物理文件。
-        mediaFiles.stream()
-            .filter(media -> media.getStorageKey() != null)
-            .forEach(media -> mediaStorageService.deleteAfterCommit(media.getStorageKey()));
-
-        log.info("用户数据清理完成，userId={}，mediaFiles={}", userId, mediaFiles.size());
+        log.info("用户文件清理已入队，userId={}，queuedFiles={}", userId, queuedFiles);
     }
 }
