@@ -36,7 +36,9 @@ async function pick(date: string) {
   if (side === 'from') {
     active.value = 'to'
     month.value = date.slice(0, 7)
-  } else if (!reversed.value && !invalid.value) {
+  } else {
+    await nextTick()
+    if (reversed.value || invalid.value || active.value !== side) return
     active.value = undefined
     await nextTick()
     root.value?.querySelector<HTMLButtonElement>('.end button')?.focus({ preventScroll: true })
