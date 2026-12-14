@@ -5,12 +5,14 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
 import java.util.Locale;
 
 /** 单实例登录失败计数，窗口从最后一次失败开始计算。 */
 @Component
+@Slf4j
 @RequiredArgsConstructor
 public class LoginAttemptLimiter {
 
@@ -37,10 +39,18 @@ public class LoginAttemptLimiter {
         else failures.asMap().merge(key, 1, Integer::sum);
     }
 
-    public void reset(String username) {
+    /** 登录或密码重置已成功，计数清理失败只能等待原窗口到期，不能将成功操作报为失败。 */
+    public void resetAfterSuccess(String username) {
         String key = username.toLowerCase(Locale.ROOT);
         var store = sharedStore.getIfAvailable();
-        if (store != null) store.clear("login:" + key);
-        else failures.invalidate(key);
+        if (store == null) {
+            failures.invalidate(key);
+            return;
+        }
+        try {
+            store.clear("login:" + key);
+        } catch (RuntimeException failure) {
+            log.warn("登录失败计数未能清除，将按原窗口过期，原因={}", failure.getClass().getSimpleName());
+        }
     }
 }

@@ -61,6 +61,7 @@ public class AccountService {
             Wrappers.<User>lambdaUpdate()
                 .eq(User::getId, userId)
                 .set(User::getPasswordHash, passwordEncoder.encode(request.newPassword()))
+                .setIncrBy(User::getSessionVersion, 1)
         );
         recoveryCodes.deleteCode(userId);
 

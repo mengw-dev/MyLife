@@ -36,6 +36,12 @@ public class DbUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("用户不存在");
         }
         // V1 不实现 RBAC，权限集合为空
-        return new LoginUser(user.getId(), user.getUsername(), user.getPasswordHash(), Collections.emptyList());
+        return new LoginUser(
+            user.getId(),
+            user.getUsername(),
+            user.getPasswordHash(),
+            Collections.emptyList(),
+            user.getSessionVersion()
+        );
     }
 }

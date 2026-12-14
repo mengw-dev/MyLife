@@ -97,7 +97,8 @@ public class AuthServiceImpl implements AuthService {
         User user = new User();
         user.setUsername(request.username());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setNickname(request.nickname());
+        String nickname = request.nickname();
+        user.setNickname(nickname == null || nickname.isBlank() ? null : nickname.strip());
         // 兼容旧版注册参数；没有业务用途的邮箱不再写入数据库。
         user.setStatus(User.STATUS_ACTIVE);
         userMapper.insert(user);
@@ -136,7 +137,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         // 最后登录时间用于记录，更新失败仍保留已建立的会话。
-        loginAttemptLimiter.reset(request.username());
+        loginAttemptLimiter.resetAfterSuccess(request.username());
         tryUpdateLastLoginAt(account.id());
         return account;
     }
@@ -151,6 +152,7 @@ public class AuthServiceImpl implements AuthService {
         accountWriteLock.lockUser(principal.getId());
         User user = accountService.requireUserById(principal.getId());
         if (!user.getPasswordHash().equals(principal.getPassword())
+            || user.getSessionVersion() != principal.getSessionVersion()
             || !Integer.valueOf(User.STATUS_ACTIVE).equals(user.getStatus())) {
             throw new BadCredentialsException("账号凭据已变化");
         }

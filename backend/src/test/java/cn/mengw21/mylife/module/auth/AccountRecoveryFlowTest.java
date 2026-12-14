@@ -5,6 +5,7 @@ import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -28,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AccountRecoveryFlowTest extends BaseIntegrationTest {
 
     @Autowired LoginAttemptLimiter loginAttempts;
+    @Autowired JdbcTemplate jdbc;
 
     private static final String OLD_PASSWORD = "OldPassword123";
     private static final String NEW_PASSWORD = "NewPassword456";
@@ -56,6 +58,9 @@ class AccountRecoveryFlowTest extends BaseIntegrationTest {
         assertEquals(200, reset(username, second));
         assertFalse(loginAttempts.isBlocked(username));
         assertEquals(400, reset(username, second));
+        assertEquals(1L, jdbc.queryForObject(
+            "SELECT session_version FROM t_user WHERE username = ?", Long.class, username
+        ));
         mockMvc.perform(get("/api/v1/auth/me").session(session)).andExpect(status().isUnauthorized());
         expectLogin(username, OLD_PASSWORD, 401);
         expectLogin(username, NEW_PASSWORD, 200);

@@ -1,11 +1,13 @@
 package cn.mengw21.mylife.module.auth.service;
 
+import cn.mengw21.mylife.module.auth.mapper.UserMapper;
 import cn.mengw21.mylife.security.LoginUser;
 import cn.mengw21.mylife.security.SessionPrincipalIndex;
 import cn.mengw21.mylife.security.TrialLoginUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -22,7 +24,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.List;
+
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class LoginSessionService {
 
@@ -31,6 +36,17 @@ public class LoginSessionService {
     private final CookieCsrfTokenRepository csrfTokens;
     private final SessionRegistry sessionRegistry;
     private final ObjectProvider<SessionPrincipalIndex> principalIndex;
+    private final UserMapper users;
+
+    /** 共享会话的物理撤销可能延迟；普通账号另按数据库中的凭据版本校验。 */
+    public boolean isSessionVersionCurrent(Authentication authentication) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof LoginUser user)
+            || user instanceof TrialLoginUser || principalIndex.getIfAvailable() == null) {
+            return true;
+        }
+        Long current = users.selectActiveSessionVersion(user.getId());
+        return current != null && current == user.getSessionVersion();
+    }
 
     public void establishLoginSession(
         Authentication authentication,
@@ -40,7 +56,8 @@ public class LoginSessionService {
         Authentication sessionAuthentication = authentication;
         if (authentication.getPrincipal() instanceof LoginUser principal) {
             LoginUser identity = principal instanceof TrialLoginUser ? principal :
-                new LoginUser(principal.getId(), principal.getUsername(), null, principal.getAuthorities());
+                new LoginUser(principal.getId(), principal.getUsername(), null, principal.getAuthorities(),
+                    principal.getSessionVersion());
             sessionAuthentication = UsernamePasswordAuthenticationToken.authenticated(identity, null, identity.getAuthorities());
         }
         sessionAuthenticationStrategy.onAuthentication(sessionAuthentication, request, response);
@@ -81,8 +98,13 @@ public class LoginSessionService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                existingSessions.forEach(SessionInformation::expireNow);
-                endLoginSession(request, response, authentication);
+                expireCommittedSessions(existingSessions);
+                try {
+                    endLoginSession(request, response, authentication);
+                } catch (RuntimeException failure) {
+                    SecurityContextHolder.clearContext();
+                    log.warn("账号变更已提交，当前会话注销未完成，原因={}", failure.getClass().getSimpleName());
+                }
             }
         });
     }
@@ -92,9 +114,20 @@ public class LoginSessionService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                sessions.forEach(SessionInformation::expireNow);
+                expireCommittedSessions(sessions);
             }
         });
+    }
+
+    private void expireCommittedSessions(List<SessionInformation> sessions) {
+        for (var session : sessions) {
+            try {
+                session.expireNow();
+            } catch (RuntimeException failure) {
+                // 共享会话由请求入口的数据库版本校验兜底，单个会话故障不应跳过其余设备。
+                log.warn("账号变更已提交，有设备会话未能标记过期，原因={}", failure.getClass().getSimpleName());
+            }
+        }
     }
 
     private void endLoginSession(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {

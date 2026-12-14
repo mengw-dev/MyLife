@@ -26,6 +26,9 @@ public class User extends BaseEntity {
     @ToString.Exclude
     private String passwordHash;
 
+    /** 凭据变更与版本递增在同一事务中提交。 */
+    private Long sessionVersion;
+
     private String nickname;
 
     /** 旧数据兼容字段，新账号不再采集。 */

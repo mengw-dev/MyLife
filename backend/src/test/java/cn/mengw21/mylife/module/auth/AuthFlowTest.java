@@ -3,12 +3,15 @@ package cn.mengw21.mylife.module.auth;
 import cn.mengw21.mylife.module.auth.dto.ChangePasswordRequest;
 import cn.mengw21.mylife.module.auth.dto.LoginRequest;
 import cn.mengw21.mylife.module.auth.dto.RegisterRequest;
+import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
+import cn.mengw21.mylife.module.media.service.MediaStorageService;
 import cn.mengw21.mylife.support.BaseIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -16,19 +19,19 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeoutException;
 
-import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -51,8 +55,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthFlowTest extends BaseIntegrationTest {
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired MediaStorageService mediaStorage;
     @Autowired PlatformTransactionManager transactionManager;
     @MockitoSpyBean AuthenticationManager authenticationManager;
+    @MockitoSpyBean AccountWriteLock accountWriteLock;
 
     @Test
     void stalePageCannotWriteToTheReplacementSession() throws Exception {
@@ -148,7 +154,9 @@ class AuthFlowTest extends BaseIntegrationTest {
         String username = randomUsername();
         var session = registerAndLogin(username, "pass12345");
         var csrf = fetchCsrfToken();
-        var secondChangeStarted = new CountDownLatch(1);
+        long userId = currentUserId(session);
+        var contentionObserved = new CountDownLatch(1);
+        AccountWriteLock observer = AopTestUtils.getUltimateTargetObject(accountWriteLock);
         var transaction = new TransactionTemplate(transactionManager);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -159,8 +167,16 @@ class AuthFlowTest extends BaseIntegrationTest {
                             {"oldPassword":"pass12345","newPassword":"firstPassword123"}
                             """))
                     .andExpect(status().isOk()));
+                // 只有第二次改密所在事务观察到行锁竞争后，才提交第一次改密。
+                doAnswer(call -> {
+                    var conflict = assertThrows(DataAccessException.class, () ->
+                        jdbc.queryForObject("SELECT id FROM t_user WHERE id = ? FOR UPDATE NOWAIT", Long.class, userId)
+                    );
+                    assertTrue(conflict.getMostSpecificCause() instanceof SQLException sql && sql.getErrorCode() == 3572);
+                    contentionObserved.countDown();
+                    return call.callRealMethod();
+                }).when(observer).lockCurrentUser();
                 var request = executor.submit(() -> {
-                    secondChangeStarted.countDown();
                     return mockMvc.perform(withCsrf(put("/api/v1/auth/password"), csrf)
                             .session(session).contentType(MediaType.APPLICATION_JSON)
                             .content("""
@@ -170,11 +186,12 @@ class AuthFlowTest extends BaseIntegrationTest {
                         .andExpect(jsonPath("$.message").value("原密码错误"))
                         .andReturn();
                 });
-                assertTrue(assertDoesNotThrow(() -> secondChangeStarted.await(5, SECONDS)));
-                assertThrows(TimeoutException.class, () -> request.get(250, MILLISECONDS));
+                assertTrue(assertDoesNotThrow(() -> contentionObserved.await(5, SECONDS)));
                 return request;
             });
             secondChange.get(5, SECONDS);
+        } finally {
+            reset(observer);
         }
         mockMvc.perform(withCsrf(post("/api/v1/auth/login"), fetchCsrfToken())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -301,6 +318,21 @@ class AuthFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void registrationNormalizesOptionalNicknameBeforeSaving() throws Exception {
+        for (var value : List.of("  ", "  小孟  ")) {
+            String username = randomUsername();
+            var request = new RegisterRequest(username, "pass12345", value, null);
+            mockMvc.perform(withCsrf(post("/api/v1/auth/register"), fetchCsrfToken())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsBytes(request)))
+                .andExpect(status().isCreated());
+            assertEquals(value.isBlank() ? null : "小孟", jdbc.queryForObject(
+                "SELECT nickname FROM t_user WHERE username = ?", String.class, username
+            ));
+        }
+    }
+
+    @Test
     @DisplayName("修改昵称后当前用户接口返回已保存的昵称")
     void updateNicknameIsVisibleInCurrentUser() throws Exception {
         var session = registerAndLogin(randomUsername(), "pass12345");
@@ -336,6 +368,9 @@ class AuthFlowTest extends BaseIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.code").value(0));
 
+        assertEquals(1L, jdbc.queryForObject(
+            "SELECT session_version FROM t_user WHERE username = ?", Long.class, username
+        ));
         // 旧密码登录 → 401
         csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(post("/api/v1/auth/login"), csrf)
@@ -370,7 +405,8 @@ class AuthFlowTest extends BaseIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"第一篇\",\"content\":\"正文\",\"recordDate\":\"2026-11-06\"}"))
             .andExpect(status().isCreated());
-        uploadPng(session);
+        long photoId = uploadPng(session);
+        String key = jdbc.queryForObject("SELECT storage_key FROM media_file WHERE id = ?", String.class, photoId);
 
         csrf = fetchCsrfToken();
         mockMvc.perform(withCsrf(delete("/api/v1/account"), csrf).session(session)
@@ -405,6 +441,11 @@ class AuthFlowTest extends BaseIntegrationTest {
             assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE user_id = ?",
                 Integer.class, userId), table);
         }
+        String pending = "SELECT COUNT(*) FROM pending_media_deletion WHERE storage_key = ?";
+        assertEquals(1, jdbc.queryForObject(pending, Integer.class, key));
+        assertTrue(Files.isRegularFile(Path.of(TEST_UPLOAD_DIR, key)));
+        mediaStorage.retryPendingDeletions();
+        assertEquals(0, jdbc.queryForObject(pending, Integer.class, key));
         Path userDir = Path.of(TEST_UPLOAD_DIR, String.valueOf(userId));
         if (Files.exists(userDir)) {
             try (var files = Files.walk(userDir)) {

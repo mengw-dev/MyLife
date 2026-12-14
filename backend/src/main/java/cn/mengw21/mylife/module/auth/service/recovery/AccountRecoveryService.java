@@ -81,6 +81,7 @@ public class AccountRecoveryService {
             Wrappers.<User>lambdaUpdate()
                 .eq(User::getId, userId)
                 .set(User::getPasswordHash, passwords.encode(request.newPassword()))
+                .setIncrBy(User::getSessionVersion, 1)
         );
         recoveryCodes.deleteCode(userId);
         sessions.expireAccountSessionsAfterCommit(userId);
@@ -88,7 +89,7 @@ public class AccountRecoveryService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                loginAttempts.reset(username);
+                loginAttempts.resetAfterSuccess(username);
             }
         });
     }

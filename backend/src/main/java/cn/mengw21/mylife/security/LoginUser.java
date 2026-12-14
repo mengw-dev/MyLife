@@ -19,6 +19,9 @@ public class LoginUser implements UserDetails {
 
     private final String username;
 
+    /** 老版本已序列化的登录主体反序列化为 0，与迁移初值一致。 */
+    private final long sessionVersion;
+
     /** 供认证使用的 BCrypt 密码哈希。 */
     private final String password;
 
@@ -30,8 +33,19 @@ public class LoginUser implements UserDetails {
         String password,
         Collection<? extends GrantedAuthority> authorities
     ) {
+        this(id, username, password, authorities, 0L);
+    }
+
+    public LoginUser(
+        Long id,
+        String username,
+        String password,
+        Collection<? extends GrantedAuthority> authorities,
+        long sessionVersion
+    ) {
         this.id = id;
         this.username = username;
+        this.sessionVersion = sessionVersion;
         this.password = password;
         this.authorities = authorities == null ? Collections.emptyList() : authorities;
     }

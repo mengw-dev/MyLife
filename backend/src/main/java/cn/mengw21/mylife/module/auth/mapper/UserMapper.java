@@ -9,4 +9,7 @@ import org.apache.ibatis.annotations.Select;
 public interface UserMapper extends BaseMapper<User> {
     @Select("SELECT id FROM t_user WHERE id = #{userId} FOR UPDATE")
     Long selectUserIdForUpdate(long userId);
+
+    @Select("SELECT session_version FROM t_user WHERE id = #{userId} AND status = 1")
+    Long selectActiveSessionVersion(long userId);
 }
