@@ -26,7 +26,11 @@ const { data, error, loading, retry } = useResource(() => {
   void auth.generation
   return fetchMonthProfile(year.value, month.value)
 })
-useUnsavedGuard(() => !!(editing.value && (editor.value?.dirty || editor.value?.busy)))
+const confirmDiscard = useUnsavedGuard(() => !!(editing.value && (editor.value?.dirty || editor.value?.busy)))
+
+async function cancelEditing() {
+  if (!editor.value?.busy && await confirmDiscard()) editing.value = false
+}
 
 const hasReview = computed(() => !!(data.value?.title || data.value?.summary || data.value?.coverMediaId))
 const coverUrl = computed(() => data.value?.coverMediaId ? mediaThumbnailUrl(data.value.coverMediaId, 'medium') : '')
@@ -96,14 +100,14 @@ function onSaved(profile: MonthProfile) {
               <p v-if="data.summary" class="review-summary">{{ data.summary }}</p>
               <CollectionEmpty v-if="!hasReview" compact title="这个月还没有写下回顾" />
               <div class="review-actions">
-                <button v-if="!hasReview" type="button" class="primary-link" @click="editing = true">写下本月回顾</button>
-                <button v-else type="button" class="quiet-button" @click="editing = true">编辑回顾</button>
+          <button v-if="!hasReview" type="button" class="primary-link" @click="notice = ''; editing = true">写下本月回顾</button>
+          <button v-else type="button" class="quiet-button" @click="notice = ''; editing = true">编辑回顾</button>
                 <span v-if="notice" role="status" class="review-notice">{{ notice }}</span>
               </div>
             </div>
           </article>
           <MonthReviewEditor v-else :key="selected" ref="editor" :profile="data" cancellable
-            @saved="onSaved" @cancel="editing = false">
+          @saved="onSaved" @cancel="cancelEditing">
             <template #status><span role="status">{{ notice }}</span></template>
           </MonthReviewEditor>
         </template>

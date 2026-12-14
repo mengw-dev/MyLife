@@ -76,7 +76,11 @@ function hasUnsavedChanges() {
     || cover.value[0] !== (original?.coverMediaId ?? undefined)
     || highlightKeys(highlights.value) !== highlightKeys(original?.highlights))
 }
-useUnsavedGuard(() => uploading.value || busy.value || hasUnsavedChanges())
+const confirmDiscard = useUnsavedGuard(() => uploading.value || busy.value || hasUnsavedChanges())
+
+async function cancelEditing() {
+  if (!busy.value && !uploading.value && await confirmDiscard()) editing.value = false
+}
 const isSelectedYearValid = () => Number.isInteger(year.value) && year.value >= 1000 && year.value <= 9999
 watch(year, () => {
   notice.value = ''
@@ -86,6 +90,7 @@ watch(year, () => {
 async function beginEditing() {
   if (busy.value) return
   busy.value = true
+  notice.value = ''
   saveError.value = ''
   needsReview.value = false
   latest.value = undefined
@@ -106,10 +111,15 @@ async function beginEditing() {
 }
 
 async function readLatest() {
+  const selected = year.value
+  const baseline = editingBaseline.value
   try {
-    latest.value = await yearProfileApi.read(year.value)
+    const current = await yearProfileApi.read(selected)
+    if (selected === year.value && baseline === editingBaseline.value && needsReview.value) latest.value = current
   } catch {
-    saveError.value = '暂时无法读取最新年度回顾，当前输入仍保留。'
+    if (selected === year.value && baseline === editingBaseline.value && needsReview.value) {
+      saveError.value = '暂时无法读取最新年度回顾，当前输入仍保留。'
+    }
   }
 }
 
@@ -238,7 +248,7 @@ async function confirmYearProfileDeletion() {
         </section>
         <footer class="annual-actions">
           <span role="status">{{ notice }}</span>
-          <button type="button" class="quiet-button" :disabled="busy || uploading" @click="editing = false">取消</button>
+        <button type="button" class="quiet-button" :disabled="busy || uploading" @click="cancelEditing">取消</button>
           <button type="submit" class="primary-link" :disabled="!data || !!error || loading || busy || uploading || !isSelectedYearValid() || needsReview">{{ busy ? '处理中…' : '保存回顾' }}</button>
         </footer>
       </form>
