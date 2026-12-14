@@ -59,14 +59,14 @@ public class MediaStorageService {
         try {
             storage.store(storageKey, new ByteArrayResource(bytes), bytes.length);
         } catch (IOException e) {
-            deleteFileOrLogFailure(storageKey);
+            tryDelete(storageKey);
             throw new IllegalStateException("文件保存失败", e);
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
                 if (status == STATUS_ROLLED_BACK) {
-                    deleteFileOrLogFailure(storageKey);
+                    tryDelete(storageKey);
                 }
             }
         });
@@ -82,22 +82,32 @@ public class MediaStorageService {
      *
      * @return true 删除成功或文件本就不存在
      */
-    public boolean deleteQuietly(String storageKey) {
+    private boolean tryDelete(String storageKey) {
         try {
             storage.delete(storageKey);
             return true;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException failure) {
+            // 存储错误可能包含本地路径或对象地址；只记录可关联的指纹及错误分类。
+            var cause = failure.getCause() == null ? failure : failure.getCause();
+            log.warn("私有文件待清理，keyHash={}，reason={}",
+                Integer.toHexString(storageKey.hashCode()), cause.getClass().getSimpleName());
             return false;
         }
     }
 
+    /** 批量清理及后台作业只投递任务，避免远程删除阻塞已经提交的业务。 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void queueDeletion(String key) {
+        pendingDeletions.enqueue(key);
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteAfterCommit(String key) {
-        pendingDeletions.enqueue(key);
+        queueDeletion(key);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                deleteFileOrLogFailure(key);
+                tryDelete(key);
             }
         });
     }
@@ -109,13 +119,7 @@ public class MediaStorageService {
 
     private void deletePendingFiles() {
         for (String key : pendingDeletions.listDueKeys()) {
-            compensation.retry(key, this::deleteQuietly);
-        }
-    }
-
-    private void deleteFileOrLogFailure(String key) {
-        if (!deleteQuietly(key)) {
-            log.warn("媒体文件待清理，storageKey={}", key);
+            compensation.retry(key, this::tryDelete);
         }
     }
 }

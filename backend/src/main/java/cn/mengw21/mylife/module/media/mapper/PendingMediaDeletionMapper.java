@@ -10,11 +10,21 @@ import java.util.List;
 
 @Mapper
 public interface PendingMediaDeletionMapper {
+    /** 过期清理、账号注销、旧任务结束可能同时登记同一产物。保留队列原有的退避时间。 */
     @Insert("""
         INSERT INTO pending_media_deletion (storage_key, next_attempt_at)
         VALUES (#{storageKey}, UTC_TIMESTAMP(3))
+        ON DUPLICATE KEY UPDATE next_attempt_at = pending_media_deletion.next_attempt_at
         """)
     void enqueue(String storageKey);
+
+    @Insert("""
+        INSERT INTO pending_media_deletion (storage_key, next_attempt_at)
+        SELECT storage_key, UTC_TIMESTAMP(3)
+        FROM media_file
+        WHERE user_id = #{userId} AND storage_key IS NOT NULL
+        """)
+    int enqueueUserUploads(long userId);
 
     @Insert("""
         INSERT INTO pending_media_deletion (storage_key, next_attempt_at)
