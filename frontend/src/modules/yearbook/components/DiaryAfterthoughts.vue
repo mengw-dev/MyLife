@@ -8,7 +8,7 @@ import { todayKey } from '@/shared/utils/date'
 import { yearbookApi } from '../api/yearbook.api'
 import { elapsedDays } from '../reading'
 
-const props = defineProps<{ id: string; date: string }>()
+const props = defineProps<{ id: string; date: string; disabled?: boolean }>()
 const auth = useAuthStore()
 const { data, loading, error, retry } = useResource(() => {
   void auth.generation
@@ -18,16 +18,20 @@ const text = ref(''), problem = ref('')
 const field = ref<HTMLTextAreaElement>()
 const editing = ref(false), busy = ref(false)
 let attempt: { key: string; content: string } | undefined
-useUnsavedGuard(() => busy.value || !!text.value.trim())
+const confirmDiscard = useUnsavedGuard(() => busy.value || !!text.value.trim())
+defineExpose({ editing, busy })
 async function begin() {
   editing.value = true
   await nextTick()
   field.value?.focus()
 }
-function cancel() {
+function resetEditor() {
   text.value = problem.value = ''
   editing.value = false
   attempt = undefined
+}
+async function cancel() {
+  if (!busy.value && await confirmDiscard()) resetEditor()
 }
 async function save() {
   const content = text.value.trim()
@@ -40,7 +44,7 @@ async function save() {
     const result = await yearbookApi.append(props.id, attempt.key, content)
     if (generation !== auth.generation) return
     data.value = result
-    cancel()
+    resetEditor()
   } catch (cause) {
     problem.value = cause instanceof Error ? cause.message : '未能保存，请重试'
   } finally { busy.value = false }
@@ -70,7 +74,7 @@ async function remove(id: string) {
       <header>
         <strong>后来</strong><time>{{ note.writtenOn }}</time>
         <span v-if="elapsedDays(date, note.writtenOn)">相隔 {{ elapsedDays(date, note.writtenOn) }} 天</span>
-        <button v-if="!editing" class="quiet-button" :disabled="busy" @click="remove(note.id)">删除</button>
+        <button v-if="!editing" class="quiet-button" :disabled="busy || disabled" @click="remove(note.id)">删除</button>
       </header>
       <p>{{ note.content }}</p>
     </article>
@@ -81,7 +85,7 @@ async function remove(id: string) {
       <footer><button class="quiet-button" type="button" :disabled="busy" @click="cancel">取消</button>
         <button class="primary-link" :disabled="busy || !text.trim()">保存后来</button></footer>
     </form>
-    <button v-else-if="data && date <= todayKey()" class="quiet-button write" :disabled="busy" @click="begin">＋ 写下「后来」</button>
+    <button v-else-if="data && date <= todayKey()" class="quiet-button write" :disabled="busy || disabled" @click="begin">＋ 写下「后来」</button>
   </section>
 </template>
 

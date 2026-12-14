@@ -29,6 +29,7 @@ const store = useTimelineStore()
 const searchReturn = useSearchReturn()
 const DayRecordDialog = defineAsyncComponent(() => import('../components/DayRecordDialog.vue'))
 const editing = ref(false)
+const afterthoughts = ref<InstanceType<typeof DiaryAfterthoughts>>()
 const saved = ref(false)
 let restoreScroll: number | undefined
 const type = String(route.params.type) as EntryType
@@ -93,7 +94,7 @@ watch(loading, async busy => {
       <article v-if="data" class="reading-sheet">
         <PageCorner :type="type" :id="id" />
         <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time><span v-if="elapsedDays(data.date)">距今 {{ elapsedDays(data.date) }} 天</span><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" /></p>
-          <button type="button" class="quiet-button" @click="editEntry">
+        <button type="button" class="quiet-button" :disabled="afterthoughts?.editing || afterthoughts?.busy" @click="editEntry">
             编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
           </button>
         </div>
@@ -112,7 +113,7 @@ watch(loading, async busy => {
           </template>
         </div>
 
-        <DiaryAfterthoughts v-if="type === 'diary'" :id="id" :date="data.date" />
+      <DiaryAfterthoughts v-if="type === 'diary'" ref="afterthoughts" :id="id" :date="data.date" />
       </article>
     </ResourceState>
     <DayRecordDialog v-if="editing" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"

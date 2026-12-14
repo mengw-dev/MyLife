@@ -97,6 +97,8 @@ watch(model, id => {
       </template>
     </ElSelect>
     <button v-if="error" type="button" class="quiet-button" :disabled="disabled" @click="retry">重试加载记录</button>
+    <button v-if="initial.error.value && model === initialId && !selected" type="button" class="quiet-button"
+      :disabled="disabled" @click="initial.retry">重试读取原关联记录</button>
   </div>
 </template>
 

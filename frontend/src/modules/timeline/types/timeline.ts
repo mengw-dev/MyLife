@@ -113,6 +113,7 @@ export interface DayQuery {
 }
 
 export interface ReadingEntry {
+  version: number
   weatherCode?: WeatherCode | null
   title: string
   date: string

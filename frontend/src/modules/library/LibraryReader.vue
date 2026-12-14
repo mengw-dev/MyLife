@@ -6,7 +6,8 @@ import { elapsedDays } from '@/modules/yearbook/reading'
 import AppDialog from '@/shared/components/AppDialog.vue'
 
 import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchEntry } from '@/modules/timeline/api/timeline.api'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
@@ -22,15 +23,23 @@ import ResourceState from '@/shared/components/ResourceState.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
 import { mediaThumbnailUrl, mediaUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import { todayKey } from '@/shared/utils/date'
-import { itemKey, type LibraryItem } from './library'
-const props = defineProps<{item?: LibraryItem, prev?: LibraryItem, next?: LibraryItem}>()
-const emit = defineEmits<{removed:[]}>()
+import { itemKey, type LibraryItem, type LibraryTarget } from './library'
+const props = defineProps<{ item?: LibraryTarget; prev?: LibraryItem; next?: LibraryItem }>()
+const auth = useAuthStore()
+const afterthoughts = ref<InstanceType<typeof DiaryAfterthoughts>>()
+let active = true
+onScopeDispose(() => { active = false })
 const route=useRoute(), router=useRouter(), timeline=useTimelineStore()
-const {data,loading,error,retry} = useResource(async () => props.item ? fetchEntry(props.item.type,props.item.id) : null)
+const target = computed(() => props.item && itemKey(props.item))
+const { data, loading, error, retry } = useResource(async () => {
+  const row = props.item
+  return row ? fetchEntry(row.type, row.id) : null
+})
 const body = computed(() => renderMarkdown(data.value?.content || ''))
 const illustration = computed(() => trialIllustrationUrl(data.value?.illustrationId))
 const busy = ref(false)
 const photo = ref<{ src: string; id?: string }>()
+watch(target, () => { photo.value = undefined })
 function goRecord(row: LibraryItem) {
   void router.push({name:'library', query:{...route.query, item:itemKey(row)}})
 }
@@ -42,20 +51,32 @@ function openRecordEditor() {
   else void router.push({name:row.type==='study'?'manage-study':'manage-events',query:{edit:row.id,back:router.resolve({name:'library',query}).fullPath}})
 }
 async function deleteSelectedRecord() {
-  const row=props.item
-  if (!row || busy.value) return
+  const row = props.item
+  const entry = data.value
+  if (!row || !entry || busy.value || afterthoughts.value?.editing || afterthoughts.value?.busy) return
+  const generation = auth.generation
+  const path = route.fullPath
+  const stillSelected = () => active && generation === auth.generation && route.fullPath === path && target.value === itemKey(row)
   try {
-    await confirmRecordDeletion(data.value?.title || row.title || '记录', '删除记录')
+    await confirmRecordDeletion(entry.title || '记录', '删除记录')
   } catch {
     return
   }
-  busy.value=true
+  if (!stillSelected()) return
+  busy.value = true
   try {
-    await ({diary:diaryApi,study:studyApi,event:eventApi}[row.type]).remove(row.id)
+    const api = { diary: diaryApi, study: studyApi, event: eventApi }[row.type]
+    await api.remove(row.id, entry.version)
+    if (generation !== auth.generation) return
+    // 切换阅读目标后只刷新目录，不再把用户拉回删除时的页面。
+    if (stillSelected()) {
+      await router.replace({ name: 'library', query: { ...route.query, item: undefined, focusDate: undefined } })
+    }
+    if (!active || generation !== auth.generation || route.name !== 'library') return
     timeline.invalidateTimelineData()
-    await router.replace({name:'library',query:{...route.query,item:undefined,focusDate:undefined}})
-    emit('removed')
-  } finally {busy.value=false}
+  } catch {
+    // 请求错误由统一拦截器提示。保留原记录，供用户核对后再决定。
+  } finally { busy.value = false }
 }
 </script>
 <template>
@@ -68,7 +89,7 @@ async function deleteSelectedRecord() {
           <RecordKind :type="item.type" />
           <span v-if="data.date > todayKey()">计划</span>
         </p>
-        <RecordActions edit-label="编辑记录" :busy="busy" @edit="openRecordEditor" @remove="deleteSelectedRecord" />
+      <RecordActions edit-label="编辑记录" :busy="busy || afterthoughts?.editing || afterthoughts?.busy" @edit="openRecordEditor" @remove="deleteSelectedRecord" />
       </div>
       <header class="reading-header">
         <h2>{{ data.title }}</h2>
@@ -94,7 +115,7 @@ async function deleteSelectedRecord() {
         </PhotoFlip>
         <a :href="photo.src" target="_blank" rel="noopener">新窗口查看原图 ↗</a>
       </AppDialog>
-      <DiaryAfterthoughts v-if="item.type === 'diary'" :key="item.id" :id="item.id" :date="data.date" />
+    <DiaryAfterthoughts v-if="item.type === 'diary'" ref="afterthoughts" :key="item.id" :id="item.id" :date="data.date" :disabled="busy" />
       <nav class="reading-next" aria-label="继续读">
         <button v-if="prev" type="button" class="quiet-button" :title="prev.title || prev.date" @click="goRecord(prev)">← 上一篇</button>
         <RouterLink :to="{path:'/timeline',query:{center:data.date,scale:'55'}}">在年鉴中查看 ↗</RouterLink>

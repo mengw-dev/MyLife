@@ -5,9 +5,9 @@ import { ElSelect, ElOption } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { useResource } from '@/shared/composables/useResource'
-import { todayKey, validDateKey } from '@/shared/utils/date'
+import { todayKey } from '@/shared/utils/date'
 import { readPageNumber } from '@/shared/utils/pagination'
-import { itemKey, readLibrary, type LibraryItem } from './library'
+import { itemKey, readLibrary, readLibraryTarget, type LibraryItem } from './library'
 import { ENTRY_LABELS, ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
@@ -79,13 +79,9 @@ function toggleMonthGroup(key: string) {
 watch([keyword, type], () => closedMonths.value.clear())
 const bookmarksOpen = ref(false)
 const selected = computed(() => {
-  const row = rows.value.find(r => itemKey(r) === route.query.item)
-  if (row) return row
-  const date = route.query.focusDate, key = route.query.item
-  const match = typeof key === 'string' && /^(diary|study|event)-([0-9]+)$/.exec(key)
-  if (typeof date === 'string' && validDateKey(date) && match) {
-    return {id:match[2],date,type:match[1] as LibraryItem['type'],title:null,snippet:''}
-  }
+  // 深链指向的记录可能不在当前页；不能用第一页的其他记录代替。
+  const target = readLibraryTarget(route.query.item)
+  if (target) return target
   return rows.value.find(r => r.date <= todayKey()) || rows.value[0]
 })
 const currentIndex = computed(() => {
@@ -215,7 +211,7 @@ onMounted(() => {
         <p>不必是盛大的时刻。一顿晚餐、一段路、一个新的想法，都值得留下。</p>
         <RouterLink class="primary-link" :to="{name:'library-new'}">写下第一篇日记</RouterLink>
       </section>
-      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path + ':' + (route.name === 'library-new' ? route.query.draft : '') : 'reader'" v-bind="editor ? {} : { item:selected, prev:prevItem, next:nextItem }" @removed="retry" /></RouterView>
+      <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path + ':' + (route.name === 'library-new' ? route.query.draft : '') : 'reader'" v-bind="editor ? {} : { item:selected, prev:prevItem, next:nextItem }" /></RouterView>
     </div>
   </section>
 </template>
