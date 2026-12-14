@@ -51,12 +51,18 @@ class AccountArchiveWorker {
             SecurityContextHolder.setContext(context);
             file = archives.createAccountArchive();
             storage.store(run.key(), new FileSystemResource(file), Files.size(file));
-            if (!jobs.finish(run, null)) storage.delete(run.key());
+            jobs.finish(run, null);
         } catch (Exception exception) {
             log.warn("生成个人资料包失败，jobId={}", run.id(), exception);
-            String message = exception instanceof BusinessException failure
-                && failure.getCode() == ApiResponse.PAYLOAD_TOO_LARGE
-                ? "资料超过导出上限" : "生成失败，请重试";
+            String message = "生成失败，请重试";
+            if (exception instanceof BusinessException failure) {
+                message = switch (failure.getCode()) {
+                    case ApiResponse.PAYLOAD_TOO_LARGE -> "资料超过导出上限";
+                    case ApiResponse.CONFLICT -> "照片校验未通过，请核对原图后重试";
+                    case ApiResponse.NOT_FOUND -> "无法找到资料包中的原图，请核对后重试";
+                    default -> message;
+                };
+            }
             jobs.finish(run, message);
         } finally {
             SecurityContextHolder.clearContext();

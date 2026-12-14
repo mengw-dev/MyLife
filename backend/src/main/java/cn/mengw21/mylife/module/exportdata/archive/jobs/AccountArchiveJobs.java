@@ -64,16 +64,33 @@ public class AccountArchiveJobs {
             WHERE id = ?
             """, token, key, candidate.id());
         if (candidate.previousKey() != null) {
-            deletionQueue.deleteAfterCommit(candidate.previousKey());
+            deletionQueue.queueDeletion(candidate.previousKey());
         }
         return new Run(candidate.id(), candidate.owner(), token, key);
     }
 
-    public boolean finish(Run run, String error) {
-        return jdbc.update("""
-            UPDATE account_archive_job SET status = ?, error_text = ?, updated_at = UTC_TIMESTAMP(3)
-            WHERE id = ? AND run_token = ? AND status = 'running'
-            """, error == null ? "ready" : "failed", error, run.id(), run.token()) == 1;
+    @Transactional
+    public void finish(Run run, String error) {
+        int changed = jdbc.update("""
+            UPDATE account_archive_job
+            SET status = ?, error_text = ?, storage_key = ?, updated_at = UTC_TIMESTAMP(3)
+            WHERE id = ? AND user_id = ? AND run_token = ? AND status = 'running'
+            """, error == null ? "ready" : "failed", error, error == null ? run.key() : null,
+            run.id(), run.owner(), run.token());
+        if (changed == 1 && error == null) return;
+
+        // 若上次提交成功但应答丢失，补报失败时不能误删已发布的同一份 ZIP。
+        if (changed == 0 && isPublished(run)) return;
+        // 注销或换代可能早于旧任务的上传完成。重新入队，以覆盖晚到的写入。
+        deletionQueue.queueDeletion(run.key());
+    }
+
+    private boolean isPublished(Run run) {
+        return !jdbc.queryForList("""
+            SELECT id FROM account_archive_job
+            WHERE id = ? AND user_id = ? AND run_token = ? AND storage_key = ? AND status = 'ready'
+            FOR UPDATE
+            """, String.class, run.id(), run.owner(), run.token(), run.key()).isEmpty();
     }
 
     @Transactional
@@ -85,7 +102,7 @@ public class AccountArchiveJobs {
             """, (row, index) -> new Candidate(row.getString(1), row.getLong(2), row.getString(3)));
         for (Candidate row : expired) {
             if (row.previousKey() != null) {
-                deletionQueue.deleteAfterCommit(row.previousKey());
+                deletionQueue.queueDeletion(row.previousKey());
             }
             jdbc.update("DELETE FROM account_archive_job WHERE id = ? AND user_id = ?", row.id(), row.owner());
         }
@@ -94,16 +111,18 @@ public class AccountArchiveJobs {
     @Transactional
     public void queueAccountFilesForDeletion(long userId) {
         var keys = jdbc.queryForList("""
-            SELECT storage_key FROM account_archive_job WHERE user_id = ? AND storage_key IS NOT NULL
+            SELECT storage_key FROM account_archive_job
+            WHERE user_id = ? AND storage_key IS NOT NULL
+            FOR UPDATE
             """, String.class, userId);
-        keys.forEach(deletionQueue::deleteAfterCommit);
+        keys.forEach(deletionQueue::queueDeletion);
     }
 
     private JobStatus findLatest(long owner) {
         return jdbc.query("""
             SELECT id, status, error_text FROM account_archive_job WHERE user_id = ?
                 AND (status IN ('queued', 'running') OR updated_at >= UTC_TIMESTAMP(3) - INTERVAL 1 DAY)
-            ORDER BY updated_at DESC, id DESC LIMIT 1
+            ORDER BY (status IN ('queued', 'running')) DESC, updated_at DESC, id DESC LIMIT 1
             """, (row, index) -> new JobStatus(row.getString(1), row.getString(2), row.getString(3)), owner)
             .stream().findFirst().orElse(null);
     }
