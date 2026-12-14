@@ -15,6 +15,7 @@ import AlbumPhotoDetail from '../components/AlbumPhotoDetail.vue'
 import MediaCard from '../components/MediaCard.vue'
 import { validDateKey } from '@/shared/utils/date'
 import { ApiError } from '@/shared/api/http'
+import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,6 +35,9 @@ const uploadDescription = ref('')
 const uploadTakenDate = ref('')
 const uploading = ref(false)
 const uploadUncertain = ref(false)
+const confirmDiscard = useUnsavedGuard(() => uploadOpen.value && !uploadUncertain.value
+  && !!(uploadFile.value || uploadDescription.value || uploadTakenDate.value || uploading.value))
+let active = true
 
 const detail = ref<MediaFile | null>(null)
 
@@ -100,14 +104,16 @@ function clearSelectedUpload() {
   uploadFile.value = null
 }
 
-function closeUpload() {
-  if (uploading.value) return
+function showUploadedPhotos() {
+  keyword.value = ''
+  searchAlbum()
+}
+
+async function closeUpload() {
+  if (uploading.value || !await confirmDiscard()) return
   clearSelectedUpload()
   uploadOpen.value = false
-  if (uploadUncertain.value) {
-    page.value = 1
-    void loadMediaPage()
-  }
+  if (uploadUncertain.value) showUploadedPhotos()
 }
 
 function selectPhoto(event: Event) {
@@ -132,11 +138,11 @@ async function submitUpload() {
   uploading.value = true
   try {
     await mediaApi.upload(uploadFile.value, uploadDescription.value || undefined, uploadTakenDate.value || undefined)
+    if (!active) return
     ElMessage.success('上传成功')
     clearSelectedUpload()
     uploadOpen.value = false
-    page.value = 1
-    loadMediaPage()
+    showUploadedPhotos()
   } catch (cause) {
     uploadUncertain.value = cause instanceof ApiError && cause.writeUncertain
     uploadError.value = uploadUncertain.value ? '上传结果待确认，请先核对相册。'
@@ -157,7 +163,10 @@ function onPhotoRemoved() {
 }
 
 onMounted(loadMediaPage)
-onBeforeUnmount(clearSelectedUpload)
+onBeforeUnmount(() => {
+  active = false
+  clearSelectedUpload()
+})
 </script>
 
 <template>
@@ -186,7 +195,7 @@ onBeforeUnmount(clearSelectedUpload)
       <div class="album-grid scroll-content" tabindex="0" aria-label="相册照片">
         <MediaCard v-for="m in records" :key="m.id" :media="m" @select="detail = $event" />
       </div>
-      <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+      <AppPagination :page="page" :page-size="pageSize" :page-sizes="[10, 12, 20, 50, 100]" :total="total" @change="onPageChange" />
     </template>
 
     <AlbumPhotoDetail
@@ -197,7 +206,7 @@ onBeforeUnmount(clearSelectedUpload)
     />
 
     <!-- 上传弹窗 -->
-    <AppDialog :icon="Upload" :visible="uploadOpen" :busy="uploading" title="上传照片" @close="closeUpload">
+    <AppDialog :icon="Upload" :visible="uploadOpen" :busy="uploading" title="上传照片" :before-close="closeUpload">
       <div class="upload-body">
         <div class="file-choice">
           <input ref="fileInput" type="file" hidden :accept="photoAccept" @change="selectPhoto">

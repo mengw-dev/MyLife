@@ -10,6 +10,7 @@ import { formatFileSize } from '@/shared/utils/media'
 import { useAuthStore } from '@/stores/auth'
 import { mediaApi } from '../api/media.api'
 import { ApiError } from '@/shared/api/http'
+import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 
 const props = defineProps<{ media: MediaFile | null }>()
 const emit = defineEmits<{
@@ -30,6 +31,15 @@ const error = ref('')
 const busy = ref(false)
 const imageFailed = ref(false)
 const borrowed = computed(() => Boolean(props.media?.templatePhoto && auth.user?.trial))
+const confirmDiscard = useUnsavedGuard(() => busy.value || (editing.value && !!original.value
+  && (description.value !== (original.value.description ?? '') || takenDate.value !== (original.value.takenDate ?? ''))))
+
+async function stopEditing(done?: () => void) {
+  const id = props.media?.id
+  if (busy.value || !await confirmDiscard() || props.media?.id !== id) return
+  editing.value = false
+  done?.()
+}
 
 watch(() => props.media?.id, () => {
   editing.value = false
@@ -128,6 +138,7 @@ async function confirmRemoval() {
       cancelButtonText: '取消',
     })
     await mediaApi.remove(media.id)
+    if (props.media?.id !== media.id) return
     ElMessage.success(hide ? '已从本次相册隐藏' : '已删除')
     emit('removed')
   } catch {
@@ -139,7 +150,8 @@ async function confirmRemoval() {
 </script>
 
 <template>
-  <AppDialog :icon="Picture" :visible="!!media" :busy="busy" :title="editing ? '编辑照片资料' : '照片详情'" width="950px" @close="emit('close')">
+  <AppDialog :icon="Picture" :visible="!!media" :busy="busy" :before-close="stopEditing"
+    :title="editing ? '编辑照片资料' : '照片详情'" width="950px" @close="emit('close')">
     <div v-if="media" class="detail-body">
       <PhotoFlip v-if="!imageFailed" :key="media.id" class="album-print" :media="media">
         <img
@@ -198,7 +210,7 @@ async function confirmRemoval() {
     </div>
     <template #footer>
       <template v-if="media && editing">
-        <ElButton :disabled="busy" @click="editing = false">取消修改</ElButton>
+        <ElButton :disabled="busy" @click="stopEditing()">取消修改</ElButton>
         <ElButton type="primary" :disabled="conflict" :loading="busy && !conflict" @click="saveMetadata">保存照片资料</ElButton>
       </template>
       <template v-else-if="media">

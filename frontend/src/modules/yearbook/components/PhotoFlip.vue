@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import type { MediaFile } from '@/shared/types/entities'
 import { mediaApi } from '@/modules/media/api/media.api'
 import { useResource } from '@/shared/composables/useResource'
@@ -8,6 +9,14 @@ import { yearbookApi } from '../api/yearbook.api'
 
 const props = defineProps<{ mediaId?: string; media?: MediaFile; caption?: string; date?: string }>()
 const emit = defineEmits<{ navigate: [] }>()
+const route = useRoute()
+const returnQuery = computed(() => ({
+  fromSearch: route.query.fromSearch,
+  fromYearbook: route.query.fromYearbook,
+  center: route.query.center,
+  scale: route.query.scale,
+  offset: route.query.offset,
+}))
 const flipped = ref(false)
 const id = computed(() => props.media?.id || props.mediaId)
 // 只有翻到背面才查询照片关联，不为相册缩略图预取。
@@ -35,7 +44,8 @@ const { data, error, loading, retry } = useResource(async () => {
           <p>{{ data.photo.description || '这张照片还没有题记。' }}</p>
           <small>{{ data.entries.length ? '收录于' : '尚未关联日记或事件' }}</small>
           <RouterLink v-for="row in data.entries" :key="row.type + row.id"
-            :to="'/timeline/day/' + row.date + '/' + row.type + '/' + row.id" @click="emit('navigate')">
+            :to="{ name: 'timeline-entry', params: { date: row.date, type: row.type, id: row.id }, query: returnQuery }"
+            @click="emit('navigate')">
             <RecordKind :type="row.type" /> {{ row.date }} · {{ row.title || '未命名记录' }}
           </RouterLink>
         </template>

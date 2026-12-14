@@ -144,12 +144,16 @@ function onPageChange(payload: { page: number; pageSize: number }) {
 }
 
 watch(() => route.fullPath, () => {
-  if (route.name !== 'search') return
+  if (route.name !== 'search') {
+    requestVersion++
+    return
+  }
   q.value = appliedKeyword.value
   type.value = appliedType.value
   from.value = appliedScope.value.from ?? ''
   to.value = appliedScope.value.to ?? ''
   stageId.value = appliedScope.value.stageId ?? ''
+  filterError.value = ''
   filtersOpen.value = false
   void runSearch(page.value)
 }, { immediate: true })

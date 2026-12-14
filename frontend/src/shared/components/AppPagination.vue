@@ -4,6 +4,7 @@ import { ElPagination } from 'element-plus'
 const props = defineProps<{
   page: number
   pageSize: number
+  pageSizes?: number[]
   total: number
 }>()
 
@@ -25,7 +26,7 @@ function onChange(page: number, pageSize: number) {
       :total="props.total"
       :page-size="props.pageSize"
       :current-page="props.page"
-      :page-sizes="[10, 20, 50, 100]"
+      :page-sizes="props.pageSizes ?? [10, 20, 50, 100]"
       @update:current-page="(p: number) => onChange(p, props.pageSize)"
       @update:page-size="(s: number) => onChange(1, s)"
     />
