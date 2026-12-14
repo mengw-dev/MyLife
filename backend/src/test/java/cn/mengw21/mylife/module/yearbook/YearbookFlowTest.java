@@ -50,6 +50,47 @@ class YearbookFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void afterthoughtsKeepSubmissionOrderBeyondNineEntries() throws Exception {
+        var owner = registerAndLogin(randomUsername(), PASSWORD);
+        long diary = createDiary(owner, "2021-05-06", List.of());
+        String notes = BOOK + "diaries/" + diary + "/afterthoughts";
+        for (int i = 0; i < 12; i++) {
+            mockMvc.perform(withCsrf(put(notes + "/" + UUID.randomUUID()), fetchCsrfToken()).session(owner)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"补记" + i + "\"}"))
+                .andExpect(status().isOk());
+        }
+        var result = mockMvc.perform(get(notes).session(owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(12));
+        for (int i = 0; i < 12; i++) {
+            result.andExpect(jsonPath("$.data[" + i + "].content").value("补记" + i));
+        }
+    }
+
+    @Test
+    void removingAnAfterthoughtRejectsDelayedSubmissionOfTheSameKey() throws Exception {
+        var owner = registerAndLogin(randomUsername(), PASSWORD);
+        long diary = createDiary(owner, "2021-05-06", List.of());
+        String notes = BOOK + "diaries/" + diary + "/afterthoughts";
+        String submission = notes + "/" + UUID.randomUUID();
+        String text = "{\"content\":\"不再保留的补记\"}";
+        var saved = mockMvc.perform(withCsrf(put(submission), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(text))
+            .andExpect(status().isOk()).andReturn();
+        long id = idOf(saved.getResponse().getContentAsString(), "$.data[0].id");
+        mockMvc.perform(withCsrf(delete(notes + "/" + id), fetchCsrfToken()).session(owner))
+            .andExpect(status().isOk());
+        mockMvc.perform(withCsrf(put(submission), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(text))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value(40901));
+        mockMvc.perform(get(notes).session(owner)).andExpect(jsonPath("$.data").isEmpty());
+        mockMvc.perform(withCsrf(put(notes + "/" + UUID.randomUUID()), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content(text))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));
+    }
+
+    @Test
     void bookmarksAndAfterthoughtsFollowOnlyTheirOwnDiaryThroughTrash() throws Exception {
         var owner = registerAndLogin(randomUsername(), PASSWORD);
         var other = registerAndLogin(randomUsername(), PASSWORD);

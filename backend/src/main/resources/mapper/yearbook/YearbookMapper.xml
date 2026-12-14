@@ -62,7 +62,7 @@
                 WHERE user_id = #{userId} AND record_type = #{type} AND deleted_id IS NULL
             )
         </foreach>
-        ORDER BY date DESC, type, id
+        ORDER BY date DESC, type, CAST(id AS UNSIGNED)
     </select>
 
     <select id="selectPhotoEntries" resultType="cn.mengw21.mylife.module.yearbook.YearbookEntryVO">
@@ -78,7 +78,7 @@
                 WHERE media_id = #{mediaId}
             )
         </foreach>
-        ORDER BY date DESC, type, id
+        ORDER BY date DESC, type, CAST(id AS UNSIGNED)
     </select>
 
     <insert id="insertBookmark">
@@ -94,8 +94,8 @@
     <select id="selectAfterthoughts" resultType="cn.mengw21.mylife.module.yearbook.AfterthoughtVO">
         SELECT CAST(id AS CHAR) AS id, written_on AS writtenOn, content
         FROM diary_afterthought
-        WHERE user_id = #{userId} AND diary_id = #{diaryId} AND deleted_id IS NULL
-        ORDER BY id
+        WHERE user_id = #{userId} AND diary_id = #{diaryId} AND deleted_id IS NULL AND OCTET_LENGTH(content) > 0
+        ORDER BY diary_afterthought.id
     </select>
     <insert id="insertAfterthought">
         INSERT INTO diary_afterthought (user_id, diary_id, request_key, written_on, content)
@@ -109,8 +109,10 @@
                 AND BINARY content = BINARY #{content} AND deleted_id IS NULL
         )
     </select>
-    <delete id="deleteAfterthought">
-        DELETE FROM diary_afterthought
-        WHERE user_id = #{userId} AND diary_id = #{diaryId} AND id = #{id} AND deleted_id IS NULL
-    </delete>
+    <!-- 正文必须非空；清空后仅保留重放标记，随日记存档最终清除。 -->
+    <update id="deleteAfterthought">
+        UPDATE diary_afterthought SET content = ''
+        WHERE user_id = #{userId} AND diary_id = #{diaryId} AND id = #{id}
+          AND deleted_id IS NULL AND OCTET_LENGTH(content) > 0
+    </update>
 </mapper>

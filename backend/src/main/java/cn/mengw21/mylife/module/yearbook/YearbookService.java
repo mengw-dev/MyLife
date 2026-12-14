@@ -107,7 +107,7 @@ public class YearbookService {
         String text = content.strip();
         mapper.insertAfterthought(userId, diaryId, key.toString(), writtenOn, text);
         if (!mapper.matchesAfterthought(userId, diaryId, key.toString(), text)) {
-            throw new BusinessException(ApiResponse.CONFLICT, "这次提交的内容已经改变，请重新核对");
+            throw new BusinessException(ApiResponse.CONFLICT, "这次提交的内容已变更或已删除，请重新核对");
         }
         return mapper.selectAfterthoughts(userId, diaryId);
     }
