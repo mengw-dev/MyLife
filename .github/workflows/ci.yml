@@ -116,6 +116,24 @@ jobs:
           persist-credentials: false
       - name: Build isolated loopback fixture
         run: docker compose -f deploy/compose.cluster.yaml up -d --build --wait --wait-timeout 240
+      - name: Check production Nginx before and after certificate installation
+        run: |
+          image=mylife-web:ci-production
+          docker build -f deploy/web.Dockerfile --target production -t "$image" .
+          web=(docker run --rm --network none -e MYLIFE_SITE_ADDRESS=example.test -e MYLIFE_HTTPS_PORT=8443)
+          "${web[@]}" "$image" nginx -T > "$RUNNER_TEMP/mylife-http.conf"
+          grep -Fq 'server_name example.test;' "$RUNNER_TEMP/mylife-http.conf"
+          grep -Fq 'default ":8443";' "$RUNNER_TEMP/mylife-http.conf"
+          if grep -Fq 'listen 443 ssl;' "$RUNNER_TEMP/mylife-http.conf"; then
+            echo 'Unexpected HTTPS listener before certificate installation' >&2
+            exit 1
+          fi
+          certs=$(mktemp -d "$RUNNER_TEMP/mylife-certs.XXXXXXXX")
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=example.test \
+            -keyout "$certs/privkey.pem" -out "$certs/fullchain.pem"
+          "${web[@]}" -v "$certs:/etc/letsencrypt/live/mylife:ro" "$image" nginx -T > "$RUNNER_TEMP/mylife-https.conf"
+          grep -Fq 'listen 443 ssl;' "$RUNNER_TEMP/mylife-https.conf"
+          grep -Fq 'location = /actuator/health' "$RUNNER_TEMP/mylife-https.conf"
       - name: Check cross-node session, storage and archive contracts
         run: python3 deploy/smoke_cluster.py
       - name: Report fixture state
