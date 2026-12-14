@@ -1,6 +1,6 @@
 # Linux 服务器部署与运维
 
-云服务器部署使用 Linux 上的 Docker Compose。Nginx 提供 Vue 页面和 HTTPS，并将同源 API 转发给单个 Spring Boot 实例。Java 服务和 MySQL 仅在 Compose 网络中访问。数据库、私有照片和证书各自使用持久卷。Windows 本机开发参见 [项目 README](../README.md#在本机打开)。
+云服务器部署使用 Linux 上的 Docker Compose。Nginx 提供 Vue 页面和 HTTPS，并将同源 API 转发给单个 Spring Boot 实例。Java 服务和 MySQL 仅在 Compose 网络中访问。数据库、私有照片和证书各自使用持久卷。Windows 本机开发参见 [使用指南](../docs/getting-started.md)。
 
 ## 第一次发布
 

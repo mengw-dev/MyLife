@@ -2,7 +2,7 @@
 
 Java 21、Spring Boot 3、Spring Security、MyBatis-Plus、MySQL 8 与 Flyway。时间线从日汇总表查询统计和预览记录 ID，再从业务表读取摘要与详情。JSON 导出复用业务查询和字段映射。
 
-启动参数和本机账号准备见 [项目首页](../README.md)。开发数据库账号通过 `DB_USERNAME` 和 `DB_PASSWORD` 注入。可用 `DB_HOST`、`DB_PORT` 和 `DB_NAME` 调整连接，开发 HTTP 默认绑定本机。
+启动参数和本机账号准备见 [使用指南](../docs/getting-started.md)。开发数据库账号通过 `DB_USERNAME` 和 `DB_PASSWORD` 注入。可用 `DB_HOST`、`DB_PORT` 和 `DB_NAME` 调整连接，开发 HTTP 默认绑定本机。
 
 ## 使用 Docker Compose 启动本机 MySQL
 
