@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CoverSwitch from './CoverSwitch.vue'
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -44,6 +45,7 @@ async function save() {
 </script>
 
 <template>
+  <CoverSwitch class="preference" />
   <button type="button" class="edit" @click="edit">封面与扉页 <span>编辑书名和寄语 ›</span></button>
   <AppDialog :visible="opened" title="封面与扉页" :busy="busy" @close="opened = false">
     <p v-if="error" role="alert">{{ error }}</p>
@@ -62,6 +64,7 @@ async function save() {
 </template>
 
 <style scoped>
+.preference { margin-top:12px; border-top:1px solid var(--line); padding-block:8px }
 .edit,footer { display:flex; align-items:center; gap:12px; justify-content:flex-end }
 .edit { width:100%; justify-content:space-between; padding:18px 0; border:0; border-top:1px solid var(--line); background:none; color:var(--ink); font:inherit }
 span,small { color:var(--muted); font:var(--type-meta) }

@@ -16,6 +16,42 @@ before(async () => {
   mockClient = axios.create({ adapter: mockAdapter })
 })
 
+test('封面偏好按账号保存，登录首访只开卷一次，两处开关共享设置', async t => {
+  const storage = () => ({
+    getItem(key) { return this[key] ?? null },
+    setItem(key, value) { this[key] = value },
+    removeItem(key) { delete this[key] },
+  })
+  for (const key of ['sessionStorage', 'localStorage']) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { value: storage(), configurable: true, writable: true })
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous)
+      else delete globalThis[key]
+    })
+  }
+  const { useCoverPreference } = await server.ssrLoadModule('/src/modules/yearbook/coverPreference.ts')
+  const auth = useAuthStore(createPinia())
+  auth.setSession({ id: '41' })
+  const cover = useCoverPreference()
+  const settings = useCoverPreference()
+  assert.equal(cover.takeFirstOpening(), true)
+  assert.equal(cover.takeFirstOpening(), false)
+  cover.setEnabled(false)
+  assert.equal(settings.enabled.value, false)
+  auth.setSession({ id: '42' })
+  const other = useCoverPreference()
+  assert.equal(other.takeFirstOpening(), true)
+  auth.setSession({ id: '41' })
+  const returned = useCoverPreference()
+  assert.equal(returned.takeFirstOpening(), false)
+  settings.setEnabled(true)
+  assert.equal(returned.enabled.value, true)
+  auth.setSession({ id: '41' })
+  assert.equal(returned.takeFirstOpening(), true)
+  assert.equal(cover.takeFirstOpening(), false)
+})
+
 test('模拟账号各自持有记录，注销账号后凭据失效', async () => {
   const password = '12345678'
   const owner = { username: 'sample_owner', password }

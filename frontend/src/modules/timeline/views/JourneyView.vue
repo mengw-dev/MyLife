@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import BookOpening from '@/modules/yearbook/components/BookOpening.vue'
+import { useCoverPreference } from '@/modules/yearbook/coverPreference'
 import { useBookmarks } from '@/modules/yearbook/reading'
 import { Reading } from '@element-plus/icons-vue'
 import TimelineScenePicker from '../components/TimelineScenePicker.vue'
@@ -23,10 +25,13 @@ import { useTimelineStore } from '../stores/timeline'
 import { calendar, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
 
 const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = useTimelineStore(), timeline = useTimeline()
-const BookOpening = defineAsyncComponent(() => import('@/modules/yearbook/components/BookOpening.vue'))
 const MemoryPicker = defineAsyncComponent(() => import('@/modules/yearbook/components/MemoryPicker.vue'))
 const page = ref<HTMLElement>()
-const coverOpen = ref(false)
+// 路由守卫会给首页补上上次位置。只看最初入口，以免遮住带日期或筛选的直达链接。
+const { takeFirstOpening } = useCoverPreference()
+const entry = route.redirectedFrom ?? route
+const coverOpen = ref(['/', '/timeline', '/login'].includes(entry.path) &&
+  !Object.keys(entry.query).length && !entry.hash && takeFirstOpening())
 const discovery = ref<'random' | 'today'>()
 const bookmarks = useBookmarks()
 const foldedDays = computed(() => {
@@ -108,10 +113,15 @@ function openFocusedSummary() {
 }
 const motionHint = ref(false)
 let hintTimer: number | undefined
-onMounted(() => {
-  if (!takeSceneMotionHint()) return
+function showMotionHint() {
+  if (coverOpen.value || !takeSceneMotionHint()) return
   motionHint.value = true
   hintTimer = window.setTimeout(() => { motionHint.value = false }, 7000)
+}
+onMounted(showMotionHint)
+watch(coverOpen, open => {
+  if (open) motionHint.value = false
+  else showMotionHint()
 })
 watch([options, journeyReduced, chosen], () => { motionHint.value = false })
 onBeforeUnmount(() => clearTimeout(hintTimer))

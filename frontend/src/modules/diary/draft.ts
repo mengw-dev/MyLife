@@ -11,7 +11,7 @@ export function clearSessionDraftsAndPositions(keepDraftsFor?: string) {
   try {
     for (const key of Object.keys(sessionStorage)) {
       if (keepDraftsFor && draftPrefixes.some(start => key.startsWith(start + keepDraftsFor + '.'))) continue
-      if ([...draftPrefixes, 'mylife.library.', 'mylife.searchPosition.', 'mylife.lastMemory.'].some(start => key.startsWith(start))) {
+      if ([...draftPrefixes, 'mylife.library.', 'mylife.searchPosition.', 'mylife.lastMemory.', 'mylife.coverSeen.'].some(start => key.startsWith(start))) {
         sessionStorage.removeItem(key)
       }
     }

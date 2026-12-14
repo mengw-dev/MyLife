@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useResource } from '@/shared/composables/useResource'
 import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { yearbookApi } from '../api/yearbook.api'
+import CoverSwitch from './CoverSwitch.vue'
 import BookEmblem from './BookEmblem.vue'
 
 const props = defineProps<{ page: HTMLElement }>()
@@ -17,12 +18,14 @@ const years = computed(() => {
   return firstYear === lastYear ? String(firstYear) : firstYear + ' — ' + lastYear
 })
 let observer: ResizeObserver | undefined
+const turning = ref(false)
+const turnMs = 970
 let timer: ReturnType<typeof setTimeout> | undefined
 // 把书脊对齐真实画布。翻完最后一页时直接露出下层的交互场景，不缩放图片。
 function align() {
   if (!viewport || !dialog.value) return
   const { top, left, width, height } = viewport.getBoundingClientRect()
-  const y = Math.max(48, top)
+  const y = Math.max(60, Math.min(top, window.innerHeight - 300))
   Object.assign(dialog.value.style, {
     left: left + 'px', top: y + 'px', width: width + 'px',
     height: Math.min(height, window.innerHeight - y - 56) + 'px',
@@ -32,6 +35,8 @@ onMounted(() => {
   if (!viewport) return emit('close')
   align()
   dialog.value?.showModal()
+  // 初始焦点留在整本年鉴上，按回车翻页，避免误触自动显示开关。
+  dialog.value?.focus({ preventScroll: true })
   observer = new ResizeObserver(align)
   observer.observe(viewport)
   window.addEventListener('resize', align)
@@ -42,37 +47,52 @@ onBeforeUnmount(() => {
   clearTimeout(timer)
   dialog.value?.close()
 })
-function advance() {
-  if (!data.value || step.value === 'revealing') return
-  if (step.value === 'closed') {
-    step.value = 'spread'
+function turn(next: typeof step.value) {
+  if (!data.value || turning.value) return
+  step.value = next
+  if (reducedMotion.value) {
+    if (next === 'revealing') emit('close')
     return
   }
-  if (reducedMotion.value) return emit('close')
-  step.value = 'revealing'
-  timer = setTimeout(() => emit('close'), 950)
+  // 翻到一半时忽略连击，避免封面和扉页同时绕书脊转动。
+  turning.value = true
+  timer = setTimeout(() => {
+    turning.value = false
+    if (next === 'revealing') emit('close')
+  }, turnMs)
+}
+function advance() {
+  turn(step.value === 'closed' ? 'spread' : 'revealing')
 }
 </script>
 
 <template>
-  <dialog ref="dialog" class="yearbook-dialog" aria-label="年鉴封面与扉页" :class="[step, { still: reducedMotion }]"
+  <dialog ref="dialog" class="yearbook-dialog" aria-label="年鉴封面与扉页"
+    :style="{ '--turn-time': turnMs + 'ms' }" :class="[step, { still: reducedMotion }]"
+    @keydown.enter.self.prevent="advance" @keydown.space.self.prevent="advance"
     @cancel.prevent="emit('close')" @keydown.right.prevent="advance"
-    @keydown.left.prevent="step === 'spread' && (step = 'closed')">
-    <button class="skip" @click="emit('close')">跳过　×</button>
+    @keydown.left.prevent="step === 'spread' && turn('closed')">
+    <header>
+      <CoverSwitch />
+      <button class="skip" @click="emit('close')">跳过　×</button>
+    </header>
     <div v-if="!data" class="notice" role="status">
       <button v-if="error" @click="retry">封面读取失败，点击重试</button>
       <span v-else>正在取出年鉴…</span>
     </div>
     <template v-else>
       <div class="volume">
-        <section class="paper" :inert="step !== 'spread'">
-          <div class="letter" tabindex="0">
-            <em>MyLife　 /　 序</em>
-            <h2>写给未来的自己</h2>
-            <p>{{ data.cover.dedication || '愿你翻开这本年鉴时，依然记得那些平凡日子里的小事。' }}</p>
-          </div>
-          <span aria-hidden="true">—　✧　—</span>
-        </section>
+        <div class="flyleaf">
+          <section class="paper" :inert="step !== 'spread'">
+            <div class="letter" tabindex="0">
+              <em>MyLife　 /　 序</em>
+              <h2>写给未来的自己</h2>
+              <p>{{ data.cover.dedication || '愿你翻开这本年鉴时，依然记得那些平凡日子里的小事。' }}</p>
+            </div>
+            <span aria-hidden="true">—　✧　—</span>
+          </section>
+          <div aria-hidden="true" class="reverse"></div>
+        </div>
         <div class="leaf">
           <button class="cover" :inert="step !== 'closed'" aria-label="翻开封面" @click="advance">
             <i>MyLife</i>
@@ -87,8 +107,8 @@ function advance() {
         </div>
       </div>
       <footer>
-        <button v-if="step === 'spread'" @click="step = 'closed'">‹　封面</button>
-        <button class="next" autofocus @click="advance">{{ step === 'closed' ? '翻开年鉴' : '继续浏览' }}　→</button>
+        <button v-if="step === 'spread'" class="previous" :aria-disabled="turning" @click="turn('closed')">‹　封面</button>
+        <button class="next" :aria-disabled="turning" @click="advance">{{ step === 'closed' ? '翻开年鉴' : '继续浏览' }}　→</button>
       </footer>
     </template>
   </dialog>
@@ -96,28 +116,38 @@ function advance() {
 
 <style scoped>
 dialog {
-  --turn:.86s cubic-bezier(.42,0,.16,1);
+  --turn:var(--turn-time) cubic-bezier(.37,.03,.42,1);
   --round:clamp(14px,2vw,28px);
   position:fixed; margin:0; padding:0; max-width:none; max-height:none;
   border:none; background:none; overflow:visible; color:var(--ink);
-  perspective:240vw; container-type:size; font-family:var(--font-serif);
+  perspective:max(1500px,285vw); container-type:size; font-family:var(--font-serif);
 }
+dialog:focus { outline:none }
 dialog::backdrop {
   background:color-mix(in srgb,var(--bg) 87%,transparent);
-  backdrop-filter:blur(16px); transition:opacity .85s;
+  backdrop-filter:blur(14px); transition:opacity var(--turn-time) ease-in-out;
 }
 :global(body:has(.yearbook-dialog[open])) { overflow:hidden }
 button { border:none; color:inherit; background:none; font:550 14px var(--font-sans); min-height:36px; padding:0 15px }
-.skip { position:absolute; bottom:calc(100% + 7px); right:0; border-radius:22px; background:var(--surface) }
+header { position:absolute; bottom:calc(100% + 9px); inset-inline:0; display:flex; align-items:center; justify-content:space-between; gap:8px }
+.skip { border-radius:22px; background:var(--surface); white-space:nowrap }
+.previous { position:absolute; right:calc(50% + 78px); white-space:nowrap }
+@media (max-width:420px) { .previous { right:calc(50% + 65px); padding-inline:8px } }
 .notice,footer { position:absolute; display:flex; align-items:center; justify-content:center; inset:0 }
 footer { inset:calc(100% + 12px) 0 auto; gap:10px }
 .next { color:var(--bg); background:var(--ink); border-radius:24px; padding:0 22px }
-.volume,.leaf,.paper,.cover,.inside { position:absolute; inset:0; border-radius:2px var(--round) var(--round) 2px }
+.volume,.leaf,.flyleaf,.paper,.reverse,.cover,.inside { position:absolute; inset:0; border-radius:2px var(--round) var(--round) 2px }
 .volume { left:50%; transform-style:preserve-3d; transition:transform var(--turn); pointer-events:none }
 .cover,.paper { pointer-events:auto }
 .closed .volume { transform:translateX(-50%) }
-.leaf,.paper { transform-origin:left; transition:transform var(--turn) }
-.leaf { transform-style:preserve-3d; transform:translateZ(1px) }
+.leaf,.flyleaf { transform-style:preserve-3d; transform-origin:left center; transition:transform var(--turn) }
+.leaf { transform:translateZ(1px) rotateY(0deg) }
+.flyleaf { transform:rotateY(0deg) }
+.reverse {
+  transform:rotateY(180deg); backface-visibility:hidden; border-radius:var(--round) 2px 2px var(--round);
+  background:linear-gradient(90deg,#f7efdc,#eadfca 90%,#cebaa0);
+  box-shadow:-8px 0 26px #24162830;
+}
 .cover,.inside,.paper { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4cqh; backface-visibility:hidden }
 .cover {
   width:100%; height:100%; padding:6cqh 9% 5cqh 12%; color:#ffdfa0; font-family:inherit;
@@ -149,22 +179,30 @@ em,.paper span { color:#965c32; font:italic 500 clamp(12px,3cqmin,21px) var(--fo
 h2 { color:#423449; margin:4cqh 0; font:600 clamp(18px,5cqmin,34px) var(--font-serif); letter-spacing:.07em }
 p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,22px)/1.95 var(--font-serif) }
 .paper span { position:absolute; bottom:4cqh; font-size:14px }
-.closed .paper { visibility:hidden; transition:visibility 0s .86s }
-.spread .leaf,.revealing .leaf { transform:rotateY(-180deg) }
-.revealing .paper { transform:rotateY(-180deg); transition:transform var(--turn) }
-.revealing .inside { animation:uncover .5s .32s ease-out both }
-@keyframes uncover {
-  from { clip-path:inset(0); filter:brightness(1) }
-  to { clip-path:inset(0 100% 0 0); filter:brightness(.76) }
+.closed .flyleaf { visibility:hidden; transition:visibility 0s var(--turn-time) }
+.spread .leaf,.revealing .leaf { transform:translateZ(1px) rotateY(-180deg) }
+.revealing .flyleaf { transform:translateZ(2px) rotateY(-180deg) }
+.revealing .inside > * { opacity:0; transition:opacity .28s ease-out }
+.revealing .inside,.revealing .reverse { animation:settle var(--turn-time) both }
+@keyframes settle {
+  0%, 48% { opacity:1 }
+  100% { opacity:0 }
 }
-.revealing::backdrop,.revealing footer,.revealing .skip { opacity:0; pointer-events:none }
-.revealing footer,.revealing .skip { transition:opacity .23s }
+.revealing::backdrop,.revealing footer,.revealing header { opacity:0; pointer-events:none }
+.revealing footer,.revealing header { transition:opacity .23s }
+.cover::before, .paper::before {
+  content:''; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:linear-gradient(90deg,#291a173d,#2a170c1c 65%,transparent);
+  transition:opacity var(--turn);
+}
+.closed .cover::before,.spread .paper::before { opacity:0 }
 .still *,.still::backdrop { transition:none !important }
 @container (aspect-ratio < 1.3) {
   .volume { left:0 }
   .emblem { width:96% }
   .closed .volume { transform:none }
-  .inside { display:none }
+  .inside,.reverse { display:none }
+  .revealing .flyleaf { transform:rotateY(-105deg) }
   .paper,.cover { border-radius:18px }
   .paper { padding-inline:9% }
   strong { font-size:10cqw }
