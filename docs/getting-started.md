@@ -123,6 +123,6 @@ Remove-Item Env:MYLIFE_REGISTRATION_ENABLED
 - [API 契约](02-API接口文档.md) · [数据库设计](03-数据库设计文档.md) · [数据库迁移](../backend/src/main/resources/db/migration)
 - [单机部署与恢复](../deploy/README.md) · [双实例部署与验收](../deploy/CLUSTER.md) · [持续集成](../.github/workflows/ci.yml)
 
-前端在 `frontend` 执行 `npm ci`、`npm run lint`、`npm test` 和 `npm run build`。后端集成测试会清理测试库，必须先按[测试库配置](../backend/README.md#测试)准备隔离数据库，切勿使用个人数据所在的库。
+前端在 `frontend` 执行 `npm ci`、`npm run lint`、`npm test` 和 `npm run build`。在 Git 工作副本中还可执行 `npm run check:docs` 检查仓库内的文档链接、图片和 JSON 示例。后端集成测试会清理测试库，必须先按[测试库配置](../backend/README.md#测试)准备隔离数据库，切勿使用个人数据所在的库。
 
 [返回项目首页](../README.md)

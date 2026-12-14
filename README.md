@@ -18,4 +18,4 @@ MyLife 把生活日记、学习记录和重要事件串成一条可以缩放的�
 
 ![日记编辑与年鉴天气预览](docs/screenshots/diary.png)
 
-[项目 MIT 许可证](LICENSE) · [阅读版第三方字体与 OFL 许可](docs/mylife-docs/_shared/fonts/README.md)
+[项目 MIT 许可证](LICENSE) · [前端字体许可](frontend/public/noto-sans-sc-LICENSE.txt)

@@ -81,9 +81,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: |
-            frontend/package-lock.json
-            docs/scripts/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - name: Test and build frontend
         working-directory: frontend
         run: |
@@ -91,11 +89,9 @@ jobs:
           npm run lint
           npm test
           npm run build
-      - name: Check generated documentation
-        working-directory: docs/scripts
-        run: |
-          npm ci
-          npm run check
+      - name: Check documentation links and examples
+        working-directory: frontend
+        run: npm run check:docs
       - name: Validate production configuration
         env:
           MYLIFE_RELEASE_TAG: ci-check

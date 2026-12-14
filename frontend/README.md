@@ -17,6 +17,6 @@ npm test
 - 三种外观模式保存在当前浏览器。首次跟随系统，主题切换会保留草稿和浏览位置。
 - `VITE_USE_MOCK=true` 只用于显式开启的本地组件开发。开发 Mock 从无预置账号、无预置业务记录的状态启动。生产构建使用真实 API。
 
-`src/modules/timeline` 管理阅读体验和预览。通用请求、会话请求清理、主题、媒体关联与 Markdown 净化放在 `src/shared`。界面规则见 [前端设计规范](../docs/06-前端体验与视觉设计规范.md)。
+`src/modules/timeline` 管理阅读体验和预览。通用请求、会话请求清理、主题、媒体关联与 Markdown 净化放在 `src/shared`。模块边界与草稿约定见[前端开发说明](DEV-NOTES.md)。
 
 模块职责和扩展边界见 [时间线维护说明](src/modules/timeline/README.md)。`npm test` 使用 Node 内置测试器检查时间线日历与缩放、模拟搜索和分页。真实数据联调需要启动后端并关闭模拟接口。

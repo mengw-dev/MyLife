@@ -13,7 +13,6 @@ target/
 *.tsbuildinfo
 build/
 *.class
-/docs/scripts/node_modules/
 
 # Logs
 *.log
@@ -33,3 +32,16 @@ Thumbs.db
 # IDE 分享缓存
 .trae-html-share-packages/
 .screenshots/
+
+# 本机协作资料留在本地。新增公开文档时在此显式放行。
+/AGENTS.md
+/docs/*
+!/docs/getting-started.md
+!/docs/02-API接口文档.md
+!/docs/03-数据库设计文档.md
+!/docs/screenshots/
+/docs/screenshots/*
+!/docs/screenshots/login.png
+!/docs/screenshots/timeline.png
+!/docs/screenshots/library.png
+!/docs/screenshots/diary.png

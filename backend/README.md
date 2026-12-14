@@ -34,11 +34,11 @@ MySQL 只监听宿主机回环地址。空数据卷会初始化 mylife 库和 my
 
 `MYLIFE_TRIAL_ENABLED=false` 关闭体验。体验开启时，`MYLIFE_TRIAL_COLLEGE_LIFE_ENABLED=false` 跳过首次安装，不禁止使用已安装的模板。已安装模板启动时仍会补齐缺少的天气、月份资料和相册插图；仅开启初始化时才额外补齐缺失的年度资料。生产环境默认关闭体验和初始化，部署者可分别将两个变量设置为 `true` 来启用。
 
-`application.yaml` 中的模板项配置在 `mylife.trial.templates` 下。内置的「大学四年」按 `t_user.trial_template_key = 'college-life'` 查找账号。初始化和验证见 [大学四年模板初始数据](../docs/implementation/2026-11-30-大学四年模板初始数据.md)。
+`application.yaml` 中的模板项配置在 `mylife.trial.templates` 下。内置的「大学四年」按 `t_user.trial_template_key = 'college-life'` 查找账号。初始化逻辑见 [CollegeLifeTemplateSeed](src/main/java/cn/mengw21/mylife/module/trial/seed/CollegeLifeTemplateSeed.java)。
 
 默认体验目录只有「大学四年」。可用 `MYLIFE_TRIAL_IDLE_TIMEOUT` 调整空闲时限，默认 `30m`。
 
-早期体验迁移集中在 V7 至 V13。升级时按目标环境的迁移历史核对版本顺序。V11 修订「大学四年」模板的文字。V12 为仍保留初始文本的模板日记补充与风景相符的细节，封面的选取规则见 [大学四年风景封面](../docs/implementation/2026-12-01-大学四年风景封面.md)。V13 增加模板相册和访客覆盖所需的字段及表。实现入口见 [体验账号模块](../docs/implementation/2026-11-29-体验账号模块.md) 和 [大学四年体验相册](../docs/implementation/2026-12-01-大学四年体验相册.md)。
+早期体验迁移集中在 V7 至 V13。升级时按目标环境的迁移历史核对版本顺序。V11 修订「大学四年」模板的文字。V12 为仍保留初始文本的模板日记补充与风景相符的细节。V13 增加模板相册和访客覆盖所需的字段及表。实现入口见[体验账号模块](src/main/java/cn/mengw21/mylife/module/trial)。
 
 ## 测试
 
@@ -51,7 +51,7 @@ $env:MYLIFE_TEST_DB_PASSWORD = Read-Host '隔离测试库密码' -MaskInput
 .\mvnw.cmd verify
 ```
 
-测试覆盖业务增改删查、认证、权限、时间线聚合和分页、照片引用竞争、上传回滚与导出。测试和恢复证据见 [交付记录](../docs/implementation/首版改造交付记录.md)。
+测试覆盖业务增改删查、认证、权限、时间线聚合和分页、照片引用竞争、上传回滚与导出。
 
 ## 运维备份
 
@@ -69,7 +69,7 @@ $env:MYLIFE_TEST_DB_PASSWORD = Read-Host '隔离测试库密码' -MaskInput
 - `service/account/UserCleanupService` 定义账号清理入口，`module/cleanup/UserCleanupServiceImpl` 按外键依赖清理用户的业务数据。账号行由发起注销的服务删除，媒体文件在提交后清理。
 - 体验账号创建代码位于同级的 `module/trial/service`。
 
-现行 HTTP 契约见 [API 接口文档](../docs/02-API接口文档.md)。本次职责调整与验证见 [认证包职责整理](../docs/implementation/2026-11-29-认证包职责整理.md)。
+现行 HTTP 契约见 [API 接口文档](../docs/02-API接口文档.md)。
 
 ## 时间线模块目录
 
@@ -126,6 +126,6 @@ Controller、Service、Mapper 等包按技术职责组织，当前文件数量�
 
 `months` 固定包含 12 个月；月概况不嵌入日期集合，展开月份后由月份详情的 `days` 提供日期概况，空月保留年月且 `days=[]`。日期概况不嵌入记录列表，打开日期时另行请求日期详情。`TimelineEntrySummaryVO` 用于预览和列表，完整正文由业务模块的详情接口提供。
 
-年、月、日节点统一使用 `Overview`，展开后使用 `Detail`。月份标题、回顾正文和封面由 `month_profile` 保存（Flyway V16、V17）。月份概况提供标题、封面 ID 与正文存在标记；读完整回顾走月度资料接口。`TimelineMonthOverviewVO.preview` 是从可见记录派生的代表片段，不代替月度资料。此次接口变更的原因、兼容性和验证记录见 [月份详情统一记录](../docs/implementation/2026-11-27-时间线月份详情统一记录.md)；长期规范见开发规范 §4.5 与 §13.1。
+年、月、日节点统一使用 `Overview`，展开后使用 `Detail`。月份标题、回顾正文和封面由 `month_profile` 保存（Flyway V16、V17）。月份概况提供标题、封面 ID 与正文存在标记；读完整回顾走月度资料接口。`TimelineMonthOverviewVO.preview` 是从可见记录派生的代表片段，不代替月度资料。
 
 `TimelineCountsVO` 仅包含三类数量；`TimelineDayPaginationVO` 包含三组 `TimelinePaginationVO`。`TimelineBoundsVO` 提供导航日期边界，`TimelineLibraryItemVO` 用于记录库和搜索结果。
