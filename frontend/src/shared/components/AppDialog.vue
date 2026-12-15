@@ -37,6 +37,7 @@ const emit = defineEmits<{
         <span class="dialog-symbol" aria-hidden="true"><component :is="icon" /></span>
         {{ title }}
       </h2>
+      <slot name="header-actions" />
     </template>
     <slot />
     <template v-if="$slots.footer" #footer>

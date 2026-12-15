@@ -225,15 +225,12 @@ async function confirmYearProfileDeletion() {
           level: 'year', date: year + '-01-01', title, content: summary,
           coverMediaId: cover[0], dirty: hasUnsavedChanges(),
         }" />
-        <div class="review-fields" :class="{ 'has-cover': cover.length > 0 }">
+        <div class="review-fields">
           <label class="field">年度标题<input v-model="title" maxlength="120" :disabled="busy" placeholder="这一年的章节名"></label>
           <label class="field">回顾正文<textarea v-model="summary" maxlength="10000" rows="4" :disabled="busy" placeholder="这一年，有哪些事想留下？"></textarea></label>
-          <section class="cover-panel" aria-labelledby="cover-heading">
-            <h2 id="cover-heading">年度封面</h2>
-            <ReviewCoverPicker v-model="cover" :disabled="busy" @uploading="uploading = $event" />
-          </section>
+          <YearHighlightEditor v-if="highlightsAvailable" v-model="highlights" :year="year" :disabled="busy" />
+          <ReviewCoverPicker label="年度封面" v-model="cover" :disabled="busy" @uploading="uploading = $event" />
         </div>
-        <YearHighlightEditor v-if="highlightsAvailable" v-model="highlights" :year="year" :disabled="busy" />
         <p v-if="saveError" role="alert">{{ saveError }}</p>
         <section v-if="needsReview" class="review-conflict">
           <template v-if="latest">
@@ -277,7 +274,6 @@ async function confirmYearProfileDeletion() {
 .field { display:grid; min-width:0; gap:7px; align-content:start; font:500 14px/1.5 var(--font-sans); }
 .field :deep(.el-select__wrapper) { min-height:45px; }
 .year-status { float:right; margin-inline-start:18px; font-size:12px; color:var(--muted); }
-.cover-panel h2 { margin:0 0 8px; font:500 14px/1.5 var(--font-sans); }
 .annual-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:16px; border-top:1px solid var(--line); }
 .annual-actions [role=status] { margin-right:auto; color:var(--muted); font:var(--type-meta); }
 .review-conflict p { max-height:160px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }

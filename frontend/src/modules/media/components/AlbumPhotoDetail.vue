@@ -3,7 +3,7 @@ import DateField from '@/shared/components/DateField.vue'
 import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
 import { Picture } from '@element-plus/icons-vue'
 import { computed, ref, watch } from 'vue'
-import { ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
+import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElButton, ElInput, ElMessage, ElMessageBox } from 'element-plus'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import type { MediaFile } from '@/shared/types/entities'
 import { displayTimestamp, validDateKey } from '@/shared/utils/date'
@@ -153,6 +153,16 @@ async function confirmRemoval() {
 <template>
   <AppDialog :icon="Picture" :visible="!!media" :busy="busy" :before-close="stopEditing"
     :title="editing ? '编辑照片资料' : '照片详情'" width="950px" @close="emit('close')">
+    <template #header-actions>
+      <ElDropdown v-if="media && !editing && (borrowed || !media.templatePhoto)" trigger="click" placement="bottom-end" @command="confirmRemoval">
+        <button type="button" class="photo-more" aria-label="更多照片操作" :disabled="busy">⋯</button>
+        <template #dropdown>
+          <ElDropdownMenu>
+            <ElDropdownItem command="remove" class="remove-action" :disabled="busy">{{ borrowed ? '在本次相册隐藏' : '删除照片' }}</ElDropdownItem>
+          </ElDropdownMenu>
+        </template>
+      </ElDropdown>
+    </template>
     <div v-if="media" class="detail-body">
       <PhotoFlip v-if="!imageFailed" :key="media.id" class="album-print" :media="media">
         <img
@@ -181,9 +191,6 @@ async function confirmRemoval() {
             </div>
           </dl>
         </details>
-        <button v-if="borrowed || !media.templatePhoto" type="button" class="remove-action" :disabled="busy" @click="confirmRemoval">
-          {{ borrowed ? '在本次相册隐藏' : '删除照片' }}
-        </button>
       </div>
       <div v-if="editing" class="description-editor">
         <label for="album-photo-description">照片描述</label>
@@ -294,5 +301,8 @@ async function confirmRemoval() {
 .detail-info h3 { font:600 20px/1.6 var(--font-serif); }
 .detail-info p { color:var(--muted); font:var(--type-meta); margin:6px 0 16px; }
 .detail-info summary { min-height:44px; line-height:44px; border-top:1px solid var(--line); cursor:pointer; }
-.remove-action { background:none; border:0; padding:0; color:var(--danger); min-height:44px; }
+.remove-action { color:var(--danger); min-height:44px; }
+.photo-more { border:0; width:44px; height:44px; background:transparent; color:var(--ink); font-size:21px; border-radius:50%; }
+.photo-more:hover { background:var(--accent-soft); }
+:global(.el-dialog__header:has(.photo-more)) { display:flex; align-items:center; justify-content:space-between; padding-right:50px; }
 </style>

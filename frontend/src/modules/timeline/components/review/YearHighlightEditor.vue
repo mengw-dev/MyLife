@@ -65,7 +65,13 @@ watch(() => props.year, () => { if (open.value) pickType(type.value) })
 
 <template>
   <section class="highlight-editor" aria-label="年度精选">
-    <h2>年度精选</h2>
+    <div class="picker-heading">
+      <h2>年度精选 · 已选 {{ selected.length }} 项</h2>
+    <button type="button" class="quiet-button" :aria-expanded="open" :disabled="disabled" @click="open = !open; if (open) load()">
+      {{ open ? '收起可选记录' : '挑选片段' }}
+    </button>
+    </div>
+    <div v-show="open">
     <ol v-if="selected.length" class="selected-highlights">
       <li v-for="(item, index) in selected" :key="`${item.type}:${item.id}`">
         <span>{{ item.title || labels[item.type] }}</span>
@@ -76,9 +82,8 @@ watch(() => props.year, () => { if (open.value) pickType(type.value) })
     </ol>
     <p v-else>从当年日记、事件或全相册中挑选。</p>
     <p v-if="!canAdd" role="status">已选满 20 项。</p>
-    <button type="button" class="quiet-button" :aria-expanded="open" :disabled="disabled" @click="open = !open; if (open) load()">
-      {{ open ? '收起可选记录' : '挑选片段' }}
-    </button>
+
+    </div>
     <div v-if="open" class="highlight-picker">
       <div class="picker-actions" aria-label="可选记录类型">
         <button v-for="(label, key) in labels" :key="key" type="button" class="quiet-button" :aria-pressed="type === key"
@@ -106,7 +111,14 @@ watch(() => props.year, () => { if (open.value) pickType(type.value) })
 </template>
 
 <style scoped>
-.highlight-editor { padding-block: 12px; }
+.highlight-editor { padding-top:12px; border-top:1px solid var(--line); }
+.picker-heading { display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap; }
+.selected-highlights, .candidate-highlights { max-height:clamp(144px,24dvh,240px); overflow:auto; overscroll-behavior:contain; }
+.selected-highlights li { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.highlight-editor li span { flex:1; min-width:70px; }
+.highlight-editor .quiet-button { min-height:44px; padding-inline:9px; }
+.highlight-editor .picker-actions [aria-pressed=true] { background:var(--accent-soft); }
+@media(max-width:500px) { .selected-highlights li span { flex-basis:100%; } }
 .highlight-editor h2 { margin-bottom: 8px; font-size: 1rem; }
 .highlight-picker { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .picker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

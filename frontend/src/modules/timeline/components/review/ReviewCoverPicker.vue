@@ -9,7 +9,8 @@ import { useResource } from '@/shared/composables/useResource'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { mediaApi } from '@/modules/media/api/media.api'
 
-defineProps<{ disabled?: boolean }>()
+defineProps<{ label: string; disabled?: boolean }>()
+const expanded = ref(false)
 const emit = defineEmits<{ uploading: [active: boolean] }>()
 const cover = defineModel<string[]>({ required: true })
 const open = ref(false)
@@ -33,7 +34,14 @@ function confirmCover() {
 </script>
 
 <template>
-  <div class="cover-picker" :class="{ vacant: !cover.length }">
+  <section class="review-cover-field">
+    <div class="cover-heading">
+      <h2>{{ label }}（可选）</h2>
+      <button v-if="!cover.length" type="button" class="quiet-button" :disabled="disabled" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? '收起' : '＋ 添加封面' }}
+      </button>
+    </div>
+    <div v-show="expanded || cover.length" class="cover-picker">
     <AttachmentPicker v-model="cover" :limit="1" ratio="3 / 2" :disabled="disabled" @uploading="emit('uploading', $event)" />
     <button type="button" class="quiet-button" :disabled="disabled" aria-haspopup="dialog" @click="browseAlbum">
       从相册选择封面
@@ -63,7 +71,8 @@ function confirmCover() {
           @click="confirmCover">设为封面</button>
       </template>
     </AppDialog>
-  </div>
+    </div>
+  </section>
 </template>
 
 <style scoped>
@@ -72,8 +81,9 @@ function confirmCover() {
 @media (max-width: 480px) {
   .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.vacant { justify-content: center; }
-.vacant :deep(.attachment-hint) { flex-basis: 100%; }
+.review-cover-field { padding-block:10px; border-top:1px solid var(--line); }
+.cover-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.cover-heading h2 { font:500 15px/1.5 var(--font-sans); }
 .photo-option { min-width: 0; width: 100%; display: grid; gap: 8px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
 .photo-option[aria-pressed=true] { border-color: var(--accent); }
 .photo-option span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -82,11 +92,12 @@ function confirmCover() {
   display:flex;
   align-items:center;
   gap:10px 16px;
+  padding-top:12px;
   flex-wrap:wrap;
 }
 .cover-picker :deep(.attachments) { display:contents; }
 .cover-picker :deep(.attached-grid) {
-  flex:0 0 100%;
+  flex:0 0 min(260px,100%);
   grid-template-columns:minmax(0, 1fr);
   margin:0;
 }

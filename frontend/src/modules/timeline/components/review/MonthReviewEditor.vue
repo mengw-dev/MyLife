@@ -70,17 +70,14 @@ function acceptLatestVersion() {
       level: 'month', date: profile.year + '-' + String(profile.month).padStart(2, '0') + '-01',
       title, content: summary, coverMediaId: cover[0], dirty,
     }" />
-    <div class="review-fields" :class="{ 'has-cover': cover.length > 0 }">
+    <div class="review-fields">
       <label>月度标题
         <input v-model="title" maxlength="120" :disabled="saving" placeholder="用一句话概括这个月">
       </label>
       <label>回顾正文
         <textarea v-model="summary" maxlength="10000" rows="5" :disabled="saving" placeholder="这个月，有哪些事想留下？"></textarea>
       </label>
-      <fieldset class="cover-panel">
-        <legend>月度封面（可选）</legend>
-        <ReviewCoverPicker v-model="cover" :disabled="busy" @uploading="uploading = $event" />
-      </fieldset>
+      <ReviewCoverPicker label="月度封面" v-model="cover" :disabled="busy" @uploading="uploading = $event" />
     </div>
     <p v-if="error" class="save-error" role="alert">{{ error }}</p>
     <section v-if="needsReview" class="review-conflict">
