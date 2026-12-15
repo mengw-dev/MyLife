@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
 
 const props = defineProps<{
+  readOnly?: boolean
   disabled?: boolean
   previewing: boolean
   modelValue: string
@@ -21,7 +22,7 @@ function onInput(event: Event) {
 
 <template>
   <div class="md-editor">
-    <div v-show="!previewing" class="md-pane">
+    <div v-if="!readOnly" v-show="!previewing" class="md-pane">
       <textarea :disabled="props.disabled" aria-label="笔记正文" class="md-textarea" :value="props.modelValue" placeholder="写下你的想法…" @input="onInput" />
     </div>
     <div v-if="previewing" class="md-pane">

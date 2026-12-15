@@ -16,6 +16,7 @@ export const PATHS = {
   knowledgeCategories: '/manage/knowledge/categories',
   knowledgeNotes: '/manage/knowledge/notes',
   noteNew: '/manage/knowledge/notes/new',
+  noteRead: (id: string) => `/manage/knowledge/notes/${id}`,
   noteEdit: (id: string) => `/manage/knowledge/notes/${id}/edit`,
   studyRecords: '/manage/study-records',
   stages: '/manage/stages',

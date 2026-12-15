@@ -199,7 +199,7 @@ function splitTextAtKeyword(text: string, keyword: string): string[] {
 function openSearchResult(item: SearchItem) {
   try {
     sessionStorage.setItem(scrollKey.value, JSON.stringify({
-      path: route.fullPath, hit: item.type + '-' + item.id, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
+      path: router.resolve({ path: route.path, query: route.query }).fullPath, hit: item.type + '-' + item.id, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
     }))
   } catch { /* The query still restores the search results. */ }
   const fromSearch = route.fullPath
@@ -208,7 +208,7 @@ function openSearchResult(item: SearchItem) {
     return
   }
   const target = item.type === 'note'
-    ? PATHS.noteEdit(item.id)
+    ? PATHS.noteRead(item.id)
     : `/timeline/day/${item.date}/${item.type}/${encodeURIComponent(item.id)}`
   void router.push({ path: target, query: { fromSearch } })
 }

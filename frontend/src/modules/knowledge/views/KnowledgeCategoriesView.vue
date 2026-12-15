@@ -4,7 +4,7 @@ import { Folder } from '@element-plus/icons-vue'
  * 知识分类管理：树形展示 + 新建/重命名/删除。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTree } from 'element-plus'
+import { ElButton, ElForm, ElFormItem, ElInput, ElMessage, ElMessageBox, ElOption, ElSelect, ElTree, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
 import { flatCategories } from '@/modules/knowledge/utils/category'
@@ -29,6 +29,19 @@ const form = reactive({ name: '', parentId: '', sortOrder: 0 })
 const rules: FormRules = {
   name: [{ required: true, whitespace: true, message: '请输入分类名称', trigger: 'blur' }],
 }
+
+const collapsed = new Set<string>()
+const expanded = computed(() => flatCategories(tree.value).map(item => item.id).filter(id => !collapsed.has(id)))
+const destination = computed(() => {
+  const names: string[] = []
+  const find = (nodes: KnowledgeCategory[]): boolean => nodes.some(node => {
+    if (node.id !== form.parentId && !find(node.children)) return false
+    names.unshift(node.name)
+    return true
+  })
+  if (form.parentId) find(tree.value)
+  return ['根分类', ...names].join(' / ')
+})
 
 const treeProps = { label: 'name', children: 'children' }
 
@@ -79,6 +92,7 @@ async function saveCategory() {
     const payload = { name: form.name.trim(), parentId: form.parentId || null, sortOrder: form.sortOrder }
     if (dialogMode.value === 'create') {
       await knowledgeApi.createCategory(payload)
+      if (form.parentId) collapsed.delete(form.parentId)
     } else {
       await knowledgeApi.updateCategory(editingId.value!, payload)
     }
@@ -140,13 +154,15 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
         :props="treeProps"
         :indent="0"
         :expand-on-click-node="false"
-        default-expand-all
+        :default-expanded-keys="expanded"
+        @node-collapse="(node: KnowledgeCategory) => collapsed.add(node.id)"
+        @node-expand="(node: KnowledgeCategory) => collapsed.delete(node.id)"
       >
         <template #default="{ data }">
           <div class="tree-node">
-            <button type="button" class="node-label" :title="data.name" @click="openEdit(data)">
+            <RouterLink class="node-label" :title="data.name" :to="{ name: 'manage-notes', query: { categoryId: data.id } }">
               <Folder aria-hidden="true" />{{ data.name }}
-            </button>
+            </RouterLink>
             <span v-if="data.children.length" class="node-meta">{{ data.children.length }} 个子分类</span>
             <span class="node-actions">
               <button
@@ -163,38 +179,16 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
                   <path d="M12 5v14M5 12h14" />
                 </svg>
               </button>
-              <button
-                type="button"
-                class="node-action"
-                :aria-label="`编辑分类「${data.name}」`"
-                title="编辑"
-                @click="openEdit(data)"
-              >
-                <svg
-                  width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-                >
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="node-action danger"
-                :aria-label="`删除分类「${data.name}」`"
-                title="删除"
-                @click="confirmCategoryDeletion(data)"
-              >
-                <svg
-                  width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-                >
-                  <path d="M3 6h18" />
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                  <path d="M10 11v6M14 11v6" />
-                </svg>
-              </button>
+              <ElDropdown trigger="click" placement="bottom-end"
+                @command="$event === 'rename' ? openEdit(data) : confirmCategoryDeletion(data)">
+                <button type="button" class="node-action" :aria-label="'更多分类操作：' + data.name">⋯</button>
+                <template #dropdown>
+                  <ElDropdownMenu>
+                    <ElDropdownItem command="rename">重命名</ElDropdownItem>
+                    <ElDropdownItem command="delete" class="danger-command">删除分类</ElDropdownItem>
+                  </ElDropdownMenu>
+                </template>
+              </ElDropdown>
             </span>
           </div>
         </template>
@@ -202,13 +196,15 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
     </div>
 
     <AppDialog
+      class="category-sheet"
       :icon="Folder"
       :visible="dialogVisible"
       :busy="saving"
-      :title="dialogMode === 'create' ? '新建分类' : '编辑分类'"
+      :title="dialogMode === 'create' ? (form.parentId ? '新建子分类' : '新建根分类') : '重命名分类'"
       @close="closeCategoryEditor"
     >
       <p v-if="createUncertain" role="alert">保存结果待确认，请先核对分类列表。</p>
+      <p class="destination">所属位置：{{ destination }}</p>
       <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="saving || createUncertain" @submit.prevent="saveCategory">
         <ElFormItem label="分类名称" prop="name">
           <ElInput v-model="form.name" placeholder="例如，摄影构图" maxlength="100" show-word-limit />
@@ -309,7 +305,7 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
   flex: none;
   display: inline-flex;
   gap: 2px;
-  opacity: 0;
+  opacity: 1;
   transition: opacity var(--dur) ease;
 }
 .category-tree :deep(.el-tree-node__content:hover) .node-actions,
@@ -333,12 +329,15 @@ async function confirmCategoryDeletion(category: KnowledgeCategory) {
   color: var(--accent-deep);
   background: var(--accent-soft);
 }
-.node-action.danger {
-  color: var(--danger);
-}
-.node-action.danger:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+.danger-command { color:var(--danger); }
+.destination { margin-bottom:14px; overflow-wrap:anywhere; color:var(--ink-2); }
+.page { max-width:1080px; margin-inline:auto; }
+.node-label { min-height:40px; display:block; line-height:32px; }
+@media (max-width:640px) {
+  :global(.el-dialog.category-sheet) { margin:auto 0 0; width:100% !important; border-radius:20px 20px 0 0; }
+  .tree-node { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0; }
+  .node-actions { grid-column:2; grid-row:1 / 3; }
+  .node-meta { grid-area:2 / 1; padding-left:6px; }
 }
 @media (hover: none), (pointer: coarse) {
   .node-actions {

@@ -6,7 +6,7 @@ import RecordActions from '@/shared/components/RecordActions.vue'
 /**
  * 知识笔记列表：分页 + 关键字/分类筛选 + 增删改入口。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElInput, ElMessage, ElOption, ElSelect } from 'element-plus'
 import { knowledgeApi } from '@/modules/knowledge/api/knowledge.api'
@@ -15,9 +15,12 @@ import { useAuthStore } from '@/stores/auth'
 import { flatCategories, type FlatCategory } from '@/modules/knowledge/utils/category'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
+import { useListVisit } from '@/shared/composables/useListVisit'
+import { renderMarkdown } from '@/shared/utils/markdown'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import type { KnowledgeNote } from '@/shared/types/entities'
+import { readPageNumber } from '@/shared/utils/pagination'
 import { PATHS } from '@/shared/constants/paths'
 import { timestampDate } from '@/shared/utils/date'
 
@@ -28,8 +31,24 @@ const { loading, failed, records: notes, total, loadPage } = useLatestPage<Knowl
 const categoryOptions = ref<FlatCategory[]>([])
 const categoryStatus = ref<'loading' | 'ready' | 'failed'>('loading')
 
-const query = reactive({ page: 1, pageSize: 10, keyword: '', categoryId: '' })
-const applied = ref({ keyword: '', categoryId: '' })
+const visit = useListVisit(loading)
+function listFilters() {
+  const source = visit.route.query
+  return {
+    keyword: typeof source.keyword === 'string' ? source.keyword : '',
+    categoryId: typeof source.categoryId === 'string' && /^\d+$/.test(source.categoryId) ? source.categoryId : '',
+  }
+}
+const applied = ref(listFilters())
+const query = reactive({ page: visit.initialPage, pageSize: visit.initialSize, ...applied.value })
+const previews = computed(() => notes.value.map(note => {
+  const safe = renderMarkdown(note.contentMarkdown || '')
+  const doc = new DOMParser().parseFromString(safe, 'text/html')
+  doc.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,br,pre,tr').forEach(block => block.after('\n'))
+  const lines = (doc.body.textContent || '').split('\n').map(line => line.trim()).filter(Boolean)
+  if (lines[0] === note.title.trim()) lines.shift()
+  return lines.join(' ').slice(0, 280)
+}))
 const firstNote = computed(() => !loading.value && !failed.value && total.value === 0
   && !applied.value.keyword && !applied.value.categoryId)
 
@@ -39,6 +58,7 @@ function clearNoteFilters() {
 }
 
 function loadNotePage() {
+  visit.sync(query.page, query.pageSize, { keyword: applied.value.keyword || undefined, categoryId: applied.value.categoryId || undefined })
   return loadPage(() => knowledgeApi.listNotes({
     page: query.page,
     pageSize: query.pageSize,
@@ -60,6 +80,19 @@ async function loadCategories() {
 onMounted(() => {
   loadNotePage()
   loadCategories()
+})
+
+// 留在同一条路由时也要响应新的目录链接；本页主动同步 URL 时不重复请求。
+watch(() => visit.route.query, source => {
+  if (visit.route.path !== PATHS.knowledgeNotes) return
+  const filters = listFilters()
+  const page = readPageNumber(source.page)
+  const pageSize = readPageNumber(source.pageSize, 10, 100)
+  if (page === query.page && pageSize === query.pageSize
+    && filters.keyword === applied.value.keyword && filters.categoryId === applied.value.categoryId) return
+  applied.value = filters
+  Object.assign(query, filters, { page, pageSize })
+  loadNotePage()
 })
 
 function applyNoteFilters() {
@@ -84,7 +117,8 @@ function addNote() {
 }
 
 function editNote(id: string) {
-  router.push(PATHS.noteEdit(id))
+  visit.remember(id)
+  router.push({ path: PATHS.noteEdit(id), query: { fromList: visit.route.fullPath } })
 }
 
 async function removeNote(note: KnowledgeNote) {
@@ -156,16 +190,18 @@ function formatNoteDate(iso: string): string {
         <CollectionEmpty v-else-if="notes.length === 0" filtered
           :title="applied.keyword ? '没找到与「' + applied.keyword + '」相关的笔记' : '这个分类下还没有笔记'"
           description="换个关键词，或回到全部笔记。" action="清除筛选" @action="clearNoteFilters" />
-        <ul v-else class="note-list scroll-content" tabindex="0" aria-label="知识笔记列表">
-          <li v-for="note in notes" :key="note.id" class="note-item">
-            <div class="note-main">
+        <ul v-else data-reading-list class="note-list scroll-content" tabindex="0" aria-label="知识笔记列表">
+          <li v-for="(note, index) in notes" :key="note.id" class="note-item">
+            <RouterLink class="note-main" :data-reading-id="note.id" @click="visit.remember(note.id)"
+              :to="{ path: PATHS.noteRead(note.id), query: { fromList: visit.route.fullPath } }">
               <h3 class="note-title">{{ note.title }}</h3>
+              <p v-if="previews[index]" class="excerpt">{{ previews[index] }}</p>
               <p class="note-meta">
                 <span class="meta-cat">{{ resolveCategoryName(note.categoryId) }}</span>
                 <span class="meta-time">{{ formatNoteDate(note.updatedAt) }}</span>
               </p>
-            </div>
-            <RecordActions @edit="editNote(note.id)" @remove="removeNote(note)" />
+            </RouterLink>
+            <RecordActions collapse-edit @edit="editNote(note.id)" @remove="removeNote(note)" />
           </li>
         </ul>
 
@@ -220,14 +256,17 @@ function formatNoteDate(iso: string): string {
 .categories button:hover { background: var(--bg-soft); }
 .note-list { margin-block: 18px; padding: 0 20px; border-radius: var(--radius-card); background: var(--surface); }
 .note-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 0; }
-.note-item + .note-item { border-top: 1px solid var(--line); }
-.note-main { min-width: 0; overflow-wrap: anywhere; }
+.page { max-width:1120px; margin-inline:auto; }
+.note-main { flex:1; min-width: 0; overflow-wrap: anywhere; }
 @media (min-width: 761px) { .filter-select { display: none; } }
 @media (max-width: 760px) {
   .categories { display: none; }
   .filter-keyword { flex-basis: 100%; }
   .filter-select { flex: 1; }
 }
+.excerpt { color:var(--ink-2); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; line-height:1.65; }
+.note-main:is(:hover,:focus-visible) .note-title { color:var(--accent-deep); }
+@media(max-width:760px) { .excerpt { -webkit-line-clamp:2; } .note-list { padding-inline:14px; } .note-item { gap:4px; align-items:start; } }
 .note-title {
   font: 600 18px/1.5 var(--font-serif);
   font-weight: 600;
@@ -249,11 +288,6 @@ function formatNoteDate(iso: string): string {
 }
 .meta-time {
   color: var(--muted);
-}
-.note-actions {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
 }
 .state {
   display: flex;

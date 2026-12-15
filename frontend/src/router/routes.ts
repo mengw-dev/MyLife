@@ -82,6 +82,7 @@ export const routes: RouteRecordRaw[] = [
       { path: 'knowledge/notes', name: 'manage-notes', component: () => import('@/modules/knowledge/views/KnowledgeNotesView.vue'), meta: { title: '知识笔记' } },
       { path: 'knowledge/note-drafts', name: 'note-drafts', component: () => import('@/modules/knowledge/views/KnowledgeNoteDraftListView.vue'), meta: { title: '笔记云草稿' } },
       { path: 'knowledge/notes/new', name: 'manage-note-new', component: () => import('@/modules/knowledge/views/KnowledgeNoteEditorView.vue'), meta: { title: '新建笔记' } },
+      { path: 'knowledge/notes/:id(\\d+)', name: 'manage-note-read', component: () => import('@/modules/knowledge/views/KnowledgeNoteReadingView.vue'), meta: { title: '阅读笔记' } },
       { path: 'knowledge/notes/:id/edit', name: 'manage-note-edit', component: () => import('@/modules/knowledge/views/KnowledgeNoteEditorView.vue'), meta: { title: '编辑笔记' } },
       { path: 'study-records', name: 'manage-study', component: () => import('@/modules/study/views/StudyRecordListView.vue'), meta: { title: '学习记录' } },
       { path: 'stages', name: 'manage-stages', component: () => import('@/modules/life-stage/views/LifeStageListView.vue'), meta: { title: '人生阶段' } },

@@ -21,6 +21,7 @@ import AppLoading from '@/shared/components/AppLoading.vue'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { isRejectedCreation } from '@/shared/composables/useRecordCreation'
 import { PATHS } from '@/shared/constants/paths'
+import { listOrigin } from '@/shared/composables/useListVisit'
 import { useSearchReturn } from '@/modules/search/composables/useSearchReturn'
 import { ApiError } from '@/shared/api/http'
 
@@ -34,6 +35,10 @@ const sessionGeneration = auth.generation
 let active = true
 onBeforeUnmount(() => { active = false })
 const isCurrent = () => active && auth.generation === sessionGeneration
+const list = listOrigin(route.query.fromList, PATHS.knowledgeNotes)
+const returnTarget = computed(() => noteId && route.query.read === '1'
+  ? { path: PATHS.noteRead(noteId), query: { fromSearch: route.query.fromSearch, fromList: route.query.fromList } }
+  : searchReturn.value ?? list ?? PATHS.knowledgeNotes)
 const cloudKey = noteId ? 'edit.' + noteId : 'new.' + String(route.query.draft ?? '')
 const draftKey = auth.user ? noteDraftPrefix + auth.user.id + '.' + (noteId || cloudKey) : ''
 const cloud = useCloudNoteDraft(cloudKey, draftKey)
@@ -228,7 +233,7 @@ async function saveNote() {
     ElMessage.success(isEdit.value ? '笔记已更新' : '笔记已创建')
     if (!dirty.value) {
       leaving.value = true
-      await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+      await router.push(returnTarget.value)
     }
   } catch (cause) {
     if (!isCurrent()) return
@@ -257,7 +262,7 @@ async function retryCreation() {
     cloud.setFields(null)
     ElMessage.success('笔记已创建')
     leaving.value = true
-    await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+    await router.push(returnTarget.value)
   } catch (cause) {
     if (!isCurrent()) return
     if (isNoteDraftConflict(cause) || isRejectedCreation(cause)) {
@@ -275,7 +280,7 @@ async function retryCreation() {
 async function cancelNoteEditing() {
   if (editorBusy.value || uploading.value || creatingCategory.value) return
   if (loading.value || loadFailed.value) {
-    await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+    await router.push(returnTarget.value)
     return
   }
   if (dirty.value && !createUncertain.value) {
@@ -288,7 +293,7 @@ async function cancelNoteEditing() {
     if (!createUncertain.value) await cloud.discard()
     if (!isCurrent()) return
     leaving.value = true
-    const failure = await router.push(searchReturn.value ?? PATHS.knowledgeNotes)
+    const failure = await router.push(returnTarget.value)
     if (!failure && draftKey && !createUncertain.value) storeNoteDraft(draftKey, null)
     if (failure && !createUncertain.value) cloud.resume()
   } catch (cause) {
@@ -329,7 +334,7 @@ async function resolveDraft(useRemote: boolean) {
     <header class="writing-head">
       <h1 class="page-title">{{ isEdit ? '编辑笔记' : '新建笔记' }}</h1>
       <div class="head-actions">
-        <ElButton :disabled="editorBusy || uploading || creatingCategory" @click="cancelNoteEditing">{{ createUncertain ? '返回列表核对' : searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
+        <ElButton :disabled="editorBusy || uploading || creatingCategory" @click="cancelNoteEditing">{{ createUncertain ? '返回列表核对' : route.query.read === '1' ? '返回笔记' : searchReturn ? '返回搜索结果' : '取消' }}</ElButton>
         <ElButton type="primary" :loading="saving" :disabled="editorBusy || loading || loadFailed || uploading || creatingCategory || createUncertain || needsVersionReview || draftConflict" @click="saveNote">保存笔记</ElButton>
       </div>
     </header>

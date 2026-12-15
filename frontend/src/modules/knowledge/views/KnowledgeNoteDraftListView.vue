@@ -50,7 +50,7 @@ async function discard(draft: NoteDraftSummary) {
       <RouterLink :to="{ name: 'manage-notes' }">返回知识笔记</RouterLink>
     </header>
     <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="!available">当前账号使用本机草稿。</p>
+    <p v-if="!available">当前账号仅使用本机草稿。请在同一设备、浏览器和账号下回到原编辑入口：已保存的笔记请再次编辑原笔记，新建的笔记请打开原来的新建页面。只有本机仍保存对应草稿时才能恢复。</p>
     <ResourceState v-else :loading="loading" :error="error" @retry="retry">
       <CollectionEmpty v-if="!drafts?.length" illustration="cloud" title="暂无笔记云草稿" description="同步到云端的笔记草稿会显示在这里。" />
       <ul v-else class="draft-list">
