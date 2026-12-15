@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { useTimeline } from '../composables/useTimeline'
 
-defineProps<{ date: string }>()
+defineProps<{ date: string; single?: boolean }>()
 const timeline = useTimeline()
 </script>
 
 <template>
   <nav class="reading-nav" aria-label="阅读导航">
-    <RouterLink :to="timeline.returnLink(date)" class="back-link"><span aria-hidden="true">←</span> {{ timeline.departure.value ? '回到刚才' : '返回时间线' }}</RouterLink>
-    <div class="adjacent"><slot /></div>
+    <template v-if="single">
+      <slot />
+      <RouterLink :to="timeline.returnLink(date)" class="timeline-link">查看时间线 ↗</RouterLink>
+    </template>
+    <RouterLink v-else :to="timeline.returnLink(date)" class="back-link"><span aria-hidden="true">←</span> {{ timeline.departure.value ? '回到刚才' : '返回时间线' }}</RouterLink>
+    <div v-if="!single" class="adjacent"><slot /></div>
   </nav>
 </template>
 
@@ -21,4 +25,6 @@ const timeline = useTimeline()
 .adjacent :deep(button), .adjacent :deep(a) { min-height: 40px; padding: 6px 10px; border: 0; border-radius:7px; background: transparent; color: var(--ink-2); font: 14px var(--font-sans); }
 .adjacent :deep(button:disabled) { opacity: .45; }
 .adjacent :deep(button:is(:hover,:focus-visible):enabled), .adjacent :deep(a:is(:hover,:focus-visible)) { background: var(--accent-soft); color: var(--accent-deep); }
+.timeline-link { font:var(--type-meta); color:var(--muted); display:flex; align-items:center; min-height:44px; }
+@media(max-width:520px) { .reading-nav:has(.timeline-link) { flex-direction:row; gap:6px; flex-wrap:wrap; } }
 </style>

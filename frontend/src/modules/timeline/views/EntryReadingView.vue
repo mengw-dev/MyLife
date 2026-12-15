@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { PATHS } from '@/shared/constants/paths'
+import { listOrigin } from '@/shared/composables/useListVisit'
 import PageCorner from '@/modules/yearbook/components/PageCorner.vue'
 import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
 import DiaryAfterthoughts from '@/modules/yearbook/components/DiaryAfterthoughts.vue'
@@ -43,6 +45,13 @@ const html = computed(() => renderMarkdown(data.value?.content ?? ''))
 const illustration = computed(() => trialIllustrationUrl(data.value?.illustrationId))
 const displayedDate = computed(() => data.value?.date ?? date)
 const dayLabel = computed(() => `${Number(displayedDate.value.slice(5,7))}月${Number(displayedDate.value.slice(8))}日`)
+const sources = {
+  diary: [PATHS.diaries, '查找日记'],
+  study: [PATHS.studyRecords, '学习记录'],
+  event: [PATHS.events, '重要事件'],
+} as const
+const list = computed(() => ENTRY_TYPES.includes(type) ? listOrigin(route.query.fromList, sources[type][0]) : undefined)
+const day = computed(() => listOrigin(route.query.fromDay, PATHS.timelineDay(displayedDate.value)))
 const openPhoto = ref(false)
 const photo = ref('')
 const photoId = ref<string>()
@@ -85,9 +94,10 @@ watch(loading, async busy => {
 
 <template>
   <div class="app-page reading-page">
-    <ReadingNavigation :date="displayedDate">
-      <RouterLink v-if="searchReturn" class="quiet-button" :to="searchReturn">← 返回搜索结果</RouterLink>
-      <RouterLink class="quiet-button" :to="timeline.dayLink(displayedDate)">← 返回{{ dayLabel }}</RouterLink>
+    <ReadingNavigation :date="displayedDate" single>
+      <RouterLink v-if="searchReturn" class="back-link" :to="searchReturn">← 返回搜索结果</RouterLink>
+      <RouterLink v-else-if="list" class="back-link" :to="list">← 返回{{ sources[type][1] }}</RouterLink>
+      <RouterLink v-else class="back-link" :to="day ?? timeline.dayLink(displayedDate)">← 返回 {{ dayLabel }}</RouterLink>
     </ReadingNavigation>
     <p v-if="saved" class="save-notice" role="status">修改已保存。</p>
     <ResourceState :loading="loading" :error="error" label="正在读取这一页…" @retry="retry">
@@ -99,14 +109,18 @@ watch(loading, async busy => {
           </button>
         </div>
         <h1 class="folio-title">{{ data.title }}</h1>
+        <button v-if="type === 'event' && data.mediaIds?.[0]" type="button" class="reading-photo lead-photo"
+          aria-label="查看首张原图" @click="showPhoto(mediaUrl(data.mediaIds[0]), data.mediaIds[0])">
+          <AppImage natural :src="timeline.cover(data.mediaIds[0], 'medium')" alt="事件首图" />
+        </button>
         <div v-if="data.content" class="reading-text" v-html="html" />
         <section v-if="data.understanding" class="reading-note"><h2>当时的理解</h2><p>{{ data.understanding }}</p></section>
         <section v-if="data.questions" class="reading-note"><h2>还想弄明白</h2><p>{{ data.questions }}</p></section>
         <button v-if="illustration" type="button" class="reading-illustration" aria-label="查看日记插图" @click="showPhoto(illustration)">
           <AppImage natural :src="trialIllustrationUrl(data.illustrationId, 'medium')" :alt="data.title + '插图'" ratio="3 / 2" />
         </button>
-        <div v-if="data.mediaIds.length" class="reading-photos">
-          <template v-for="media in data.mediaIds" :key="media">
+        <div v-if="data.mediaIds.length > (type === 'event' ? 1 : 0)" class="reading-photos">
+          <template v-for="media in data.mediaIds.slice(type === 'event' ? 1 : 0)" :key="media">
             <button class="reading-photo" type="button" aria-label="查看原图" @click="showPhoto(mediaUrl(media), media)">
               <AppImage natural :src="timeline.cover(media, data.mediaIds.length <= 2 ? 'medium' : 'small')" alt="这条记录的照片" />
             </button>
@@ -161,6 +175,7 @@ watch(loading, async busy => {
 .save-notice { color:var(--accent-deep); margin-bottom:10px; }
 .entry-kind { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font:13px/1.5 var(--font-sans); color:var(--muted); }
 .reading-note { margin-top:26px; padding:18px 20px; border:1px solid var(--line); border-inline-start:3px solid var(--accent); border-radius:0 12px 12px 0; background:color-mix(in srgb,var(--accent-soft) 28%,var(--surface)); }
+.reading-photo.lead-photo { display:block; width:100%; margin:0 auto 24px; --reading-photo-height:min(56dvh,560px); }
 .reading-photo:only-child { width:100%; }
 .reading-sheet .folio-title { max-width:19em; margin:18px 0 22px; font-weight:600; font-size:clamp(28px,3.4vw,40px); }
 @media (max-width:560px) { .reading-sheet { padding:24px 20px; border-radius:20px; } .reading-sheet::before { left:20px; } }

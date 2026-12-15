@@ -11,6 +11,7 @@ import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 import { draftKey } from '@/modules/diary/draft'
 import ReadingNavigation from '../components/ReadingNavigation.vue'
 import TimelineFilter from '../components/TimelineFilter.vue'
+import { useListVisit } from '@/shared/composables/useListVisit'
 import EntrySummary from '../components/EntrySummary.vue'
 import TimelinePager from '../components/TimelinePager.vue'
 import { useTimeline } from '../composables/useTimeline'
@@ -37,6 +38,7 @@ const dayHeading = computed(() => {
 const { data, error, loading, retry } = timeline.load(() => timeline.day(date.value))
 const groupKey = { diary: 'diaries', study: 'studyRecords', event: 'events' } as const
 const readingOrder: EntryType[] = ['event', 'diary', 'study']
+const visit = useListVisit(loading)
 const groups = computed(() => readingOrder.filter(type => !timeline.types.value || timeline.types.value.split(',').includes(type)))
 const isEmpty = computed(() => !!data.value && groups.value.every(type => data.value!.pagination[type].total === 0))
 
@@ -128,11 +130,12 @@ function changeRecordPage(type: EntryType, page: number) {
           <button v-if="timeline.types.value" type="button" class="quiet-button" @click="timeline.filter()">查看全部类型</button>
           <button v-if="timeline.stageId.value" type="button" class="quiet-button" @click="timeline.filterStage('')">查看全部阶段</button>
         </section>
-        <div v-else ref="groupsElement" class="record-groups" role="region" aria-label="当日记录列表" tabindex="0">
+        <div v-else ref="groupsElement" data-reading-list class="record-groups" role="region" aria-label="当日记录列表" tabindex="0">
           <section v-for="type in groups.filter(t => data!.pagination[t].total > 0)" :key="type" class="record-group" :class="type">
             <h2><RecordKind :type="type" /> <small>{{ data.pagination[type].total }} 条</small></h2>
             <div v-for="entry in data[groupKey[type]]" :key="entry.id" class="day-entry">
-              <EntrySummary :entry="entry" />
+              <EntrySummary :entry="entry" :origin="route.fullPath" :data-reading-id="entry.type + entry.id"
+                @click="visit.remember(entry.type + entry.id)" />
               <button type="button" class="quiet-button edit-entry"
                 :aria-label="'编辑' + (entry.title || ENTRY_LABELS[type])" @click="openEditor(type, entry.id)">编辑</button>
             </div>

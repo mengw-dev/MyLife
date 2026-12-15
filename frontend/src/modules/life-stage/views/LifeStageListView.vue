@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordActions from '@/shared/components/RecordActions.vue'
 import DateField from '@/shared/components/DateField.vue'
 import { Flag } from '@element-plus/icons-vue'
 /**
@@ -256,55 +257,16 @@ onMounted(loadLifeStages)
     <CollectionEmpty v-else-if="!list.length" illustration="flag" title="给一段时光起个名字"
       description="比如大学四年，或来到新城市的第一年。" action="新建阶段" @action="openCreate" />
     <div v-else class="stage-grid scroll-content" tabindex="0" aria-label="人生阶段">
-      <article v-for="s in list" :key="s.id" class="stage-card">
-        <AppImage
-          v-if="s.coverMediaId"
-          class="card-cover"
-          :src="mediaThumbnailUrl(s.coverMediaId, 'small')"
-          :alt="`${s.name}的封面`"
-          ratio="16 / 9"
-        />
-        <p class="card-meta">
-          <span class="card-range">{{ formatStageDateRange(s) }}</span>
-        </p>
-        <div class="card-head">
-          <h2 class="card-title">{{ s.name }}</h2>
-          <span class="card-actions">
-            <button
-              type="button"
-              class="card-action"
-              :aria-label="`编辑阶段「${s.name}」`"
-              title="编辑"
-              @click="openEdit(s)"
-            >
-              <svg
-                width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-              >
-                <path d="M12 20h9" />
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              class="card-action danger"
-              :aria-label="`删除阶段「${s.name}」`"
-              title="删除"
-              @click="removeStage(s)"
-            >
-              <svg
-                width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-              >
-                <path d="M3 6h18" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                <path d="M10 11v6M14 11v6" />
-              </svg>
-            </button>
-          </span>
+      <article v-for="s in list" :key="s.id" class="chapter">
+        <time :datetime="s.startDate">{{ s.startDate.slice(0,4) }}</time>
+        <div class="chapter-copy">
+          <p class="dates">{{ formatStageDateRange(s) }}</p>
+          <h2>{{ s.name }}</h2>
+          <p v-if="s.description" class="intro">{{ s.description }}</p>
         </div>
-        <p v-if="s.description" class="card-desc">{{ s.description }}</p>
+        <AppImage v-if="s.coverMediaId" class="cover" :src="mediaThumbnailUrl(s.coverMediaId, 'small')"
+          :alt="s.name + '的封面'" ratio="16 / 9" />
+        <RecordActions menu-only @edit="openEdit(s)" @remove="removeStage(s)" />
       </article>
     </div>
 
@@ -368,98 +330,28 @@ onMounted(loadLifeStages)
   align-items: center;
   gap: 12px;
 }
-.stage-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 298px), 1fr));
-  gap: 22px;
-  align-content: start;
-  margin-top: 18px;
-}
-.stage-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow: hidden;
-  padding-bottom: 20px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-.card-cover { border-radius: 0; }
-.card-meta, .card-head, .card-desc { margin-inline: 18px; }
-.card-meta { margin-top: 18px; }
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-}
-.card-title {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font: 600 22px/1.5 var(--font-serif);
-  color: var(--ink);
-}
-.card-actions {
-  flex: none;
-  display: inline-flex;
-  gap: 2px;
-  opacity: .78;
-  transition: opacity var(--dur) ease;
-}
-.stage-card:hover .card-actions,
-.stage-card:focus-within .card-actions {
-  opacity: 1;
-}
-.card-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color var(--dur) ease, background-color var(--dur) ease;
-}
-.card-action:hover {
-  color: var(--accent-deep);
-  background: var(--accent-soft);
-}
-.card-action.danger {
-  color: var(--danger);
-}
-.card-action.danger:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-}
-.card-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  color: var(--muted);
-}
-.card-range {
-  font: var(--type-meta);
-  color: var(--warm);
-}
-.card-desc {
-  overflow-wrap: anywhere;
-  font: 400 15px/1.8 var(--font-sans);
-  color: var(--ink-2);
-}
-@media (hover: none), (pointer: coarse) {
-  .card-actions {
-    opacity: 1;
-  }
-  .card-action {
-    min-width: 44px;
-    min-height: 44px;
-  }
+.list-page { max-width:1080px; margin-inline:auto; }
+.stage-grid { background:var(--surface); border-radius:var(--radius-card); padding:8px clamp(12px,3vw,32px); }
+.chapter { display:flex; align-items:flex-start; gap:20px; position:relative; padding:24px 0; }
+.chapter::before { content:''; position:absolute; left:78px; top:0; bottom:0; width:1px; background:var(--line-strong); }
+.chapter:first-child::before { top:36px; }
+.chapter:last-child::before { bottom:calc(100% - 36px); }
+.chapter time { color:var(--warm); font:600 20px/1.25 var(--font-numeral); width:80px; flex:none; }
+.chapter time::after { content:'✦'; position:absolute; left:78px; transform:translateX(-50%); font-size:17px; background:var(--surface); }
+.chapter-copy { min-width:0; flex:1; overflow-wrap:anywhere; }
+.dates { color:var(--muted); font:var(--type-meta); }
+.chapter-copy h2 { font:600 21px/1.5 var(--font-serif); margin-block:6px; }
+.intro { white-space:pre-wrap; color:var(--ink-2); line-height:1.7; }
+.cover { width:26%; max-width:240px; }
+@media(max-width:680px) {
+  .chapter { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:18px 0 18px 20px; }
+  .chapter::before, .chapter time::after { left:5px; }
+  .chapter:first-child::before { top:30px; }
+  .chapter:last-child::before { bottom:calc(100% - 30px); }
+  .chapter time { grid-area:1/1; font-size:18px; }
+  .chapter .record-actions { grid-area:1/2; margin-block:-9px; }
+  .chapter-copy, .cover { grid-column:1/-1; }
+  .cover { width:100%; max-width:none; }
 }
 .date-range-row {
   display:grid;

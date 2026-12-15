@@ -12,6 +12,7 @@ import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { ApiError } from '@/shared/api/http'
 import { useRecordDialog } from '@/shared/composables/useRecordDialog'
+import { useListVisit } from '@/shared/composables/useListVisit'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
@@ -32,8 +33,9 @@ const router = useRouter()
 const timeline = useTimelineStore()
 
 const { loading, failed: error, records: events, total, loadPage } = useLatestPage<ImportantEvent>()
-const page = ref(1)
-const pageSize = ref(10)
+const visit = useListVisit(loading)
+const page = ref(visit.initialPage)
+const pageSize = ref(visit.initialSize)
 
 const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
@@ -51,6 +53,7 @@ const { isActive, dirty, opening, openFailed, confirmDiscard, openLinkedRecord }
 )
 
 function loadEventPage() {
+  visit.sync(page.value, pageSize.value)
   return loadPage(() => eventApi.list({ page: page.value, pageSize: pageSize.value }))
 }
 
@@ -194,17 +197,24 @@ onMounted(async () => {
     </div>
     <CollectionEmpty v-else-if="!events.length" illustration="flag" title="标记第一个重要时刻"
       description="一次出发，一场告别，或一个终于实现的愿望。" action="新建事件" @action="openCreate()" />
-    <div v-else class="event-list scroll-content" tabindex="0" aria-label="重要事件列表">
-      <article v-for="event in events" :key="event.id" class="event-card">
-        <img v-if="event.mediaIds?.length" class="cover-thumb" loading="lazy" :src="mediaThumbnailUrl(event.mediaIds[0])" alt="">
-        <div class="card-main">
-          <p class="card-date"><Flag aria-hidden="true" />{{ event.eventDate }}{{ event.eventDate > todayKey() ? " · 计划" : "" }}</p>
-          <h2 class="card-title">{{ event.title }}</h2>
-          <p v-if="event.description" class="card-desc">{{ event.description }}</p>
-
-        </div>
-        <RecordActions @edit="openEdit(event)" @remove="removeEvent(event)" />
-      </article>
+    <div v-else data-reading-list class="event-list scroll-content" tabindex="0" aria-label="重要事件列表">
+      <template v-for="(r, i) in events" :key="r.id">
+        <h2 v-if="!i || r.eventDate.slice(0,4) !== events[i-1]?.eventDate.slice(0,4)" class="period">
+          {{ r.eventDate.slice(0,4) }} 年
+        </h2>
+        <article class="reading-row">
+          <RouterLink class="story" :data-reading-id="r.id" @click="visit.remember(r.id)"
+            :to="{ name:'timeline-entry', params:{ date:r.eventDate, type:'event', id:r.id }, query:{ fromList:route.fullPath } }">
+            <time :datetime="r.eventDate"><strong>{{ r.eventDate.slice(8) }}</strong>{{ Number(r.eventDate.slice(5,7)) }} 月</time>
+            <div class="copy">
+              <h3><Flag aria-hidden="true" />{{ r.title }}{{ r.eventDate > todayKey() ? ' · 计划' : '' }}</h3>
+              <p v-if="r.description">{{ r.description }}</p>
+            </div>
+            <img v-if="r.mediaIds?.length" loading="lazy" :src="mediaThumbnailUrl(r.mediaIds[0])" alt="">
+          </RouterLink>
+          <RecordActions menu-only @edit="openEdit(r)" @remove="removeEvent(r)" />
+        </article>
+      </template>
     </div>
 
     <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
@@ -242,46 +252,5 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
 }
-.event-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 18px;
-}
-.event-card {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--mark-event);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  padding: 16px 18px;
-}
-.card-title {
-  font: var(--type-subtitle);
-}
-.card-date svg { width: 16px; }
-.card-date {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: var(--type-meta);
-  color: var(--mark-event);
-  font-weight: 600;
-}
-.card-desc {
-  margin-top: 8px;
-  color: var(--ink-2);
-  font-size: 13.5px;
-  white-space: pre-wrap;
-}
-.card-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  justify-content: center;
-}
-summary {cursor:pointer;text-align:center;min-width:36px;color:var(--muted)}.card-main{min-width:0;overflow-wrap:anywhere}
 </style>
+<style scoped src="../../../styles/readingRows.css"></style>

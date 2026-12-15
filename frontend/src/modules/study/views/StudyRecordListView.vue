@@ -15,6 +15,7 @@ import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import { ApiError } from '@/shared/api/http'
 import { useRecordDialog } from '@/shared/composables/useRecordDialog'
+import { useListVisit } from '@/shared/composables/useListVisit'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
@@ -34,8 +35,9 @@ const router = useRouter()
 const timeline = useTimelineStore()
 
 const { loading, failed: error, records: list, total, loadPage } = useLatestPage<StudyRecord>()
-const page = ref(1)
-const pageSize = ref(10)
+const visit = useListVisit(loading)
+const page = ref(visit.initialPage)
+const pageSize = ref(visit.initialSize)
 
 const dialogOpen = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
@@ -52,6 +54,7 @@ const { isActive, dirty, opening, openFailed, confirmDiscard, openLinkedRecord }
 )
 
 function loadStudyRecordPage() {
+  visit.sync(page.value, pageSize.value)
   return loadPage(() => studyApi.list({ page: page.value, pageSize: pageSize.value }))
 }
 
@@ -197,20 +200,24 @@ onMounted(async () => {
     </div>
     <CollectionEmpty v-else-if="!list.length" title="今天学到了什么？"
       description="从一个刚刚弄懂的知识点写起。" action="新建学习记录" @action="openCreate()" />
-    <div v-else class="record-list scroll-content" tabindex="0" aria-label="学习记录列表">
-      <article v-for="r in list" :key="r.id" class="record-card">
-        <div class="card-main">
-          <p class="card-meta">
-            <span class="date"><Reading aria-hidden="true" />{{ r.studyDate }}</span>
-            <span v-if="r.noteTitleSnapshot" class="note">{{ r.noteTitleSnapshot }}</span>
-          </p>
-          <h2 class="card-title">{{ r.title || '学习记录' }}</h2>
-          <p class="card-excerpt">{{ r.content }}</p>
-          <p v-if="r.understanding" class="understanding">我的理解　{{ r.understanding }}</p>
-
-        </div>
-        <RecordActions @edit="openEdit(r)" @remove="removeRecord(r)" />
-      </article>
+    <div v-else data-reading-list class="record-list scroll-content" tabindex="0" aria-label="学习记录列表">
+      <template v-for="(r, i) in list" :key="r.id">
+        <h2 v-if="!i || r.studyDate.slice(0,7) !== list[i-1]?.studyDate.slice(0,7)" class="period">
+          {{ r.studyDate.slice(0,4) }} 年 {{ Number(r.studyDate.slice(5,7)) }} 月
+        </h2>
+        <article class="reading-row">
+          <RouterLink class="story" :data-reading-id="r.id" @click="visit.remember(r.id)"
+            :to="{ name:'timeline-entry', params:{ date:r.studyDate, type:'study', id:r.id }, query:{ fromList:route.fullPath } }">
+            <time :datetime="r.studyDate">{{ r.studyDate.slice(8) }} 日</time>
+            <div class="copy">
+              <h3>{{ r.title || '学习记录' }}</h3>
+              <p><b>{{ r.understanding?.trim() ? '理解' : r.questions?.trim() ? '疑问' : '原文' }}</b>{{ r.understanding?.trim() || r.questions?.trim() || r.content }}</p>
+              <small v-if="r.noteTitleSnapshot"><Reading aria-hidden="true" />{{ r.noteTitleSnapshot }}</small>
+            </div>
+          </RouterLink>
+          <RecordActions collapse-edit @edit="openEdit(r)" @remove="removeRecord(r)" />
+        </article>
+      </template>
     </div>
 
     <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
@@ -247,56 +254,5 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
 }
-.record-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 18px;
-}
-.record-card {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--mark-study);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-panel);
-  padding: 16px 18px;
-}
-.card-title {
-  font-size: 15px;
-}
-.card-meta {
-  display: flex;
-  gap: 12px;
-  font: var(--type-meta);
-  color: var(--muted);
-}
-.card-meta .date svg { width: 16px; color: var(--mark-study); }
-.card-meta .date {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-serif);
-  color: var(--mark-study);
-}
-.card-excerpt {
-  margin-top: 8px;
-  color: var(--ink-2);
-  font-size: 13.5px;
-  white-space: pre-wrap;
-}
-.card-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  justify-content: center;
-}
-summary {cursor:pointer;text-align:center;min-width:36px;color:var(--muted)}.card-main{min-width:0;overflow-wrap:anywhere}
-.understanding { border-left:2px solid var(--mark-study); padding-left:10px; margin-top:8px; font:var(--type-meta); color:var(--mark-study); max-width:100%; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; }
-@media(max-width:580px) {
-  .card-meta { flex-wrap:wrap; gap:4px 12px; }
-  .understanding { -webkit-line-clamp:2; }
-}
 </style>
+<style scoped src="../../../styles/readingRows.css"></style>

@@ -2,20 +2,35 @@
 import { ENTRY_LABELS, type TimelineEntrySummary } from '../types/timeline'
 import { useTimeline } from '../composables/useTimeline'
 import { mediaThumbnailUrl, trialIllustrationUrl } from '@/shared/utils/media'
-defineProps<{ entry: TimelineEntrySummary; showDate?: boolean }>()
+import { onScopeDispose, ref, watch } from 'vue'
+
+const props = defineProps<{ entry: TimelineEntrySummary; showDate?: boolean; origin?: string }>()
+const excerpt = ref<HTMLElement>()
+const shortened = ref(false)
+const observer = new ResizeObserver(() => {
+  const node = excerpt.value
+  shortened.value = !!node && node.scrollHeight > node.clientHeight + 1
+})
+watch(excerpt, node => {
+  observer.disconnect()
+  if (node && props.origin) observer.observe(node)
+  else shortened.value = false
+})
+onScopeDispose(() => observer.disconnect())
 const timeline = useTimeline()
 </script>
 
 <template>
-  <RouterLink class="summary-row" :to="timeline.entryLink(entry)">
+  <RouterLink class="summary-row" :to="origin ? timeline.href('/day/' + entry.date + '/' + entry.type + '/' + entry.id, { ...timeline.entryLink(entry).query, fromDay: origin }) : timeline.entryLink(entry)">
     <div class="summary-copy">
       <p v-if="showDate" class="folio-kicker">{{ entry.date.slice(5).replace('-', ' / ') }}</p>
       <h3>{{ entry.title || ENTRY_LABELS[entry.type] }}</h3>
-      <p v-if="entry.snippet && entry.snippet.trim() !== entry.title" class="summary-snippet">{{ entry.snippet }}</p>
+      <p v-if="entry.snippet && entry.snippet.trim() !== entry.title" ref="excerpt" class="summary-snippet">{{ entry.snippet }}</p>
+      <span v-if="shortened" class="full-text">阅读全文 ›</span>
     </div>
     <img v-if="entry.coverMediaId || entry.illustrationId" class="summary-cover" loading="lazy" alt=""
       :src="entry.coverMediaId ? mediaThumbnailUrl(entry.coverMediaId) : trialIllustrationUrl(entry.illustrationId, 'small') || undefined">
-    <span v-else aria-hidden="true" class="summary-arrow">↗</span>
+    <span v-else-if="!origin" aria-hidden="true" class="summary-arrow">↗</span>
   </RouterLink>
 </template>
 
@@ -24,6 +39,7 @@ const timeline = useTimeline()
 .summary-row:hover { color: var(--accent-deep); background: var(--bg-soft); }
 .summary-copy h3 { font-size: 17px; }
 .summary-snippet { margin-top: 5px; color: var(--muted); line-height: 1.65; }
+.full-text { font:var(--type-meta); color:var(--accent-deep); }
 .summary-arrow { color: var(--accent-deep); }
 .summary-copy { min-width:0; }
 .summary-cover { width:clamp(80px,10vw,132px); aspect-ratio:1.5; object-fit:cover; border-radius:12px; }
