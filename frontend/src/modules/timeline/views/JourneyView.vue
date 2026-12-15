@@ -43,6 +43,10 @@ function openTimeline(skip = false) {
     void nextTick(() => page.value?.querySelector<HTMLElement>('.journey-viewport')?.focus({ preventScroll: true }))
   }
 }
+function finishArrival() {
+  if (coverOpen.value || document.activeElement?.matches('.skip-starlight')) openTimeline(true)
+  else arrival.reset()
+}
 function reopenBook() {
   options.value = false
   camera.cancelCameraInteraction()
@@ -170,7 +174,7 @@ watch(camera.position, () => {
   }, 120)
 })
 watch(scope, () => {
-  arrival.reset()
+  if (arrival.phase.value !== 'covered' && arrival.phase.value !== 'live') openTimeline(true)
   selected.value = null
   discovery.value = undefined
   destinationSequence++
@@ -247,7 +251,8 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   <div ref="page" class="journey-page" :data-arrival="arrival.phase.value"
     @pointerdown="markGestureSeen" @wheel.passive="markGestureSeen">
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :arrival="arrival.phase.value" @contact="arrival.contact" @finish="arrival.reset"
+    <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @landed="arrival.land"
+      @finish="finishArrival"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
       <template #book="{ viewport }">
         <BookOpening v-if="coverOpen" :viewport="viewport"
@@ -315,7 +320,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 .journey-page[data-arrival="awakening"] .journey-footer,
 .journey-page[data-arrival="awakening"] :deep(.journey-intro) {
   visibility:visible;
-  animation: reveal-tools .62s ease-out 1.75s backwards;
+  animation: reveal-tools .55s ease-out 2.13s backwards;
 }
 @keyframes reveal-tools { from { opacity:0; } }
 .journey-footer, .journey-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }

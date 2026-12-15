@@ -3,9 +3,11 @@ import { after, before, test } from 'node:test'
 import { effectScope, nextTick, ref } from 'vue'
 import { createServer } from 'vite'
 
-let server, useBookArrival, reducedMotion
+let server, useBookArrival, reducedMotion, starFlight, wakeField, coverCrop, paperResolution, writePaperPixels
 const previousDocument = globalThis.document
 const previousMatchMedia = globalThis.matchMedia
+const emblem = { x: 112, y: 151, radius: 6 }
+
 before(async () => {
   server = await createServer({
     configFile: 'vite.config.ts',
@@ -16,10 +18,12 @@ before(async () => {
   globalThis.document = new EventTarget()
   document.documentElement = { classList: { toggle() {} } }
   globalThis.matchMedia = () => Object.assign(new EventTarget(), { matches: false })
-  const motion = await server.ssrLoadModule('/src/shared/composables/useMotionPreference.ts')
-  reducedMotion = motion.reducedMotion
-  const book = await server.ssrLoadModule('/src/modules/timeline/composables/useBookArrival.ts')
-  useBookArrival = book.useBookArrival
+  ;({ reducedMotion } = await server.ssrLoadModule('/src/shared/composables/useMotionPreference.ts'))
+  ;({ useBookArrival } = await server.ssrLoadModule('/src/modules/timeline/composables/useBookArrival.ts'))
+  ;({ starFlight, wakeField } = await server.ssrLoadModule('/src/modules/timeline/components/opening/starlightTiming.ts'))
+  ;({ coverCrop, paperResolution, writePaperPixels } = await server.ssrLoadModule(
+    '/src/modules/timeline/components/opening/paperImpression.ts',
+  ))
 })
 after(async () => {
   await server?.close()
@@ -37,97 +41,128 @@ function opening(t) {
   const scope = effectScope()
   t.after(() => {
     scope.stop()
-    if (previous === undefined) delete globalThis.document
-    else globalThis.document = previous
+    globalThis.document = previous
+    reducedMotion.value = false
   })
   const cover = ref(true)
   const arrival = scope.run(() => useBookArrival(cover))
   return { cover, arrival, doc, scope }
 }
 
-test('开卷先印纸面，翻页完毕后落笔，触纸后才开始显影', async t => {
+test('同一颗星从图章展开，翻页完成后才允许落入节点并显影', t => {
   const { cover, arrival } = opening(t)
   const phase = () => arrival.phase.value
   assert.equal(phase(), 'covered')
-  arrival.print()
+  arrival.print(emblem)
   assert.equal(phase(), 'printed')
-  arrival.contact()
+  assert.equal(arrival.source.value, emblem)
+  arrival.land()
   assert.equal(phase(), 'printed')
   assert.equal(cover.value, true)
   arrival.finishTurn()
-  await nextTick()
   assert.equal(cover.value, false)
-  assert.equal(phase(), 'landing')
-  arrival.contact()
+  assert.equal(phase(), 'flight')
+  arrival.land()
   assert.equal(phase(), 'awakening')
   arrival.reset()
   assert.equal(phase(), 'live')
+  assert.equal(arrival.source.value, undefined)
   cover.value = true
-  await nextTick()
   assert.equal(phase(), 'covered')
 })
 
-test('提前接管后，过期的翻页完成和落笔事件不能再次唤醒动画', t => {
+test('提前接管后，过期的翻页完成和落地事件不能再次唤醒', t => {
   const { cover, arrival } = opening(t)
-  arrival.print()
+  arrival.print(emblem)
   arrival.skip()
   arrival.finishTurn()
-  arrival.contact()
+  arrival.land()
+  arrival.print(emblem)
   assert.equal(cover.value, false)
   assert.equal(arrival.phase.value, 'live')
+  assert.equal(arrival.source.value, undefined)
 })
 
-test('后台中止翻页，离开页面后不再接收旧文档事件', async t => {
+test('后台中止飞行，离开页面后不再接收旧文档事件', t => {
   const { cover, arrival, doc, scope } = opening(t)
-  arrival.print()
+  arrival.print(emblem)
+  arrival.finishTurn()
   doc.hidden = true
   doc.dispatchEvent(new Event('visibilitychange'))
-  assert.equal(cover.value, false)
   assert.equal(arrival.phase.value, 'live')
   cover.value = true
-  await nextTick()
-  arrival.print()
+  arrival.print(emblem)
   scope.stop()
   doc.dispatchEvent(new Event('visibilitychange'))
   assert.equal(cover.value, true)
+  assert.equal(arrival.phase.value, 'printed')
 })
 
 test('翻页途中启用减少动效，立即返回可交互时间线', async t => {
   const { cover, arrival } = opening(t)
-  t.after(() => { reducedMotion.value = false })
-  arrival.print()
+  arrival.print(emblem)
   reducedMotion.value = true
   await nextTick()
   assert.equal(cover.value, false)
   assert.equal(arrival.phase.value, 'live')
+  assert.equal(arrival.source.value, undefined)
 })
 
-test('落笔前仅准备纸面，跳帧补算与逐帧计算得到相同的水彩遮罩', async () => {
-  const { paintWash } = await server.ssrLoadModule('/src/modules/timeline/components/opening/watercolor.ts')
-  const { landingMs, washMs } = await server.ssrLoadModule('/src/modules/yearbook/components/opening/penMotion.ts')
-  const sheet = { width: 40, height: 30 }
-
-  function render(preroll) {
-    let pixels, samples = 0
-    const context = {
-      createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-      putImageData: image => { pixels = image.data.slice() },
-    }
-    const paint = paintWash({ getContext: () => context }, sheet, (_, y) => {
-      samples++
-      return y * washMs
-    }, () => assert.fail('收笔后的水彩不应再描金线'))
-    if (preroll) {
-      paint(-landingMs / 2)
-      assert.ok(samples > 0 && samples < sheet.width * sheet.height)
-      assert.equal(pixels, undefined)
-    }
-    paint(washMs - 185)
-    assert.equal(samples, sheet.width * sheet.height)
-    assert.equal(pixels[3], 0)
-    assert.equal(pixels.at(-1), 255)
-    return pixels
+test('星星从实际图章的位置抬升，最终落在任一侧的真实目标', () => {
+  const sheet = { width: 1063, height: 506 }
+  for (const target of [{ x: 62.75, y: 243.75 }, { x: 715.5, y: 259.32 }]) {
+    const first = starFlight(emblem, target, sheet, 0)
+    assert.deepEqual([first.x, first.y, first.radius], [emblem.x, emblem.y, emblem.radius])
+    assert.ok(starFlight(emblem, target, sheet, .3).y < emblem.y)
+    const last = starFlight(emblem, target, sheet, 1)
+    assert.ok(Math.abs(last.x - target.x) < 1e-9 && Math.abs(last.y - target.y) < 1e-9)
+    assert.ok(last.radius > 0)
   }
+})
 
-  assert.deepEqual(render(true), render(false))
+test('纸面裁切使用原背景的覆盖比例及偏移，大屏缓存的尺寸有上限', () => {
+  assert.deepEqual(coverCrop(300, 200, 800, 400, .5, .6), { x: -50, y: 0, width: 400, height: 200 })
+  assert.deepEqual(coverCrop(400, 150, 800, 400, .5, .6), { x: 0, y: -30, width: 400, height: 200 })
+  const { width, height } = paperResolution({ width: 3600, height: 1800 })
+  assert.ok(width <= 1024 && width * height <= 391000)
+  assert.ok(Math.abs(width / height - 2) < .01)
+})
+
+function printRow(values, lo, hi) {
+  const data = new Uint8ClampedArray(values.length * 4)
+  writePaperPixels({ width: values.length, height: 1, data }, Float32Array.from(values), lo, hi)
+  return data.filter((_, i) => i % 4 === 1)
+}
+
+test('夜景的细枝在同色背景上可辨，强边缘和草木暗部仍保留纸色', () => {
+  const night = printRow([90, 80, 90], 60, 90)
+  const day = printRow([210, 200, 210], 90, 210)
+  const blank = printRow([0, 0, 0], 0, 0)
+  const flatNight = printRow([80, 80, 80], 60, 90)
+  const flatDay = printRow([200, 200, 200], 90, 210)
+  const nightEdge = flatNight[1] - night[1]
+  const dayEdge = flatDay[1] - day[1]
+  assert.ok(nightEdge > dayEdge && dayEdge > 0)
+  assert.ok(night[1] < day[1] && day[1] < blank[1])
+  assert.ok(printRow([255, 0, 255], 0, 255)[1] > 155)
+  assert.equal(printRow([90, 90, 90], 60, 90)[1], blank[1])
+})
+
+test('纸面边缘不跨行取样，缺少风景时仅保留纸纹', () => {
+  const image = { width: 2, height: 2, data: new Uint8ClampedArray(16) }
+  writePaperPixels(image, Float32Array.of(90, 90, 60, 90), 60, 90)
+  const corner = image.data.slice(4, 8)
+  writePaperPixels(image, new Float32Array(4), 255, 0)
+  assert.deepEqual(image.data.slice(4, 8), corner)
+  assert.equal(image.data[15], 255)
+})
+
+test('局部显色与实际落点、路径及前景层级有关，并保持纹理稳定', () => {
+  const sheet = { width: 1000, height: 500 }
+  const arrival = wakeField(sheet, { x: 210, y: 245 }, x => 225 + x / 10)
+  assert.equal(arrival(230, 260), arrival(230, 260))
+  assert.ok(arrival(220, 250) < arrival(940, 250))
+  assert.ok(arrival(220, 250) < arrival(220, 470))
+  const another = wakeField(sheet, { x: 790, y: 275 }, x => 225 + x / 10)
+  assert.ok(another(220, 250) > arrival(220, 250))
 })

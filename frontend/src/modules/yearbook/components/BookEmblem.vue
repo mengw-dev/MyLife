@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import { starShape } from './opening/yearbookStar'
+</script>
+
 <template>
   <svg aria-hidden="true" class="emblem" viewBox="0 245 400 210">
     <g fill="none" stroke="currentColor">
@@ -44,7 +48,7 @@
     <g fill="currentColor">
       <path transform="translate(87 317)scale(0.3)" d="M0 -13Q1 -1 9 0Q1 1 0 13Q-1 1 -9 0Q-1 -1 0 -13"/>
       <path transform="translate(144 322)scale(0.4)" d="M0 -13Q1 -1 9 0Q1 1 0 13Q-1 1 -9 0Q-1 -1 0 -13"/>
-      <path transform="translate(200 291)scale(1)" d="M0 -13Q1 -1 9 0Q1 1 0 13Q-1 1 -9 0Q-1 -1 0 -13"/>
+      <path class="emblem-star" transform="translate(200 291)" :d="starShape" />
       <path transform="translate(255 345)scale(0.3)" d="M0 -13Q1 -1 9 0Q1 1 0 13Q-1 1 -9 0Q-1 -1 0 -13"/>
       <path transform="translate(308 290)scale(0.4)" d="M0 -13Q1 -1 9 0Q1 1 0 13Q-1 1 -9 0Q-1 -1 0 -13"/>
       <path transform="translate(117 361)scale(0.4)" d="M0 -13Q1 -1 9 0Q1 1 0 13Q-1 1 -9 0Q-1 -1 0 -13"/>

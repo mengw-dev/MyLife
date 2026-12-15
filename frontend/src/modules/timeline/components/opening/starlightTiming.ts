@@ -1,0 +1,60 @@
+import type { StarSource } from '@/modules/yearbook/components/opening/yearbookStar'
+
+export interface Point { x: number; y: number }
+export interface PaperSize { width: number; height: number }
+
+export const flightMs = 2020
+export const wakeMs = 2940
+export const colourMs = 1370
+export const raySpeed = .8
+
+export function clamp(value: number) {
+  return Math.max(0, Math.min(1, value))
+}
+export function smooth(value: number) {
+  const t = clamp(value)
+  return t * t * (3 - 2 * t)
+}
+
+// 顶点先沿书页升起，再漫过中缝。落点和轴线均来自当前版面。
+export function starFlight(from: StarSource, to: Point, sheet: PaperSize, progress: number) {
+  const t = clamp(progress)
+  const rise = smooth(t / .37)
+  const settle = smooth((t - .25) / .75)
+  const lift = Math.min(sheet.height * .26, Math.max(from.y + sheet.height * .025, to.y * .28))
+  const drift = Math.min(sheet.width * .046, sheet.height * .075)
+  return {
+    x: from.x + (to.x - from.x) * settle + drift * Math.sin(Math.PI * t),
+    y: from.y + (to.y - from.y) * smooth(settle) - lift * rise * (1 - settle),
+    radius: from.radius + (Math.min(18, Math.max(9, sheet.height * .036)) - from.radius) * smooth(t / .31)
+      - 5 * smooth((t - .86) / .14),
+    angle: 10 * Math.sin(3.3 * Math.PI * t) * (1 - t),
+  }
+}
+
+export function grain(x: number, y: number) {
+  let bits = Math.imul(x, 374761393) + Math.imul(y, 668265263)
+  bits = Math.imul(bits ^ (bits >>> 13), 1274126177)
+  return ((bits ^ (bits >>> 16)) >>> 0) / 4294967296 - .5
+}
+function noise(x: number, y: number) {
+  const i = Math.floor(x), j = Math.floor(y)
+  const u = smooth(x - i), v = smooth(y - j)
+  return (grain(i, j) * (1 - u) + grain(i + 1, j) * u) * (1 - v)
+    + (grain(i, j + 1) * (1 - u) + grain(i + 1, j + 1) * u) * v
+}
+
+// 颜色从溪谷和远山的纸纹渗出，近草稍迟。两侧的笔触不齐、天空和近景不沿同一条线移动。
+export function wakeField(sheet: PaperSize, node: Point, routeY: (x: number) => number) {
+  const route = Array.from({ length: 65 }, (_, i) => routeY(sheet.width * i / 64) / sheet.height)
+  return (x: number, y: number) => {
+    const u = clamp(x / sheet.width), v = clamp(y / sheet.height)
+    const index = Math.round(u * 64)
+    const terrain = (v - route[index])
+    const pockets = noise(u * 7, v * 4) * 380 + noise(u * 15, v * 11) * 210
+      + noise(u * 34, v * 19) * 115
+    return Math.max(0, 145 + 870 * Math.abs(u - node.x / sheet.width)
+      + Math.abs(terrain + .07) * 480 + 350 * smooth((v - .60) / .34)
+      + pockets + grain(Math.floor(u * 205), Math.floor(v * 160)) * 58)
+  }
+}

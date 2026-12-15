@@ -69,7 +69,8 @@ watch([canvas, stage, viewport], ([surface, element, size], _, cleanup) => {
 <template>
   <span ref="stage" class="steps" :data-season="season">
     <Transition v-if="layout.width" name="season" :css="animated">
-      <span :key="displayed" class="painting" :style="{ backgroundImage: 'url(' + displayed + ')' }">
+      <span :key="displayed" class="painting">
+        <img class="painting-base" :src="displayed" alt="" data-paper-layer="fill">
         <CanopyLayers :source="displayed" :layout="layout" />
       </span>
     </Transition>
@@ -107,9 +108,8 @@ watch([canvas, stage, viewport], ([surface, element, size], _, cleanup) => {
   height: 103%;
   top: -3%;
   left: calc(-1 * var(--painting-offset));
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
 }
+.painting-base { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* 分层就绪前不闪现原画中的长枝条。 */
 .painting:has(.pending) { visibility: hidden; }
 :root.dark[data-night="warm"] .painting { filter: sepia(.4) saturate(1.08) brightness(.91); }

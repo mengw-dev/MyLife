@@ -38,8 +38,8 @@ onMounted(async () => {
 
 <template>
   <span v-if="state !== 'fallback'" class="crown" :class="{ pending: state === 'pending' }">
-    <canvas ref="sky" />
-    <canvas ref="branch" class="canopy" :style="{
+    <canvas ref="sky" :data-paper-layer="state === 'ready' ? 'fill' : undefined" />
+    <canvas ref="branch" class="canopy" :data-paper-layer="state === 'ready' ? 'fill' : undefined" :style="{
       left: layout.left + 'px', top: layout.top + 'px',
       width: layout.width + 'px', height: layout.height + 'px',
     }" />

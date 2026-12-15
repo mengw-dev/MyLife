@@ -28,11 +28,11 @@ function turnFrames(width: number) {
   return frames
 }
 
-// 纸背只印曲线和日期刻度。记录、图片和天气都留在真实画布，避免复制或重复请求。
+// 印刷底图来自定位盒。复制曲线和日期，用户图片与天气留在真实画布。
 function preparePrint(viewport: HTMLElement) {
   const bounds = viewport.getBoundingClientRect()
   const content = Array.from(viewport.querySelectorAll(
-    ':scope > :is(.journey-route,.journey-node,.journey-label,.period-heading)',
+    ':scope > :is(.journey-route,.journey-node,.journey-label)',
   ), element => ({ element, rect: element.getBoundingClientRect() }))
 
   return (back: HTMLElement, edge: number, span: number) => {
@@ -54,8 +54,7 @@ function preparePrint(viewport: HTMLElement) {
 onMounted(() => {
   const root = sheet.value!
   const width = parseFloat(getComputedStyle(root).width)
-  // 双页模式的纸宽是画布的一半，单页模式的背面直接翻出视口。
-  const print = width < props.viewport.clientWidth * .75 ? preparePrint(props.viewport) : null
+  const print = preparePrint(props.viewport)
   const scrollTop = props.source.querySelector('.letter')?.scrollTop
   const frames = turnFrames(width)
   root.style.setProperty('--page-width', width + 'px')
@@ -70,7 +69,7 @@ onMounted(() => {
     surface.append(page)
     const span = width / strips + (i === strips - 1 ? 0 : 3)
     blade.style.width = span + 'px'
-    print?.(blade.querySelector('.back')!, width - width * i / strips - span, span)
+    print(blade.querySelector('.back')!, width - width * i / strips - span, span)
     blade.style.setProperty('--offset', width * i / strips + 'px')
     blade.animate(frames[i], { duration: props.duration, fill: 'forwards' })
   })

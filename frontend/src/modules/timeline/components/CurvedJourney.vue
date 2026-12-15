@@ -8,7 +8,11 @@ import AppImage from '@/shared/components/AppImage.vue'
 import { weatherLabels } from '@/shared/types/weather'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import WindowWeather from './WindowWeather.vue'
-import JourneyWriting from './opening/JourneyWriting.vue'
+import JourneyStar from './opening/JourneyStar.vue'
+import SceneryAwakening from './opening/SceneryAwakening.vue'
+import { usePaperScenery } from './opening/usePaperScenery'
+import { raySpeed, wakeField, type Point } from './opening/starlightTiming'
+import { starShape, type StarSource } from '@/modules/yearbook/components/opening/yearbookStar'
 import JourneyPageLight from './JourneyPageLight.vue'
 import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
@@ -25,9 +29,10 @@ const props = defineProps<{
   stageChapter?: LifeStage
   previewLevel?: TimeTick['level']
   arrival?: BookArrival
+  starSource?: StarSource
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
 }>()
-const emit = defineEmits<{ contact: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
+const emit = defineEmits<{ landed: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
 const { opening, shift, resting, skipOpening } = useJourneyEffects(() => props.position, !!props.previewLevel)
@@ -119,27 +124,43 @@ const chapter = computed(() => {
 const covered = computed(() => props.arrival === 'covered')
 const blocked = computed(() => covered.value || props.arrival === 'printed')
 const live = computed(() => !props.arrival || props.arrival === 'live')
-const printed = computed(() => props.arrival === 'printed' || props.arrival === 'landing')
-const writing = computed(() => props.arrival === 'landing' || props.arrival === 'awakening')
+const printed = computed(() => props.arrival === 'printed' || props.arrival === 'flight')
 const awakening = computed(() => props.arrival === 'awakening')
-const nib = ref({ x: 0, y: 0 })
+const travelling = computed(() => props.arrival === 'printed' || props.arrival === 'flight')
+const paperSize = computed(() => ({ width: width.value, height: height.value }))
+const makePaper = computed(() => covered.value && !journeyReduced.value)
+const paper = usePaperScenery(viewport, makePaper, width, height)
+const paperStyle = computed(() => paper.value ? { '--paper-impression': `url(${paper.value.url})` } : undefined)
+const starTarget = ref<Point>()
+const awakeDelay = computed(() => wakeField(paperSize.value, starTarget.value!, lineAt))
 function lineAt(x: number) {
   return routeY(timeAt(x, props.position, width.value))
 }
 watch(blocked, value => {
   if (value) skipOpening()
 }, { immediate: true })
-watch(writing, value => {
-  if (!value) return
-  const selected = ticks.value.find(tick => tick.key === selectedKey.value &&
-    tick.x >= tick.nodeInset && tick.x <= width.value - tick.nodeInset)
-  const x = selected?.x ?? Math.min(route.value.start + route.value.length, Math.max(route.value.start, width.value / 2))
-  nib.value = { x, y: selected?.y ?? lineAt(x) }
-})
-watch([width, height], () => { if (writing.value) emit('finish') })
+// 测量当前真实高亮节点。若节点已随外部导航移走，则不另造一个落点。
+watch(() => props.starSource, source => {
+  starTarget.value = undefined
+  if (!source) return
+  const element = viewport.value
+  const dot = element?.querySelector('.journey-node.selected .node-dot')
+  if (!dot || !element) return emit('finish')
+  const box = dot.getBoundingClientRect()
+  const frame = element.getBoundingClientRect()
+  starTarget.value = {
+    x: box.left + box.width / 2 - frame.left - element.clientLeft,
+    y: box.top + box.height / 2 - frame.top - element.clientTop,
+  }
+}, { flush: 'post' })
+watch([width, height, timelineScene], () => { if (travelling.value || awakening.value) emit('finish') })
+watch(live, value => { if (value) paper.value = undefined })
 function takeControl() {
   skipOpening()
-  if (writing.value) emit('finish')
+  if (travelling.value || awakening.value) emit('finish')
+}
+function nodeLight(x: number) {
+  return starTarget.value ? Math.abs(x - starTarget.value.x) / raySpeed + 'ms' : undefined
 }
 const showSceneMotion = computed(() => live.value && !props.previewLevel && sceneMotionActive.value
   && (activeLevel.value !== 'day' || ['lake', 'steps', 'rain', 'snow'].includes(timelineScene.value)))
@@ -310,7 +331,7 @@ onBeforeUnmount(() => {
       </div>
       <slot name="tools" />
     </header>
-    <div class="journey-stage" :class="{ preview: !!previewLevel }">
+    <div class="journey-stage" :class="{ preview: !!previewLevel }" :style="paperStyle">
     <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && live, covered, printed, awakening,
       single: width / height < 1.3, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel || blocked" :tabindex="previewLevel || blocked ? -1 : 0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
@@ -323,13 +344,12 @@ onBeforeUnmount(() => {
         :position="showSceneMotion && timelineScene === 'steps' ? position : undefined"
         :style="showSceneMotion ? { '--pan': shift + 'px' } : undefined" />
     </slot>
-    <JourneyWriting v-if="writing" :sheet="{ width, height }" :node="nib" :route-y="lineAt"
-      :start="route.start" :end="route.start + route.length" :hillside="timelineScene === 'steps'"
-      @contact="emit('contact')" @finish="emit('finish')" />
+    <SceneryAwakening v-if="awakening && starTarget && viewport"
+      :paper="paper" :sheet="paperSize" :viewport="viewport" :arrival="awakeDelay" @finish="emit('finish')" />
     <svg class="journey-route" aria-hidden="true"><path :d="route.path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="route.path" pathLength="1" />
-      <JourneyPageLight v-if="awakening" :path="route.path" :origin="nib.x"
-        :start="route.start" :end="route.start + route.length" />
+      <JourneyPageLight v-if="awakening && starTarget" :path="route.path" :origin="starTarget"
+        :start="route.start" :end="route.start + route.length" :route-y="lineAt" />
       <g v-if="showSceneMotion && timelineScene === 'ribbon'" class="route-light">
         <path :d="route.path" class="light-halo" pathLength="1" />
         <path :d="route.path" class="light-core" pathLength="1" />
@@ -344,7 +364,7 @@ onBeforeUnmount(() => {
     <template v-for="tick in ticks" :key="tick.level + tick.key">
       <button v-if="tick.opacity > .01 && tick.x >= tick.nodeInset && tick.x <= width - tick.nodeInset" class="journey-node"
         :class="[tick.level, { recorded: tick.memory.count > 0 || tick.memory.source === 'profile', milestone: tick.level !== 'year' && tick.memory.eventCount > 0, selected: tick.key === selectedKey }]"
-        :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity, '--arrival': entryDelay(tick.x) }"
+        :style="{ left: tick.x + 'px', top: tick.y + 'px', opacity: tick.opacity, '--arrival': entryDelay(tick.x), '--ray-at': nodeLight(tick.x) }"
         :disabled="tick.level !== activeLevel || !hittable.has(tick.level + tick.key)" :tabindex="tick.level === activeLevel && hittable.has(tick.level + tick.key) ? 0 : -1"
         :aria-pressed="tick.key === selectedKey"
         :aria-label="`${tick.memory.label}，${foldedDays?.has(tick.key) ? '有折页，' : ''}${tick.memory.title}，${tick.level === 'day' ? tick.memory.kinds.map(k => ENTRY_LABELS[k.type] + k.count + '条').join('，') : ''}，${tick.level === 'day' ? '选择这一天' : '走近这段时间'}`"
@@ -353,7 +373,11 @@ onBeforeUnmount(() => {
           <span v-if="foldedDays?.has(tick.key)" class="fold-mark" title="有折页" />
           <i v-for="kind in tick.memory.kinds" :key="kind.type" :class="kind.type" />
         </span>
-        <span class="node-dot" />
+        <span class="node-dot">
+          <svg v-if="tick.key === selectedKey" class="node-star" viewBox="-13 -13 26 26" aria-hidden="true">
+            <path :d="starShape" />
+          </svg>
+        </span>
       </button>
     </template>
     <button v-for="label in labels" :key="label.level + label.key" type="button" class="journey-label" :class="{ current: label.key === selectedKey }"
@@ -393,6 +417,11 @@ onBeforeUnmount(() => {
     </template>
     </section>
     <slot v-if="viewport" name="book" :viewport="viewport" />
+    <JourneyStar v-if="travelling && starSource && starTarget" :source="starSource"
+      :target="starTarget" :sheet="paperSize" :clear-to-land="arrival === 'flight'" @landed="emit('landed')" />
+    <button v-if="arrival === 'flight' || awakening" type="button" class="skip-starlight" @click="emit('finish')">
+      跳过　×
+    </button>
     </div>
     <button v-if="yearPreview" class="year-excerpt" :class="{ awakening }" :inert="!live" type="button" @click="emit('inspect', yearPreview)">
       <strong>{{ yearPreview.title }}</strong>
@@ -406,6 +435,16 @@ onBeforeUnmount(() => {
 /* 同一定位盒：隐藏真实画布但不移除它，扉页纸背可继续读取节点与曲线的布局。 */
 .journey-stage { position:relative; display:flex; flex-direction:column; min-height:0; flex:1; }
 .journey-stage.preview { display:contents; }
+.skip-starlight {
+  position: absolute; bottom: calc(100% + 12px); right: 0; z-index: 5;
+  min-height: 40px; border: 0; border-radius: 24px; padding: 0 15px;
+  background: var(--surface); color: var(--ink-2); font: 550 14px var(--font-sans);
+}
+.skip-starlight:hover { background: var(--surface-raised); }
+@media (pointer: coarse) { .skip-starlight { min-height: 44px; } }
+.journey-stage:has(.awakening) .skip-starlight { animation: retire-skip .25s ease 1.8s both; }
+.journey-stage:has(.awakening) .skip-starlight:focus-visible { animation: none; }
+@keyframes retire-skip { to { opacity: 0; visibility: hidden; } }
 .journey-viewport.covered, .year-excerpt[inert]:not(.awakening) { visibility:hidden; opacity:0; pointer-events:none; }
 .journey-viewport {
   position:relative;
@@ -526,9 +565,12 @@ onBeforeUnmount(() => {
 .node-memory:hover .node-title { color: var(--accent-deep); text-decoration: underline; }
 .journey-label:disabled, .node-memory:disabled, .journey-node:disabled { pointer-events: none; }
 .journey-node.selected .node-dot {
-  inset:16px; background:var(--warm); border:0; border-radius:50%; transform:none;
-  box-shadow:0 0 0 4px var(--surface),0 0 0 5px var(--warm),0 0 16px var(--warm);
+  inset:12px; background:color-mix(in srgb,var(--surface) 82%,#986036); border:1px solid #c59250;
+  border-radius:50%; transform:none; display:grid; place-items:center;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--surface) 58%,transparent),0 0 11px #c3945469;
 }
+.node-star { width: 14px; height: 14px; fill: #a36b24; }
+:root.dark .node-star { fill: #ffdda1; }
 @media (max-width:680px), (max-height:700px) {
   .journey-viewport { border-radius:20px; }
   .journey-intro { top:24px; left:22px; }
@@ -575,66 +617,54 @@ onBeforeUnmount(() => {
 .year-excerpt:hover small { text-decoration:underline; }
 .day-weather { white-space: nowrap; font-size: 12px; gap: 3px; }
 .day-weather :deep(svg) { width: 16px; height: 16px; }
-/* 纸背和静止的跨页共用刻度与墨色，记录内容在唤醒后显现。 */
-.print-copy { position:absolute; top:0; height:100%; border:1px solid transparent }
+/* 同一张印刷图用于铺开的纸和弯折的纸背。照片和记录不参与翻页复制。 */
+.print-copy { position:absolute; top:0; height:100%; border:1px solid transparent; isolation:isolate; }
 .printed {
   --ink:#443634; --ink-2:#645046; --muted:#695850; --warm:#985023;
   --accent:#95663c; --accent-deep:#743b1b; --surface:#faf1de; --bg:#faf1de;
   --line-strong:#997652; --accent-blue:#6b6057;
 }
-.journey-viewport.printed :is(.journey-label,.period-heading) { text-shadow:none }
-.printed :is(.node-memory,.kind-marks) { visibility:hidden }
+.printed :is(.journey-label,.period-heading) { text-shadow:none }
+.printed :is(.node-memory,.kind-marks,.node-star,.period-heading) { visibility:hidden }
 .printed .journey-node:not(.selected) .node-dot {
   inset:18px; border:1px solid #997652; border-radius:50%; background:#f8efdb;
   box-shadow:none; transform:none;
 }
 .printed .journey-node.selected .node-dot {
-  background:#fff6e4; border:2px solid #a16a32; box-shadow:0 0 0 3px #e2cea7;
+  inset: 16px; background:#fff6e4; border:2px solid #a16a32; box-shadow:0 0 0 3px #e2cea7;
 }
 .printed :is(.journey-node,.node-memory,.node-cover,.node-dot) { transition:none }
-.journey-viewport.printed::before,
-.journey-viewport:is(.printed,.awakening)::after {
+.printed::before, .journey-viewport:is(.printed,.awakening)::after {
   content:''; position:absolute; inset:0; pointer-events:none;
 }
-.journey-viewport.printed::before {
-  z-index:1;
-  background:
-    repeating-linear-gradient(0deg,#79582705 0 1px,transparent 1px 3px),
-    linear-gradient(90deg,#f3e9d5,#fffbf1 11%,#f6efde 25%,#eee4cd 46%,#f6efde 55%,#fffbf1 89%,#f3e9d5);
+.printed::before {
+  z-index:0;
+  background: var(--paper-impression, repeating-linear-gradient(13deg,#f4ebd5 0 1px,#faf4e5 1px 4px)) center / 100% 100% no-repeat;
 }
+.journey-viewport.printed::before { z-index: 1; }
+.journey-viewport.printed :deep(.journey-scenery) { visibility: hidden; }
 .journey-viewport:is(.printed,.awakening)::after {
   z-index:4;
-  background:linear-gradient(90deg,transparent 46%,#65411f30 49.8%,#4428154a 50%,#fff6 50.3%,#91592019 51%,transparent 54%);
+  background:linear-gradient(90deg,transparent 45%,#65411f22 49.4%,#44281542 50%,#fff7 50.3%,#91592019 51%,transparent 55%);
 }
 .journey-viewport.single::after { background:none }
-.awakening::after { animation:ink-lift 1.28s ease-in-out both }
-.awakening :is(.journey-label,.period-heading) {
-  transition:color .28s ease-in var(--ink-at,0ms),text-shadow .4s ease var(--ink-at,0ms);
+.awakening::after { animation: lift-spine 1.7s ease-in-out .18s both }
+.awakening .route-line { animation: ink-to-route 1.5s ease .36s backwards; }
+.awakening .journey-label { animation: ink-to-label 1.2s ease .42s backwards; }
+.awakening .period-heading { animation: wake-details .45s ease-out 2.2s backwards; }
+.awakening .node-memory { animation: wake-memory .5s ease-out var(--wake-at,1.1s) backwards; pointer-events:none; }
+.awakening .kind-marks { animation: wake-details .4s ease-out var(--wake-at,1.1s) backwards; }
+.awakening .journey-node:not(.selected) .node-dot { animation: node-glint .58s ease-out var(--ray-at,0ms) backwards; }
+.awakening .selected .node-dot { animation: node-land .75s ease-out both; }
+.year-excerpt.awakening { animation: wake-details .47s ease-out 2.28s both; }
+@keyframes lift-spine { to { opacity:0 } }
+@keyframes wake-details { from { opacity:0 } }
+@keyframes wake-memory { from { opacity:0; translate:0 3px; } }
+@keyframes ink-to-route { from { stroke:#a37a52; } }
+@keyframes ink-to-label { from { color:#53413a; text-shadow:none; } }
+@keyframes node-glint {
+  0% { background:#f7eddb; box-shadow:0 0 0 1px #9f8462; }
+  25% { background:#ffe6ac; box-shadow:0 0 14px 4px #f6cb7894; }
 }
-.awakening :is(.node-memory,.kind-marks) { animation:excerpt-in .43s ease-out var(--ink-at,.8s) backwards }
-.awakening .node-memory { pointer-events:none }
-.awakening .node-cover { animation:restore-color .46s ease-out var(--ink-at,.8s) backwards }
-@keyframes restore-color { from { filter:grayscale(.9) sepia(.35) } }
-.year-excerpt.awakening { animation:excerpt-in .42s ease-out 2.32s both }
-@keyframes ink-lift { to { opacity:0 } }
-@keyframes excerpt-in { from { opacity:0 } }
-.awakening .selected .node-dot::before {
-  content:''; position:absolute; inset:-13px; background:#fff2b6;
-  clip-path:polygon(50% 0,57% 42%,100% 50%,57% 58%,50% 100%,43% 58%,0 50%,43% 42%);
-  animation:page-star .77s ease-out both;
-}
-@keyframes page-star {
-  0%,100% { opacity:0; transform:scale(.2) }
-  28% { opacity:1; transform:scale(1) }
-}
-.awakening .selected .node-dot::after {
-  content:''; position:absolute; inset:-5px; border-radius:50%; border:1px solid #ffdc91;
-  box-shadow:0 0 10px #ffc265, inset 0 0 8px #ffeac0;
-  animation:ink-pulse .92s ease-out both;
-}
-@keyframes ink-pulse {
-  0% { opacity:0; transform:scale(.55) }
-  20% { opacity:1 }
-  100% { opacity:0; transform:scale(3.4) }
-}
+@keyframes node-land { from { box-shadow:0 0 0 3px #fdf0c6,0 0 16px 6px #ffbf587e; } }
 </style>

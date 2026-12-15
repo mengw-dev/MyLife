@@ -6,11 +6,10 @@ import { yearbookApi } from '../api/yearbook.api'
 import CoverSwitch from './CoverSwitch.vue'
 import BookEmblem from './BookEmblem.vue'
 import TurningPage from './TurningPage.vue'
-import FountainPen from './opening/FountainPen.vue'
-import { raisedPen, restingPen } from './opening/penMotion'
+import { starShape, type StarSource } from './opening/yearbookStar'
 
 const props = defineProps<{ viewport: HTMLElement }>()
-const emit = defineEmits<{ close: []; print: []; opened: [] }>()
+const emit = defineEmits<{ close: []; print: [source: StarSource]; opened: [] }>()
 const book = ref<HTMLElement>()
 const step = ref<'closed' | 'spread' | 'revealing'>('closed')
 const { data, error, retry } = useResource(yearbookApi.cover)
@@ -25,7 +24,6 @@ const turnMs = 970
 const revealMs = 1000
 const sheet = ref({ width: props.viewport.clientWidth, height: props.viewport.clientHeight })
 const single = computed(() => sheet.value.width < sheet.value.height * 1.3)
-const pen = computed(() => step.value === 'revealing' ? raisedPen(sheet.value) : restingPen(sheet.value))
 let observer: ResizeObserver | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let startFrame = 0
@@ -56,8 +54,8 @@ watch(reducedMotion, reduced => {
   if (step.value === 'revealing') emit('close')
 })
 
-// 首次绘制纸背时，显卡可能要先准备材质。只在起笔前的短段内按实际出帧推进，
-// 避免首帧耗时吞掉整段翻页；随后将切片、纸面明暗和钢笔一起还给浏览器。
+// 首次绘制纸背时，显卡可能要先准备材质。只在掀页的短段内按实际出帧推进，
+// 避免首帧耗时吞掉整段翻页；随后将切片和纸面明暗一起还给浏览器。
 function startPageTurn() {
   if (!book.value || reducedMotion.value) return
   const animations = book.value.getAnimations({ subtree: true })
@@ -78,9 +76,22 @@ function startPageTurn() {
   startFrame = requestAnimationFrame(lift)
 }
 
+function readSource(): StarSource | undefined {
+  const selector = single.value ? '.page-seal path' : '.inside .emblem-star'
+  const star = book.value?.querySelector(selector)?.getBoundingClientRect()
+  const page = props.viewport.getBoundingClientRect()
+  if (!star?.width) return
+  return {
+    x: star.left + star.width / 2 - page.left - props.viewport.clientLeft,
+    y: star.top + star.height / 2 - page.top - props.viewport.clientTop,
+    radius: star.height / 2,
+  }
+}
 function turn(next: typeof step.value) {
   if (!data.value || turning.value) return
   if (next === 'revealing' && reducedMotion.value) return emit('close')
+  const source = next === 'revealing' ? readSource() : undefined
+  if (next === 'revealing' && !source) return emit('close')
   // 封面或“上一页”按钮将离开焦点序列；不干预导航栏和其他页面控件。
   const active = document.activeElement
   if (active && book.value?.contains(active) && (next === 'revealing' || active.closest('.cover, .previous, .letter'))) {
@@ -89,8 +100,8 @@ function turn(next: typeof step.value) {
   step.value = next
   if (reducedMotion.value) return
   turning.value = true
-  if (next === 'revealing') {
-    emit('print')
+  if (source) {
+    emit('print', source)
     void nextTick(startPageTurn)
   } else {
     timer = setTimeout(() => { turning.value = false }, turnMs)
@@ -105,15 +116,16 @@ function advance() {
 <template>
   <section ref="book" class="yearbook-opening" aria-label="年鉴封面与扉页" tabindex="0"
     :style="{ '--turn-time': turnMs + 'ms', '--reveal-time': revealMs + 'ms' }"
-    :class="[step, { single, still: reducedMotion }]"
-    @pointerdown.stop @wheel.stop.passive
+    :class="[step, { single, turning, still: reducedMotion }]"
+    @pointerdown.stop="step === 'revealing' && $event.target === $event.currentTarget && emit('close')"
+    @wheel.stop.passive="step === 'revealing' && emit('close')"
     @keydown.enter.self.exact.prevent="!$event.repeat && advance()"
     @keydown.space.self.exact.prevent="!$event.repeat && advance()"
     @keydown.esc.exact.stop.prevent="emit('close')"
     @keydown.right.exact.prevent="!$event.repeat && advance()"
     @keydown.left.exact.prevent="!$event.repeat && step === 'spread' && turn('closed')">
-    <header :inert="step === 'revealing'">
-      <CoverSwitch />
+    <header>
+      <span class="cover-preference" :inert="step === 'revealing'"><CoverSwitch /></span>
       <button type="button" class="skip" @click="emit('close')">跳过　×</button>
     </header>
     <div v-if="!data" class="notice" role="status">
@@ -130,7 +142,10 @@ function advance() {
               <h2>写给未来的自己</h2>
               <p>{{ data.cover.dedication || '愿你翻开这本年鉴时，依然记得那些平凡日子里的小事。' }}</p>
             </div>
-            <span v-if="reducedMotion" aria-hidden="true">—　✧　—</span>
+            <svg v-if="single && !reducedMotion" class="page-seal" aria-hidden="true" viewBox="-16 -16 32 32">
+              <path :d="starShape" />
+            </svg>
+            <span v-else-if="reducedMotion" aria-hidden="true">—　✧　—</span>
           </section>
           <TurningPage v-if="step === 'revealing' && paper"
             :source="paper" :viewport="viewport" :duration="revealMs" />
@@ -148,7 +163,6 @@ function advance() {
           </div>
         </div>
       </div>
-      <FountainPen v-if="step !== 'closed' && !reducedMotion" class="letter-pen" :pose="pen" />
       <footer :inert="step === 'revealing'">
         <button v-if="step !== 'closed'" type="button" class="previous" :aria-disabled="turning" @click="turn('closed')">‹　封面</button>
         <button type="button" class="next" :aria-disabled="turning" @click="advance">{{ step === 'closed' ? '翻开年鉴' : '继续浏览' }}　→</button>
@@ -214,7 +228,7 @@ footer { top: calc(100% + 11px); justify-content: center; }
     repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 1px 3px),
     repeating-linear-gradient(90deg,#0001 0 1px,transparent 1px 3px),
     radial-gradient(ellipse at 25% 20%,#554766,#2b2340 80%);
-  box-shadow:2px 2px #efdaad,3px 3px #9d8b73,4px 4px #43384d,0 8px 14px #170f2626,0 20px 46px #170f263d;
+  box-shadow:2px 2px #efdaad,3px 3px #9d8b73,4px 4px #43384d,3px 7px 11px #170f2652,12px 23px 44px #170f263d;
 }
 .cover::after { content:''; position:absolute; inset:4% 5% 4% 8%; border:1px solid #d7b57391; outline:1px solid #d7b57352; outline-offset:-8px; border-radius:2px }
 i { font:italic 700 clamp(16px,4cqmin,32px) var(--font-numeral) }
@@ -232,15 +246,7 @@ small { font:600 clamp(11px,2.35cqmin,18px) var(--font-numeral); letter-spacing:
   background:linear-gradient(90deg,#d2c6b3,#f3eddf 6%,#fffcf4 65%,#f8f2e5);
   padding:8cqh 12% 11cqh 14%; color:#493b4a; box-shadow:2px 4px 4px #1d16282b,6px 15px 30px #25192e21;
 }
-.yearbook-opening:not(.still) .paper { padding-bottom:clamp(65px,19cqh,105px) }
-.letter-pen {
-  top: 1px; left: 1px;
-  transition:transform .87s cubic-bezier(.37,.05,.16,1),filter .26s ease-out;
-  animation:pen-arrive .36s ease-out .5s backwards;
-}
-@keyframes pen-arrive {
-  from { opacity:0; translate:8px -6px }
-}
+.page-seal { position: absolute; bottom: 3%; right: 9%; width: 28px; color: #b37740; fill: currentColor; }
 .letter { width:100%; height:100%; overflow:auto; overscroll-behavior:contain; padding:4px; text-align:left }
 em,.paper span { color:#965c32; font:italic 500 clamp(12px,3cqmin,21px) var(--font-numeral) }
 h2 { color:#423449; margin:4cqh 0; font:600 clamp(18px,5cqmin,34px) var(--font-serif); letter-spacing:.07em }
@@ -259,19 +265,35 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
   0%, 93% { opacity:1; animation-timing-function:ease-in-out }
   100% { opacity:0 }
 }
-.revealing footer,.revealing header { opacity:0; pointer-events:none }
-.revealing footer,.revealing header { transition:opacity .23s }
+.turning footer { opacity: 0; pointer-events: none; }
+footer, .cover-preference { transition: opacity .19s ease; }
+.revealing .cover-preference,.revealing .page-seal,.revealing .inside :deep(.emblem-star) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .closed:not(.still) .cover :deep(.emblem-star) { animation: foil-glint 11s ease-in-out infinite; }
+  .spread:not(.still) .inside :deep(.emblem-star), .spread:not(.still) .page-seal {
+    animation: source-glint .9s ease-out .7s both;
+  }
+}
+@keyframes foil-glint {
+  0%, 7%, 21%, 100% { filter: none; }
+  13% { filter: drop-shadow(0 0 8px #ffc86d); }
+}
+@keyframes source-glint { to { filter: drop-shadow(0 0 7px #edaa41); } }
 .cover::before, .paper::before {
   content:''; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
   background:linear-gradient(90deg,#291a173d,#2a170c1c 65%,transparent);
   transition:opacity var(--turn);
 }
-.closed .cover::before,.spread .paper::before { opacity:0 }
+.closed .cover::before {
+  opacity: .78;
+  background: radial-gradient(ellipse at 16% 0%, #ffd69e2c, transparent 70%);
+}
+.spread .paper::before { opacity:0 }
 .revealing .paper::before { animation:fold-light .42s ease-in both }
 @keyframes fold-light { from { opacity:0 } to { opacity:1 } }
 .still * { transition:none !important }
 @container (height < 270px) {
-  .yearbook-opening:not(.still) .paper { padding: 5cqh 8% 18cqh 10%; }
+  .paper { padding: 5cqh 8% 10cqh 10%; }
   .letter { padding: 0 4px; scrollbar-width: thin; }
   em { font-size: 12px; }
   h2 { margin: 2cqh 0; }
@@ -283,9 +305,9 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
 .single.closed .volume { transform:none }
 .single .inside { display:none }
 .single.revealing .flyleaf { animation-duration:calc(var(--reveal-time) * .78) }
-.single .letter-pen { transition-duration:.68s,.26s }
+
 .single .paper,.single .cover { border-radius:18px }
-.single .paper { padding-inline:9% }
+.single .paper { padding-inline:9%; padding-bottom: max(38px, 11cqh); }
 .single strong { font-size: min(10cqw, 9cqh) }
 .single strong.long { font-size: min(7cqw, 6cqh) }
 .single strong.extended { font-size: min(5.4cqw, 4.8cqh) }

@@ -18,7 +18,7 @@ const season = computed(() =>
 
 <template>
   <span class="landscape" :class="[scene, { animated }]" aria-hidden="true">
-    <img :src="lake" alt="">
+    <img :src="lake" alt="" data-paper-layer="cover">
     <span class="haze" />
     <LakeSeason v-if="season" :month="season" :animated="animated" />
     <template v-if="scene === 'lake'">
