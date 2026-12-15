@@ -82,7 +82,7 @@ async function deleteSelectedRecord() {
 </script>
 <template>
   <ResourceState v-if="item" :loading="loading" :error="error" @retry="retry">
-    <article v-if="data" class="library-reading" tabindex="0" :aria-label="data.title || '记录正文'">
+    <article v-if="data" class="library-reading library-scroll" tabindex="0" :aria-label="data.title || '记录正文'">
       <PageCorner :key="itemKey(item)" :type="item.type" :id="item.id" />
       <div class="reading-meta">
         <p class="reading-date">
@@ -90,7 +90,7 @@ async function deleteSelectedRecord() {
           <RecordKind :type="item.type" />
           <span v-if="data.date > todayKey()">计划</span>
         </p>
-      <RecordActions edit-label="编辑记录" :busy="busy || afterthoughts?.editing || afterthoughts?.busy" @edit="openRecordEditor" @remove="deleteSelectedRecord" />
+        <RecordActions edit-label="编辑记录" :busy="busy || afterthoughts?.editing || afterthoughts?.busy" @edit="openRecordEditor" @remove="deleteSelectedRecord" />
       </div>
       <header class="reading-header">
         <h2>{{ data.title }}</h2>
@@ -105,7 +105,7 @@ async function deleteSelectedRecord() {
         @click="photo = { src: illustration }"
         aria-label="查看日记插图原图"
       >
-        <AppImage :src="illustration" :alt="data.title + '插图'" natural />
+        <AppImage :src="illustration" :alt="data.title + '插图'" natural loading="eager" />
       </button>
       <div v-if="data.mediaIds.length" class="photos"><button v-for="id in data.mediaIds" :key="id" type="button" @click="photo = { id, src: mediaUrl(id) }">
         <img :src="mediaThumbnailUrl(id, 'medium')" alt="查看记录原图" loading="lazy">
@@ -116,7 +116,7 @@ async function deleteSelectedRecord() {
         </PhotoFlip>
         <a :href="photo.src" target="_blank" rel="noopener">新窗口查看原图 ↗</a>
       </AppDialog>
-    <DiaryAfterthoughts v-if="item.type === 'diary'" ref="afterthoughts" :key="item.id" :id="item.id" :date="data.date" :disabled="busy" />
+      <DiaryAfterthoughts v-if="item.type === 'diary'" ref="afterthoughts" :key="item.id" :id="item.id" :date="data.date" :disabled="busy" />
       <nav class="reading-next" aria-label="继续读">
         <button v-if="prev" type="button" class="quiet-button" :title="prev.title || prev.date" @click="goRecord(prev)">← 上一篇</button>
         <button v-else-if="previousPage" type="button" class="quiet-button" @click="emit('previousPage')">← 上一篇</button>
@@ -131,15 +131,30 @@ async function deleteSelectedRecord() {
 <style scoped>
 
 .library-reading {
+  --page-inset: clamp(18px, 2.6vw, 36px);
+  --page-width: min(720px, 38 * var(--reading-font-size));
+  --page-edge: color-mix(in srgb, var(--bg) 28%, var(--surface));
+  --paper-wash: color-mix(in srgb, var(--surface) 55%, transparent);
   position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  padding: clamp(18px, 2.6vw, 36px);
+  padding: 0 max(var(--page-inset), (100% - var(--page-width)) / 2);
   border: 1px solid var(--line);
-  border-radius: 24px;
-  background: var(--surface);
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(90deg, rgb(40 26 18 / 9%), transparent 2.4%, rgb(255 246 214 / 4%) 3.4%, transparent 7%),
+    radial-gradient(ellipse at 51% 42%, color-mix(in srgb, var(--surface-raised) 42%, transparent), transparent 76%),
+    linear-gradient(var(--paper-wash), var(--paper-wash)),
+    var(--texture), var(--surface);
+  box-shadow: inset 0 0 38px rgb(34 20 12 / 5%), var(--shadow-card);
+}
+.library-reading > * { flex-shrink: 0; min-width: 0; }
+.library-reading > :has(+ .reading-next) { margin-bottom: 28px; }
+.library-reading :deep(.afterthoughts:has(> .write:only-child)) {
+  border-top: none;
+  padding-top: 0;
 }
 .reading-header {
   padding-bottom: 14px;
@@ -154,7 +169,8 @@ async function deleteSelectedRecord() {
   gap: 8px 12px;
 }
 .reading-meta {
-  padding-right: 18px;
+  margin-top: var(--page-inset);
+  padding-right: 12px;
   justify-content: space-between;
 }
 .reading-date {
@@ -170,9 +186,9 @@ async function deleteSelectedRecord() {
 }
 .prose,
 .reading-note p {
-  max-width: 40em;
-  color: var(--ink-2);
-  font: 400 var(--reading-font-size)/1.9 var(--font-sans);
+  color: color-mix(in srgb, var(--ink-2) 85%, var(--muted));
+  font: 380 var(--reading-font-size)/1.95 var(--font-sans);
+  text-wrap: pretty;
   overflow-wrap: anywhere;
 }
 .prose :deep(p) { margin: 0 0 .9em; }
@@ -195,6 +211,10 @@ async function deleteSelectedRecord() {
 .reading-note h3 { font: var(--type-subtitle); }
 .reading-note p { margin-top: 6px; white-space: pre-wrap; }
 .reading-illustration {
+  --reading-photo-height: min(43dvh, 450px);
+  align-self: center;
+  max-width: 100%;
+  width: fit-content;
   background:transparent;
   padding:0;
   border:0;
@@ -202,26 +222,70 @@ async function deleteSelectedRecord() {
   margin-top: 22px;
   border-radius: var(--radius);
 }
+.reading-illustration, .photos img {
+  box-shadow: var(--shadow-panel), 0 8px 20px rgb(30 18 12 / 9%);
+}
+.reading-illustration:has(.image-fallback) { width: min(100%, 360px); }
 .photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:14px; margin-top:18px; }
 .original { max-width:100%; max-height:60dvh; object-fit:contain }
 .photos button { border:0; background:none; padding:0; min-width:0; display:grid; place-items:center; }
 .photos img { width:auto; max-width:100%; max-height:min(42dvh,360px); object-fit:contain; border-radius:13px; }
 .photos button:only-child img { max-height:min(56dvh,560px); }
 .reading-next {
-  display:flex;
-  justify-content:space-between;
+  display:grid;
+  grid-template-columns: 1fr auto auto 1fr;
   align-items:center;
-  flex-wrap:wrap;
-  gap:6px 16px;
+  gap:6px clamp(12px, 3vw, 48px);
   padding-top:16px;
   border-top:1px solid var(--line);
-  margin-top:28px;
+  margin-top:auto;
+  margin-bottom:var(--page-inset);
   font:var(--type-meta);
 }
 .reading-next .quiet-button { padding:4px; background:none; border:none; color:var(--muted); }
+.reading-next button:first-child { justify-self: start; }
+.reading-next button:last-child { justify-self: end; }
 .reading-next a { display:inline-flex; align-items:center; min-height:36px; }
-@media (max-width:540px) {
-  .reading-next { display:grid; grid-template-columns:1fr 1fr; justify-items:center; }
+.reading-next a:first-of-type { grid-column: 2; }
+@media (max-width:540px), (min-width:721px) and (max-width:880px) {
+  .reading-next { grid-template-columns:1fr 1fr; justify-items:center; column-gap:8px; }
+  .reading-next a:first-of-type { grid-column: 1; }
+  .reading-next button:first-child { grid-area: 2 / 1; justify-self: center; }
+  .reading-next button:last-child { grid-area: 2 / 2; justify-self: center; }
 }
-.reading-illustration { --reading-photo-height:min(43dvh,450px); }
+@media (pointer: coarse) {
+  .reading-next a { min-height: 44px; }
+}
+@media (min-width: 721px) and (min-height: 620px) {
+  .library-reading {
+    container-type: scroll-state;
+    scroll-padding-block: 26px;
+    outline-offset: -3px;
+  }
+  /* 只在仍有内容的一端柔化纸边，不占用正文高度，也不拦截照片和链接。 */
+  .library-reading::before, .library-reading::after {
+    position: sticky;
+    z-index: 1;
+    flex: 0 0 22px;
+    pointer-events: none;
+    margin-inline: -8px;
+    mask-image: linear-gradient(90deg, transparent, black 8px, black calc(100% - 8px), transparent);
+  }
+  @container scroll-state(scrollable: top) {
+    .library-reading::before {
+      content: '';
+      top: 0;
+      margin-bottom: -22px;
+      background: linear-gradient(var(--page-edge), transparent);
+    }
+  }
+  @container scroll-state(scrollable: bottom) {
+    .library-reading::after {
+      content: '';
+      bottom: 0;
+      margin-top: -22px;
+      background: linear-gradient(transparent, var(--page-edge));
+    }
+  }
+}
 </style>

@@ -6,10 +6,12 @@ const props = withDefaults(defineProps<{
   alt?: string
   ratio?: string
   natural?: boolean
+  loading?: 'eager' | 'lazy'
 }>(), {
   src: null,
   alt: '',
   ratio: '4 / 3',
+  loading: 'lazy',
 })
 
 const failed = ref(false)
@@ -27,7 +29,7 @@ function onError() {
       v-if="src && !failed"
       :src="src"
       :alt="alt"
-      loading="lazy"
+      :loading="loading"
       decoding="async"
       @error="onError"
     />

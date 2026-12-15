@@ -239,7 +239,7 @@ onMounted(() => {
       </div>
 
       <ResourceState :loading="loading" :error="error" @retry="retry">
-        <div ref="catalogRecords" class="catalog-records" role="region" aria-label="按月浏览记录" tabindex="0">
+        <div ref="catalogRecords" class="catalog-records library-scroll" role="region" aria-label="按月浏览记录" tabindex="0">
           <section v-for="[key, items] in months" :key="key" class="month">
             <h2><button type="button" class="month-toggle" :aria-expanded="!closedMonths.has(key)" :aria-controls="'month-'+key" @click="toggleMonthGroup(key)">
               <span>{{ key.slice(0,4) }} 年 {{ Number(key.slice(5)) }} 月</span>
@@ -358,7 +358,48 @@ button:disabled { opacity:.5; }
     overscroll-behavior-y:contain;
     scrollbar-gutter:stable;
   }
-  .catalog-records { scroll-padding-block-start:42px; overflow-x:hidden; }
+  .catalog-records {
+    container-type: scroll-state;
+    scroll-padding-block: 42px 18px;
+    overflow-x: hidden;
+    padding-right: 4px;
+  }
+  @container scroll-state(scrollable: bottom) {
+    .catalog-records::after {
+      content: '';
+      display: block;
+      position: sticky;
+      bottom: 0;
+      height: 16px;
+      margin-top: -16px;
+      pointer-events: none;
+      background: linear-gradient(transparent, var(--surface));
+    }
+  }
+  .library :deep(.library-scroll) {
+    --scroll-thumb: color-mix(in srgb, var(--line-strong) 43%, transparent);
+  }
+  .library :deep(.library-scroll:is(:hover, :focus-within)) {
+    --scroll-thumb: color-mix(in srgb, var(--line-strong) 73%, transparent);
+  }
+  /* 透明边框保留拖动范围，悬停时只加粗可见部分，不改变正文宽度。 */
+  .library :deep(.library-scroll::-webkit-scrollbar) { width: 10px; }
+  .library :deep(.library-reading::-webkit-scrollbar-track) { margin-block: 22px; }
+  .library :deep(.library-scroll::-webkit-scrollbar-thumb) {
+    border: 3px solid transparent;
+    border-radius: 10px;
+    background: var(--scroll-thumb) padding-box;
+  }
+  .library :deep(.library-scroll::-webkit-scrollbar-thumb:hover) {
+    border-width: 2px;
+    background-color: var(--line-strong);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .library :deep(.library-scroll) {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
+  }
   .month h2 { position:sticky; top:0; z-index:1; background:var(--surface); }
   .sheet { align-self:stretch; }
   /* 桌面编辑和阅读共享同一行高，目录、手稿各自滚动，避免长目录撑走保存按钮。 */
