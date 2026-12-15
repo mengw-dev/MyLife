@@ -2,7 +2,7 @@
 import { onScopeDispose, ref, watch } from 'vue'
 import { useTheme } from '@/shared/composables/useTheme'
 import { reducedMotion } from '@/shared/composables/useMotionPreference'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import LoginFlight from './LoginFlight.vue'
 import JournalLandscape from './JournalLandscape.vue'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
@@ -10,6 +10,7 @@ import AppBackButton from '@/shared/components/AppBackButton.vue'
 
 defineProps<{ title: string; layout?: 'login'; trialOpen?: boolean }>()
 const route = useRoute()
+const router = useRouter()
 const { isDark, night } = useTheme()
 const changingTheme = ref(false)
 let themeTimer: ReturnType<typeof setTimeout> | undefined
@@ -28,7 +29,7 @@ const subtitle = '使用之前保存的一次性恢复码重设密码。'
   <main class="auth-page" :class="{ 'changing-theme': changingTheme && !reducedMotion }">
     <header class="masthead">
       <div class="masthead-leading">
-        <AppBackButton v-if="route.name !== 'login'" fallback="/login" label="返回登录" />
+        <AppBackButton v-if="route.name !== 'login'" fallback="/login" :to="route.name === 'recover-password' ? router.resolve({ path: '/login', query: { redirect: route.query.redirect } }).fullPath : undefined" label="返回登录" />
         <RouterLink to="/" class="wordmark" aria-label="MyLife 首页">
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 20 20" fill="none" stroke="var(--accent)" stroke-width="1.35" stroke-linejoin="round">
             <path d="M2 4c3-1 5 0 8 2 3-2 5-3 8-2v11c-3-1-5 0-8 2-3-2-5-3-8-2Zm8 2v11"/>

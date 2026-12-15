@@ -21,7 +21,7 @@ const rules: FormRules = {
     { required: true, message: '请输入新密码', trigger: 'blur' },
     { validator: validatePasswordLength, trigger: 'blur' },
   ],
-  confirmation: [{
+  confirmation: [{ required: true, message: '请再次输入新密码', trigger: 'blur' }, {
     validator: (_rule, value, done) => done(value === form.newPassword ? undefined : new Error('两次输入的新密码不一致')),
     trigger: 'blur',
   }],
@@ -64,6 +64,10 @@ async function resetPassword() {
       </ElFormItem>
       <ElButton class="submit-btn" native-type="submit" type="primary" :loading="busy">重设密码</ElButton>
     </ElForm>
-    <nav class="auth-links"><RouterLink :to="loginLink">返回登录</RouterLink></nav>
+    <nav class="auth-links recovery-return"><RouterLink :to="loginLink">返回登录</RouterLink></nav>
   </AuthSpread>
 </template>
+
+<style scoped>
+@media(min-width:681px) { .auth-links.recovery-return { display:none; } }
+</style>

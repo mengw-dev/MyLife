@@ -18,7 +18,7 @@ const router = useRouter()
 const home = computed(() => auth.isLoggedIn ? PATHS.timeline : PATHS.login)
 const localBackRoutes = new Set([
   'timeline', 'library',
-  'timeline-day', 'timeline-entry',
+  'timeline-day', 'timeline-entry', 'manage-note-read',
   'library-new', 'library-edit', 'manage-diary-new', 'manage-diary-edit',
 ])
 const catalogToolRoutes = new Set(['search', 'manage-diaries', 'manage-events', 'manage-study', 'manage-trash'])
@@ -91,7 +91,10 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
             搜索
           </RouterLink>
           <RouterLink class="top-link settings-link" aria-label="设置" :aria-current="route.name === 'account-settings' ? 'page' : undefined" :to="PATHS.settings">
-            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6" /><path d="M10 2.8v2M10 15.2v2M2.8 10h2M15.2 10h2M4.9 4.9l1.4 1.4M13.7 13.7l1.4 1.4M15.1 4.9l-1.4 1.4M6.3 13.7l-1.4 1.4" /></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round">
+              <path d="M10 2h4l.6 2.6 2.2 1.3 2.6-.8 2 3.6-2 1.9v2.8l2 1.9-2 3.6-2.6-.8-2.2 1.3L14 22h-4l-.6-2.6-2.2-1.3-2.6.8-2-3.6 2-1.9v-2.8l-2-1.9 2-3.6 2.6.8 2.2-1.3Z" />
+              <circle cx="12" cy="12" r="3.3" />
+            </svg>
             设置
           </RouterLink>
           <AppPopover v-model="accountOpen" title="账号菜单" :width="248" class="account">
