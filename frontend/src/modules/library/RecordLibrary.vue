@@ -7,6 +7,7 @@ import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { useResource } from '@/shared/composables/useResource'
 import { Calendar } from '@element-plus/icons-vue'
 import LibraryDateDialog from './LibraryDateDialog.vue'
+import { useScrollActivity } from './useScrollActivity'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import { readPageNumber } from '@/shared/utils/pagination'
 import { itemKey, readLibrary, readLibraryTarget, type LibraryItem } from './library'
@@ -102,6 +103,7 @@ const nextItem = computed(() => currentIndex.value >= 0 && currentIndex.value < 
 watch(editor, value => { collapsed.value = value }, { immediate: true })
 const storageKey = 'mylife.library.' + auth.user?.id
 const catalogRecords = ref<HTMLElement>()
+const { scrolling, onScroll } = useScrollActivity()
 const positionKey = storageKey + '.position'
 function leaveForOrganize() {
   organizeOpen.value = false
@@ -239,7 +241,8 @@ onMounted(() => {
       </div>
 
       <ResourceState :loading="loading" :error="error" @retry="retry">
-        <div ref="catalogRecords" class="catalog-records library-scroll" role="region" aria-label="按月浏览记录" tabindex="0">
+        <div ref="catalogRecords" class="catalog-records library-scroll" :class="{ scrolling }" @scroll.passive="onScroll"
+          role="region" aria-label="按月浏览记录" tabindex="0">
           <section v-for="[key, items] in months" :key="key" class="month">
             <h2><button type="button" class="month-toggle" :aria-expanded="!closedMonths.has(key)" :aria-controls="'month-'+key" @click="toggleMonthGroup(key)">
               <span>{{ key.slice(0,4) }} 年 {{ Number(key.slice(5)) }} 月</span>
@@ -286,6 +289,11 @@ onMounted(() => {
   </section>
 </template>
 <style scoped>
+@property --library-scroll-thumb {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
 .library { display:grid; grid-template-columns:clamp(290px,29%,380px) minmax(0,1fr); align-items:start; gap:clamp(18px,2.2vw,34px); }
 .library.collapsed { grid-template-columns:minmax(0,1fr); }
 .collapsed .catalog { display:none; }
@@ -377,10 +385,18 @@ button:disabled { opacity:.5; }
     }
   }
   .library :deep(.library-scroll) {
-    --scroll-thumb: color-mix(in srgb, var(--line-strong) 43%, transparent);
+    --library-scroll-thumb: transparent;
   }
-  .library :deep(.library-scroll:is(:hover, :focus-within)) {
-    --scroll-thumb: color-mix(in srgb, var(--line-strong) 73%, transparent);
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not(.reduce-motion) .library :deep(.library-scroll) {
+      transition: --library-scroll-thumb .24s ease;
+    }
+  }
+  .library :deep(.library-scroll.scrolling) {
+    --library-scroll-thumb: color-mix(in srgb, var(--line-strong) 78%, transparent);
+  }
+  @media (forced-colors: active) {
+    .library :deep(.library-scroll) { --library-scroll-thumb: ButtonText; }
   }
   /* 透明边框保留拖动范围，悬停时只加粗可见部分，不改变正文宽度。 */
   .library :deep(.library-scroll::-webkit-scrollbar) { width: 10px; }
@@ -388,7 +404,7 @@ button:disabled { opacity:.5; }
   .library :deep(.library-scroll::-webkit-scrollbar-thumb) {
     border: 3px solid transparent;
     border-radius: 10px;
-    background: var(--scroll-thumb) padding-box;
+    background: var(--library-scroll-thumb) padding-box;
   }
   .library :deep(.library-scroll::-webkit-scrollbar-thumb:hover) {
     border-width: 2px;
@@ -397,7 +413,7 @@ button:disabled { opacity:.5; }
   @supports not selector(::-webkit-scrollbar) {
     .library :deep(.library-scroll) {
       scrollbar-width: thin;
-      scrollbar-color: var(--scroll-thumb) transparent;
+      scrollbar-color: var(--library-scroll-thumb) transparent;
     }
   }
   .month h2 { position:sticky; top:0; z-index:1; background:var(--surface); }

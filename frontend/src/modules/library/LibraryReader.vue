@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import PageCorner from '@/modules/yearbook/components/PageCorner.vue'
-import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
+import LibraryPhotos from './LibraryPhotos.vue'
 import DiaryAfterthoughts from '@/modules/yearbook/components/DiaryAfterthoughts.vue'
 import { elapsedDays } from '@/modules/yearbook/reading'
-import AppDialog from '@/shared/components/AppDialog.vue'
+import { useScrollActivity } from './useScrollActivity'
 
 import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchEntry } from '@/modules/timeline/api/timeline.api'
@@ -18,10 +18,8 @@ import { studyApi } from '@/modules/study/api/study.api'
 import { eventApi } from '@/modules/event/api/event.api'
 import { useResource } from '@/shared/composables/useResource'
 import RecordActions from '@/shared/components/RecordActions.vue'
-import AppImage from '@/shared/components/AppImage.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
-import { mediaThumbnailUrl, mediaUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import { todayKey } from '@/shared/utils/date'
 import { readLibraryTarget, itemKey, type LibraryItem, type LibraryTarget } from './library'
 const props = defineProps<{ item?: LibraryTarget; prev?: LibraryItem; next?: LibraryItem; previousPage?: boolean; nextPage?: boolean }>()
@@ -37,10 +35,8 @@ const { data, loading, error, retry } = useResource(async () => {
   return row ? fetchEntry(row.type, row.id) : null
 })
 const body = computed(() => renderMarkdown(data.value?.content || ''))
-const illustration = computed(() => trialIllustrationUrl(data.value?.illustrationId))
+const { scrolling, onScroll } = useScrollActivity()
 const busy = ref(false)
-const photo = ref<{ src: string; id?: string }>()
-watch(target, () => { photo.value = undefined })
 function goRecord(row: LibraryItem) {
   void router.push({name:'library', query:{...route.query, item:itemKey(row), focusDate:row.date}})
 }
@@ -82,7 +78,8 @@ async function deleteSelectedRecord() {
 </script>
 <template>
   <ResourceState v-if="item" :loading="loading" :error="error" @retry="retry">
-    <article v-if="data" class="library-reading library-scroll" tabindex="0" :aria-label="data.title || '记录正文'">
+    <article v-if="data" class="library-reading library-scroll" :class="{ scrolling }" @scroll.passive="onScroll"
+      tabindex="0" :aria-label="data.title || '记录正文'">
       <PageCorner :key="itemKey(item)" :type="item.type" :id="item.id" />
       <div class="reading-meta">
         <p class="reading-date">
@@ -98,24 +95,8 @@ async function deleteSelectedRecord() {
       <div v-if="body" class="prose" v-html="body"></div>
       <section v-if="data.understanding" class="reading-note"><h3>当时的理解</h3><p>{{ data.understanding }}</p></section>
       <section v-if="data.questions" class="reading-note"><h3>还想弄明白</h3><p>{{ data.questions }}</p></section>
-      <button
-        v-if="illustration"
-        class="reading-illustration"
-        type="button"
-        @click="photo = { src: illustration }"
-        aria-label="查看日记插图原图"
-      >
-        <AppImage :src="illustration" :alt="data.title + '插图'" natural loading="eager" />
-      </button>
-      <div v-if="data.mediaIds.length" class="photos"><button v-for="id in data.mediaIds" :key="id" type="button" @click="photo = { id, src: mediaUrl(id) }">
-        <img :src="mediaThumbnailUrl(id, 'medium')" alt="查看记录原图" loading="lazy">
-      </button></div>
-      <AppDialog v-if="photo" visible title="记录配图" width="880px" @close="photo = undefined">
-        <PhotoFlip :media-id="photo.id" :date="data.date" :caption="data.title || ''" @navigate="photo = undefined">
-          <img class="original" :src="photo.src" alt="记录配图原图">
-        </PhotoFlip>
-        <a :href="photo.src" target="_blank" rel="noopener">新窗口查看原图 ↗</a>
-      </AppDialog>
+      <LibraryPhotos v-if="data.illustrationId || data.mediaIds.length" :key="itemKey(item)"
+        :illustration-id="data.illustrationId" :media-ids="data.mediaIds" :title="data.title" :date="data.date" />
       <DiaryAfterthoughts v-if="item.type === 'diary'" ref="afterthoughts" :key="item.id" :id="item.id" :date="data.date" :disabled="busy" />
       <nav class="reading-next" aria-label="继续读">
         <button v-if="prev" type="button" class="quiet-button" :title="prev.title || prev.date" @click="goRecord(prev)">← 上一篇</button>
@@ -210,27 +191,6 @@ async function deleteSelectedRecord() {
 }
 .reading-note h3 { font: var(--type-subtitle); }
 .reading-note p { margin-top: 6px; white-space: pre-wrap; }
-.reading-illustration {
-  --reading-photo-height: min(43dvh, 450px);
-  align-self: center;
-  max-width: 100%;
-  width: fit-content;
-  background:transparent;
-  padding:0;
-  border:0;
-  display:block;
-  margin-top: 22px;
-  border-radius: var(--radius);
-}
-.reading-illustration, .photos img {
-  box-shadow: var(--shadow-panel), 0 8px 20px rgb(30 18 12 / 9%);
-}
-.reading-illustration:has(.image-fallback) { width: min(100%, 360px); }
-.photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:14px; margin-top:18px; }
-.original { max-width:100%; max-height:60dvh; object-fit:contain }
-.photos button { border:0; background:none; padding:0; min-width:0; display:grid; place-items:center; }
-.photos img { width:auto; max-width:100%; max-height:min(42dvh,360px); object-fit:contain; border-radius:13px; }
-.photos button:only-child img { max-height:min(56dvh,560px); }
 .reading-next {
   display:grid;
   grid-template-columns: 1fr auto auto 1fr;
@@ -262,6 +222,18 @@ async function deleteSelectedRecord() {
     scroll-padding-block: 26px;
     outline-offset: -3px;
   }
+  .library-reading:has(> .reading-photos) {
+    --photo-gap: clamp(12px, 2dvh, 20px);
+    --page-inset: clamp(18px, 2.8dvh, 32px);
+  }
+  .library-reading:has(> .reading-photos) .reading-header {
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+  }
+  .library-reading:has(> .reading-photos) h2 { margin-top: 6px; }
+  .reading-photos + :deep(.afterthoughts) { margin-top: var(--photo-gap); }
+  .library-reading:has(> .reading-photos) > :has(+ .reading-next) { margin-bottom: var(--photo-gap); }
+  .library-reading:has(> .reading-photos) .reading-next { padding-top: 10px; }
   /* 只在仍有内容的一端柔化纸边，不占用正文高度，也不拦截照片和链接。 */
   .library-reading::before, .library-reading::after {
     position: sticky;
