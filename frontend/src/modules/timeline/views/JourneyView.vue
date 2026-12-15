@@ -34,9 +34,19 @@ const entry = route.redirectedFrom ?? route
 const coverOpen = ref(['/', '/timeline', '/login'].includes(entry.path) &&
   !Object.keys(entry.query).length && !entry.hash && takeFirstOpening())
 const arrival = useBookArrival(coverOpen)
-function openTimeline() {
-  arrival.finishTurn()
-  void nextTick(() => page.value?.querySelector<HTMLElement>('.journey-viewport')?.focus({ preventScroll: true }))
+function openTimeline(skip = false) {
+  // 导航栏和账号菜单始终可操作，翻页结束不能把用户从这些位置拉回画布。
+  const restoreFocus = page.value?.contains(document.activeElement)
+  if (skip) arrival.skip()
+  else arrival.finishTurn()
+  if (restoreFocus) {
+    void nextTick(() => page.value?.querySelector<HTMLElement>('.journey-viewport')?.focus({ preventScroll: true }))
+  }
+}
+function reopenBook() {
+  options.value = false
+  camera.cancelCameraInteraction()
+  coverOpen.value = true
 }
 const discovery = ref<'random' | 'today'>()
 const bookmarks = useBookmarks()
@@ -86,6 +96,8 @@ const camera = useJourneyCamera(width, journeyReduced, range, value => {
   void location.saveCameraLocation(value, pushOnSettle); pushOnSettle = false
 })
 const location = useJourneyLocation(width, range, value => {
+  // 首次挂载后，历史返回和导航直达仍复用本页，不能让旧扉页或笔迹盖住新位置。
+  if (page.value && arrival.phase.value !== 'live') openTimeline(true)
   pushOnSettle = false; camera.restoreCameraPosition(value); settled.value = value; data.loadVisiblePeriods(value, width.value)
 })
 const selected = ref<Pick<TimeTick, 'day' | 'level'> | null>(null)
@@ -130,8 +142,10 @@ function showMotionHint() {
 }
 onMounted(showMotionHint)
 watch([coverOpen, arrival.phase], ([open]) => {
-  if (open) motionHint.value = false
-  else showMotionHint()
+  if (open) {
+    clearTimeout(hintTimer)
+    motionHint.value = false
+  } else showMotionHint()
 })
 watch([options, journeyReduced, chosen], () => { motionHint.value = false })
 onBeforeUnmount(() => clearTimeout(hintTimer))
@@ -141,6 +155,7 @@ function readGestureSeen() {
   try { return localStorage.getItem('mylife.gestureSeen') === '1' } catch { return false }
 }
 function markGestureSeen() {
+  if (gestureSeen.value || coverOpen.value) return
   gestureSeen.value = true
   try { localStorage.setItem('mylife.gestureSeen', '1') } catch { /* Hint stays hidden for this session only. */ }
 }
@@ -229,12 +244,15 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 </script>
 
 <template>
-  <div ref="page" class="journey-page" @pointerdown.once="markGestureSeen" @wheel.once="markGestureSeen">
-    <BookOpening v-if="coverOpen && page" :page="page"
-      @print="arrival.print" @opened="openTimeline" @close="arrival.skip" />
+  <div ref="page" class="journey-page" :data-arrival="arrival.phase.value"
+    @pointerdown="markGestureSeen" @wheel.passive="markGestureSeen">
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
     <CurvedJourney :arrival="arrival.phase.value" @contact="arrival.contact" @finish="arrival.reset"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
+      <template #book="{ viewport }">
+        <BookOpening v-if="coverOpen" :viewport="viewport"
+          @print="arrival.print" @opened="openTimeline()" @close="openTimeline(true)" />
+      </template>
       <template #tools>
         <div class="journey-actions">
           <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
@@ -243,7 +261,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
             @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="selectStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
             @events="options = false; events = true">
             <div class="book-tools">
-              <button @click="options = false; coverOpen = true">翻到封面</button>
+              <button @click="reopenBook">翻到封面</button>
               <button @click="options = false; discovery = 'today'">那年今日</button>
               <button @click="options = false; discovery = 'random'">随手翻一页</button>
             </div>
@@ -260,7 +278,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
         </div>
       </template>
     </CurvedJourney>
-    <footer class="journey-footer">
+    <footer class="journey-footer" :inert="arrival.phase.value !== 'live'">
       <p class="journey-context"><strong :key="currentYear" class="focused-period">{{ focusedLabel }}</strong>
         <span v-if="!gestureSeen" class="journey-gesture">拖动穿行 · 滚轮缩放</span>
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
@@ -292,6 +310,14 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   grid-template-rows: minmax(320px, 1fr) auto;
   min-width: 0;
 }
+/* 隐藏时仍按正常内容占位，标题和页脚的淡入不改变书本或画布的高度。 */
+.journey-footer[inert], .journey-page :deep(.journey-intro[inert]) { visibility:hidden; }
+.journey-page[data-arrival="awakening"] .journey-footer,
+.journey-page[data-arrival="awakening"] :deep(.journey-intro) {
+  visibility:visible;
+  animation: reveal-tools .62s ease-out 1.75s backwards;
+}
+@keyframes reveal-tools { from { opacity:0; } }
 .journey-footer, .journey-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 .journey-footer { justify-content:space-between; padding:10px 2px 16px; color:var(--muted); font-size:12px; }
 .parent-view { margin-inline-start:8px; min-height:36px; border:1px solid var(--line); color:var(--ink-2); background:var(--surface); border-radius:999px; padding:7px 12px; font:550 12px/1.4 var(--font-sans); }
@@ -330,4 +356,9 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 .journey-actions :deep(.popover-trigger) { min-height:40px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink-2); background:var(--surface); font:550 12px/1.4 var(--font-sans); }
 .journey-actions :deep(.popover-trigger:hover) { color:var(--accent-deep); background:var(--accent-soft); }
 @media (max-width:600px) { .journey-footer,.journey-actions { gap:5px; } .journey-gesture { display:none; } .journey-footer { padding-bottom:14px; } }
+@media (max-height:615px) {
+  .journey-page { padding-top:8px; grid-template-rows:minmax(217px,1fr) auto; }
+  .journey-footer { padding-block:10px 14px; }
+  .journey-gesture { display:none; }
+}
 </style>

@@ -1,26 +1,29 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { journeyReduced } from './useJourneyPreferences'
 
-export type BookArrival = 'live' | 'printed' | 'landing' | 'awakening'
+export type BookArrival = 'covered' | 'printed' | 'landing' | 'awakening' | 'live'
 
 export function useBookArrival(coverOpen: Ref<boolean>) {
-  const phase = ref<BookArrival>('live')
+  // 封面和扉页共用“书本遮住画布”状态。首帧直接由开关决定，不能等子组件挂载。
+  const transition = ref<'printed' | 'landing' | 'awakening'>()
+  const phase = computed<BookArrival>(() => transition.value ?? (coverOpen.value ? 'covered' : 'live'))
 
   function reset() {
-    phase.value = 'live'
+    transition.value = undefined
   }
 
   function print() {
-    phase.value = journeyReduced.value ? 'live' : 'printed'
+    if (phase.value === 'covered' && !journeyReduced.value) transition.value = 'printed'
   }
 
   function finishTurn() {
+    if (!coverOpen.value) return
+    transition.value = phase.value === 'printed' && !journeyReduced.value ? 'landing' : undefined
     coverOpen.value = false
-    if (phase.value === 'printed') phase.value = 'landing'
   }
 
   function contact() {
-    if (phase.value === 'landing') phase.value = 'awakening'
+    if (phase.value === 'landing') transition.value = 'awakening'
   }
 
   function skip() {
@@ -29,12 +32,11 @@ export function useBookArrival(coverOpen: Ref<boolean>) {
   }
 
   function leavePage() {
-    if (!document.hidden || phase.value === 'live') return
-    skip()
+    if (document.hidden && transition.value) skip()
   }
 
-  watch(coverOpen, open => { if (open) reset() })
-  watch(journeyReduced, reduced => { if (reduced) reset() })
+  watch(coverOpen, open => { if (open) reset() }, { flush: 'sync' })
+  watch(journeyReduced, reduced => { if (reduced && transition.value) skip() })
   document.addEventListener('visibilitychange', leavePage)
   onScopeDispose(() => document.removeEventListener('visibilitychange', leavePage))
   return { phase, print, finishTurn, contact, skip, reset }

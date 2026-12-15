@@ -116,6 +116,9 @@ const chapter = computed(() => {
     description: '每一天，都值得被认真看见。',
   }
 })
+const covered = computed(() => props.arrival === 'covered')
+const blocked = computed(() => covered.value || props.arrival === 'printed')
+const live = computed(() => !props.arrival || props.arrival === 'live')
 const printed = computed(() => props.arrival === 'printed' || props.arrival === 'landing')
 const writing = computed(() => props.arrival === 'landing' || props.arrival === 'awakening')
 const awakening = computed(() => props.arrival === 'awakening')
@@ -123,9 +126,9 @@ const nib = ref({ x: 0, y: 0 })
 function lineAt(x: number) {
   return routeY(timeAt(x, props.position, width.value))
 }
-watch(printed, value => {
+watch(blocked, value => {
   if (value) skipOpening()
-})
+}, { immediate: true })
 watch(writing, value => {
   if (!value) return
   const selected = ticks.value.find(tick => tick.key === selectedKey.value &&
@@ -138,7 +141,7 @@ function takeControl() {
   skipOpening()
   if (writing.value) emit('finish')
 }
-const showSceneMotion = computed(() => !printed.value && !awakening.value && !props.previewLevel && sceneMotionActive.value
+const showSceneMotion = computed(() => live.value && !props.previewLevel && sceneMotionActive.value
   && (activeLevel.value !== 'day' || ['lake', 'steps', 'rain', 'snow'].includes(timelineScene.value)))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const yearPreview = computed(() => {
@@ -272,6 +275,11 @@ function handleTimelineKeydown(e: KeyboardEvent) {
   else if (e.key === 'Escape') props.camera.cancelCameraInteraction()
   else props.camera.zoomByFactor(e.key === '-' ? 1 / 1.8 : 1.8)
 }
+function handleWheel(event: WheelEvent) {
+  if (blocked.value) return
+  takeControl()
+  props.camera?.handleWheel(event)
+}
 let observer: ResizeObserver | undefined
 onMounted(() => {
   const element = viewport.value!
@@ -281,29 +289,33 @@ onMounted(() => {
     labelWidths.clear()
     metricsRevision.value++
   })
-  if (props.camera) element.addEventListener('wheel', props.camera.handleWheel, { passive: false })
+  if (props.camera) element.addEventListener('wheel', handleWheel, { passive: false })
   observer = new ResizeObserver(([entry]) => {
     width.value = entry.contentRect.width; height.value = entry.contentRect.height; emit('resize', width.value)
   })
   observer.observe(element)
 })
-onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value?.removeEventListener('wheel', props.camera.handleWheel) })
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  viewport.value?.removeEventListener('wheel', handleWheel)
+})
 </script>
 
 <template>
   <div class="journey-shell">
-    <header v-if="!previewLevel" class="journey-intro">
+    <header v-if="!previewLevel" class="journey-intro" :inert="!live">
       <div :key="stageChapter?.id" class="chapter-title">
         <span>{{ chapter.eyebrow }}</span>
         <h1>{{ chapter.title }}</h1>
       </div>
       <slot name="tools" />
     </header>
-    <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && !printed && !awakening, printed, awakening,
-      single: width / height < 1.3, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel" :tabindex="previewLevel ? -1 : 0"
+    <div class="journey-stage" :class="{ preview: !!previewLevel }">
+    <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && live, covered, printed, awakening,
+      single: width / height < 1.3, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel || blocked" :tabindex="previewLevel || blocked ? -1 : 0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
-    @wheel.passive="takeControl" @keydown.capture="takeControl" @pointerdown.capture="takeControl"
+    @keydown.capture="takeControl" @pointerdown.capture="takeControl"
     @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
 
     <slot name="scenery">
@@ -356,7 +368,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
       @click="handleMemoryClick(note.label, $event)">
       <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha, '--arrival': entryDelay(note.label.x) }">
         <AppImage :src="note.memory.cover" alt="" ratio="3 / 2" />
-        <span v-if="!printed && !awakening && note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
+        <span v-if="live && note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
           && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true"
           @animationend.self="finishedVisit = true">
           <WindowWeather v-if="/RAIN$|SNOW$|THUNDERSTORM/.test(note.memory.weatherCode)"
@@ -380,7 +392,9 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
     </button>
     </template>
     </section>
-    <button v-if="yearPreview" class="year-excerpt" type="button" @click="emit('inspect', yearPreview)">
+    <slot v-if="viewport" name="book" :viewport="viewport" />
+    </div>
+    <button v-if="yearPreview" class="year-excerpt" :class="{ awakening }" :inert="!live" type="button" @click="emit('inspect', yearPreview)">
       <strong>{{ yearPreview.title }}</strong>
       <span v-if="yearPreview.summary && yearPreview.summary !== yearPreview.title">{{ yearPreview.summary }}</span>
       <small>{{ yearPreview.label }} · 查看年度概览 →</small>
@@ -389,6 +403,10 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 </template>
 
 <style scoped>
+/* 同一定位盒：隐藏真实画布但不移除它，扉页纸背可继续读取节点与曲线的布局。 */
+.journey-stage { position:relative; display:flex; flex-direction:column; min-height:0; flex:1; }
+.journey-stage.preview { display:contents; }
+.journey-viewport.covered, .year-excerpt[inert]:not(.awakening) { visibility:hidden; opacity:0; pointer-events:none; }
 .journey-viewport {
   position:relative;
   isolation:isolate;
@@ -517,6 +535,14 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
   .journey-intro h1 { font-size:30px; }
   .journey-intro p { display:none; }
 }
+@media (max-height:615px) {
+  .journey-shell { gap:10px; }
+  .journey-intro { align-items:center; }
+  .chapter-title { display:flex; align-items:baseline; gap:8px; }
+  .journey-intro .chapter-title > span { margin:0; }
+  .journey-intro h1 { font-size:24px; }
+  .journey-viewport:not(.miniature) { min-height:0; }
+}
 .day-caption { transform:translateX(-50%); gap:2px; }
 .day-caption small { color:var(--muted); font:var(--type-meta); }
 .miniature:is([data-level="month"], [data-level="year"]) .node-cover { max-width:124px; }
@@ -557,7 +583,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
   --line-strong:#997652; --accent-blue:#6b6057;
 }
 .journey-viewport.printed :is(.journey-label,.period-heading) { text-shadow:none }
-.printed :is(.node-memory,.kind-marks),.printed ~ .year-excerpt { visibility:hidden }
+.printed :is(.node-memory,.kind-marks) { visibility:hidden }
 .printed .journey-node:not(.selected) .node-dot {
   inset:18px; border:1px solid #997652; border-radius:50%; background:#f8efdb;
   box-shadow:none; transform:none;
@@ -589,7 +615,7 @@ onBeforeUnmount(() => { observer?.disconnect(); if (props.camera) viewport.value
 .awakening .node-memory { pointer-events:none }
 .awakening .node-cover { animation:restore-color .46s ease-out var(--ink-at,.8s) backwards }
 @keyframes restore-color { from { filter:grayscale(.9) sepia(.35) } }
-.awakening ~ .year-excerpt { animation:excerpt-in .42s ease-out 2.32s both }
+.year-excerpt.awakening { animation:excerpt-in .42s ease-out 2.32s both }
 @keyframes ink-lift { to { opacity:0 } }
 @keyframes excerpt-in { from { opacity:0 } }
 .awakening .selected .node-dot::before {

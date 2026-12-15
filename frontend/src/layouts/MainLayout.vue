@@ -42,5 +42,8 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
     min-height:0;
   }
 }
-@media(max-width:600px), (max-height:620px) { .main-shell.immersive { height:auto; min-height:100dvh; }.immersive .main-body { min-height:540px; } }
+/* 矮屏让时间线按剩余高度铺开；极矮窗口保留页面滚动，避免压扁纸页。 */
+@media(max-height:615px) {
+  .immersive .main-body { min-height:285px; }
+}
 </style>
