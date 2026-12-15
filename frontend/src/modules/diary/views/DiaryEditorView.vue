@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary-form'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { openDiaryPreviewKey } from '@/modules/timeline/composables/editorPreview'
+import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
 import DraftTextRecovery from '@/shared/components/DraftTextRecovery.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
+import { PATHS } from '@/shared/constants/paths'
+import { listOrigin } from '@/shared/composables/useListVisit'
 import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { useAuthStore } from '@/stores/auth'
@@ -22,6 +25,7 @@ import { isCloudDraftConflict, type DiaryDraftFields } from '../api/diaryDraft.a
 import { useCloudDiaryDraft } from '../useCloudDiaryDraft'
 
 const route = useRoute()
+const openPreview = inject(openDiaryPreviewKey, undefined)
 const router = useRouter()
 const auth = useAuthStore()
 const preview = usePreviewStore()
@@ -44,15 +48,16 @@ const restoredCloud = ref<WrittenFields>()
 const cloudAction = ref(false)
 const cloudMessage = ref('')
 const back = typeof route.query.back === 'string' && /^\/timeline\/day\//.test(route.query.back) ? route.query.back : ''
-const returnToCatalog = () => ({name:'library',query:{...route.query, draft:undefined, back:undefined,
-  focusDate:submitted.value?.recordDate, item:savedId.value ? 'diary-'+savedId.value : route.query.item}})
+const fromList = !back && isEdit ? listOrigin(route.query.fromList, PATHS.diaries) : undefined
+const returnToCatalog = () => ({name:'library',query:{...route.query, draft:undefined, back:undefined, fromList:undefined,
+  focusDate:submitted.value?.recordDate, item:savedId.value ? 'diary-'+savedId.value : undefined}})
 const cancelling = ref(false)
 const uploading = ref(false)
 const editorBusy = computed(() => cancelling.value || cloudAction.value || state.value === 'saving')
 async function cancel() {
   if (editorBusy.value || uploading.value) return
   if (loading.value || error.value || state.value === 'saved' || state.value === 'saved-stale') {
-    await router.push(back || returnToCatalog())
+    await router.push(back || fromList || returnToCatalog())
     return
   }
   if (preview.hasDraft || creation.pending.value) {
@@ -72,7 +77,7 @@ async function cancel() {
     creation.discard()
     forgetDraft(key)
     preview.discard()
-    const failure = await router.push(back || returnToCatalog())
+    const failure = await router.push(back || fromList || returnToCatalog())
     if (failure) cloud.resume()
   } catch (cause) {
     message.value = cause instanceof Error ? cause.message : '暂时无法删除云草稿，请重试。'
@@ -243,7 +248,12 @@ function retryCreation() {
 
 <template>
   <section class="editor-page scroll-page">
-    <button type="button" class="back-link quiet-button" :disabled="editorBusy || uploading" @click="cancel">{{ back || savedId || route.query.item ? "← 返回阅读" : "← 返回记录目录" }}</button>
+    <div class="editor-nav">
+      <button type="button" class="back-link quiet-button" :disabled="editorBusy || uploading" @click="cancel">
+        {{ fromList ? '← 返回查找日记' : back && router.resolve(back).name === 'timeline-day' ? '← 返回当天' : back || savedId ? '← 返回阅读' : '← 返回记录目录' }}
+      </button>
+      <button v-if="initial && state !== 'saved' && openPreview" type="button" class="preview-link quiet-button" @click="openPreview()">查看预览</button>
+    </div>
 
     <h1 class="editor-title">{{ isEdit ? '编辑日记' : '写下一天' }}</h1>
     <DraftTextRecovery v-if="isEdit && error" :local="recoverableDraft" :remote="cloud.remote.value || undefined" />
@@ -262,7 +272,7 @@ function retryCreation() {
           <button v-if="state === 'saved-stale'" type="button" class="quiet-button" :disabled="checking" @click="refreshSavedDiaryDay">刷新时间线</button>
           <RouterLink class="quiet-button" :to="'/timeline/day/' + submitted.recordDate">{{ state === 'uncertain' ? '核对当日记录' : '查看这一天' }}</RouterLink>
           <RouterLink v-if="state !== 'uncertain'" class="quiet-button" :to="{path:'/timeline',query:{center:submitted.recordDate,scale:'55'}}">在年鉴中查看</RouterLink>
-          <RouterLink v-if="state !== 'uncertain'" class="primary-link" :to="back ? {path:'/timeline/day/'+submitted.recordDate+'/diary/'+savedId,query:router.resolve(back).query} : returnToCatalog()">返回阅读</RouterLink>
+          <RouterLink v-if="state !== 'uncertain'" class="primary-link" :to="back ? {path:'/timeline/day/'+submitted.recordDate+'/diary/'+savedId,query:router.resolve(back).query} : fromList ? {path:PATHS.timelineDay(submitted.recordDate)+'/diary/'+savedId,query:{fromList:route.query.fromList}} : returnToCatalog()">返回阅读</RouterLink>
         </div>
       </div>
       <div v-if="cloudStatus && state === 'idle'" class="cloud-notice">
@@ -312,4 +322,13 @@ function retryCreation() {
 .cloud-notice { margin-bottom:10px; color:var(--muted); font:var(--type-meta); }
 .cloud-notice p { margin-block:4px; }
 .cloud-excerpt { max-height:180px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+.editor-nav { display:contents; }
+.preview-link { display:none; }
+@media(max-width:720px) {
+  .editor-nav { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px; margin-bottom:8px; }
+  .editor-nav .back-link { margin:0; }
+  .editor-nav button { min-height:44px; white-space:normal; }
+  .preview-link { display:block; }
+  .editor-page :deep(textarea) { scroll-margin-bottom:104px; }
+}
 </style>

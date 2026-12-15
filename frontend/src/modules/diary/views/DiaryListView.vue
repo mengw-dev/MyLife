@@ -11,10 +11,14 @@ import RecordActions from '@/shared/components/RecordActions.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElInput, ElMessage, ElOption, ElSelect } from 'element-plus'
+import SearchDateRange from '@/modules/search/components/SearchDateRange.vue'
+import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
+import AppDialog from '@/shared/components/AppDialog.vue'
 import DiaryDateRange from '../components/DiaryDateRange.vue'
 import { validDateKey } from '@/shared/utils/date'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
+import { useListVisit } from '@/shared/composables/useListVisit'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import { PATHS } from '@/shared/constants/paths'
@@ -27,16 +31,45 @@ const router = useRouter()
 const timeline = useTimelineStore()
 
 const { loading, failed: error, records: list, total, loadPage } = useLatestPage<Diary>()
-const page = ref(1)
-const pageSize = ref(10)
+const visit = useListVisit(loading)
+const page = ref(visit.initialPage)
+const pageSize = ref(visit.initialSize)
 const stageOptions = ref<LifeStage[]>([])
 
+function queryValue(key: string) {
+  const raw = visit.route.query[key]
+  return typeof raw === 'string' ? raw : ''
+}
 const filters = reactive({
-  keyword: '',
-  from: '',
-  to: '',
-  stageId: '',
+  keyword: queryValue('keyword'),
+  from: validDateKey(queryValue('from')) ? queryValue('from') : '',
+  to: validDateKey(queryValue('to')) ? queryValue('to') : '',
+  stageId: /^\d+$/.test(queryValue('stageId')) ? queryValue('stageId') : '',
 })
+const mobileOpen = ref(false)
+const draft = reactive({ from:'', to:'', stageId:'' })
+const dates = ref<InstanceType<typeof SearchDateRange>>()
+const stagePicker = ref<InstanceType<typeof LifeStageSelect>>()
+const scope = computed(() => [
+  (filters.from || filters.to) && dateLabel.value,
+  filters.stageId && resolveStageName(filters.stageId),
+].filter(Boolean).join(' · '))
+
+function showScope() {
+  Object.assign(draft, { from:filters.from, to:filters.to, stageId:filters.stageId })
+  mobileOpen.value = true
+}
+
+function applyScope(clear = false) {
+  if (!clear && ((draft.from && !validDateKey(draft.from)) || (draft.to && !validDateKey(draft.to))
+    || (draft.from && draft.to && draft.from > draft.to))) {
+    ElMessage.warning('请检查日期范围。')
+    return
+  }
+  Object.assign(filters, clear ? { from:'', to:'', stageId:'' } : draft)
+  mobileOpen.value = false
+  applyDiaryFilters()
+}
 
 const pickingDates = ref(false)
 const dateLabel = computed(() => {
@@ -66,6 +99,7 @@ const firstDiary = computed(() => !loading.value && !error.value && total.value 
   && !Object.values(applied.value).some(Boolean))
 
 function loadDiaryPage() {
+  visit.sync(page.value, pageSize.value, applied.value)
   return loadPage(() => diaryApi.list({ ...applied.value, page: page.value, pageSize: pageSize.value }))
 }
 
@@ -99,7 +133,8 @@ function newDiary() {
 }
 
 function editDiary(d: Diary) {
-  router.push(PATHS.diaryEdit(d.id))
+  visit.remember(d.id)
+  router.push({ path: PATHS.diaryEdit(d.id), query: { fromList: visit.route.fullPath } })
 }
 
 async function removeDiary(d: Diary) {
@@ -150,6 +185,20 @@ onMounted(async () => {
       <button type="button" class="quiet-button" @click="applyDiaryFilters">搜索</button>
       <button type="button" class="reset" @click="resetDiaryFilters">重置</button>
     </div>
+    <div v-if="!firstDiary" class="phone-scope">
+      <button type="button" class="quiet-button" aria-haspopup="dialog" @click="showScope">{{ scope || '日期与阶段' }} ⌄</button>
+      <button v-if="scope" class="reset" type="button" @click="applyScope(true)">清空筛选</button>
+    </div>
+    <AppDialog v-if="mobileOpen" visible title="日期与阶段" width="480px" @close="mobileOpen = false">
+      <div class="scope-content">
+        <SearchDateRange ref="dates" v-model:from="draft.from" v-model:to="draft.to" @collapsed="stagePicker?.reposition()" />
+        <LifeStageSelect ref="stagePicker" v-model="draft.stageId" themed empty-label="全部阶段" @open="dates?.close()" />
+      </div>
+      <template #footer>
+        <button type="button" class="quiet-button" @click="applyScope(true)">重置</button>
+        <button type="button" class="primary-link" @click="applyScope()">应用筛选</button>
+      </template>
+    </AppDialog>
     <DiaryDateRange v-if="pickingDates" :from="filters.from" :to="filters.to" @apply="applyDates" @close="pickingDates = false" />
 
     <AppLoading v-if="loading" text="正在加载日记…" />
@@ -161,13 +210,14 @@ onMounted(async () => {
       action="写日记" @action="newDiary" />
     <CollectionEmpty v-else-if="!list.length" filtered title="没有符合条件的日记"
       description="换个关键词，或扩大日期范围再找找。" action="清除筛选" @action="resetDiaryFilters" />
-    <div v-else class="diary-list scroll-content" tabindex="0" aria-label="日记列表">
+    <div v-else data-reading-list class="diary-list scroll-content" tabindex="0" aria-label="日记列表">
       <article v-for="d in list" :key="d.id" class="diary-card">
         <img v-if="d.mediaIds?.length || d.illustrationId" class="cover-thumb" loading="lazy"
           :src="d.mediaIds?.length ? mediaThumbnailUrl(d.mediaIds[0]) : trialIllustrationUrl(d.illustrationId,'small') || undefined" alt="">
-        <div class="card-main">
+        <RouterLink class="card-main" :data-reading-id="d.id" @click="visit.remember(d.id)"
+            :to="{ path: PATHS.timelineDay(d.recordDate) + '/diary/' + d.id, query: { fromList: visit.route.fullPath } }">
           <h2 class="card-title">
-            <RouterLink :to="PATHS.timelineDay(d.recordDate) + '/diary/' + d.id">{{ d.title }}</RouterLink>
+            {{ d.title }}
           </h2>
           <p class="card-meta">
             <span class="date">{{ d.recordDate }}</span><WeatherLabel v-if="d.weatherCode" :code="d.weatherCode" />
@@ -175,7 +225,7 @@ onMounted(async () => {
           </p>
           <p class="card-excerpt">{{ d.content }}</p>
 
-        </div>
+        </RouterLink>
         <RecordActions @edit="editDiary(d)" @remove="removeDiary(d)" />
       </article>
     </div>
@@ -259,11 +309,20 @@ onMounted(async () => {
 .diary-pages :deep(.el-pagination__total) { display: none; }
 .diary-pages :deep(.el-select__wrapper) { background: transparent; box-shadow: none; }
 .card-title a { color:inherit; }
-.card-title a:hover { color:var(--accent-deep); }
+.card-main:hover .card-title { color:var(--accent-deep); }
 .card-meta { flex-wrap:wrap; align-items:center; }
 @media(max-width:850px) {
   .filter-bar { grid-template-columns:minmax(0,1fr) auto auto; gap:8px; }
   .keyword-filter, .date-trigger { grid-column: 1/-1; }
   .filter-bar .quiet-button { padding-inline: 14px; }
+}
+.phone-scope { display:none; }
+.scope-content { display:grid; gap:18px; padding:4px; }
+@media(max-width:760px) {
+  .filter-bar { grid-template-columns:minmax(0,1fr) auto; }
+  .filter-bar :is(.stage-filter,.date-trigger,.reset) { display:none; }
+  .keyword-filter { grid-column:auto; }
+  .phone-scope { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .phone-scope button { min-height:44px; white-space:normal; overflow-wrap:anywhere; }
 }
 </style>

@@ -28,7 +28,6 @@ watch(() => route.fullPath, () => { calendarOpen.value = false })
 const calendarButton = ref<HTMLButtonElement>()
 const organizeOpen = ref(false)
 const organizeLinks = [
-  { name: 'manage-trash', label: '最近删除' },
   { name: 'search', label: '搜索全部内容' },
   { name: 'manage-diaries', label: '查找日记', kind:'diary' },
   { name: 'manage-study', label: '整理学习记录', kind:'study' },
@@ -37,7 +36,10 @@ const organizeLinks = [
   { name: 'manage-albums', label: '相册', paths: ['M3 4.5h14v11H3z', 'M7.6 9.1a1.2 1.2 0 1 0 0-.02', 'M4.5 15.5l4-4 3 2.5 2.5-2 2 2'] },
   { name: 'manage-stages', label: '人生阶段', paths: ['M5 17V4', 'M5 4.5h9l-2 3 2 3H5'] },
 ] as const
-const visibleOrganizeLinks = computed(() => organizeLinks.filter(link => link.name !== 'manage-trash' || !auth.user?.trial))
+const organizeGroups = [
+  { title: '翻看', links: organizeLinks.filter(link => 'paths' in link) },
+  { title: '搜索与整理', links: organizeLinks.filter(link => !('paths' in link)) },
+]
 watch(keyword, value => { term.value = value })
 const collapsed = ref(false)
 const hideCatalogButton = ref<HTMLButtonElement>()
@@ -220,23 +222,30 @@ onMounted(() => {
           <ElOption label="全部" value="" />
           <ElOption v-for="kind in ENTRY_TYPES" :key="kind" :value="kind" :label="ENTRY_LABELS[kind]"><RecordKind :type="kind" /></ElOption>
         </ElSelect></div>
-        <AppPopover v-model="organizeOpen" class="organize" title="整理选项" :width="208" compact>
+        <AppPopover v-model="organizeOpen" class="organize" title="整理选项" :width="398" compact>
           <template #trigger>整理选项 <span aria-hidden="true" class="menu-caret">⌄</span></template>
           <nav aria-label="整理记录">
-            <button type="button" @click="organizeOpen = false; bookmarksOpen = true">
+            <section v-for="(group, index) in organizeGroups" :key="group.title">
+              <h3>{{ group.title }}</h3>
+              <button v-if="!index" type="button" @click="organizeOpen = false; bookmarksOpen = true">
               <span class="option-symbol" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
                   <path d="M5 2h10v15l-5-3-5 3z"/>
                 </svg>
               </span>我的折页
             </button>
-            <RouterLink v-for="link in visibleOrganizeLinks" :key="link.name"
+            <RouterLink v-for="link in group.links" :key="link.name"
             :to="{name:link.name, query:{fromCatalog:route.fullPath}}" @click="leaveForOrganize">
             <span aria-hidden="true" class="option-symbol">
               <RecordKind v-if="'kind' in link" :type="link.kind" icon-only />
               <svg v-else-if="'paths' in link" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path v-for="(d, i) in link.paths" :key="i" :d="d" /></svg>
               <svg v-else width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
-            </span>{{ link.label }}</RouterLink></nav>
+            </span>{{ link.label }}</RouterLink>
+            </section>
+            <RouterLink v-if="!auth.user?.trial" class="trash-link" :to="{ name:'manage-trash', query:{ fromCatalog:route.fullPath } }" @click="leaveForOrganize">
+              最近删除
+            </RouterLink>
+          </nav>
         </AppPopover>
       </div>
 
@@ -318,10 +327,12 @@ button:disabled { opacity:.5; }
 .organize :deep(.popover-trigger:is(:hover,[aria-expanded=true])) { background:var(--accent-soft); }
 .menu-caret { display:inline-block; margin-inline-start:3px; }
 .organize :deep([aria-expanded=true]) .menu-caret { transform:rotate(180deg); }
-.tools nav { display:grid; gap:2px; }
-.tools nav :is(a,button) { background:none; border:0; display:flex; align-items:center; gap:10px; min-height:40px; padding:6px 9px; border-radius:7px; color:var(--ink); font:500 14px/1.5 var(--font-sans); }
-.tools nav button:first-child { position:relative; margin-bottom:6px; }
-.tools nav button:first-child::after { content:''; position:absolute; inset:auto 6px -4px; height:1px; background:var(--line); }
+.tools nav { display:grid; gap:10px 16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr)); }
+.tools nav h3 { color:var(--muted); font:var(--type-meta); padding:2px 9px; }
+.tools nav section { display:grid; align-content:start; }
+.tools nav .trash-link { grid-column:1/-1; border-top:1px solid var(--line); border-radius:0; color:var(--muted); }
+@media(max-width:560px) { .tools nav { grid-template-columns:1fr; } }
+.tools nav :is(a,button) { background:none; border:0; display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 9px; border-radius:7px; color:var(--ink); font:500 14px/1.5 var(--font-sans); }
 .option-symbol { display:grid; place-items:center; width:25px; height:25px; border-radius:6px; background:var(--bg-soft); color:var(--accent-deep); }
 .tools nav :is(a,button):is(:hover,:focus-visible) { background:var(--bg-soft); color:var(--accent-deep); }
 .month { border-top:1px solid var(--line); padding:4px 0; }

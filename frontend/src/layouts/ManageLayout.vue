@@ -5,7 +5,7 @@ import { computed, onScopeDispose, provide, ref, shallowRef, watch, type Compute
 import { useRoute } from 'vue-router'
 import { ElDrawer } from 'element-plus'
 import TimelinePreview from '@/modules/timeline/components/TimelinePreview.vue'
-import { editorPreviewKey } from '@/modules/timeline/composables/editorPreview'
+import { editorPreviewKey, openDiaryPreviewKey } from '@/modules/timeline/composables/editorPreview'
 import type { TimelineEdit } from '@/modules/timeline/utils/preview'
 import AppHeader from '@/shared/components/AppHeader.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -25,6 +25,7 @@ function resizePreview() {
 railQuery.addEventListener('change', resizePreview)
 onScopeDispose(() => railQuery.removeEventListener('change', resizePreview))
 const previewOpen = ref(false)
+provide(openDiaryPreviewKey, () => { if (!wide.value && edit.value) previewOpen.value = true })
 const library = computed(() => route.path.startsWith('/manage/library'))
 const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit','library-new','library-edit'].includes(String(route.name)))
 const organizeList = computed(() => ['manage-diaries','manage-events','manage-study'].includes(String(route.name)))
@@ -55,7 +56,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
       </nav>
       <div class="manage-columns" :class="{ 'review-editing': edit && wide && edit.level !== 'day' }">
       <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList, 'editor-scroll': diaryEditor }">
-        <div v-if="edit && !wide" class="preview-tools">
+        <div v-if="edit && !wide" class="preview-tools" :class="{ 'diary-preview': diaryEditor }">
           <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
             {{ previewOpen ? '收起时间线预览' : '查看效果' }}
           </button>
@@ -86,6 +87,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 .workspace-nav > a[aria-current] { color:var(--accent-deep); border-color:var(--accent); font-weight:650; }
 #catalog-actions { margin-left:auto; display:flex; align-items:center; gap:12px; }
 @media (max-width:720px) {
+  .diary-preview { display:none; }
   .workspace-nav { gap:16px; margin-bottom:12px; }
   .workspace-nav > a { font-size:14px; }
   #catalog-actions { display:none; }
@@ -129,9 +131,10 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 .organize-list :deep(.filter-bar) { margin:0 0 12px; }
 .organize-list :deep(.card-main) { flex:1; min-width:0; }
 @media(max-width:580px) {
-  .secondary :deep(:is(.diary-card,.record-card,.event-card,.note-item)) { flex-direction:column; align-items:stretch; gap:8px; }
+  .secondary :deep(:is(.diary-card,.record-card,.event-card)) { flex-direction:column; align-items:stretch; gap:8px; }
   .secondary :deep(.cover-thumb) { width:100%; max-height:180px; }
   .secondary :deep(.record-actions) { align-self:flex-end; }
+  .secondary :deep(.note-item .record-actions) { align-self:flex-start; }
 }
 
 .manage-layout {max-width:var(--journey-width);margin:auto;padding:14px var(--journey-gutter) 32px;min-width:0}
