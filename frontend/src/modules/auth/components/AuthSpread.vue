@@ -8,7 +8,7 @@ import JournalLandscape from './JournalLandscape.vue'
 import ThemeSelect from '@/shared/components/ThemeSelect.vue'
 import AppBackButton from '@/shared/components/AppBackButton.vue'
 
-defineProps<{ title: string; layout?: 'login' }>()
+defineProps<{ title: string; layout?: 'login'; trialOpen?: boolean }>()
 const route = useRoute()
 const { isDark, night } = useTheme()
 const changingTheme = ref(false)
@@ -49,10 +49,13 @@ const subtitle = '使用之前保存的一次性恢复码重设密码。'
       </section>
       <LoginFlight v-if="layout === 'login' && !reducedMotion" :night="isDark" />
       <section class="auth-card">
-        <p class="auth-eyebrow">{{ title === '登录' ? '欢迎回来' : title === '创建账号' ? '新的篇章' : '账号帮助' }}</p>
-        <h1>{{ title }}</h1>
-        <p v-if="title === '找回密码'" class="auth-subtitle">{{ subtitle }}</p>
-        <slot />
+        <div class="auth-form" :inert="trialOpen">
+          <p class="auth-eyebrow">{{ title === '登录' ? '欢迎回来' : title === '创建账号' ? '新的篇章' : '账号帮助' }}</p>
+          <h1>{{ title }}</h1>
+          <p v-if="title === '找回密码'" class="auth-subtitle">{{ subtitle }}</p>
+          <slot />
+        </div>
+        <slot v-if="trialOpen" name="trial" />
       </section>
     </div>
   </main>
@@ -109,16 +112,19 @@ const subtitle = '使用之前保存的一次性恢复码重设密码。'
 .illustration-caption p { max-width: 31em; margin: 0; color: rgb(255 255 255 / 88%); font: 400 15px/1.85 var(--font-sans); }
 .auth-card {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: clamp(24px, 3vw, 36px);
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
-.auth-eyebrow { margin-bottom: 12px; color: var(--warm); font: 600 11px/1.5 var(--font-sans); letter-spacing: .18em; }
+/* 两页叠放，登录表单保留高度和输入，切换时不移动卡片或题图。 */
+.auth-form, .auth-card :slotted(.trial-entry) { grid-area: 1 / 1; }
+.auth-form { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.auth-form[inert] { visibility: hidden; }
+.auth-eyebrow, .auth-card :deep(.trial-eyebrow) { margin-bottom: 12px; color: var(--warm); font: 600 11px/1.5 var(--font-sans); letter-spacing: .18em; }
 h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-spacing: -.04em; }
 .auth-subtitle { margin: 10px 0 20px; color: var(--muted); font: 400 14px/1.75 var(--font-sans); }
 .auth-card :deep(.submit-btn) { width: 100%; min-height: 46px; margin-top: 6px; }
@@ -161,9 +167,19 @@ h1 { margin: 0; font: 600 clamp(32px, 3vw, 40px)/1.25 var(--font-serif); letter-
 h1 { margin-bottom:22px; }
 .auth-spread { max-width:1180px; margin:auto; }
 @media(max-width:780px) {
-  .auth-spread--login:has(details[open], .is-error) .introduction { display:none; }
-  .auth-spread { max-width:510px; }
-  .introduction { height:clamp(155px, max(19svh, 34vw), 220px); max-height:220px; border-radius:20px; }
+  .auth-spread {
+    max-width: 510px;
+    --cover-height: min(clamp(155px, max(19svh, 34vw), 220px), var(--cover-limit, 220px));
+  }
+  /* 登录、体验和页眉约占 518px；短屏让题图与飞行动画共用剩余高度。 */
+  .auth-spread--login:has(.trial-trigger) {
+    --cover-limit: max(96px, 100svh - 534px);
+  }
+  .introduction { height: var(--cover-height); max-height: 220px; border-radius: 20px; }
+  /* 有体验入口时，失焦校验不能让它在按下与松开之间移位。 */
+  .auth-spread--login:not(:has(.trial-trigger)):has(.is-error) :is(.introduction, .login-flight) {
+    display: none;
+  }
   .illustration-caption {
     padding:44px 20px 15px;
     background:linear-gradient(15deg, #19152fe8, #211c364a 50%, transparent 75%);
@@ -189,7 +205,7 @@ h1 { margin-bottom:22px; }
   .changing-theme .masthead,
   .changing-theme :deep(:is(.wordmark, .wordmark small, .popover-trigger, h1, .auth-eyebrow, .auth-subtitle,
     .el-form-item__label, .el-input__wrapper, .el-input__inner, .el-input__suffix, .el-button,
-    .auth-links a, details, summary, .trial-entry label, .trial-entry p, .trial-submit, select)) {
+    .auth-links a, .trial-trigger, .trial-back, .trial-option, .trial-name, .trial-entry p, .trial-submit)) {
     transition:background-color 1.25s ease, border-color 1.1s ease, box-shadow 1s ease,
       color .065s ease var(--ink-delay), transform var(--dur) var(--ease);
   }

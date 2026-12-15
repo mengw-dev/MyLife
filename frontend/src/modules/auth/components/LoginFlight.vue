@@ -33,10 +33,6 @@ defineProps<{ night: boolean }>()
   pointer-events: none;
   transition: opacity .25s ease;
 }
-@media (max-width: 780px) {
-  /* 窄屏题图收起时同步隐藏飞行动画，避免飞到表单上。 */
-  :global(.auth-spread:has(details[open], .is-error) .login-flight) { opacity: 0; }
-}
 .login-flight.night {
   --light: #ffda8052;
   --reflected: #ffcc6d6b;
@@ -118,7 +114,7 @@ defineProps<{ night: boolean }>()
 @media (max-width: 780px) {
   .login-flight {
     right: 16%;
-    top: calc(32px + clamp(155px, max(19svh, 34vw), 220px));
+    top: calc(32px + var(--cover-height));
     transform: scale(.9) rotate(4deg);
   }
   .login-flight::after {
