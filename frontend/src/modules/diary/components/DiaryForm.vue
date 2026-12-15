@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from '@/shared/components/DateField.vue'
 import WeatherPicker from './WeatherPicker.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary-form'
@@ -129,7 +130,7 @@ function submitDiary() {
       :disabled="submitting || locked || uploading" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <div class="diary-heading">
-        <input v-model="form.recordDate" aria-label="记录日期" type="date" min="1000-01-01" max="9999-12-31" required>
+        <DateField v-model="form.recordDate" label="记录日期" inline required :disabled="submitting || locked" />
         <WeatherPicker v-model="form.weatherCode" />
         <span class="diary-kind">生活日记</span>
       </div>
@@ -160,7 +161,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 }
 .diary-heading { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 input, textarea { max-width:100%; border:0; padding:0; background:none; color:var(--ink); }
-input[type=date] { color:var(--warm); min-height:44px; font:600 15px/1.5 var(--font-sans); }
 .writing-title { width:100%; padding:10px 0 16px; border-bottom:1px solid var(--line); font:600 clamp(23px,2.4vw,30px)/1.45 var(--font-serif); }
 .writing-title:focus { border-color:var(--accent); outline:0; }
 textarea { display:block; width:100%; min-height:clamp(210px,31dvh,460px); margin:16px 0; resize:none; field-sizing:content; overflow-y:hidden; scroll-margin-block:96px; font:var(--type-reading); caret-color:var(--accent); }

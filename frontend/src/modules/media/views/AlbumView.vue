@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from '@/shared/components/DateField.vue'
 import { Upload } from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -226,8 +227,7 @@ onBeforeUnmount(() => {
           show-word-limit
         />
         <label for="photo-taken-date">拍摄日期（可选）</label>
-        <input id="photo-taken-date" v-model="uploadTakenDate" type="date" min="1000-01-01" max="9999-12-31"
-          :disabled="uploading || uploadUncertain">
+        <DateField id="photo-taken-date" v-model="uploadTakenDate" label="拍摄日期" :disabled="uploading || uploadUncertain" />
       </div>
       <template #footer>
         <ElButton :disabled="uploading" @click="closeUpload">{{ uploadUncertain ? '返回相册核对' : '取消' }}</ElButton>
@@ -269,7 +269,6 @@ onBeforeUnmount(() => {
   background: var(--bg-soft);
 }
 .upload-body label { margin-bottom:-8px; color:var(--ink-2); font:var(--type-meta); }
-.upload-body input[type=date] { padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); }
 .upload-error { margin-top:6px; color:var(--danger); font:var(--type-meta); overflow-wrap:anywhere; }
 .album-grid {
   display: grid;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from '@/shared/components/DateField.vue'
 import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
 import { Picture } from '@element-plus/icons-vue'
 import { computed, ref, watch } from 'vue'
@@ -196,7 +197,7 @@ async function confirmRemoval() {
           show-word-limit
         />
         <label for="album-photo-date">拍摄日期（可选）</label>
-        <input id="album-photo-date" v-model="takenDate" type="date" min="1000-01-01" max="9999-12-31" :disabled="busy">
+        <DateField id="album-photo-date" v-model="takenDate" label="拍摄日期" :disabled="busy" />
         <p v-if="borrowed" class="field-hint">照片资料的修改只在本次体验的相册里生效。</p>
         <p v-if="error" class="description-error" role="alert">{{ error }}</p>
         <ElButton v-if="conflict && !latest" :loading="busy" @click="reviewLatest">查看最新资料</ElButton>
@@ -272,7 +273,6 @@ async function confirmRemoval() {
   display: grid;
   gap: 6px;
 }
-.description-editor input { padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); color: var(--ink); }
 .photo-review { display: grid; gap: 8px; overflow-wrap: anywhere; color: var(--ink-2); }
 .description-error {
   color: var(--danger);

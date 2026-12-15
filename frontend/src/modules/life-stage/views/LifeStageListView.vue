@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import DateField from '@/shared/components/DateField.vue'
 import { Flag } from '@element-plus/icons-vue'
 /**
  * 人生阶段管理：阶段卡片列表 + 新建/编辑弹窗（起止日期/介绍/排序）+ 删除确认。
  * 开始日期晚于结束日期时进行前端校验报错。
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { ElButton, ElDatePicker, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
@@ -315,10 +316,12 @@ onMounted(loadLifeStages)
         </ElFormItem>
         <div class="date-range-row">
           <ElFormItem label="开始日期" prop="startDate">
-            <ElDatePicker v-model="form.startDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
+            <DateField v-model="form.startDate" label="开始日期" required :max="form.endDate"
+              :disabled="submitting || createUncertain" @update:model-value="formRef?.clearValidate('startDate')" />
           </ElFormItem>
           <ElFormItem label="结束日期（可选）" prop="endDate">
-            <ElDatePicker v-model="form.endDate" type="date" value-format="YYYY-MM-DD" placeholder="仍在进行可留空" clearable />
+            <DateField v-model="form.endDate" label="结束日期" placeholder="仍在进行可留空" :min="form.startDate"
+              :disabled="submitting || createUncertain" @update:model-value="formRef?.clearValidate('endDate')" />
           </ElFormItem>
         </div>
         <p class="range-note">结束日期留空表示这段经历仍在继续。</p>
@@ -463,7 +466,6 @@ onMounted(loadLifeStages)
   grid-template-columns:repeat(2,minmax(0,1fr));
   column-gap:14px;
 }
-.date-range-row :deep(.el-date-editor) { width:100%; }
 @media(max-width:480px) {
   .date-range-row { grid-template-columns:1fr; }
 }

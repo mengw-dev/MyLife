@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from '@/shared/components/DateField.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import type { StudyRecordFormInitialValues, StudyRecordFormSubmission } from '../types/study-record-form'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -82,7 +83,7 @@ function submitStudyRecord() {
     <fieldset :disabled="submitting || locked">
       <div class="editor-pair heading-fields">
         <label>标题<input v-model="form.title" maxlength="200" placeholder="可选，一句话概括"></label>
-        <label>学习日期<input v-model="form.studyDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
+        <label>学习日期<DateField v-model="form.studyDate" label="学习日期" required :disabled="submitting || locked" /></label>
       </div>
       <label>学习内容<textarea ref="contentInput" v-model="form.content" maxlength="100000" rows="4" required placeholder="今天学到了什么？"></textarea></label>
       <div class="editor-pair">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from '@/shared/components/DateField.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { validDateKey } from '@/shared/utils/date'
@@ -93,7 +94,7 @@ function submitEvent() {
     <fieldset :disabled="submitting || locked">
       <div class="editor-pair heading-fields">
         <label>事件标题<input ref="titleInput" v-model="form.title" maxlength="200" required placeholder="一件值得记住的事"></label>
-        <label>事件日期<input v-model="form.eventDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
+        <label>事件日期<DateField v-model="form.eventDate" label="事件日期" required :disabled="submitting || locked" /></label>
       </div>
       <label>描述<textarea v-model="form.description" maxlength="100000" rows="4" placeholder="补充一些细节"></textarea></label>
       <div><span class="field-label">照片</span><AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked"

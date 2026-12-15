@@ -8,6 +8,8 @@ const props = withDefaults(defineProps<{
   to?: string
   firstYear?: number
   lastYear?: number
+  minDate?: string
+  maxDate?: string
   dayDescription?: (date: string) => string
 }>(), { firstYear: 1000, lastYear: 9999 })
 const emit = defineEmits<{ change: [month: string]; select: [date: string] }>()
@@ -21,7 +23,17 @@ const offset = computed(() => (first.value.getDay() + 6) % 7)
 const days = computed(() => new Date(year.value, monthNumber.value, 0).getDate())
 const pad = (n: number) => String(n).padStart(2, '0')
 const key = (day: number) => props.month + '-' + pad(day)
-const tabDate = computed(() => [props.from, props.to, today].find(d => d?.startsWith(props.month)) ?? key(1))
+const firstMonth = computed(() => props.minDate?.slice(0, 7) || props.firstYear + '-01')
+const lastMonth = computed(() => props.maxDate?.slice(0, 7) || props.lastYear + '-12')
+
+function outsideMonth(month: string) {
+  return month < firstMonth.value || month > lastMonth.value
+}
+function outside(date: string) {
+  return !!((props.minDate && date < props.minDate) || (props.maxDate && date > props.maxDate))
+}
+const tabDate = computed(() => [props.from, props.to, today, props.minDate, props.maxDate]
+  .find(d => d?.startsWith(props.month) && !outside(d)) ?? key(1))
 
 function step(delta: number) {
   const next = new Date(year.value, monthNumber.value - 1 + delta, 1)
@@ -32,9 +44,13 @@ function step(delta: number) {
 function setYear(event: Event) {
   const input = event.target as HTMLInputElement
   const value = Number(input.value)
-  if (Number.isInteger(value) && value >= props.firstYear && value <= props.lastYear) {
-    step((value - year.value) * 12)
-  } else input.value = String(year.value)
+  if (!Number.isInteger(value) || value < Number(firstMonth.value.slice(0, 4)) || value > Number(lastMonth.value.slice(0, 4))) {
+    input.value = String(year.value)
+    return
+  }
+  const next = value + '-' + pad(monthNumber.value)
+  // 跨年时如果当前月份不可用，落在该年最近的可选月份。
+  emit('change', next < firstMonth.value ? firstMonth.value : next > lastMonth.value ? lastMonth.value : next)
 }
 
 async function moveFocus(event: KeyboardEvent, day: number) {
@@ -43,6 +59,7 @@ async function moveFocus(event: KeyboardEvent, day: number) {
   event.preventDefault()
   const next = new Date(year.value, monthNumber.value - 1, day + delta)
   if (next.getFullYear() < props.firstYear || next.getFullYear() > props.lastYear) return
+  if (outside(toDateKey(next))) return
   if (next.getMonth() + 1 !== monthNumber.value) {
     emit('change', toDateKey(next).slice(0, 7))
     await nextTick()
@@ -54,7 +71,7 @@ async function moveFocus(event: KeyboardEvent, day: number) {
 <template>
   <section class="calendar-month" :aria-label="year + ' 年 ' + monthNumber + ' 月'">
     <div class="month-head">
-      <button type="button" aria-label="上个月" :disabled="year === firstYear && monthNumber === 1" @click="step(-1)">‹</button>
+      <button type="button" aria-label="上个月" :disabled="month === firstMonth" @click="step(-1)">‹</button>
       <div class="month-name">
         <input aria-label="年份" title="输入四位年份" inputmode="numeric" maxlength="4" :value="year"
           @focus="($event.target as HTMLInputElement).select()" @change="setYear"
@@ -62,15 +79,16 @@ async function moveFocus(event: KeyboardEvent, day: number) {
         <span>年</span>
         <button type="button" :aria-expanded="monthMode" @click="monthMode = !monthMode">{{ monthNumber }} 月 <i /></button>
       </div>
-      <button type="button" aria-label="下个月" :disabled="year === lastYear && monthNumber === 12" @click="step(1)">›</button>
+      <button type="button" aria-label="下个月" :disabled="month === lastMonth" @click="step(1)">›</button>
     </div>
     <div v-if="monthMode" class="months">
       <button v-for="m in 12" :key="m" type="button" :aria-pressed="monthNumber === m"
+        :disabled="outsideMonth(year + '-' + pad(m))"
         @click="step(m - monthNumber); monthMode = false">{{ m }} 月</button>
     </div>
     <div v-else ref="grid" class="days">
       <span v-for="weekday in '一二三四五六日'" :key="weekday">{{ weekday }}</span>
-      <button v-for="d in days" :key="d" type="button" :data-date="key(d)"
+      <button v-for="d in days" :key="d" type="button" :data-date="key(d)" :disabled="outside(key(d))"
         :aria-label="dayDescription?.(key(d)) || key(d)" :aria-current="today === key(d) ? 'date' : undefined"
         :aria-pressed="from === key(d) || to === key(d)" :tabindex="tabDate === key(d) ? 0 : -1"
         :class="{ between: from && to && key(d) > from && key(d) < to,
