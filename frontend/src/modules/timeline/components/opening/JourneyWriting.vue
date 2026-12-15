@@ -44,6 +44,7 @@ onMounted(() => {
   const draw = (now: number) => {
     const elapsed = now - began - landingMs
     if (elapsed >= washMs) return emit('finish')
+    paint(elapsed)
     if (elapsed < 0) {
       pose.value = lowerPen(sheet, node, 1 + elapsed / landingMs)
     } else {
@@ -52,7 +53,6 @@ onMounted(() => {
         emit('contact')
       }
       pose.value = writePen(sheet, stroke, elapsed)
-      paint(elapsed)
     }
     frame = requestAnimationFrame(draw)
   }

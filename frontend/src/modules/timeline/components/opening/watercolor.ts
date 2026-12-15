@@ -1,4 +1,4 @@
-import { ease, strokeMs, washMs, type Point, type Sheet } from '@/modules/yearbook/components/opening/penMotion'
+import { ease, landingMs, strokeMs, washMs, type Point, type Sheet } from '@/modules/yearbook/components/opening/penMotion'
 
 // 固定纸纤维，不在每一帧重新抽样。不同尺度的噪声叠加形成干湿不匀的水彩边缘。
 function grain(x: number, y: number) {
@@ -67,17 +67,22 @@ export function paintWash(
   const arrival = new Uint16Array(width * height)
   const image = ctx.createImageData(width, height)
   const pixels = image.data
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x
-      arrival[i] = Math.min(washMs - 170, timing(x / width, y / height))
-      const tone = 5 * Math.cos(2 * Math.PI * (x / width - .12)) + grain(x, y) * 6
-      pixels[i * 4] = 248 + tone
-      pixels[i * 4 + 1] = 240 + tone
-      pixels[i * 4 + 2] = 222 + tone
-    }
-  }
+  // 落笔前按帧预计算各行，避免一次遍历整幅纸的笔迹距离阻塞钢笔起落。
+  let row = 0
   return (elapsed: number) => {
+    const limit = Math.min(height, Math.ceil(height * (1 + elapsed / landingMs)))
+    for (; row < limit; row++) {
+      for (let x = 0; x < width; x++) {
+        const i = row * width + x
+        arrival[i] = Math.min(washMs - 170, timing(x / width, row / height))
+        const tone = 5 * Math.cos(2 * Math.PI * (x / width - .12)) + grain(x, row) * 6
+        pixels[i * 4] = 248 + tone
+        pixels[i * 4 + 1] = 240 + tone
+        pixels[i * 4 + 2] = 222 + tone
+      }
+    }
+    if (elapsed < 0) return
+
     for (let i = 0; i < arrival.length; i++) {
       const wet = (elapsed - arrival[i]) / 170
       pixels[i * 4 + 3] = 255 * (1 - ease(wet))
