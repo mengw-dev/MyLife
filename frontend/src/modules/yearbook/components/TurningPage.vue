@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
-const props = defineProps<{ source: HTMLElement; viewport: HTMLElement; duration: number }>()
+const props = defineProps<{ source: HTMLElement; viewport: HTMLElement; duration: number; reverse?: boolean }>()
 const sheet = ref<HTMLElement>()
 const strips = 16
 const samples = 48
@@ -71,7 +71,9 @@ onMounted(() => {
     blade.style.width = span + 'px'
     print(blade.querySelector('.back')!, width - width * i / strips - span, span)
     blade.style.setProperty('--offset', width * i / strips + 'px')
-    blade.animate(frames[i], { duration: props.duration, fill: 'forwards' })
+    blade.animate(frames[i], {
+      duration: props.duration, fill: 'both', direction: props.reverse ? 'reverse' : 'normal',
+    })
   })
   if (scrollTop) root.querySelectorAll('.letter').forEach(el => { el.scrollTop = scrollTop })
 })

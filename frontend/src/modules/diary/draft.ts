@@ -23,7 +23,7 @@ export function forgetDraft(key: string) {
 }
 export type WrittenFields = Pick<DiaryFormInitialValues, 'title' | 'content' | 'recordDate' | 'mediaIds'>
   & Partial<Pick<DiaryFormInitialValues, 'stageId' | 'weatherCode'>>
-  & { expectedVersion?: number | null }
+  & { expectedVersion?: number | null; removeIllustration?: boolean }
 export function readDraft(key: string): WrittenFields | undefined {
   try {
     const row = JSON.parse(sessionStorage.getItem(key) || 'null')
@@ -32,6 +32,7 @@ export function readDraft(key: string): WrittenFields | undefined {
       return {
         ...(row.weatherCode === null || isWeatherCode(row.weatherCode) ? { weatherCode: row.weatherCode } : {}),
         title: row.title, content: row.content, recordDate: row.recordDate, mediaIds: row.mediaIds,
+        ...(row.removeIllustration === true ? { removeIllustration: true } : {}),
         ...(typeof row.stageId === 'string' ? { stageId: row.stageId } : {}),
         ...(Number.isSafeInteger(row.expectedVersion) && row.expectedVersion >= 0
           ? { expectedVersion: row.expectedVersion } : {}),
@@ -41,8 +42,8 @@ export function readDraft(key: string): WrittenFields | undefined {
 }
 export function keepDraft(key: string, value: WrittenFields) {
   try {
-    const { title, content, recordDate, mediaIds, stageId, weatherCode, expectedVersion } = value
-    sessionStorage.setItem(key, JSON.stringify({ title, content, recordDate, mediaIds, stageId, weatherCode, expectedVersion }))
+    const { title, content, recordDate, mediaIds, stageId, weatherCode, expectedVersion, removeIllustration } = value
+    sessionStorage.setItem(key, JSON.stringify({ title, content, recordDate, mediaIds, stageId, weatherCode, expectedVersion, removeIllustration }))
     return true
   } catch { return false }
 }

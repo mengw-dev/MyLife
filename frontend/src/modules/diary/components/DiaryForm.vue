@@ -6,6 +6,7 @@ import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { forgetDraft, keepDraft, readDraft, type WrittenFields } from '../draft'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
+import { trialIllustrationUrl } from '@/shared/utils/media'
 import AttachmentPicker from '@/shared/components/AttachmentPicker.vue'
 import { usePreviewStore } from '@/stores/preview'
 import { validDateKey } from '@/shared/utils/date'
@@ -35,6 +36,10 @@ const form = reactive({ ...props.initial, mediaIds: [...props.initial.mediaIds] 
 const restored = props.restoredCloud ?? readDraft(props.draftKey)
 if (restored) Object.assign(form, restored)
 const baseline = ref(props.initial)
+const removeIllustration = ref(!!restored?.removeIllustration)
+const illustration = computed(() => removeIllustration.value ? null : baseline.value.illustrationId ?? null)
+const photoCount = computed(() => form.mediaIds.length + Number(!!illustration.value))
+const photosOpen = ref(!!photoCount.value || removeIllustration.value)
 const expectedVersion = ref(restored ? restored.expectedVersion ?? null : props.initial.version ?? null)
 const needsVersionReview = computed(() => props.mode === 'edit'
   && (props.versionConflict || expectedVersion.value === null || expectedVersion.value !== baseline.value.version))
@@ -71,15 +76,16 @@ const suggestedTitle = computed(() => Array.from(form.content.trim().split(/[。
 const uploading = ref(false)
 const validation = ref('')
 
-watch(() => [form.title, form.content, form.recordDate, form.weatherCode, form.stageId, form.mediaIds.join(','), expectedVersion.value, needsVersionReview.value], () => {
+watch(() => [form.title, form.content, form.recordDate, form.weatherCode, form.stageId, form.mediaIds.join(','), removeIllustration.value, expectedVersion.value, needsVersionReview.value], () => {
   if (props.locked || props.submitting) return
   const original = baseline.value
   const changed = needsVersionReview.value || form.title !== original.title || form.content !== original.content
     || (form.weatherCode ?? null) !== (original.weatherCode ?? null)
     || form.recordDate !== original.recordDate || form.stageId !== original.stageId
+    || (!!original.illustrationId && removeIllustration.value)
     || form.mediaIds.join(',') !== original.mediaIds.join(',')
   if (changed) {
-    const saved = keepDraft(props.draftKey, { ...form, expectedVersion: expectedVersion.value })
+    const saved = keepDraft(props.draftKey, { ...form, removeIllustration: removeIllustration.value, expectedVersion: expectedVersion.value })
     draftNote.value = saved ? (restored && form.content === restored.content ? '已恢复本标签页草稿' : '草稿已在本标签页保留') : '草稿仅在当前页面，请保存后离开'
   } else {
     forgetDraft(props.draftKey)
@@ -114,17 +120,23 @@ function submitDiary() {
   if (props.mode === 'create') {
     emit('submit', { mode: 'create', request })
   } else if (expectedVersion.value !== null) {
-    emit('submit', { mode: 'edit', request: { ...request, expectedVersion: expectedVersion.value } })
+    emit('submit', {
+      mode: 'edit',
+      request: {
+        ...request, expectedVersion: expectedVersion.value,
+        ...(baseline.value.illustrationId && removeIllustration.value ? { removeIllustration: true } : {}),
+      },
+    })
   }
 }
 </script>
 
 <template>
-  <form class="diary-form" @submit.prevent="submitDiary">
+  <form class="diary-form book-paper" @submit.prevent="submitDiary">
     <EditorTimelinePreview :edit="{
       level: 'day', type: 'diary', date: form.recordDate, originDate: baseline.id ? baseline.recordDate : undefined,
       id: baseline.id, createdAt: baseline.createdAt, title: form.title.trim() || suggestedTitle, content: form.content,
-      coverMediaId: form.mediaIds[0], weatherCode: form.weatherCode, dirty: preview.hasDraft,
+      coverMediaId: form.mediaIds[0], illustrationId: illustration, weatherCode: form.weatherCode, dirty: preview.hasDraft,
     }" />
     <DiaryVersionReview v-if="needsVersionReview && initial.id" :id="initial.id" :draft-stage-id="form.stageId"
       :disabled="submitting || locked || uploading" @reviewed="reviewVersion" />
@@ -138,14 +150,21 @@ function submitDiary() {
         :placeholder="mode === 'edit' ? '填写日记标题' : suggestedTitle || '标题（选填）'">
       <textarea ref="bodyInput" v-model="form.content" aria-label="正文" required maxlength="100000" rows="6"
         placeholder="写下今天想记住的事…" />
-      <details class="photo-field"><summary class="disclosure-row">照片<span v-if="form.mediaIds.length">{{ form.mediaIds.length }} 张</span></summary>
-        <AttachmentPicker v-model="form.mediaIds" :disabled="submitting || locked" @uploading="busy => { uploading = busy; emit('uploading', busy) }" />
-      </details>
-      <LifeStageSelect v-model="form.stageId" class="stage-field" empty-label="未选择" :disabled="submitting || locked" />
+      <div class="diary-extras">
+        <details class="photo-field" :open="photosOpen" @toggle="photosOpen = ($event.target as HTMLDetailsElement).open">
+          <summary class="disclosure-row">照片<span v-if="photoCount">{{ photoCount }} 张</span></summary>
+          <AttachmentPicker v-model="form.mediaIds" replaceable :illustration="trialIllustrationUrl(illustration, 'small')"
+            :disabled="submitting || locked" @remove-illustration="removeIllustration = true"
+            @uploading="busy => { uploading = busy; emit('uploading', busy) }" />
+          <button v-if="baseline.illustrationId && removeIllustration" type="button" class="quiet-button"
+            :disabled="uploading" @click="removeIllustration = false">恢复示例插图</button>
+        </details>
+      </div>
     </fieldset>
     <p v-if="draftNote && !locked" class="kept-note" role="status">{{draftNote}}</p>
     <p v-if="validation" class="validation" role="alert">{{ validation }}</p>
     <div class="form-actions">
+      <LifeStageSelect v-model="form.stageId" class="stage-field" empty-label="未关联" :disabled="submitting || locked" />
       <button type="button" class="quiet-button" :disabled="submitting || uploading" @click="emit('cancel')">取消</button>
       <button type="submit" class="primary-link" :disabled="submitting || locked || uploading || needsVersionReview || cloudConflict">{{ submitting ? '正在保存…' : '保存日记' }}</button>
     </div>
@@ -153,7 +172,12 @@ function submitDiary() {
 </template>
 
 <style scoped>
-.diary-form { padding:clamp(22px,3.5vw,38px); border:1px solid var(--line); border-radius:24px; background:var(--surface); }
+.diary-form {
+  padding:clamp(20px,3.5vh,36px) clamp(26px,5vw,76px);
+  border:1px solid var(--line); border-radius:var(--radius-card);
+  background:var(--paper-background);
+  box-shadow:var(--paper-shadow), var(--shadow-card);
+}
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .diary-kind { margin-inline-start:auto; color:var(--muted); font:var(--type-meta); }
 @media (max-width:700px) {
@@ -163,27 +187,28 @@ fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 input, textarea { max-width:100%; border:0; padding:0; background:none; color:var(--ink); }
 .writing-title { width:100%; padding:10px 0 16px; border-bottom:1px solid var(--line); font:600 clamp(23px,2.4vw,30px)/1.45 var(--font-serif); }
 .writing-title:focus { border-color:var(--accent); outline:0; }
-textarea { display:block; width:100%; min-height:clamp(210px,31dvh,460px); margin:16px 0; resize:none; field-sizing:content; overflow-y:hidden; scroll-margin-block:96px; font:var(--type-reading); caret-color:var(--accent); }
+textarea { display:block; width:100%; min-height:clamp(155px,25dvh,360px); margin:16px 0; resize:none; field-sizing:content; overflow-y:hidden; scroll-margin-block:96px; font:var(--type-reading); caret-color:var(--accent); }
 textarea:focus { outline:0; box-shadow:none; }
 textarea:focus-visible { outline:1px solid var(--line); outline-offset:6px; }
-.stage-field { float:right; max-width:64%; }
-.stage-field :deep(label) { display:flex; align-items:center; font:var(--type-meta); white-space:nowrap; }
-.stage-field :deep(select) { border:none; min-width:0; background:transparent; width:auto; max-width:13em; color:var(--ink-2); }
-.photo-field:not([open]) { float:left; }
-.photo-field[open] { margin-bottom:14px; }
+.diary-form:has(.photo-field[open]) textarea { min-height:clamp(84px,13dvh,172px); }
+.diary-extras { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
+.stage-field { width:min(228px,100%); margin-right:auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.stage-field :deep(label) { font:var(--type-meta); white-space:nowrap; }
+.stage-field :deep(.el-select) { margin:0; flex:1; min-width:116px; }
+.photo-field { min-width:0; }
+.photo-field .disclosure-row { min-height:36px; }
 .photo-field summary { justify-content:flex-start; width:fit-content; }
 .photo-field summary::before { content:''; width:14px; height:10px; border:1px solid; border-radius:3px; background:linear-gradient(135deg,transparent 55%,currentColor 56% 62%,transparent 63%); }
 .form-actions .quiet-button { border-color:transparent; background:none; }
 .kept-note { margin-top: 10px; color: var(--muted); font-size: 12px; }
-.form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 21px; }
+.form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items:center; }
 .validation { margin-top: 10px; color: var(--danger); }
 @media (max-width:620px) {
   .diary-form { padding:16px; border-radius:18px; }
-  .stage-field { float:none; max-width:100%; clear:both; }
-  .stage-field :deep(label) { justify-content:space-between; }
-  textarea { min-height:32dvh; }
+  .stage-field { width:100%; }
+  textarea { min-height:24dvh; }
 }
 .photo-field summary span { color:var(--muted); font:var(--type-meta); }
-.photo-field[open] { padding-bottom:12px; }
-.form-actions { position:sticky; bottom:0; margin:10px -8px -8px; border-top:1px solid var(--line); padding:14px 8px 8px; z-index:1; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(10px); }
+.photo-field[open] { padding-bottom:4px; }
+.form-actions { position:sticky; bottom:0; margin:10px 0 0; border-top:1px solid var(--line); padding:14px 0 8px; z-index:1; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(10px); }
 </style>

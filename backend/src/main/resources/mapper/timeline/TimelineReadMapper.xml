@@ -30,6 +30,7 @@
             <arg column="cover_media_id" javaType="String"/>
             <arg column="created_at" javaType="java.time.LocalDateTime"/>
             <arg column="updated_at" javaType="java.time.LocalDateTime"/>
+            <arg column="illustration_id" javaType="java.time.LocalDate"/>
         </constructor>
     </resultMap>
 
@@ -158,7 +159,7 @@
                                <choose>
                                    <when test="templateUserId != null">
                                        CASE WHEN personal.taken_date_overridden THEN personal.taken_date
-                                            ELSE media.taken_date END
+                                            ELSE COALESCE(media.taken_date, media.template_illustration_date) END
                                    </when>
                                    <otherwise>media.taken_date</otherwise>
                                </choose>,
@@ -231,7 +232,11 @@
         CASE WHEN source_record.user_id = #{userId} THEN source_record.stage_id END AS stage_id,
         <include refid="firstOwnedCoverMediaId"/> AS cover_media_id,
         source_record.created_at,
-        source_record.updated_at
+        source_record.updated_at,
+        <choose>
+            <when test='type == "diary"'>source_record.trial_illustration_date</when>
+            <otherwise>NULL</otherwise>
+        </choose> AS illustration_id
     </sql>
 
     <sql id="firstMatchingSearchText">
@@ -488,16 +493,22 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
-    <!-- 只取当前访客还能阅读的模板原稿，私人副本和已隐藏的记录不参与插图预览。 -->
-    <select id="selectVisibleTemplateDiaryPreviews" resultMap="entryResult">
+    <!-- 原稿按清单日期匹配，体验副本按当前记录日期归入时间段，沿用原插图。 -->
+    <select id="selectVisibleIllustratedDiaries" resultMap="entryResult">
         <bind name="type" value="'diary'"/>
         SELECT <include refid="visibleRecordId"/> AS id, <include refid="entrySummaryColumns"/>
         <include refid="visibleRecordSource"/>
-          AND source_record.user_id = #{templateUserId}
-          AND source_record.record_date IN
-        <foreach collection="dates" item="date" open="(" separator="," close=")">
-            #{date}
-        </foreach>
+          AND source_record.record_date BETWEEN #{start} AND #{end}
+          AND (
+              source_record.trial_illustration_date IS NOT NULL
+              <if test="!dates.isEmpty()">
+                  OR (source_record.user_id = #{templateUserId} AND source_record.record_date IN
+                      <foreach collection="dates" item="date" open="(" separator="," close=")">
+                          #{date}
+                      </foreach>
+                  )
+              </if>
+          )
         ORDER BY source_record.record_date, source_record.id
     </select>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Calendar, Notebook, Picture } from '@element-plus/icons-vue'
+import { Calendar, Notebook, Picture, Search } from '@element-plus/icons-vue'
 /**
  * 搜索页：跨日记/笔记/学习/事件的关键词检索，支持类型筛选与命中片段高亮。
  */
@@ -196,6 +196,14 @@ function splitTextAtKeyword(text: string, keyword: string): string[] {
   return text.split(new RegExp(`(${pattern})`, 'gi'))
 }
 
+// 照片的命中片段可能是文件名。命中文件名时保留原文，便于核对搜索词。
+function displayTitle(item: SearchItem) {
+  const title = item.title?.trim() || typeLabel[item.type]
+  if (item.type !== 'media') return title
+  if (appliedKeyword.value && title.toLowerCase().includes(appliedKeyword.value.toLowerCase())) return title
+  return item.snippet?.trim() || title.replace(/\.(?:jpe?g|png|webp|gif)$/i, '') || title
+}
+
 function openSearchResult(item: SearchItem) {
   try {
     sessionStorage.setItem(scrollKey.value, JSON.stringify({
@@ -216,16 +224,17 @@ function openSearchResult(item: SearchItem) {
 
 <template>
   <div class="app-page search-page scroll-page">
-    <CatalogToolHeader title="搜索" />
+    <CatalogToolHeader title="搜索年鉴" />
 
     <form @submit.prevent="submitSearch">
       <div class="search-bar">
       <ElInput
         v-model="q"
+        :prefix-icon="Search"
         size="large"
         clearable
         maxlength="100"
-        :placeholder="type === 'media' ? '文件名或描述' : '标题或正文'"
+        :placeholder="type === 'media' ? '文件名或描述' : type === 'note' ? '搜索知识笔记的标题或正文' : '搜索标题或正文'"
         aria-label="搜索关键词"
         @clear="submitSearch"
       />
@@ -240,7 +249,7 @@ function openSearchResult(item: SearchItem) {
       <form id="search-scope" @submit.prevent="submitSearch">
         <div class="scope-fields">
           <SearchDateRange ref="dates" @collapsed="stagePicker?.reposition()" v-model:from="from" v-model:to="to" />
-          <LifeStageSelect v-if="filtersOpen" ref="stagePicker" themed @open="dates?.close()" v-model="stageId" empty-label="全部阶段" />
+          <LifeStageSelect v-if="filtersOpen" ref="stagePicker" @open="dates?.close()" v-model="stageId" empty-label="全部阶段" />
           <small v-if="stageId">知识笔记和照片未按人生阶段归类。</small>
           <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
         </div>
@@ -253,37 +262,46 @@ function openSearchResult(item: SearchItem) {
 
     <div ref="categoryStrip" class="type-filter" :style="{ '--category-index': categoryIndex }" role="radiogroup" aria-label="搜索内容类型">
       <label v-for="t in typeOptions" :key="t.value">
-        <input v-model="type" type="radio" name="searchType" :value="t.value" @change="changeType">
+        <input v-model="type" type="radio" :aria-label="t.value === 'note' ? '知识笔记' : t.label" name="searchType" :value="t.value" @change="changeType">
         <span>{{ t.label }}</span>
       </label>
       <i class="category-line" aria-hidden="true" />
     </div>
 
-    <h2 class="results-heading" aria-live="polite">{{ appliedKeyword ? '搜索结果' : '按日期浏览' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
+    <h2 class="results-heading" aria-live="polite">{{ appliedKeyword ? '搜索结果' : '按日期翻阅' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
     <AppLoading v-if="loading" text="正在读取记录…" />
     <div v-else-if="error" class="result-empty">
       <p role="alert">搜索失败，请稍后重试</p>
       <ElButton @click="runSearch(page)">重试</ElButton>
     </div>
-    <CollectionEmpty v-else-if="!records.length && hasQuery" filtered
+    <CollectionEmpty v-else-if="!records.length && appliedType === 'note' && !appliedKeyword && !scopeLabel"
+      compact title="还没有知识笔记" description="笔记用来整理知识和想法。学习记录可以关联笔记，记下每次学习的体会。"
+      action="写第一篇笔记" @action="router.push(PATHS.noteNew)" />
+    <CollectionEmpty v-else-if="!records.length && hasQuery" compact filtered
       :title="appliedKeyword ? '没有找到「' + appliedKeyword + '」相关的记录' : '没有符合条件的记录'"
       description="换个关键词，或清除筛选查看全部内容。" action="清除筛选"
       @action="navigateSearch('', '', 1, pageSize, { from: undefined, to: undefined, stageId: undefined })" />
-    <CollectionEmpty v-else-if="!records.length" title="年鉴里还没有记录"
+    <CollectionEmpty v-else-if="!records.length" compact title="年鉴里还没有记录"
       description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
-    <ul v-else ref="list" class="result-list scroll-content" tabindex="0" aria-label="搜索结果">
-      <li v-for="item in records" :key="`${item.type}-${item.id}`">
+    <ul v-else ref="list" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
+      <li v-for="(item, position) in records" :key="`${item.type}-${item.id}`">
+        <h3 v-if="item.date.slice(0, 7) !== records[position - 1]?.date.slice(0, 7)" class="month-heading">
+          {{ item.date.slice(0, 4) }} 年 {{ Number(item.date.slice(5, 7)) }} 月
+        </h3>
         <button type="button" class="result-hit reading-row" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
+          <time :datetime="item.date" class="day-number">
+            <strong>{{ item.date.slice(8) }}</strong><span>{{ item.type === 'note' ? '创建' : '日' }}</span>
+          </time>
           <img v-if="item.coverMediaId || item.type === 'media'" class="hit-photo"
             :src="mediaThumbnailUrl(item.coverMediaId || item.id)" alt="" loading="lazy">
           <div class="result-line">
             <span v-if="item.type === 'note'" class="note-kind"><Notebook aria-hidden="true" />知识笔记</span>
             <span v-else-if="item.type === 'media'" class="note-kind"><Picture aria-hidden="true" />照片</span>
             <RecordKind v-else :type="item.type" />
-            <span class="result-title"><template v-for="(part, index) in splitTextAtKeyword(item.title || typeLabel[item.type], appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
-            <span class="result-date">{{ item.type === 'note' ? '创建于 ' : '' }}{{ item.date }}</span>
+            <span class="result-title"><template v-for="(part, index) in splitTextAtKeyword(displayTitle(item), appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
+
           </div>
-          <p v-if="item.snippet && item.snippet.trim() !== item.title" class="result-snippet">
+          <p v-if="item.snippet && item.snippet.trim() !== displayTitle(item)" class="result-snippet">
             <template v-for="(part, index) in splitTextAtKeyword(item.snippet, appliedKeyword)" :key="index">
               <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
             </template>
@@ -292,7 +310,7 @@ function openSearchResult(item: SearchItem) {
       </li>
     </ul>
 
-    <AppPagination v-if="!loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+    <AppPagination reading v-if="!loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
   </div>
 </template>
 
@@ -301,15 +319,23 @@ function openSearchResult(item: SearchItem) {
   max-width: 1020px;
   padding-top:clamp(10px,1.6vh,16px);
 }
+.search-page :deep(.collection-empty.compact) { padding-block:clamp(14px,4vh,38px); gap:6px; }
+.search-page :deep(.collection-empty.compact p) { margin:4px auto 12px; max-width:27em; line-height:1.8; }
+.search-page :deep(.collection-empty.compact h2) { font:600 24px/1.5 var(--font-serif); }
 .results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:12px 0 0; }
 .results-heading small { color:var(--muted); font:var(--type-meta); }
 .search-bar {
   display: flex;
   gap: 10px;
 }
-.search-bar .el-input {
-  flex: 1;
+.search-bar .el-input { flex:1; min-width:0; }
+.search-bar :deep(.el-input__wrapper) {
+  background:transparent; border-radius:0; padding-inline:5px;
+  box-shadow:inset 0 -1px var(--line-strong);
 }
+.search-bar :deep(.el-input__wrapper.is-focus) { box-shadow:inset 0 -2px var(--accent); }
+.search-bar :deep(.el-input__inner) { color:var(--ink); font-size:16px; }
+.search-bar :deep(.el-input__inner::placeholder) { color:var(--muted); }
 .scope-fields { display:grid; gap:18px; padding:4px; }
 .scope-caption { color:var(--muted); font:var(--type-meta); margin:8px 0 0; }
 .scope-trigger.active { color:var(--accent-deep); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,transparent); }
@@ -344,21 +370,29 @@ function openSearchResult(item: SearchItem) {
   gap: 12px;
 }
 .result-list {
-  --inset:clamp(12px,1vw,16px);
-  margin-top:12px; padding:0 clamp(18px,2vw,30px); background:var(--surface);
-  border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card);
+  --inset:clamp(6px,1vw,14px);
+  margin-top:12px; padding:8px clamp(20px,4vw,60px) 12px;
+  background:var(--paper-background); box-shadow:var(--paper-shadow),var(--shadow-card);
+  border:1px solid var(--line); border-radius:12px var(--radius-card) var(--radius-card) 12px;
+  scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--muted) 40%,transparent) transparent;
 }
-.result-list li { padding:5px 0; }
-.result-list li + li { border-top:1px solid var(--line); }
+.month-heading {
+  display:flex; align-items:center; gap:18px; padding:16px 0 6px;
+  color:var(--warm); font:600 17px/1.6 var(--font-serif);
+}
+.month-heading::after { content:''; flex:1; height:1px; background:var(--line); }
+.result-list li + li:not(:has(.month-heading)) { border-top:1px solid var(--line); }
 .result-hit {
-  display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; align-items:start;
-  margin-inline:calc(-1 * var(--inset)); padding:15px var(--inset); border:0;
+  display:grid; grid-template-columns:58px minmax(0,1fr) auto; text-align:left; align-items:center;
+  margin-inline:calc(-1 * var(--inset)); padding:16px var(--inset); border:0; gap:0 15px;
   width:calc(100% + 2 * var(--inset));
 }
-.result-hit :is(.result-line,.result-snippet) { grid-column:1; }
-.result-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; }
-.result-line .result-title { grid-row:2; grid-column:1/-1; font:600 19px/1.5 var(--font-serif); }
-.hit-photo { grid-column:2; grid-row:1/3; align-self:center; width:120px; aspect-ratio:1.5; object-fit:cover; margin-left:20px; border-radius:12px; }
+.day-number { grid-area:1 / 1 / 3; text-align:center; color:var(--muted); font:var(--type-meta); }
+.day-number strong { display:block; font:500 27px/1.25 var(--font-numeral); color:var(--ink-2); }
+.result-hit :is(.result-line,.result-snippet) { grid-column:2; min-width:0; }
+.result-line { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; }
+.result-line .result-title { font:600 20px/1.5 var(--font-serif); }
+.hit-photo { grid-area:1 / 3 / 3; width:118px; aspect-ratio:1.5; object-fit:cover; border-radius:9px; }
 .note-kind svg { width:16px; height:16px; }
 .note-kind { display:inline-flex; align-items:center; gap:4px; color:var(--ink-2); font:600 12px/1.5 var(--font-sans); }
 .result-title {
@@ -368,13 +402,6 @@ function openSearchResult(item: SearchItem) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.result-date {
-  margin-left: auto;
-  flex: none;
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .result-snippet {
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
@@ -390,20 +417,17 @@ function openSearchResult(item: SearchItem) {
   padding: 0 2px;
   border-radius: 2px;
 }
-@media (max-width:540px) {
-  .result-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 5px; }
-  .result-title { grid-column:1 / -1; grid-row:2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow-wrap:anywhere; }
-  .result-date { grid-column:2; grid-row:1; }
-}
 @media(max-width:600px) {
-  .hit-photo { width:clamp(64px,20vw,88px); aspect-ratio:1.15; margin-left:10px; }
+  .result-hit { grid-template-columns:34px minmax(0,1fr) auto; gap:0 9px; }
+  .result-list { padding-inline:17px 10px; }
+  .day-number strong { font-size:21px; }
+  .month-heading { font-size:15px; }
+  .hit-photo { width:clamp(56px,18vw,88px); aspect-ratio:1.15; }
   .search-bar { gap:6px; }
   .search-bar :is(.quiet-button,.el-button) { padding-inline:10px; }
-  .search-bar .el-input { min-width:0; }
-  .result-line .result-title { font-size:17px; }
-}
-@media(max-width:360px) {
-  .result-hit:has(.hit-photo) .result-date { grid-column:1; grid-row:2; margin-left:0; }
-  .result-hit:has(.hit-photo) .result-title { grid-row:3; }
+  .result-line .result-title {
+    font-size:17px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+    white-space:normal; overflow-wrap:anywhere;
+  }
 }
 </style>

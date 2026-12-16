@@ -446,6 +446,50 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
     }
 
     @Test
+    void diaryIllustrationFollowsOnlyTheGuestsCopyUntilExplicitlyRemoved() throws Exception {
+        runSeed();
+        MockHttpSession guest = enterCollegeLife();
+        MockHttpSession other = enterCollegeLife();
+        Long id = jdbc.queryForObject("""
+            SELECT id FROM diary WHERE user_id = ? AND record_date = '2026-06-24'
+            """, Long.class, templateUserId());
+        String path = "/api/v1/diaries/" + id;
+        var detail = mockMvc.perform(get(path).session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.illustrationId").value("2026-06-24"))
+            .andReturn().getResponse();
+        long version = objectMapper.readTree(detail.getContentAsByteArray()).path("data").path("version").asLong();
+        var edit = objectMapper.createObjectNode()
+            .put("title", "我的新标题")
+            .put("content", "回头再看。")
+            .put("recordDate", "2021-06-01")
+            .put("expectedVersion", version);
+        mockMvc.perform(withCsrf(put(path), fetchCsrfToken()).session(guest)
+                .contentType(MediaType.APPLICATION_JSON).content(edit.toString()))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(path).session(guest))
+            .andExpect(jsonPath("$.data.illustrationId").value("2026-06-24"))
+            .andExpect(jsonPath("$.data.mediaIds.length()").value(0));
+        mockMvc.perform(get("/api/v1/timeline/days/2021-06-01").session(guest))
+            .andExpect(jsonPath("$.data.diaries[0].illustrationId").value("2026-06-24"));
+        edit.put("expectedVersion", version + 1).put("removeIllustration", true);
+        mockMvc.perform(withCsrf(put(path), fetchCsrfToken()).session(guest)
+                .contentType(MediaType.APPLICATION_JSON).content(edit.toString()))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(path).session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.illustrationId").doesNotExist());
+        mockMvc.perform(get(path).session(other))
+            .andExpect(jsonPath("$.data.illustrationId").value("2026-06-24"))
+            .andExpect(jsonPath("$.data.title").value("校门外还有一段路"));
+        mockMvc.perform(get("/api/v1/search").session(guest)
+                .param("q", "校门外还有一段路").param("types", "media")
+                .param("from", "2026-06-24").param("to", "2026-06-24"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.total").value(1));
+    }
+
+    @Test
     void concurrentInitializationKeepsOnlyOneCompleteTemplate() throws Exception {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);

@@ -8,17 +8,17 @@ import BookEmblem from './BookEmblem.vue'
 import TurningPage from './TurningPage.vue'
 import { starShape, type StarSource } from './opening/yearbookStar'
 
-const props = defineProps<{ viewport: HTMLElement }>()
-const emit = defineEmits<{ close: []; print: [source: StarSource]; opened: [] }>()
+const props = defineProps<{ viewport: HTMLElement; paperReady?: boolean; closing?: boolean; returning?: boolean }>()
+const emit = defineEmits<{ dry: [source: StarSource]; settle: []; close: []; print: [source: StarSource]; opened: [] }>()
 const book = ref<HTMLElement>()
-const step = ref<'closed' | 'spread' | 'revealing'>('closed')
+const step = ref<'closed' | 'spread' | 'revealing'>(props.closing ? 'spread' : 'closed')
 const { data, error, retry } = useResource(yearbookApi.cover)
 const years = computed(() => {
   if (!data.value?.firstYear) return '私人年鉴'
   const { firstYear, lastYear } = data.value
   return firstYear === lastYear ? String(firstYear) : firstYear + ' — ' + lastYear
 })
-const turning = ref(false)
+const turning = ref(!!props.closing)
 const paper = ref<HTMLElement>()
 const turnMs = 970
 const revealMs = 1000
@@ -27,17 +27,55 @@ const single = computed(() => sheet.value.width < sheet.value.height * 1.3)
 let observer: ResizeObserver | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let startFrame = 0
+const fastClose = ref(false)
 
-// 封面和时间线共用同一块版面；笔尖以画布边框内的内容区为坐标系。
+function skip() {
+  if (!props.closing) return emit('close')
+  fastClose.value = true
+  emit('settle')
+}
+
+// 等同一版面的纸纹与扉页图案就位，再测量星星的归处。封面加载失败也能回到重试页。
+watch([data, error, () => props.paperReady], () => {
+  if (!props.closing || props.returning) return
+  if (error.value) return skip()
+  if (!data.value || !props.paperReady) return
+  const source = readSource()
+  if (source) emit('dry', source)
+  else skip()
+}, { flush: 'post' })
+
+watch(() => props.returning, value => {
+  if (value) step.value = 'revealing'
+})
+watch(() => props.closing, closing => {
+  if (closing) return
+  clearTimeout(timer)
+  const animate = step.value === 'spread' && !fastClose.value && !reducedMotion.value && !document.hidden
+  step.value = 'closed'
+  turning.value = animate
+  if (animate) timer = setTimeout(() => { turning.value = false }, turnMs)
+  else startFrame = requestAnimationFrame(() => { fastClose.value = false })
+})
+
+function pageSettled() {
+  if (step.value !== 'revealing') return
+  if (props.closing) step.value = 'spread'
+  else emit('opened')
+}
+
+
+// 封面和时间线共用同一块版面；星星以画布边框内的内容区为坐标系。
 onMounted(() => {
   if (document.activeElement === document.body) book.value?.focus({ preventScroll: true })
+  if (props.closing) timer = setTimeout(skip, 5000)
   observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect
     const old = sheet.value
     sheet.value = { width, height }
     // 正在弯折的纸背是旧尺寸下的刻度快照。改尺寸后直接交还真实画布，不能拉伸旧刻度。
-    if (step.value === 'revealing' && (Math.abs(old.width - width) >= 1 || Math.abs(old.height - height) >= 1)) {
-      emit('close')
+    if ((props.closing || step.value === 'revealing') && (Math.abs(old.width - width) >= 1 || Math.abs(old.height - height) >= 1)) {
+      skip()
     }
   })
   observer.observe(props.viewport)
@@ -51,7 +89,7 @@ watch(reducedMotion, reduced => {
   if (!reduced) return
   clearTimeout(timer)
   turning.value = false
-  if (step.value === 'revealing') emit('close')
+  if (props.closing || step.value === 'revealing') skip()
 })
 
 // 首次绘制纸背时，显卡可能要先准备材质。只在掀页的短段内按实际出帧推进，
@@ -116,17 +154,17 @@ function advance() {
 <template>
   <section ref="book" class="yearbook-opening" aria-label="年鉴封面与扉页" tabindex="0"
     :style="{ '--turn-time': turnMs + 'ms', '--reveal-time': revealMs + 'ms' }"
-    :class="[step, { single, turning, still: reducedMotion }]"
-    @pointerdown.stop="step === 'revealing' && $event.target === $event.currentTarget && emit('close')"
-    @wheel.stop.passive="step === 'revealing' && emit('close')"
+    :class="[step, { single, turning, closing, waiting: closing && !returning, still: reducedMotion || fastClose }]"
+    @pointerdown.stop="step === 'revealing' && $event.target === $event.currentTarget && skip()"
+    @wheel.stop.passive="step === 'revealing' && skip()"
     @keydown.enter.self.exact.prevent="!$event.repeat && advance()"
     @keydown.space.self.exact.prevent="!$event.repeat && advance()"
-    @keydown.esc.exact.stop.prevent="emit('close')"
+    @keydown.esc.exact.stop.prevent="skip"
     @keydown.right.exact.prevent="!$event.repeat && advance()"
     @keydown.left.exact.prevent="!$event.repeat && step === 'spread' && turn('closed')">
     <header>
-      <span class="cover-preference" :inert="step === 'revealing'"><CoverSwitch /></span>
-      <button type="button" class="skip" @click="emit('close')">跳过　×</button>
+      <span class="cover-preference" :inert="closing || step === 'revealing'"><CoverSwitch /></span>
+      <button type="button" class="skip" @click="skip">跳过　×</button>
     </header>
     <div v-if="!data" class="notice" role="status">
       <button v-if="error" type="button" @click="retry">封面读取失败，点击重试</button>
@@ -134,9 +172,9 @@ function advance() {
     </div>
     <template v-else>
       <div class="volume">
-        <!-- 等纸张真正落定再交给钢笔，生成切片和首帧排版不计入翻页时长。 -->
-        <div class="flyleaf" @animationend.self="step === 'revealing' && emit('opened')">
-          <section ref="paper" class="paper" :inert="step !== 'spread'">
+        <!-- 用真实翻页结束事件交接纸面，避免把生成切片的耗时算进动画。 -->
+        <div class="flyleaf" @animationend.self="pageSettled">
+          <section ref="paper" class="paper" :inert="closing || step !== 'spread'">
             <div class="letter" tabindex="0">
               <em>MyLife　 /　 序</em>
               <h2>写给未来的自己</h2>
@@ -148,7 +186,7 @@ function advance() {
             <span v-else-if="reducedMotion" aria-hidden="true">—　✧　—</span>
           </section>
           <TurningPage v-if="step === 'revealing' && paper"
-            :source="paper" :viewport="viewport" :duration="revealMs" />
+            :source="paper" :viewport="viewport" :duration="closing ? 870 : revealMs" :reverse="closing" />
         </div>
         <div class="leaf">
           <button type="button" class="cover" :inert="step !== 'closed'" aria-label="翻开封面" @click="advance">
@@ -163,7 +201,7 @@ function advance() {
           </div>
         </div>
       </div>
-      <footer :inert="step === 'revealing'">
+      <footer :inert="turning || step === 'revealing'">
         <button v-if="step !== 'closed'" type="button" class="previous" :aria-disabled="turning" @click="turn('closed')">‹　封面</button>
         <button type="button" class="next" :aria-disabled="turning" @click="advance">{{ step === 'closed' ? '翻开年鉴' : '继续浏览' }}　→</button>
       </footer>
@@ -265,6 +303,12 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
   0%, 93% { opacity:1; animation-timing-function:ease-in-out }
   100% { opacity:0 }
 }
+.waiting .volume, .closing .cover-preference, .closing .notice { visibility:hidden; }
+.closing .paper { pointer-events:none; }
+.closing.revealing .flyleaf { animation-duration:870ms; animation-direction:reverse; }
+.closing.revealing .inside { visibility:visible; transition:none; }
+.closing .inside :deep(.emblem-star), .closing .page-seal { opacity:0; animation:none; }
+.closing .flyleaf .paper::before { opacity:0; animation:none; }
 .turning footer { opacity: 0; pointer-events: none; }
 footer, .cover-preference { transition: opacity .19s ease; }
 .revealing .cover-preference,.revealing .page-seal,.revealing .inside :deep(.emblem-star) { opacity: 0; }
@@ -304,7 +348,7 @@ footer, .cover-preference { transition: opacity .19s ease; }
 .single .emblem { width:96% }
 .single.closed .volume { transform:none }
 .single .inside { display:none }
-.single.revealing .flyleaf { animation-duration:calc(var(--reveal-time) * .78) }
+.single.revealing:not(.closing) .flyleaf { animation-duration:calc(var(--reveal-time) * .78) }
 
 .single .paper,.single .cover { border-radius:18px }
 .single .paper { padding-inline:9%; padding-bottom: max(38px, 11cqh); }

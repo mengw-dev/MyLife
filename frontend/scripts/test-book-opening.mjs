@@ -166,3 +166,39 @@ test('局部显色与实际落点、路径及前景层级有关，并保持纹�
   const another = wakeField(sheet, { x: 790, y: 275 }, x => 225 + x / 10)
   assert.ok(another(220, 250) > arrival(220, 250))
 })
+
+test('合书等待纸面和星星归位，停在封面后仍可重新开卷', t => {
+  const { arrival, cover } = opening(t)
+  arrival.skip()
+  arrival.returnToCover()
+  assert.equal(arrival.phase.value, 'preparing')
+  arrival.dry(emblem)
+  assert.equal(arrival.phase.value, 'drying')
+  arrival.returnStar()
+  assert.equal(arrival.phase.value, 'returning')
+  arrival.land()
+  assert.equal(arrival.phase.value, 'covered')
+  assert.equal(cover.value, true)
+  assert.equal(arrival.source.value, undefined)
+  arrival.print(emblem)
+  arrival.finishTurn()
+  assert.equal(arrival.phase.value, 'flight')
+})
+
+test('合书中断后不接受迟到事件，减少动效时直接回封面', async t => {
+  const { arrival, doc } = opening(t)
+  arrival.skip()
+  arrival.returnToCover()
+  doc.hidden = true
+  doc.dispatchEvent(new Event('visibilitychange'))
+  arrival.dry(emblem)
+  arrival.returnStar()
+  arrival.land()
+  assert.equal(arrival.phase.value, 'covered')
+  doc.hidden = false
+  arrival.skip()
+  reducedMotion.value = true
+  await nextTick()
+  arrival.returnToCover()
+  assert.equal(arrival.phase.value, 'covered')
+})

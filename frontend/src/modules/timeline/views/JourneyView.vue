@@ -44,13 +44,14 @@ function openTimeline(skip = false) {
   }
 }
 function finishArrival() {
+  if (arrival.closing.value) return arrival.reset()
   if (coverOpen.value || document.activeElement?.matches('.skip-starlight')) openTimeline(true)
   else arrival.reset()
 }
 function reopenBook() {
   options.value = false
   camera.cancelCameraInteraction()
-  coverOpen.value = true
+  arrival.returnToCover()
 }
 const discovery = ref<'random' | 'today'>()
 const bookmarks = useBookmarks()
@@ -251,11 +252,12 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   <div ref="page" class="journey-page" :data-arrival="arrival.phase.value"
     @pointerdown="markGestureSeen" @wheel.passive="markGestureSeen">
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @landed="arrival.land"
+    <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @landed="arrival.land" @dried="arrival.returnStar"
       @finish="finishArrival"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
-      <template #book="{ viewport }">
-        <BookOpening v-if="coverOpen" :viewport="viewport"
+      <template #book="{ viewport, paperReady }">
+        <BookOpening v-if="coverOpen" :viewport="viewport" :paper-ready="paperReady" :closing="arrival.closing.value"
+          :returning="arrival.phase.value === 'returning'" @dry="arrival.dry" @settle="arrival.reset"
           @print="arrival.print" @opened="openTimeline()" @close="openTimeline(true)" />
       </template>
       <template #tools>
@@ -265,11 +267,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
             :busy="destinationBusy" :error="destinationError" :event-year="data.getPeriodPreview(settled.center,'year').eventCount ? currentYear : undefined"
             @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="selectStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
             @events="options = false; events = true">
-            <div class="book-tools">
-              <button @click="reopenBook">翻到封面</button>
-              <button @click="options = false; discovery = 'today'">那年今日</button>
-              <button @click="options = false; discovery = 'random'">随手翻一页</button>
-            </div>
+            <button class="return-cover" @click="reopenBook">翻到封面</button>
             <JourneyHelp :camera="camera" />
             <details>
               <summary>时间线场景</summary>
@@ -289,6 +287,16 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
         <button type="button" class="parent-view" @click="openFocusedSummary">{{ focusedSummaryLabel }}</button>
       </p>
+      <div class="memory-actions">
+        <button type="button" @click="discovery = 'today'">那年今日</button>
+        <button type="button" class="random-page" @click="discovery = 'random'">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V8M12 6v14M12 6l7-4v13l-7 5" />
+          </svg>
+          随手翻一页
+        </button>
+      </div>
     </footer>
     <AppDialog :icon="Reading" v-if="chosen" :visible="true" width="560px" :title="chosen.label" :before-close="closeMemory" @close="selected = null">
       <JourneyMemory ref="memoryPanel" :key="chosen.key" :memory="chosen" @read="openPreviewEntry" @open="openPreviewPeriod" @retry="data.retryFailedPeriods" />
@@ -300,9 +308,21 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 <style scoped>
 :root:not(.reduce-motion) .focused-period { animation: year-turn .38s ease-out; }
 @keyframes year-turn { from { opacity: .36; translate: 0 4px; } }
-.book-tools { display:flex; align-items:center; gap:4px; padding:10px 0; border-bottom:1px solid var(--line) }
-.book-tools button { flex:1; min-height:40px; background:none; border:none; border-radius:9px; color:var(--accent-deep); font:600 13px var(--font-sans) }
-.book-tools button:hover { background:var(--accent-soft) }
+.return-cover, .memory-actions button {
+  display:inline-flex; align-items:center; gap:7px; padding:6px 10px; min-height:40px;
+  background:none; color:var(--ink-2); border:0; border-radius:10px; font:var(--type-meta);
+}
+.return-cover { width:100%; justify-content:center; color:var(--accent-deep); }
+.memory-actions { display:flex; align-items:center; margin-inline-start:auto; }
+.memory-actions .random-page { color:var(--warm); font:600 16px var(--font-serif); }
+.memory-actions::before { content:''; height:15px; width:1px; background:var(--line-strong); order:1; }
+.random-page { order:2; }
+.memory-actions button:hover, .return-cover:hover { background:var(--accent-soft); }
+@media(max-width:720px) {
+  .journey-page .journey-context { flex-basis:100%; }
+  .memory-actions { margin-inline:auto; }
+}
+@media(pointer:coarse) { .memory-actions button, .return-cover { min-height:44px; } }
 .journey-page {
   box-sizing: border-box;
   width: 100%;

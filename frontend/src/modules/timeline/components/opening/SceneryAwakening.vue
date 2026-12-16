@@ -4,6 +4,7 @@ import type { PaperImpression } from './paperImpression'
 import { colourMs, smooth, wakeMs, type PaperSize } from './starlightTiming'
 
 const props = defineProps<{
+  reverse?: boolean
   paper?: PaperImpression
   sheet: PaperSize
   viewport: HTMLElement
@@ -64,16 +65,16 @@ onMounted(() => {
     ctx.globalCompositeOperation = 'destination-in'
     ctx.drawImage(mask, 0, 0, w, h)
   }
-  render(0)
+  render(props.reverse ? wakeMs : 0)
   let start: number | undefined
   let paintedAt = -Infinity
   function wake(now: number) {
     start ??= now
-    const elapsed = now - start
-    if (elapsed >= wakeMs) return emit('finish')
+    const elapsed = (now - start) / (props.reverse ? 780 : wakeMs)
+    if (elapsed >= 1) return emit('finish')
     if (now - paintedAt >= 12) {
       paintedAt = now
-      render(elapsed)
+      render(wakeMs * (props.reverse ? 1 - elapsed : elapsed))
     }
     frame = requestAnimationFrame(wake)
   }

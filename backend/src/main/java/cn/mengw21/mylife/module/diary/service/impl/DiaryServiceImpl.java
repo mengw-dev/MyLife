@@ -142,10 +142,15 @@ public class DiaryServiceImpl implements DiaryService {
         List<Long> mediaIds = reference.isOwnedBy(userId)
             ? findMediaIdsByDiaryId(List.of(diary)).getOrDefault(diary.getId(), List.of())
             : List.of();
-        LocalDate illustrationId = reference.isOwnedBy(userId) ? null : illustrations.findForCurrentTrial()
-            .map(catalog -> catalog.idForDiary(diary.getRecordDate(), diary.getTitle()))
-            .orElse(null);
+        LocalDate illustrationId = reference.isOwnedBy(userId)
+            ? diary.getTrialIllustrationDate() : findTemplateIllustration(diary);
         return toDiaryVO(reference.visibleId(), diary, reference.isOwnedBy(userId), mediaIds, illustrationId);
+    }
+
+    private LocalDate findTemplateIllustration(Diary template) {
+        return illustrations.findForCurrentTrial()
+            .map(catalog -> catalog.idForDiary(template.getRecordDate(), template.getTitle()))
+            .orElse(null);
     }
 
     @Override
@@ -199,6 +204,10 @@ public class DiaryServiceImpl implements DiaryService {
             Diary copy = new Diary();
             copy.setUserId(userId);
             applyDiaryFields(copy, request);
+            // 插图只从可见原稿继承，改标题或改期均不改变资源归属。
+            if (!Boolean.TRUE.equals(request.removeIllustration())) {
+                copy.setTrialIllustrationDate(findTemplateIllustration(diary));
+            }
             // The borrowed ID remains visible after copy-on-write, so advance its visible version as well.
             copy.setVersion(nextVersion);
             diaryMapper.insert(copy);
@@ -210,6 +219,9 @@ public class DiaryServiceImpl implements DiaryService {
 
         LocalDate previousDate = diary.getRecordDate();
         applyDiaryFields(diary, request);
+        if (Boolean.TRUE.equals(request.removeIllustration())) {
+            diary.setTrialIllustrationDate(null);
+        }
         diary.setVersion(nextVersion);
         int updated = diaryMapper.update(diary, Wrappers.<Diary>lambdaUpdate()
             .eq(Diary::getId, diary.getId())

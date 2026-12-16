@@ -90,6 +90,7 @@ export function registerDiaryMock(): void {
     diary.weatherCode = request.weatherCode ?? null
     diary.stageId = request.stageId ?? null
     diary.mediaIds = request.mediaIds ?? []
+    if (request.removeIllustration) diary.illustrationId = null
     diary.updatedAt = new Date().toISOString()
     return ok(null)
   })

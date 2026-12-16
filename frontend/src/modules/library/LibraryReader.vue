@@ -222,6 +222,13 @@ async function deleteSelectedRecord() {
     scroll-padding-block: 26px;
     outline-offset: -3px;
   }
+  /* 短篇的补写入口靠近页脚，长文仍按正文顺序自然排布。 */
+  .library-reading :deep(.afterthoughts:has(> .write:only-child)) {
+    margin-top:auto;
+    padding-top:16px;
+    margin-bottom:16px;
+  }
+  .library-reading :deep(.afterthoughts:has(> .write:only-child) + .reading-next) { margin-top:0; }
   .library-reading:has(> .reading-photos) {
     --photo-gap: clamp(12px, 2dvh, 20px);
     --page-inset: clamp(18px, 2.8dvh, 32px);

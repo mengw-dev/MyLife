@@ -33,5 +33,8 @@ public class Diary extends BaseEntity {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private DiaryWeather weatherCode;
 
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private LocalDate trialIllustrationDate;
+
     private Long version;
 }

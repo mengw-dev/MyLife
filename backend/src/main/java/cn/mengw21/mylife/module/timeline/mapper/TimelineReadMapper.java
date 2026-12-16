@@ -136,9 +136,11 @@ public interface TimelineReadMapper {
         @Param("byDate") boolean byDate
     );
 
-    List<TimelineEntrySummaryVO> selectVisibleTemplateDiaryPreviews(
+    List<TimelineEntrySummaryVO> selectVisibleIllustratedDiaries(
         @Param("userId") long userId,
         @Param("templateUserId") long templateUserId,
+        @Param("start") LocalDate start,
+        @Param("end") LocalDate end,
         @Param("dates") List<LocalDate> dates
     );
 

@@ -25,6 +25,7 @@ export interface DiarySaveRequest {
 
 export interface DiaryUpdateRequest extends DiarySaveRequest {
   expectedVersion: number
+  removeIllustration?: boolean
 }
 
 const DIARY_VERSION_CONFLICT = 40902

@@ -3,7 +3,7 @@ import { useId } from 'vue'
 import { useTheme } from '@/shared/composables/useTheme'
 import { reducedMotion, systemReducedMotion } from '@/shared/composables/useMotionPreference'
 
-defineProps<{ showThemeLabel?: boolean }>()
+defineProps<{ showThemeLabel?: boolean; part?: 'theme' | 'motion' }>()
 const { preference, setTheme } = useTheme()
 const group = useId()
 const themes = [
@@ -14,7 +14,7 @@ const themes = [
 </script>
 
 <template>
-  <div class="theme-row">
+  <div v-if="part !== 'motion'" class="theme-row">
     <h3 v-if="showThemeLabel">外观主题</h3>
     <fieldset class="theme-options" aria-label="外观主题">
       <label v-for="theme in themes" :key="theme.value">
@@ -24,7 +24,7 @@ const themes = [
     </fieldset>
   </div>
   <slot />
-  <label class="motion-field"><span>减少动效 <small v-if="systemReducedMotion">由系统开启</small></span><input v-model="reducedMotion" :disabled="systemReducedMotion" type="checkbox" role="switch"></label>
+  <label v-if="part !== 'theme'" class="motion-field"><span>减少动效 <small v-if="systemReducedMotion">由系统开启</small></span><input v-model="reducedMotion" :disabled="systemReducedMotion" type="checkbox" role="switch"></label>
 </template>
 
 <style scoped>

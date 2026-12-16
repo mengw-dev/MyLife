@@ -39,6 +39,9 @@ public record DiarySaveRequest(
 
     @Schema(description = "修改时必填的日记版本，取自详情的 version", example = "0")
     @PositiveOrZero
-    Long expectedVersion
+    Long expectedVersion,
+
+    @Schema(description = "修改体验日记时移除内置插图，省略则保留")
+    Boolean removeIllustration
 ) {
 }

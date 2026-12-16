@@ -349,7 +349,7 @@ async function resolveDraft(useRemote: boolean) {
       <DraftTextRecovery :local="recoverText(recoverableDraft)" :remote="recoverText(cloud.remote.value)" />
       <ElButton class="state-btn" @click="loadNoteEditor">重试</ElButton>
     </div>
-    <ElForm v-else ref="formRef" :disabled="locked" :model="form" :rules="rules" label-position="top" class="note-paper scroll-content" aria-label="笔记内容" @submit.prevent>
+    <ElForm v-else ref="formRef" :disabled="locked" :model="form" :rules="rules" label-position="top" class="note-paper book-paper scroll-content" aria-label="笔记内容" @submit.prevent>
       <KnowledgeNoteVersionReview v-if="needsVersionReview" :id="noteId" :categories="categoryOptions"
         :disabled="editorBusy || uploading"
         @reviewed="reviewNote($event)" @use-saved="reviewNote($event, true)" />
@@ -415,11 +415,11 @@ async function resolveDraft(useRemote: boolean) {
 }
 .head-actions :deep(.el-button + .el-button) { margin-left: 0; }
 .note-paper {
-  background: var(--surface);
+  background: var(--paper-background);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  padding: clamp(16px, 2vw, 26px) clamp(16px, 4vw, 46px);
+  box-shadow: var(--paper-shadow), var(--shadow-card);
+  padding: clamp(16px, 2vw, 26px) clamp(22px, 4vw, 46px);
   scrollbar-gutter: auto;
 }
 .writing-tools {

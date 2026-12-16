@@ -197,7 +197,7 @@ async function confirmYearProfileDeletion() {
       </button>
     </div>
     <ResourceState :loading="loading" :error="error" @retry="retry">
-      <article v-if="!editing" :key="year" class="review-spread workspace-panel">
+      <article v-if="!editing" :key="year" class="review-spread workspace-panel book-paper">
         <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年封面`"></div>
         <div class="review-body" :class="{ 'is-empty': !hasReview }">
           <p class="review-kicker">年度回顾</p>
@@ -220,7 +220,7 @@ async function confirmYearProfileDeletion() {
           </div>
         </div>
       </article>
-      <form v-else class="annual-form workspace-panel" @submit.prevent="saveYearProfile">
+      <form v-else class="annual-form workspace-panel book-paper" @submit.prevent="saveYearProfile">
         <EditorTimelinePreview :edit="{
           level: 'year', date: year + '-01-01', title, content: summary,
           coverMediaId: cover[0], dirty: hasUnsavedChanges(),

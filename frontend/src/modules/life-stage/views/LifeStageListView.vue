@@ -272,7 +272,7 @@ onMounted(loadLifeStages)
 
     <AppDialog :icon="Flag" :visible="dialogOpen" :busy="submitting || uploadingCover" :before-close="confirmCloseDialog" :title="editId ? '编辑阶段' : '新建阶段'" width="520px" @close="closeDialog">
       <p v-if="createUncertain" role="alert">保存结果待确认，请先核对阶段列表。</p>
-      <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="submitting || createUncertain">
+      <ElForm class="stage-editor" ref="formRef" :model="form" :rules="rules" label-position="top" :disabled="submitting || createUncertain">
         <ElFormItem label="阶段名称" prop="name">
           <ElInput v-model="form.name" placeholder="给这段时光起个名字" maxlength="40" />
         </ElFormItem>

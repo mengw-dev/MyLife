@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ElOption, ElSelect } from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
@@ -10,6 +11,7 @@ import {
   type JourneyStartPreference,
 } from '@/modules/timeline/composables/journeyStartPreference'
 
+defineProps<{ opening: boolean }>()
 const auth = useAuthStore()
 const { readingSize, setReadingSize } = useReadingSize()
 const sizes: { value: ReadingSize; label: string }[] = [
@@ -51,20 +53,20 @@ function saveOpeningPosition() {
 
 <template>
   <div class="reading-preferences">
-    <fieldset>
+    <fieldset v-show="!opening">
       <legend>正文字号</legend>
       <div class="size-options">
         <button v-for="size in sizes" :key="size.value" type="button" class="quiet-button"
           :aria-pressed="readingSize === size.value" @click="setReadingSize(size.value)">{{ size.label }}</button>
       </div>
     </fieldset>
-    <form class="opening-preference" @submit.prevent="saveOpeningPosition">
+    <form v-show="opening" class="opening-preference" @submit.prevent="saveOpeningPosition">
       <label>年鉴打开位置
-        <select v-model="mode" @change="notice = ''">
-          <option value="continue">继续上次浏览</option>
-          <option value="recent">最近有记录的日期</option>
-          <option value="year">固定到某个年份</option>
-        </select>
+        <ElSelect v-model="mode" aria-label="年鉴打开位置" @change="notice = ''">
+          <ElOption value="continue" label="继续上次浏览" />
+          <ElOption value="recent" label="最近有记录的日期" />
+          <ElOption value="year" label="固定到某个年份" />
+        </ElSelect>
       </label>
       <label v-if="mode === 'year'">固定年份
         <input v-model.number="year" type="number" :min="timeline.range.firstYear" :max="timeline.range.lastYear" required @input="notice = ''">
@@ -87,7 +89,8 @@ fieldset { min-width:0; }
 .opening-preference { border-top:1px solid var(--line); padding-top:16px; }
 .opening-preference { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
 .opening-preference label { display: grid; gap: 6px; }
-select, input { min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; }
+.opening-preference :deep(.el-select) { width:185px; }
+input { min-height: 38px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; }
 input { width: 100px; }
 .save-status { width: 100%; margin: 0; color: var(--muted); font: var(--type-meta); }
 .save-status.failed { color: var(--danger); }

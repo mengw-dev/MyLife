@@ -12,6 +12,7 @@ export interface DiaryFormInitialValues {
   weatherCode?: WeatherCode | null
   stageId: string
   mediaIds: string[]
+  illustrationId?: string | null
 }
 
 export type DiaryFormSubmission =

@@ -88,7 +88,7 @@ function onSaved(profile: MonthProfile) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>
       </button>
     </div>
-    <div class="workspace-panel monthly-panel scroll-content">
+    <div class="workspace-panel monthly-panel book-paper scroll-content">
       <ResourceState :loading="loading" :error="error" label="正在读取月度回顾…" @retry="retry">
         <template v-if="data">
           <article v-if="!editing" :key="year * 100 + month" class="review-spread">

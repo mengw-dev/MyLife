@@ -87,7 +87,7 @@ async function save() {
     <p v-if="error" role="alert">{{ error }}</p>
     <button v-if="!saved && !busy" class="quiet-button" @click="edit">重新读取</button>
     <p v-else-if="!saved">正在读取封面…</p>
-    <form v-else @submit.prevent="save">
+    <form v-else class="cover-editor" @submit.prevent="save">
       <label>书名<input v-model="title" :disabled="busy" required maxlength="24"></label>
       <small>封面年份随最早和最晚的记录变化。</small>
       <label>扉页寄语<textarea v-model="dedication" :disabled="busy" rows="6" maxlength="500" placeholder="写给未来的自己…" /></label>

@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { starShape, type StarSource } from '@/modules/yearbook/components/opening/yearbookStar'
 import { flightMs, smooth, starFlight, type PaperSize, type Point } from './starlightTiming'
 
-const props = defineProps<{ sheet: PaperSize; source: StarSource; target: Point; clearToLand: boolean }>()
+const props = defineProps<{ sheet: PaperSize; source: StarSource; target: Point; clearToLand: boolean; reverse?: boolean }>()
 const emit = defineEmits<{ landed: [] }>()
 const progress = shallowRef(0)
 const dust = Array.from({ length: 10 }, (_, index) => ({
@@ -13,18 +13,20 @@ const dust = Array.from({ length: 10 }, (_, index) => ({
   radius: 1.2 - index * .074,
 }))
 function trace(offset = 0) {
-  return starFlight(props.source, props.target, props.sheet, progress.value - offset)
+  const t = progress.value - offset
+  return starFlight(props.source, props.target, props.sheet, props.reverse ? 1 - t : t)
 }
 let frame = 0
 onMounted(() => {
+  const duration = props.reverse ? 1060 : flightMs
   let previous = performance.now(), elapsed = 0
   function fly(now: number) {
     // 序章首绘偶有掉帧，不能因此把图案直接跳到时间节点。
     elapsed += Math.min(36, Math.max(0, now - previous))
     previous = now
-    elapsed = Math.min(props.clearToLand ? flightMs : .79 * flightMs, elapsed)
-    progress.value = elapsed / flightMs
-    if (elapsed === flightMs) {
+    elapsed = Math.min(props.clearToLand ? duration : .79 * duration, elapsed)
+    progress.value = elapsed / duration
+    if (elapsed === duration) {
       frame = requestAnimationFrame(() => emit('landed'))
     } else frame = requestAnimationFrame(fly)
   }
@@ -49,6 +51,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 <style scoped>
 .journey-star { position: absolute; inset: 1px 0 0 1px; overflow: visible; z-index: 8; pointer-events: none; }
+.journey-star.clipped { overflow:hidden; }
 .tail { fill: #eaa353; }
 .flying-star {
   fill: #fff6c6; stroke: #a75c20; stroke-width: .55;

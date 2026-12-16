@@ -126,6 +126,7 @@ class ArchiveRecordTransfer {
                 row.weatherCode(),
                 stageIds.find(row.stageId()),
                 photoIds.findAll(row.mediaIds()),
+                null,
                 null
             ));
             long id = apply ? diaries.create(request, null) : row.id();

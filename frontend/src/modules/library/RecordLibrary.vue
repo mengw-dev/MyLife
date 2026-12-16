@@ -433,6 +433,8 @@ button:disabled { opacity:.5; }
   .editing .sheet {
     max-width:1000px;
     overflow:auto;
+    scrollbar-width:thin;
+    scrollbar-color:color-mix(in srgb,var(--muted) 40%,transparent) transparent;
     overscroll-behavior-y:contain;
     scrollbar-gutter:stable;
     scroll-padding-block:12px;

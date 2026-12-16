@@ -188,5 +188,5 @@ function retryCreation() {
 <style scoped>
 .return-day { border:0; padding:4px 0; color:var(--accent-deep); background:transparent; font:var(--type-meta); }
 h2 { margin-top:6px; font:var(--type-subtitle); }
-:deep(.diary-form) { padding:0; border:0; }
+:deep(.diary-form) { padding:0; border:0; background:none; box-shadow:none; }
 </style>

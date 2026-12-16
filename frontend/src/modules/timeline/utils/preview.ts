@@ -16,6 +16,7 @@ export type TimelineEdit = EditorFields & (
       id?: string
       originDate?: string
       createdAt?: string
+      illustrationId?: string | null
       weatherCode?: WeatherCode | null
     }
   | { level: 'month' | 'year' }
@@ -46,8 +47,8 @@ export function projectEditedDay(
       type: edit.type, id: edit.id ?? 'draft', date: edit.date, title: edit.title.trim() || null,
       snippet: edit.content.trim(), coverMediaId: edit.coverMediaId ?? null, stageId: null,
       createdAt: edit.createdAt ?? original?.createdAt ?? '9999', updatedAt: '',
-      illustrationId: savedPreview && matches(savedPreview) && savedPreview.title === edit.title.trim()
-        ? savedPreview.illustrationId : null,
+      illustrationId: edit.illustrationId !== undefined ? edit.illustrationId
+        : savedPreview && matches(savedPreview) && savedPreview.title === edit.title.trim() ? savedPreview.illustrationId : null,
     })
     candidates.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, 'en', { numeric: true }))
   }

@@ -192,7 +192,7 @@ onMounted(async () => {
     <AppDialog v-if="mobileOpen" visible title="日期与阶段" width="480px" @close="mobileOpen = false">
       <div class="scope-content">
         <SearchDateRange ref="dates" v-model:from="draft.from" v-model:to="draft.to" @collapsed="stagePicker?.reposition()" />
-        <LifeStageSelect ref="stagePicker" v-model="draft.stageId" themed empty-label="全部阶段" @open="dates?.close()" />
+        <LifeStageSelect ref="stagePicker" v-model="draft.stageId" empty-label="全部阶段" @open="dates?.close()" />
       </div>
       <template #footer>
         <button type="button" class="quiet-button" @click="applyScope(true)">重置</button>

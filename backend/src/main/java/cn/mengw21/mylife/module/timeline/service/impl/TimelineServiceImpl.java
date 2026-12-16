@@ -392,27 +392,28 @@ public class TimelineServiceImpl implements TimelineService {
             return IllustratedPreviews.EMPTY;
         }
         var dates = catalog.datesBetween(start, end);
-        if (dates.isEmpty()) {
-            return IllustratedPreviews.EMPTY;
-        }
 
         Map<Integer, TimelineEntrySummaryVO> monthPreviews = new HashMap<>();
         Map<Integer, TimelineEntrySummaryVO> dayPreviews = new HashMap<>();
         Map<Integer, LocalDate> yearCovers = new HashMap<>();
-        for (var diary : mapper.selectVisibleTemplateDiaryPreviews(userId, CurrentUser.getTrialTemplateUserId(), dates)) {
-            LocalDate id = catalog.idForDiary(diary.date(), diary.title());
+        var diaries = mapper.selectVisibleIllustratedDiaries(
+            userId, CurrentUser.getTrialTemplateUserId(), start, end, dates
+        );
+        for (var diary : diaries) {
+            LocalDate id = diary.illustrationId() != null
+                ? diary.illustrationId() : catalog.idForDiary(diary.date(), diary.title());
             if (id == null) {
                 continue;
             }
             var preview = diary.withIllustration(id);
-            if (catalog.isMonthCover(id)) {
-                monthPreviews.put(id.getMonthValue(), preview);
+            if (diary.date().getMonth() == id.getMonth() && catalog.isMonthCover(id)) {
+                monthPreviews.put(diary.date().getMonthValue(), preview);
             } else {
-                monthPreviews.putIfAbsent(id.getMonthValue(), preview);
+                monthPreviews.putIfAbsent(diary.date().getMonthValue(), preview);
             }
-            dayPreviews.putIfAbsent(id.getDayOfMonth(), preview);
-            if (catalog.isYearCover(id)) {
-                yearCovers.put(id.getYear(), id);
+            dayPreviews.putIfAbsent(diary.date().getDayOfMonth(), preview);
+            if (diary.date().getYear() == id.getYear() && catalog.isYearCover(id)) {
+                yearCovers.put(diary.date().getYear(), id);
             }
         }
         return new IllustratedPreviews(monthPreviews, dayPreviews, yearCovers);

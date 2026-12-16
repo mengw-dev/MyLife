@@ -32,7 +32,7 @@ const props = defineProps<{
   starSource?: StarSource
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
 }>()
-const emit = defineEmits<{ landed: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
+const emit = defineEmits<{ dried: []; landed: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
 const { opening, shift, resting, skipOpening } = useJourneyEffects(() => props.position, !!props.previewLevel)
@@ -122,13 +122,16 @@ const chapter = computed(() => {
   }
 })
 const covered = computed(() => props.arrival === 'covered')
-const blocked = computed(() => covered.value || props.arrival === 'printed')
+const drying = computed(() => props.arrival === 'drying')
+const returning = computed(() => props.arrival === 'returning')
+const closing = computed(() => props.arrival === 'preparing' || drying.value || returning.value)
+const blocked = computed(() => covered.value || props.arrival === 'printed' || closing.value)
 const live = computed(() => !props.arrival || props.arrival === 'live')
-const printed = computed(() => props.arrival === 'printed' || props.arrival === 'flight')
+const printed = computed(() => returning.value || props.arrival === 'printed' || props.arrival === 'flight')
 const awakening = computed(() => props.arrival === 'awakening')
 const travelling = computed(() => props.arrival === 'printed' || props.arrival === 'flight')
 const paperSize = computed(() => ({ width: width.value, height: height.value }))
-const makePaper = computed(() => covered.value && !journeyReduced.value)
+const makePaper = computed(() => (covered.value || props.arrival === 'preparing') && !journeyReduced.value)
 const paper = usePaperScenery(viewport, makePaper, width, height)
 const paperStyle = computed(() => paper.value ? { '--paper-impression': `url(${paper.value.url})` } : undefined)
 const starTarget = ref<Point>()
@@ -145,7 +148,15 @@ watch(() => props.starSource, source => {
   if (!source) return
   const element = viewport.value
   const dot = element?.querySelector('.journey-node.selected .node-dot')
-  if (!dot || !element) return emit('finish')
+  if (!element) return emit('finish')
+  if (!dot) {
+    // 跨级缩放时月初或年初可能落在屏外。沿实际刻度的位置飞出或飞入，不改变相机。
+    const day = period(props.position.center, activeLevel.value).start
+    const x = screenX(day, props.position, width.value)
+    if (x >= 0 && x <= width.value) return emit('finish')
+    starTarget.value = { x, y: routeY(day) }
+    return
+  }
   const box = dot.getBoundingClientRect()
   const frame = element.getBoundingClientRect()
   starTarget.value = {
@@ -153,7 +164,7 @@ watch(() => props.starSource, source => {
     y: box.top + box.height / 2 - frame.top - element.clientTop,
   }
 }, { flush: 'post' })
-watch([width, height, timelineScene], () => { if (travelling.value || awakening.value) emit('finish') })
+watch([width, height, timelineScene], () => { if (travelling.value || awakening.value || closing.value) emit('finish') })
 watch(live, value => { if (value) paper.value = undefined })
 function takeControl() {
   skipOpening()
@@ -217,7 +228,18 @@ const headings = computed(() => {
     const y = routeY(timeAt(left, camera, width.value))
     const previous = groups.at(-1)
     const stagger = previous && left < previous.left + measureViewport(previous.text, 15) + 12 ? 26 : 0
-    groups.push({ day:range.start, level:parent, text, fullLabel, left, boundary, top:level === 'day' ? height.value - 46 - stagger : y - 62 - stagger })
+    // 月级和日级刻度交叠的缩放区间，年份移到日期行上方。
+    const rightEdge = left + measureViewport(text, 15) + 6
+    let top = level === 'day' ? height.value - 46 : y - 62
+    if (level === 'month') {
+      for (const label of labels.value) {
+        if (label.level !== 'day' || label.labelOpacity < .01) continue
+        if (label.x + label.width / 2 >= left - 6 && label.x - label.width / 2 <= rightEdge) {
+          top = Math.min(top, label.y - 49)
+        }
+      }
+    }
+    groups.push({ day:range.start, level:parent, text, fullLabel, left, boundary, top:Math.max(4, top - stagger) })
     const next = period(range.end, parent)
     if (next.start <= range.start) break
     range = next
@@ -332,7 +354,7 @@ onBeforeUnmount(() => {
       <slot name="tools" />
     </header>
     <div class="journey-stage" :class="{ preview: !!previewLevel }" :style="paperStyle">
-    <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && live, covered, printed, awakening,
+    <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && live, covered, printed, awakening, drying,
       single: width / height < 1.3, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel || blocked" :tabindex="previewLevel || blocked ? -1 : 0"
     aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
@@ -344,8 +366,8 @@ onBeforeUnmount(() => {
         :position="showSceneMotion && timelineScene === 'steps' ? position : undefined"
         :style="showSceneMotion ? { '--pan': shift + 'px' } : undefined" />
     </slot>
-    <SceneryAwakening v-if="awakening && starTarget && viewport"
-      :paper="paper" :sheet="paperSize" :viewport="viewport" :arrival="awakeDelay" @finish="emit('finish')" />
+    <SceneryAwakening v-if="(awakening || drying) && starTarget && viewport" :reverse="drying"
+      :paper="paper" :sheet="paperSize" :viewport="viewport" :arrival="awakeDelay" @finish="drying ? emit('dried') : emit('finish')" />
     <svg class="journey-route" aria-hidden="true"><path :d="route.path" class="route-glow" pathLength="1" />
       <path class="route-line" :d="route.path" pathLength="1" />
       <JourneyPageLight v-if="awakening && starTarget" :path="route.path" :origin="starTarget"
@@ -416,9 +438,10 @@ onBeforeUnmount(() => {
     </button>
     </template>
     </section>
-    <slot v-if="viewport" name="book" :viewport="viewport" />
-    <JourneyStar v-if="travelling && starSource && starTarget" :source="starSource"
-      :target="starTarget" :sheet="paperSize" :clear-to-land="arrival === 'flight'" @landed="emit('landed')" />
+    <slot v-if="viewport" name="book" :viewport="viewport" :paper-ready="!!paper" />
+    <JourneyStar v-if="(travelling || returning) && starSource && starTarget" :reverse="returning" :source="starSource"
+      :class="{ clipped: starTarget.x < 0 || starTarget.x > width }"
+      :target="starTarget" :sheet="paperSize" :clear-to-land="returning || arrival === 'flight'" @landed="emit('landed')" />
     <button v-if="arrival === 'flight' || awakening" type="button" class="skip-starlight" @click="emit('finish')">
       跳过　×
     </button>
@@ -634,7 +657,7 @@ onBeforeUnmount(() => {
   inset: 16px; background:#fff6e4; border:2px solid #a16a32; box-shadow:0 0 0 3px #e2cea7;
 }
 .printed :is(.journey-node,.node-memory,.node-cover,.node-dot) { transition:none }
-.printed::before, .journey-viewport:is(.printed,.awakening)::after {
+.printed::before, .journey-viewport:is(.printed,.awakening,.drying)::after {
   content:''; position:absolute; inset:0; pointer-events:none;
 }
 .printed::before {
@@ -643,11 +666,15 @@ onBeforeUnmount(() => {
 }
 .journey-viewport.printed::before { z-index: 1; }
 .journey-viewport.printed :deep(.journey-scenery) { visibility: hidden; }
-.journey-viewport:is(.printed,.awakening)::after {
+.journey-viewport:is(.printed,.awakening,.drying)::after {
   z-index:4;
   background:linear-gradient(90deg,transparent 45%,#65411f22 49.4%,#44281542 50%,#fff7 50.3%,#91592019 51%,transparent 55%);
 }
 .journey-viewport.single::after { background:none }
+.drying::after { animation:lift-spine .72s ease-in-out reverse both; }
+.drying .route-line { animation:ink-to-route .55s ease reverse both; }
+.drying .journey-label { animation:ink-to-label .55s ease reverse both; }
+.drying :is(.period-heading,.kind-marks,.node-memory) { animation:wake-details .32s ease-in reverse both; }
 .awakening::after { animation: lift-spine 1.7s ease-in-out .18s both }
 .awakening .route-line { animation: ink-to-route 1.5s ease .36s backwards; }
 .awakening .journey-label { animation: ink-to-label 1.2s ease .42s backwards; }

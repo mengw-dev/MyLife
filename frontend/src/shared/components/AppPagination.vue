@@ -5,6 +5,7 @@ const props = defineProps<{
   page: number
   pageSize: number
   pageSizes?: number[]
+  reading?: boolean
   total: number
 }>()
 
@@ -18,11 +19,12 @@ function onChange(page: number, pageSize: number) {
 </script>
 
 <template>
-  <div v-if="props.total > 0 && (props.total > 10 || props.total > props.pageSize || props.page > 1)" class="app-pagination">
+  <div v-if="props.total > 0 && (props.total > 10 || props.total > props.pageSize || props.page > 1)" class="app-pagination" :class="{ reading }">
     <nav class="compact-pages" aria-label="分页"><button class="quiet-button" :disabled="page <= 1" @click="onChange(page-1,pageSize)">上一页</button><span>{{ page }} / {{ Math.ceil(total/pageSize) }}</span><button class="quiet-button" :disabled="page * pageSize >= total" @click="onChange(page+1,pageSize)">下一页</button></nav>
     <ElPagination
       popper-class="page-size-menu"
-      layout="prev, pager, next, sizes, total"
+      :layout="reading ? 'prev, pager, next, sizes' : 'prev, pager, next, sizes, total'"
+      :pager-count="reading ? 5 : 7"
       :total="props.total"
       :page-size="props.pageSize"
       :current-page="props.page"
@@ -63,5 +65,7 @@ function onChange(page: number, pageSize: number) {
 :global(.el-popper.page-size-menu .el-select-dropdown__item.is-selected) {
   background:color-mix(in srgb,var(--accent) 14%,var(--surface)); color:var(--accent-deep);
 }
+.reading { padding-top:12px; }
+.reading :deep(.el-pagination .el-pager li.is-active) { background:none; color:var(--accent-deep); text-decoration:underline; text-underline-offset:6px; }
 .compact-pages {display:none}.app-pagination{container-type:inline-size}@container(max-width:560px){.compact-pages{display:flex;align-items:center;gap:8px}.el-pagination{display:none}}
 </style>
