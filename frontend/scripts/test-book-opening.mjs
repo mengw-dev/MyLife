@@ -3,7 +3,8 @@ import { after, before, test } from 'node:test'
 import { effectScope, nextTick, ref } from 'vue'
 import { createServer } from 'vite'
 
-let server, useBookArrival, reducedMotion, starFlight, wakeField, coverCrop, paperResolution, writePaperPixels
+let server, useBookArrival, reducedMotion, starFlight, liftStar, returnStar, dryField, wakeField, liftMs, releaseMs
+let coverCrop, paperResolution, writePaperPixels
 const previousDocument = globalThis.document
 const previousMatchMedia = globalThis.matchMedia
 const emblem = { x: 112, y: 151, radius: 6 }
@@ -20,7 +21,7 @@ before(async () => {
   globalThis.matchMedia = () => Object.assign(new EventTarget(), { matches: false })
   ;({ reducedMotion } = await server.ssrLoadModule('/src/shared/composables/useMotionPreference.ts'))
   ;({ useBookArrival } = await server.ssrLoadModule('/src/modules/timeline/composables/useBookArrival.ts'))
-  ;({ starFlight, wakeField } = await server.ssrLoadModule('/src/modules/timeline/components/opening/starlightTiming.ts'))
+  ;({ starFlight, liftStar, returnStar, dryField, wakeField, liftMs, releaseMs } = await server.ssrLoadModule('/src/modules/timeline/components/opening/starlightTiming.ts'))
   ;({ coverCrop, paperResolution, writePaperPixels } = await server.ssrLoadModule(
     '/src/modules/timeline/components/opening/paperImpression.ts',
   ))
@@ -172,7 +173,13 @@ test('合书等待纸面和星星归位，停在封面后仍可重新开卷', t 
   arrival.skip()
   arrival.returnToCover()
   assert.equal(arrival.phase.value, 'preparing')
-  arrival.dry(emblem)
+  arrival.dry()
+  assert.equal(arrival.phase.value, 'preparing')
+  arrival.lift(emblem)
+  assert.equal(arrival.phase.value, 'lifting')
+  arrival.returnStar()
+  assert.equal(arrival.phase.value, 'lifting')
+  arrival.dry()
   assert.equal(arrival.phase.value, 'drying')
   arrival.returnStar()
   assert.equal(arrival.phase.value, 'returning')
@@ -191,7 +198,8 @@ test('合书中断后不接受迟到事件，减少动效时直接回封面', as
   arrival.returnToCover()
   doc.hidden = true
   doc.dispatchEvent(new Event('visibilitychange'))
-  arrival.dry(emblem)
+  arrival.lift(emblem)
+  arrival.dry()
   arrival.returnStar()
   arrival.land()
   assert.equal(arrival.phase.value, 'covered')
@@ -201,4 +209,32 @@ test('合书中断后不接受迟到事件，减少动效时直接回封面', as
   await nextTick()
   arrival.returnToCover()
   assert.equal(arrival.phase.value, 'covered')
+})
+
+test('星星从当前节点抬起，悬停和归位的轨迹连续且与扉页图案对齐', () => {
+  for (const sheet of [{ width: 1180, height: 480 }, { width: 344, height: 580 }]) {
+    const node = { x: sheet.width * .62, y: sheet.height * .5 }
+    const start = liftStar(node, sheet, 0)
+    assert.deepEqual([start.x, start.y], [node.x, node.y])
+    assert.ok(liftStar(node, sheet, releaseMs / liftMs).y < node.y - 10)
+    const hover = liftStar(node, sheet, 1)
+    const depart = returnStar(node, emblem, sheet, 0)
+    assert.deepEqual([hover.x, hover.y, hover.radius], [depart.x, depart.y, depart.radius])
+    const end = returnStar(node, emblem, sheet, 1)
+    assert.ok(Math.hypot(end.x - emblem.x, end.y - emblem.y) < .001)
+    assert.equal(end.radius, emblem.radius)
+  }
+})
+
+test('合书由选中位置最先露纸，向两侧和上下扩散，边界保留纸纹差异', () => {
+  const sheet = { width: 1200, height: 500 }
+  for (const x of [240, 600, 880]) {
+    const dry = dryField(sheet, { x, y: 250 }, () => 250)
+    assert.equal(dry(x, 250), 0)
+    assert.ok(dry(x, 250) < dry(x, 10) && dry(x, 250) < dry(x, 490))
+    assert.ok(dry(x - 50, 250) < dry(0, 250))
+    assert.ok(dry(x + 50, 250) < dry(1200, 250))
+    assert.notEqual(dry(x - 180, 250), dry(x + 180, 250))
+    assert.equal(dry(500, 300), dry(500, 300))
+  }
 })

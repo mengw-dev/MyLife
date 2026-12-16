@@ -9,7 +9,7 @@ import TurningPage from './TurningPage.vue'
 import { starShape, type StarSource } from './opening/yearbookStar'
 
 const props = defineProps<{ viewport: HTMLElement; paperReady?: boolean; closing?: boolean; returning?: boolean }>()
-const emit = defineEmits<{ dry: [source: StarSource]; settle: []; close: []; print: [source: StarSource]; opened: [] }>()
+const emit = defineEmits<{ lift: [source: StarSource]; settle: []; close: []; print: [source: StarSource]; opened: [] }>()
 const book = ref<HTMLElement>()
 const step = ref<'closed' | 'spread' | 'revealing'>(props.closing ? 'spread' : 'closed')
 const { data, error, retry } = useResource(yearbookApi.cover)
@@ -41,17 +41,19 @@ watch([data, error, () => props.paperReady], () => {
   if (error.value) return skip()
   if (!data.value || !props.paperReady) return
   const source = readSource()
-  if (source) emit('dry', source)
+  if (source) emit('lift', source)
   else skip()
 }, { flush: 'post' })
 
 watch(() => props.returning, value => {
   if (value) step.value = 'revealing'
 })
-watch(() => props.closing, closing => {
-  if (closing) return
+watch([() => props.closing, () => props.returning], ([closing], [wasClosing, wasReturning]) => {
+  if (closing || !wasClosing) return
   clearTimeout(timer)
-  const animate = step.value === 'spread' && !fastClose.value && !reducedMotion.value && !document.hidden
+  // 起星和显纸时扉页也处于 spread，但仍藏在画布后。此时改尺寸应直接落到封面。
+  const animate = wasReturning && step.value === 'spread' && !fastClose.value && !reducedMotion.value && !document.hidden
+  fastClose.value = !animate
   step.value = 'closed'
   turning.value = animate
   if (animate) timer = setTimeout(() => { turning.value = false }, turnMs)
@@ -314,9 +316,14 @@ footer, .cover-preference { transition: opacity .19s ease; }
 .revealing .cover-preference,.revealing .page-seal,.revealing .inside :deep(.emblem-star) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .closed:not(.still) .cover :deep(.emblem-star) { animation: foil-glint 11s ease-in-out infinite; }
+  .closed.turning:not(.still) .inside :deep(.emblem-star),
+  .closed.turning:not(.still) .page-seal { animation: seal-light .38s ease-out both; }
   .spread:not(.still) .inside :deep(.emblem-star), .spread:not(.still) .page-seal {
     animation: source-glint .9s ease-out .7s both;
   }
+}
+@keyframes seal-light {
+  0%, 24% { filter: drop-shadow(0 0 7px #eda236); fill:#ffdc81; }
 }
 @keyframes foil-glint {
   0%, 7%, 21%, 100% { filter: none; }

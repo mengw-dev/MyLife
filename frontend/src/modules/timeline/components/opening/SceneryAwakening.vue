@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PaperImpression } from './paperImpression'
-import { colourMs, smooth, wakeMs, type PaperSize } from './starlightTiming'
+import { colourMs, dryMs, smooth, soakMs, wakeMs, type PaperSize } from './starlightTiming'
 
 const props = defineProps<{
-  reverse?: boolean
+  drying: boolean
   paper?: PaperImpression
   sheet: PaperSize
   viewport: HTMLElement
@@ -17,16 +17,22 @@ let records: HTMLElement[] = []
 
 onMounted(() => {
   const viewport = props.viewport
-  const { sheet, paper, arrival } = props
+  const { sheet, paper, arrival, drying } = props
+  const duration = drying ? dryMs : wakeMs
+  const blend = drying ? soakMs : colourMs
   const paperLayer = canvas.value!
   const rect = viewport.getBoundingClientRect()
-  records = Array.from(viewport.querySelectorAll<HTMLElement>('.node-memory, .kind-marks'))
-  // 只读一次布局。图像和标题在各自位置显色后才露出。
+  const elements = drying ? '.node-memory, .kind-marks, .period-heading, .journey-label, .node-dot' : '.node-memory, .kind-marks'
+  records = Array.from(viewport.querySelectorAll<HTMLElement>(elements))
+  // 图文与所在区域共用一张时间分布图。合书时先淡去字迹，开卷时等颜色浮现再显字。
   const delays = records.map(record => {
     const box = record.getBoundingClientRect()
     return arrival(box.left - rect.left + box.width * .5, box.top - rect.top + box.height * .48)
   })
-  records.forEach((record, i) => record.style.setProperty('--wake-at', Math.min(wakeMs - 490, delays[i] + colourMs * .55) + 'ms'))
+  records.forEach((record, i) => {
+    const delay = drying ? delays[i] : Math.min(wakeMs - 490, delays[i] + colourMs * .55)
+    record.style.setProperty('--wake-at', delay + 'ms')
+  })
 
   const scale = Math.min(1, 300 / Math.max(sheet.width, sheet.height))
   const width = Math.max(1, Math.round(sheet.width * scale))
@@ -44,7 +50,7 @@ onMounted(() => {
   const times = new Uint16Array(width * height)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      times[y * width + x] = Math.min(wakeMs - colourMs, arrival(x * sheet.width / width, y * sheet.height / height))
+      times[y * width + x] = Math.min(duration - blend, arrival(x * sheet.width / width, y * sheet.height / height))
     }
   }
   const { width: w, height: h } = paperLayer
@@ -57,24 +63,25 @@ onMounted(() => {
       ctx.fillStyle = '#faf4e5'
       ctx.fillRect(0, 0, w, h)
     }
-    if (elapsed <= 0) return
+    if (!drying && elapsed <= 0) return
     for (let i = 0; i < times.length; i++) {
-      coverage.data[i * 4 + 3] = 255 * (1 - smooth((elapsed - times[i]) / colourMs))
+      const amount = smooth((elapsed - times[i]) / blend)
+      coverage.data[i * 4 + 3] = 255 * (drying ? amount : 1 - amount)
     }
     alpha.putImageData(coverage, 0, 0)
     ctx.globalCompositeOperation = 'destination-in'
     ctx.drawImage(mask, 0, 0, w, h)
   }
-  render(props.reverse ? wakeMs : 0)
+  if (!drying) render(0)
   let start: number | undefined
   let paintedAt = -Infinity
   function wake(now: number) {
     start ??= now
-    const elapsed = (now - start) / (props.reverse ? 780 : wakeMs)
-    if (elapsed >= 1) return emit('finish')
+    const elapsed = now - start
+    if (elapsed >= duration) return emit('finish')
     if (now - paintedAt >= 12) {
       paintedAt = now
-      render(wakeMs * (props.reverse ? 1 - elapsed : elapsed))
+      render(elapsed)
     }
     frame = requestAnimationFrame(wake)
   }

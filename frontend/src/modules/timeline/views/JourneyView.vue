@@ -252,12 +252,12 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   <div ref="page" class="journey-page" :data-arrival="arrival.phase.value"
     @pointerdown="markGestureSeen" @wheel.passive="markGestureSeen">
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @landed="arrival.land" @dried="arrival.returnStar"
+    <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @lifted="arrival.dry" @landed="arrival.land" @dried="arrival.returnStar"
       @finish="finishArrival"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
       <template #book="{ viewport, paperReady }">
         <BookOpening v-if="coverOpen" :viewport="viewport" :paper-ready="paperReady" :closing="arrival.closing.value"
-          :returning="arrival.phase.value === 'returning'" @dry="arrival.dry" @settle="arrival.reset"
+          :returning="arrival.phase.value === 'returning'" @lift="arrival.lift" @settle="arrival.reset"
           @print="arrival.print" @opened="openTimeline()" @close="openTimeline(true)" />
       </template>
       <template #tools>
@@ -337,6 +337,12 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 }
 /* 隐藏时仍按正常内容占位，标题和页脚的淡入不改变书本或画布的高度。 */
 .journey-footer[inert], .journey-page :deep(.journey-intro[inert]) { visibility:hidden; }
+.journey-page:is([data-arrival="preparing"],[data-arrival="lifting"]) .journey-footer,
+.journey-page:is([data-arrival="preparing"],[data-arrival="lifting"]) :deep(.journey-intro) {
+  visibility:visible;
+  animation: retire-tools .18s ease-out both;
+}
+@keyframes retire-tools { to { opacity:0; } }
 .journey-page[data-arrival="awakening"] .journey-footer,
 .journey-page[data-arrival="awakening"] :deep(.journey-intro) {
   visibility:visible;
