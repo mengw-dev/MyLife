@@ -27,7 +27,6 @@ import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 
 const route = useRoute(), router = useRouter(), auth = useAuthStore(), timeline = useTimelineStore()
 const RecordDialog = defineAsyncComponent(() => import('@/modules/timeline/components/DayRecordDialog.vue'))
-const { pageOf, error: indexError, retry: retryIndex } = usePageIndex()
 const preference = ref(catalogPreference(auth.user))
 // 旧的单篇深链沿用经典手稿。目录只为改期或跨页定位读取单篇。
 const catalog = computed(() => route.query.view === 'catalog' || (
@@ -129,6 +128,7 @@ const empty = computed(() => !editor.value && !loading.value && data.value && !r
   && !filterActive.value && page.value === 1 && !requested.value)
 const showCatalog = computed(() => !editor.value && catalog.value && !empty.value)
 const current = computed(() => highlighted.value || (selected.value && itemKey(selected.value)))
+const { pageOf, loading: indexLoading, error: indexError, retry: retryIndex } = usePageIndex()
 
 async function changeView(value: boolean) {
   if (value === catalog.value || removing.value) return
@@ -252,7 +252,8 @@ onMounted(() => {
         <ReadingMode v-if="!editor" class="mobile-mode" :model-value="catalog" classic="分栏" book="目录" @update:model-value="changeView" />
         <button v-if="!editor && (rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
           type="button" aria-label="按日期定位" aria-haspopup="dialog" title="按日期定位" @click="calendarOpen = true">
-          <Calendar aria-hidden="true" width="19" height="19" />
+          <Calendar aria-hidden="true" width="17" height="17" />
+          <span v-if="showCatalog" class="calendar-label">按日期定位</span>
         </button>
         <button v-if="!showCatalog" ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14m6-10-3 3 3 3"/></svg>
@@ -293,12 +294,12 @@ onMounted(() => {
         </AppPopover>
       </div>
 
-      <button v-if="indexError" class="quiet-button" type="button" @click="retryIndex">页码暂不可用，重新读取</button>
       <ResourceState :loading="loading" :error="error" @retry="retry">
         <div ref="catalogRecords" class="catalog-records library-scroll" :class="{ scrolling }" @scroll.passive="onScroll"
           role="region" aria-label="按月浏览记录" tabindex="0">
           <YearbookCatalog v-if="showCatalog && rows.length" :rows="rows" :page-of="pageOf" :closed="closedMonths"
-            :current="current" :busy="removing" @toggle="toggleMonthGroup" @edit="edit" @remove="remove"
+            :current="current" :busy="removing" :index-loading="indexLoading" :index-error="!!indexError"
+            @toggle="toggleMonthGroup" @edit="edit" @remove="remove" @retry-index="retryIndex"
             @select="highlighted = itemKey($event)" />
           <template v-if="!showCatalog">
             <section v-for="[key, items] in months" :key="key" class="month">
@@ -320,7 +321,11 @@ onMounted(() => {
             <RouterLink v-if="keyword" class="search-all" :to="globalSearch">搜索全部内容 ↗</RouterLink>
           </div>
         </div>
-        <nav v-if="data && data.pages>1" class="pages"><button :disabled="page<=1" @click="changePage(page-1)">上一页</button><span>{{ page }} / {{ data.pages }}</span><button :disabled="page>=data.pages" @click="changePage(page+1)">下一页</button></nav>
+        <nav v-if="data && data.pages > 1" class="pages" aria-label="记录列表分页">
+          <button type="button" :disabled="page <= 1" @click="changePage(page - 1)">‹ 上一批</button>
+          <span aria-live="polite" class="batch-number"><b>{{ page }}</b> / {{ data.pages }} 批</span>
+          <button type="button" :disabled="page >= data.pages" @click="changePage(page + 1)">下一批 ›</button>
+        </nav>
       </ResourceState>
     </aside>
     <div v-if="!showCatalog" class="sheet">
@@ -373,7 +378,23 @@ h1 { font:600 24px/1.25 var(--font-serif); letter-spacing:-.04em; }
 .lookup button:is(:hover,:focus-visible) { background:var(--accent-soft); }
 button,summary { border:0; background:transparent; font:inherit; color:var(--accent-deep); cursor:pointer; padding:6px; }
 button:disabled { opacity:.5; }
-.tools,.pages { flex-wrap:wrap; font-size:13px; color:var(--muted); margin:10px 0; }
+.tools { flex-wrap:wrap; font-size:13px; color:var(--muted); margin:10px 0; }
+.pages {
+  display: grid;
+  grid-template-columns: minmax(max-content,1fr) auto minmax(max-content,1fr);
+  gap: 6px;
+  margin: 8px 0 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: var(--type-meta);
+}
+.pages button { min-height:34px; padding: 4px 6px; border-radius: 7px; }
+.pages button:first-child { justify-self: start; }
+.pages button:last-child { justify-self: end; }
+.pages button:is(:hover, :focus-visible):enabled { background: var(--accent-soft); }
+.batch-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.batch-number b { color: var(--ink); }
 .type-field { display:flex; align-items:center; gap:8px; }
 .type-field .el-select { width:108px; }
 .organize :deep(.popover-trigger) { border:0; background:transparent; color:var(--accent-deep); }
@@ -597,17 +618,25 @@ button:disabled { opacity:.5; }
   background:linear-gradient(90deg,rgb(36 22 14 / 4%),transparent 4%),var(--texture),var(--surface);
 }
 .book .catalog-heading { align-items:center; }
-.book .catalog-heading h1 { font:600 clamp(23px,2vw,30px)/1.4 var(--font-serif); }
-.book .pages { justify-content:center; gap:24px; margin-bottom:0; border-top:1px solid var(--line); }
-.book .pages span { font-variant-numeric:tabular-nums; }
+.book .catalog-heading h1 { font:600 clamp(21px,2vw,28px)/1.35 var(--font-serif); }
+.book .catalog-calendar { display:flex; align-items:center; gap:6px; width:auto; padding-inline:10px; border:1px solid var(--line); }
+.book .catalog-calendar svg { flex:none; }
+.calendar-label { white-space:nowrap; font:var(--type-meta); }
+.book .pages {
+  margin-inline: auto;
+  width: min(100%, 760px);
+}
 .book .empty { overflow-wrap:anywhere; }
-.book .catalog-records { border-top:1px solid var(--line); padding-top:12px; }
+.book .catalog-records {
+  border-top:1px solid var(--line);
+  padding-top:4px;
+}
+.library.book :deep(.catalog-records) { --library-scroll-thumb: color-mix(in srgb,var(--line-strong) 54%,transparent); }
 @media(min-width:721px) {
   .book .catalog { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto minmax(0,1fr) auto; column-gap:20px; }
-  .book .catalog-heading, .book .catalog-records, .book .pages, .book .catalog > :deep(.resource-state), .book .catalog > .quiet-button { grid-column:1 / -1; }
-  .book .catalog:has(> .quiet-button) { grid-template-rows:auto auto auto minmax(0,1fr) auto; }
-  .book .lookup { align-self:center; width:100%; max-width:540px; }
-  .book .tools { gap:20px; }
+  .book .catalog-heading, .book .catalog-records, .book .pages, .book .catalog > :deep(.resource-state) { grid-column:1 / -1; }
+  .book .lookup { align-self:center; width:100%; }
+  .book .tools { gap:12px; }
   .book .catalog-heading { margin:0; }
 }
 @media(max-width:720px) {
@@ -617,8 +646,11 @@ button:disabled { opacity:.5; }
   .catalog-heading .mobile-mode { order:3; margin-left:auto; }
   .catalog-heading .primary-link { padding:6px 9px; }
   .catalog-calendar { margin-left:0; order:1; }
+  .calendar-label { display:none; }
+  .book .catalog-calendar { width:36px; padding-inline:8px; justify-content:center; }
   .catalog-heading .primary-link { order:2; }
 }
+@media(max-width:720px) and (pointer:coarse) { .book .catalog-calendar { width:44px; } }
 @media(max-width:380px) {
   .catalog-heading .mobile-mode { order:0; }
   .catalog-heading .primary-link { margin-left:auto; }

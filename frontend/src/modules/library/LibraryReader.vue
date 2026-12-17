@@ -51,6 +51,7 @@ watch([paper, () => props.manuscript], ([element, top]) => {
   if (element && top) element.scrollTop = top
 }, { flush: 'post' })
 const body = computed(() => renderMarkdown(data.value?.content || ''))
+const folio = computed(() => data.value ? props.pageOf(data.value.date) : 0)
 const { scrolling, onScroll } = useScrollActivity()
 function goRecord(row: LibraryItem) {
   void router.push({name:'library', query:{...route.query, view:'split', item:itemKey(row), focusDate:row.date}})
@@ -85,8 +86,8 @@ function openRecordEditor() {
         <button v-if="prev" type="button" class="quiet-button" :title="prev.title || prev.date" @click="goRecord(prev)">← 上一篇</button>
         <button v-else-if="previousPage" type="button" class="quiet-button" @click="emit('previousPage')">← 上一篇</button>
         <button v-else type="button" class="quiet-button" disabled>上一篇</button>
-        <RouterLink :to="bookPage(item, data.date, route.fullPath, false)">
-          年鉴<span v-if="pageOf(data.date)"> · 第 {{ pageOf(data.date) }} 页</span> ↗
+        <RouterLink class="reading-folio" :to="bookPage(item, data.date, route.fullPath, false)">
+          {{ folio ? '年鉴第 ' + folio + ' 页' : '查看当天书页' }} <span aria-hidden="true">↗</span>
         </RouterLink>
         <button v-if="next" type="button" class="quiet-button" :title="next.title || next.date" @click="goRecord(next)">下一篇 →</button>
         <button v-else-if="nextPage" type="button" class="quiet-button" @click="emit('nextPage')">下一篇 →</button>
@@ -137,7 +138,7 @@ function openRecordEditor() {
 }
 .reading-meta {
   margin-top: var(--page-inset);
-  padding-right: 12px;
+  padding-inline-end: max(0px, 47px - var(--page-inset));
   justify-content: space-between;
 }
 .reading-date {
@@ -181,7 +182,7 @@ function openRecordEditor() {
   display:grid;
   grid-template-columns: 1fr auto 1fr;
   align-items:center;
-  gap:6px clamp(12px, 3vw, 48px);
+  gap:6px clamp(8px, 1.5vw, 24px);
   padding-top:16px;
   border-top:1px solid var(--line);
   margin-top:auto;
@@ -191,8 +192,17 @@ function openRecordEditor() {
 .reading-next .quiet-button { padding:4px; background:none; border:none; color:var(--muted); }
 .reading-next button:first-child { justify-self: start; }
 .reading-next button:last-child { justify-self: end; }
-.reading-next a { display:inline-flex; align-items:center; min-height:36px; }
-.reading-next a:first-of-type { grid-column: 2; }
+.reading-folio {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-height:36px;
+  grid-column: 2;
+  color:var(--accent-deep);
+  text-align:center;
+}
+.reading-folio:is(:focus-visible, :hover) { text-decoration: underline; }
 .reading-next button:disabled { opacity:.5; cursor:default; }
 @media (max-width:540px), (min-width:721px) and (max-width:880px) {
   .reading-next { gap:4px; font-size:12px; }
@@ -200,7 +210,7 @@ function openRecordEditor() {
 }
 @media(max-width:360px) {
   .reading-next { grid-template-columns: 1fr 1fr; }
-  .reading-next a:first-of-type { grid-area: 1 / 1 / 2 / -1; justify-self:center; }
+  .reading-folio { grid-area: 1 / 1 / 2 / -1; justify-self:center; }
 }
 @media (prefers-reduced-motion:no-preference) {
   :root:not(.reduce-motion) .library-reading { animation:turn-entry .2s var(--ease-out); }

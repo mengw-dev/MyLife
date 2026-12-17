@@ -66,6 +66,15 @@ function bookPage(item: SearchItem) {
 }
 const scrollKey = computed(() => 'mylife.searchPosition.' + auth.user?.id)
 const records = ref<SearchItem[]>([])
+const folios = computed(() => {
+  const seen = new Set<number>()
+  return records.value.map(item => {
+    const page = asIndex.value ? bookPage(item) : 0
+    if (!page || seen.has(page)) return 0
+    seen.add(page)
+    return page
+  })
+})
 const notice = ref('')
 const selectedHit = ref('')
 const total = ref(0)
@@ -359,8 +368,10 @@ function openSearchResult(item: SearchItem, album = false) {
       <i class="category-line" aria-hidden="true" />
     </div>
 
-    <h2 class="results-heading" aria-live="polite">{{ appliedKeyword ? '搜索结果' : '按日期翻阅' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
-    <button v-if="asIndex && pageError" type="button" class="quiet-button" @click="retryPages">页码暂不可用，重新加载</button>
+    <div class="results-bar">
+      <h2 class="results-heading" aria-live="polite">{{ appliedKeyword ? '搜索结果' : '按日期翻阅' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
+      <button v-if="asIndex && pageError" type="button" class="quiet-button index-retry" @click="retryPages">重试读取书页</button>
+    </div>
     <p v-if="notice" role="status" class="scope-caption">{{ notice }}</p>
     <AppLoading v-if="loading" text="正在读取记录…" />
     <div v-else-if="error" class="result-empty">
@@ -402,12 +413,12 @@ function openSearchResult(item: SearchItem, album = false) {
               <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
             </template>
           </p>
-          <span v-if="asIndex && bookPage(item)" class="folio">第 {{ bookPage(item) }} 页</span>
+          <span v-if="folios[position]" class="folio" :aria-label="'年鉴第 ' + folios[position] + ' 页'">{{ folios[position] }}<small> 页</small></span>
         </button>
       </li>
     </ul>
 
-    <AppPagination reading v-if="!loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+    <AppPagination reading batch v-if="!loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
   </div>
 </template>
 
@@ -419,6 +430,8 @@ function openSearchResult(item: SearchItem, album = false) {
 .search-page :deep(.collection-empty.compact) { padding-block:clamp(14px,4vh,38px); gap:6px; }
 .search-page :deep(.collection-empty.compact p) { margin:4px auto 12px; max-width:27em; line-height:1.8; }
 .search-page :deep(.collection-empty.compact h2) { font:600 24px/1.5 var(--font-serif); }
+.results-bar { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.index-retry { font:var(--type-meta); min-height:32px; white-space:nowrap; }
 .results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:12px 0 0; }
 .results-heading small { color:var(--muted); font:var(--type-meta); }
 .search-bar {
@@ -529,16 +542,18 @@ function openSearchResult(item: SearchItem, album = false) {
 }
 .result-hit[aria-current="true"] { box-shadow:inset 2px 0 var(--warm); }
 .day-number.compact strong { font:500 15px/1.6 var(--font-numeral); white-space:nowrap; }
-.indexed .result-hit { grid-template-columns:58px minmax(0,1fr) auto minmax(78px,max-content); }
+.indexed .result-hit { grid-template-columns:58px minmax(0,1fr) auto minmax(52px,max-content); }
 .indexed .result-title { white-space:normal; overflow-wrap:anywhere; }
 .indexed .hit-photo { width:80px; }
-.folio { grid-column:4; grid-row:1/3; align-self:center; text-align:right; font:600 15px/1.5 var(--font-serif); color:var(--warm); font-variant-numeric:tabular-nums; }
+.folio { grid-column:4; grid-row:1; white-space:nowrap; align-self:center; text-align:right; font:600 15px/1.5 var(--font-serif); color:var(--warm); font-variant-numeric:tabular-nums; }
+.folio small { font:var(--type-meta); }
 @media(max-width:600px) {
   .result-list:not(.indexed) .result-hit { grid-template-columns:45px minmax(0,1fr) auto; }
   .day-number.compact strong { font-size:14px; }
   .indexed .result-hit { grid-template-columns:32px minmax(0,1fr) auto; }
-  .indexed .hit-photo { grid-row:1; width:58px; justify-self:end; }
-  .folio { grid-column:3; grid-row:2; font-size:13px; }
-  .indexed .result-hit:not(:has(.hit-photo)) .folio { grid-row:1/3; }
+  .indexed .hit-photo { grid-row:2; width:49px; align-self:end; justify-self:end; }
+  .indexed .result-hit:not(:has(.folio)) .hit-photo { grid-row:1/3; }
+  .folio { grid-column:3; grid-row:1; font-size:13px; }
+  .folio small { font-size:10px; }
 }
 </style>

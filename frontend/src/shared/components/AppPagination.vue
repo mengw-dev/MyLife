@@ -6,6 +6,7 @@ const props = defineProps<{
   pageSize: number
   pageSizes?: number[]
   reading?: boolean
+  batch?: boolean
   total: number
 }>()
 
@@ -20,9 +21,11 @@ function onChange(page: number, pageSize: number) {
 
 <template>
   <div v-if="props.total > 0 && (props.total > 10 || props.total > props.pageSize || props.page > 1)" class="app-pagination" :class="{ reading }">
-    <nav class="compact-pages" aria-label="分页"><button class="quiet-button" :disabled="page <= 1" @click="onChange(page-1,pageSize)">上一页</button><span>{{ page }} / {{ Math.ceil(total/pageSize) }}</span><button class="quiet-button" :disabled="page * pageSize >= total" @click="onChange(page+1,pageSize)">下一页</button></nav>
+    <nav class="compact-pages" :aria-label="batch ? '结果批次' : '分页'"><button type="button" class="quiet-button" :disabled="page <= 1" @click="onChange(page-1,pageSize)">{{ batch ? '上一批' : '上一页' }}</button><span>{{ batch ? '批次 ' : '' }}{{ page }} / {{ Math.ceil(total/pageSize) }}</span><button type="button" class="quiet-button" :disabled="page * pageSize >= total" @click="onChange(page+1,pageSize)">{{ batch ? '下一批' : '下一页' }}</button></nav>
     <ElPagination
       popper-class="page-size-menu"
+      :prev-text="batch ? '上一批' : undefined"
+      :next-text="batch ? '下一批' : undefined"
       :layout="reading ? 'prev, pager, next, sizes' : 'prev, pager, next, sizes, total'"
       :pager-count="reading ? 5 : 7"
       :total="props.total"
