@@ -1,5 +1,6 @@
 import { starShape } from './components/opening/yearbookStar'
 import { makePaperImpression } from '@/modules/timeline/components/opening/paperImpression'
+import { dryField, dryMs, smooth, soakMs } from '@/modules/timeline/components/opening/starlightTiming'
 import { activeSheets, turnPlan } from './turnGeometry'
 
 export interface InkPoint { x: number; y: number }
@@ -31,7 +32,24 @@ export function landscape(view: HTMLElement) {
   const { clientWidth: width, clientHeight: height } = view
   const origin = starPosition(view)
   if (!origin || !width || !height) return
-  return { origin, paper: makePaperImpression(view, { width, height })?.surface }
+  const route = view.querySelector<SVGPathElement>('.route-line')
+  const span = route?.getTotalLength() ?? 0
+  const ridge = route && span ? Array.from({ length: 65 }, (_, i) => route.getPointAtLength(span * i / 64)) : []
+  const delay = dryField({ width, height }, { x: origin.x * width, y: origin.y * height }, x => {
+    if (!ridge.length) return origin.y * height
+    return ridge.reduce((closest, point) => Math.abs(point.x - x) < Math.abs(closest.x - x) ? point : closest).y
+  })
+  const mask = document.createElement('canvas')
+  const scale = Math.min(1, 240 / Math.max(width, height))
+  mask.width = Math.max(1, Math.round(width * scale))
+  mask.height = Math.max(1, Math.round(height * scale))
+  const alpha = mask.getContext('2d')
+  const pixels = alpha?.createImageData(mask.width, mask.height)
+  const delays = new Uint16Array(mask.width * mask.height)
+  delays.forEach((_, i) => {
+    delays[i] = delay(i % mask.width * width / mask.width, Math.floor(i / mask.width) * height / mask.height)
+  })
+  return { origin, paper: makePaperImpression(view, { width, height })?.surface, mask, alpha, pixels, delays }
 }
 
 export function prepareCanvas(view: HTMLElement) {
@@ -62,31 +80,22 @@ type Landscape = NonNullable<ReturnType<typeof landscape>>
 
 export function wash({ ctx: c, width: w, height: h }: Layer, scene: Landscape, t: number, star = true) {
   const x = scene.origin.x * w, y = scene.origin.y * h
-  const radius = Math.hypot(Math.max(x, w - x), Math.max(y, h - y))
-  const r = radius * 1.15 * t
   c.clearRect(0, 0, w, h)
+  c.save()
+  const { alpha, mask, pixels, delays } = scene
+  if (t < 1 && (!alpha || !pixels)) c.globalAlpha = smooth(t)
   if (scene.paper) c.drawImage(scene.paper, 0, 0, w, h)
   else { c.fillStyle = '#f7efde'; c.fillRect(0, 0, w, h) }
-  if (t < 1) {
-    c.save()
-    c.globalCompositeOperation = 'destination-in'
-    const mask = c.createRadialGradient(x, y, Math.max(0, r - radius * .14), x, y, Math.max(.1, r))
-    mask.addColorStop(0, '#000')
-    mask.addColorStop(1, 'transparent')
-    c.fillStyle = mask
-    c.fillRect(0, 0, w, h)
-    c.restore()
-    c.save()
-    c.strokeStyle = '#efb65c'
-    for (const offset of [0, 22, 51]) {
-      c.beginPath()
-      c.globalAlpha = (1 - t) * (offset === 0 ? .8 : .42)
-      c.arc(x, y, Math.max(0, r - offset), 0, 2 * Math.PI)
-      c.stroke()
+  if (t < 1 && alpha && pixels) {
+    for (let i = 0; i < delays.length; i++) {
+      pixels.data[i * 4 + 3] = 255 * smooth((t * dryMs - delays[i]) / soakMs)
     }
-    c.restore()
+    alpha.putImageData(pixels, 0, 0)
+    c.globalCompositeOperation = 'destination-in'
+    c.drawImage(mask, 0, 0, w, h)
   }
-  if (star) drawStar(c, x, y, 8 + Math.sin(Math.PI * t) * 13)
+  c.restore()
+  if (star) drawStar(c, x, y, 7 + Math.sin(Math.PI * t) * 3)
 }
 
 // 只画正在经过书脊的纸。以三次贝塞尔曲线弯起纸角，用前缘亮边/背面阴影表现叠放。
@@ -95,11 +104,11 @@ function sheet(c: CanvasRenderingContext2D, width: number, height: number, phase
   const lift = Math.sin(angle), edge = width * Math.cos(angle)
   // 让书脊固定，翻起的自由边向上收成纸扇。横向和纵向同时弯曲，
   // 纸顶、纸脚都在裁剪框内，能看出每张纸而非平行的明暗条纹。
-  const bow = width * .29 * lift
-  const rise = height * .105 * lift
+  const bow = width * .21 * lift
+  const rise = height * .10 * lift
   const bend = width * .085 * lift
   const control = edge * .52 + bow
-  const head = height * .122, foot = height * .946
+  const head = height * .1, foot = height * .985
   c.beginPath()
   c.moveTo(0, head)
   c.bezierCurveTo(edge * .18, head - rise * .82, control, head - rise * 1.36, edge, head - rise * .88)
@@ -118,7 +127,7 @@ function sheet(c: CanvasRenderingContext2D, width: number, height: number, phase
   c.fill()
   c.shadowBlur = c.shadowOffsetX = 0
   c.lineWidth = 1.4
-  c.strokeStyle = dark ? '#cdbca7' : '#b29a72'
+  c.strokeStyle = dark ? '#a297a5' : '#b29a72'
   c.stroke()
 }
 
@@ -146,7 +155,7 @@ export function drawTurn(layer: Layer, plan: ReturnType<typeof turnPlan>, t: num
   c.fillStyle = fold
   c.strokeStyle = dark ? '#958372' : '#c7b497'
   c.beginPath()
-  c.roundRect(w * .006, h * .122, w * .988, h * .824, 9)
+  c.roundRect(w * .006, h * .1, w * .988, h * .885, 9)
   c.fill()
   c.stroke()
   c.globalAlpha = coverage

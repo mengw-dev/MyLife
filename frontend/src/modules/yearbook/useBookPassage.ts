@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { bookInMotion, bookPage, isCoverRequested } from './turnState'
 import { drawTurn, landscape, prepareCanvas, wash } from './turnCanvas'
 import { turnPlan } from './turnGeometry'
+import { prepareSeal, type Seal } from './bookSeal'
 
 const scroll = new Set(['timeline', 'timeline-year', 'timeline-month'])
 
@@ -15,19 +16,26 @@ export function useBookPassage() {
   const busy = ref(false)
   const swapping = ref(false)
   let plan = turnPlan(0)
-  let returning = false, sealing = false, departing = false
+  const sealing = ref(false)
+  let returning = false, departing = false
   let frame = 0
   let layer: ReturnType<typeof prepareCanvas>
   let scene: ReturnType<typeof landscape>
   let release: (() => void) | undefined
   let fallback = 0
-  let fold: Animation | undefined
+  let seal: Seal
+  let arriving: HTMLElement | undefined
 
   function finish() {
     cancelAnimationFrame(frame)
     clearTimeout(fallback)
-    fold?.cancel()
-    fold = undefined
+    const focus = seal && (document.activeElement === document.body || document.activeElement?.matches('.skip-passage'))
+    const cover = arriving?.querySelector<HTMLButtonElement>('.cover')
+    seal?.remove()
+    seal = undefined
+    arriving?.removeAttribute('data-sealing')
+    arriving = undefined
+    if (focus) cover?.focus({ preventScroll: true })
     layer?.canvas.remove()
     layer = scene = undefined
     if (busy.value) bookInMotion.value = false
@@ -55,14 +63,18 @@ export function useBookPassage() {
     const fromDay = from.name === 'timeline-day', toDay = to.name === 'timeline-day'
     departing = scroll.has(String(from.name)) && toDay
     returning = fromDay && scroll.has(String(to.name))
-    sealing = returning && isCoverRequested(to.fullPath, auth.generation)
+    sealing.value = returning && isCoverRequested(to.fullPath, auth.generation)
     swapping.value = departing || returning || (fromDay && toDay)
     if (!swapping.value || document.hidden || reducedMotion.value) return
     const start = fromDay ? bookPage(from.params.date) : 0
     const end = toDay ? bookPage(to.params.date) : 0
-    if (!sealing && ((fromDay && !start) || (toDay && !end))) return
+    if (!sealing.value && ((fromDay && !start) || (toDay && !end))) return
     plan = turnPlan(end - start)
-    if (!sealing && !plan.count) return
+    if (!sealing.value && !plan.count) return
+    if (sealing.value) {
+      const current = document.querySelector<HTMLElement>('[data-yearbook-page]')
+      if (!current || !(seal = prepareSeal(current))) return
+    }
     if (departing) {
       const viewport = document.querySelector<HTMLElement>('.journey-page .journey-viewport')
       if (viewport) scene = landscape(viewport)
@@ -73,20 +85,11 @@ export function useBookPassage() {
 
   function leave(el: Element, done: () => void) {
     if (!busy.value) return done()
+    if (sealing.value) return done()
     const view = el.querySelector<HTMLElement>(departing ? '.journey-viewport' : '[data-yearbook-page]')
     if (!view) return done()
     el.setAttribute('inert', '')
     release = done
-    if (sealing) {
-      // 在正在看的正文上收书，不再经过彩色长卷。
-      fold = view.animate([
-        { transform: 'perspective(1800px) rotateY(0)', filter: 'brightness(1)' },
-        { transform: 'perspective(1800px) rotateY(10deg) scaleX(.83)', offset: .58 },
-        { transform: 'perspective(1800px) rotateY(0) scaleX(.52)', filter: 'brightness(.72)' },
-      ], { duration: 850, fill: 'forwards', easing: 'cubic-bezier(.4,0,.2,1)' })
-      run(850, () => {}, finish)
-      return
-    }
     if (departing && scene && (layer = prepareCanvas(view))) {
       run(670, t => wash(layer!, scene!, t), () => {
         release = undefined
@@ -101,6 +104,23 @@ export function useBookPassage() {
   function enter(el: Element, done: () => void) {
     if (!busy.value) return done()
     release = done
+    if (sealing.value) {
+      // 两版挂在同一个渲染帧内。前盖用目标路由的真实封面，落处也取它的实际位置。
+      arriving = el as HTMLElement
+      arriving.setAttribute('data-sealing', '')
+      const deadline = performance.now() + 580
+      function seekCover() {
+        const cover = el.querySelector<HTMLElement>('.yearbook-opening.closed .cover')
+        if (cover && seal?.prepareCover(cover)) return run(900, t => seal?.paint(t), () => {
+          // 先实际绘制与真封面等宽的最后一帧，再交回可交互封面。
+          frame = requestAnimationFrame(() => { frame = requestAnimationFrame(finish) })
+        })
+        if (performance.now() < deadline) frame = requestAnimationFrame(seekCover)
+        else finish()
+      }
+      frame = requestAnimationFrame(seekCover)
+      return
+    }
     frame = requestAnimationFrame(() => {
       const view = el.querySelector<HTMLElement>(returning ? '.journey-viewport' : '[data-yearbook-page]')
       layer?.canvas.remove()
@@ -124,8 +144,9 @@ export function useBookPassage() {
   }
 
   const props = computed(() => swapping.value
-    ? { css: false, onLeave: leave, onEnter: enter, onEnterCancelled: finish, onLeaveCancelled: finish }
-    : {})
+    ? { css: false, mode: sealing.value ? 'default' as const : 'out-in' as const,
+      onLeave: leave, onEnter: enter, onEnterCancelled: finish, onLeaveCancelled: finish }
+    : { mode: 'out-in' as const })
   function escape(event: KeyboardEvent) {
     if (busy.value && event.key === 'Escape') finish()
   }

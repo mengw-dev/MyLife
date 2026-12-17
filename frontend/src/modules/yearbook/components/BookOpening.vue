@@ -31,13 +31,16 @@ let startFrame = 0
 const fastClose = ref(false)
 const gathering = ref(false)
 const sealing = ref(false)
-const closeMs = 780
-const returnLeafMs = 990
+const closeMs = 810
+const returnLeafMs = 890
+let hardCoverPending = false
 
 function skip() {
-  if (sealing.value) {
+  if (sealing.value || hardCoverPending) {
     clearTimeout(timer)
     fastClose.value = true
+    hardCoverPending = false
+    step.value = 'closed'
     turning.value = sealing.value = gathering.value = false
     startFrame = requestAnimationFrame(() => { fastClose.value = false })
     return
@@ -65,23 +68,30 @@ watch([() => props.closing, () => props.returning], ([closing], [wasClosing, was
   clearTimeout(timer)
   // 起星和显纸时扉页也处于 spread，但仍藏在画布后。此时改尺寸应直接落到封面。
   const animate = wasReturning && !fastClose.value && !reducedMotion.value && !document.hidden
-  // 星标先落稳。保持同一张扉页的切片，封面起动后让它再翻完末段。
-  gathering.value = animate && step.value === 'revealing'
+  if (animate && step.value === 'revealing') {
+    // 星星可能先到。扉页与硬壳是两张纸：必须让扉页实物落稳，再启动硬壳。
+    gathering.value = hardCoverPending = true
+    timer = setTimeout(() => closeHardCover(true), 280)
+  } else closeHardCover(animate)
+})
+
+function closeHardCover(animate: boolean) {
+  clearTimeout(timer)
+  hardCoverPending = gathering.value = false
   sealing.value = animate
   fastClose.value = !animate
   step.value = 'closed'
   turning.value = animate
-  if (animate) timer = setTimeout(() => {
-    turning.value = sealing.value = gathering.value = false
-  }, closeMs)
+  if (animate) timer = setTimeout(() => { turning.value = sealing.value = false }, closeMs)
   else startFrame = requestAnimationFrame(() => { fastClose.value = false })
-})
+}
 
 watch(turning, moving => {
   if (moving || step.value !== 'closed' || document.activeElement !== book.value) return
   void nextTick(() => book.value?.querySelector<HTMLButtonElement>('.cover')?.focus({ preventScroll: true }))
 })
 function pageSettled() {
+  if (hardCoverPending) return closeHardCover(true)
   gathering.value = false
   if (step.value !== 'revealing') return
   if (props.closing) step.value = 'spread'
@@ -98,7 +108,7 @@ onMounted(() => {
     const old = sheet.value
     sheet.value = { width, height }
     // 正在弯折的纸背是旧尺寸下的刻度快照。改尺寸后直接交还真实画布，不能拉伸旧刻度。
-    if ((props.closing || sealing.value || step.value === 'revealing') && (Math.abs(old.width - width) >= 1 || Math.abs(old.height - height) >= 1)) {
+    if ((props.closing || sealing.value || hardCoverPending || step.value === 'revealing') && (Math.abs(old.width - width) >= 1 || Math.abs(old.height - height) >= 1)) {
       skip()
     }
   })
@@ -113,7 +123,7 @@ watch(reducedMotion, reduced => {
   if (!reduced) return
   clearTimeout(timer)
   turning.value = false
-  if (props.closing || sealing.value || step.value === 'revealing') skip()
+  if (props.closing || sealing.value || hardCoverPending || step.value === 'revealing') skip()
 })
 
 // 首次绘制纸背时，显卡可能要先准备材质。只在掀页的短段内按实际出帧推进，
@@ -343,7 +353,7 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
   box-shadow:1px 1px #fff1c7,2px 2px #b7a48b,var(--edge) 4px #ecdfbe,
     calc(var(--edge) + 2px) 5px #43384d,3px 7px 11px #170f2652,12px 23px 44px #170f263d;
 }
-.closing.revealing .inside { visibility:visible; transition:none; }
+.closing.revealing .inside, .gathering .inside { visibility:visible; transition:none; }
 .closing .inside :deep(.emblem-star), .closing .page-seal { opacity:0; animation:none; }
 .closing .flyleaf .paper::before { opacity:0; animation:none; }
 .turning footer { opacity: 0; pointer-events: none; }

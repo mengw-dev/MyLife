@@ -34,7 +34,7 @@ const props = defineProps<{
   starSource?: StarSource
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
 }>()
-const emit = defineEmits<{ lifted: []; dried: []; landed: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
+const emit = defineEmits<{ lifted: []; dried: []; landed: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; readDay: [day: number]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
 const { opening, shift, resting, skipOpening } = useJourneyEffects(() => props.position, !!props.previewLevel)
@@ -342,6 +342,14 @@ function handleTickClick(tick: TimeTick, e: MouseEvent) {
   viewport.value?.focus({ preventScroll: true })
   emit('focus', tick)
 }
+// 星点、照片只是移动镜头；日期与标题是明确的阅读入口，包括没有记录的日子。
+function handleDateClick(tick: TimeTick, event: MouseEvent) {
+  if (tick.level !== 'day') {
+    handleTickClick(tick, event)
+    return
+  }
+  if (!props.previewLevel && !props.camera?.shouldSuppressClick(event)) emit('readDay', tick.day)
+}
 function handleMemoryClick(tick: TimeTick, event: MouseEvent) {
   if (tick.level !== 'month') {
     handleTickClick(tick, event)
@@ -451,8 +459,9 @@ onBeforeUnmount(() => {
       </button>
     </template>
     <button v-for="label in labels" :key="label.level + label.key" type="button" class="journey-label" :class="{ current: label.key === selectedKey }"
-      :disabled="label.level !== activeLevel || label.labelOpacity < .2" tabindex="-1"
-      :data-label-time="label.key" :data-label-level="label.level" @click="handleTickClick(label, $event)"
+      :disabled="label.level !== activeLevel || label.labelOpacity < .2" :tabindex="label.level === 'day' && !previewLevel ? 0 : -1"
+      :aria-label="label.level === 'day' && !previewLevel ? '查看 ' + label.key + ' 的当日记录' : undefined"
+      :data-label-time="label.key" :data-label-level="label.level" @click="handleDateClick(label, $event)"
       :style="{ left:label.x+'px', top:label.y+'px', width:label.width+'px', fontSize:label.fontSize+'px', opacity:label.labelOpacity }">{{ label.label }}</button>
     <button v-for="{ point, edge, width: photoWidth, focus } in dayPhotos" :key="'photo:' + point.key"
       type="button" class="node-memory day-photo" :data-photo-date="point.key"
@@ -478,10 +487,10 @@ onBeforeUnmount(() => {
       <span v-if="(note.label.level === 'year' && (yearPreview?.key !== note.label.key || !note.memory.cover)) || (note.label.level === 'month' && note.memory.source === 'profile')" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
     </button>
     <button v-if="note.label.level === 'day'" type="button" class="node-memory day-caption"
-      :data-day-caption="note.label.key" :disabled="activeLevel !== 'day'"
-      :aria-label="[note.memory.label, note.memory.title, note.memory.weatherCode && weatherLabels[note.memory.weatherCode], '选择这一天'].filter(Boolean).join('，')"
+      :data-day-caption="note.label.key" :disabled="activeLevel !== 'day'" tabindex="-1"
+      :aria-label="[note.memory.label, note.memory.title, note.memory.weatherCode && weatherLabels[note.memory.weatherCode], '查看当日记录'].filter(Boolean).join('，')"
       :style="{ left: note.label.x + 'px', top: (routeY(note.label.day) + 17) + 'px', width: note.column + 'px', opacity: note.alpha }"
-      @click="handleTickClick(note.label, $event)">
+      @click="handleDateClick(note.label, $event)">
       <span class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
       <WeatherLabel v-if="(note.label.key === selectedKey || !photoMotion) && note.column >= 36 && note.memory.weatherCode && routeY(note.label.day) + 92 < height - (previewLevel ? 0 : 46)"
         :code="note.memory.weatherCode" still class="day-weather" :class="{ compact: note.column < (note.memory.weatherCode === 'RAINBOW' ? 72 : 48) }" />
@@ -627,6 +636,7 @@ onBeforeUnmount(() => {
   box-shadow:0 2px 7px #24193326;
 }
 .day-photo :deep(.app-image) { border-radius:inherit; }
+.journey-label[data-label-level="day"]:enabled:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px; }
 .journey-label.current { color:var(--warm); font-weight:650; }
 
 .period-heading { position:absolute; z-index:3; padding:4px 0; background:none; border:0; color:var(--ink-2); font:500 15px/1.45 var(--font-serif); white-space:nowrap; }

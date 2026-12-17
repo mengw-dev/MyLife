@@ -270,7 +270,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
     <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @lifted="arrival.dry" @landed="arrival.land" @dried="arrival.returnStar"
       @finish="finishArrival"
-      :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
+      :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @read-day="openDay(dateKey($event))" @inspect="showPeriodPreview">
       <template #book="{ viewport, paperReady }">
         <BookOpening v-if="coverOpen" ref="book" :total="index.dates.value.length"
           :viewport="viewport" :paper-ready="paperReady" :closing="arrival.closing.value"
@@ -331,10 +331,11 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   display:inline-flex; align-items:center; gap:7px; padding:6px 10px; min-height:40px;
   background:none; color:var(--ink-2); border:0; border-radius:10px; font:var(--type-meta);
 }
-.memory-actions :is(.close-book,.open-book) { order:3; }
+.memory-actions :is(.close-book,.open-book) { order:3; justify-content:center; min-inline-size:102px; }
 .memory-actions :is(.close-book,.open-book) svg { width:18px; height:18px; }
 .memory-actions .open-book,.memory-actions button:hover { color:var(--warm); }
 .journey-context[inert],.memory-actions [inert],.memory-actions:has(.open-book)::before { visibility:hidden; }
+.journey-page[data-sealing] :deep(.yearbook-opening), .journey-page[data-sealing] .journey-footer { visibility:hidden; }
 .memory-actions { display:flex; align-items:center; margin-inline-start:auto; }
 .memory-actions .random-page { color:var(--warm); font:600 16px var(--font-serif); }
 .memory-actions::before { content:''; height:15px; width:1px; background:var(--line-strong); order:1; }

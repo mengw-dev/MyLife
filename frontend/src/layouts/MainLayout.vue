@@ -21,7 +21,7 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
   <AppHeader />
   <main id="main-content" class="main-body">
     <RouterView v-slot="{ Component, route: current }">
-      <Transition v-bind="passage" :name="transition" mode="out-in">
+      <Transition v-bind="passage" :name="transition">
         <component :is="Component" :key="Number(current.meta.depth) <= 3 ? 'timeline-journey' : current.path" />
       </Transition>
     </RouterView>
