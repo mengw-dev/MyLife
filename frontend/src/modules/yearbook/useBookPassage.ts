@@ -33,6 +33,7 @@ export function useBookPassage() {
     const cover = arriving?.querySelector<HTMLButtonElement>('.cover')
     seal?.remove()
     seal = undefined
+    arriving?.removeAttribute('inert')
     arriving?.removeAttribute('data-sealing')
     arriving = undefined
     if (focus) cover?.focus({ preventScroll: true })
@@ -104,9 +105,11 @@ export function useBookPassage() {
   function enter(el: Element, done: () => void) {
     if (!busy.value) return done()
     release = done
+    arriving = el as HTMLElement
+    // 翻页时只保留布局上的跳过入口，防止下层按钮和弹窗穿透正在翻动的书页。
+    arriving.setAttribute('inert', '')
     if (sealing.value) {
       // 两版挂在同一个渲染帧内。前盖用目标路由的真实封面，落处也取它的实际位置。
-      arriving = el as HTMLElement
       arriving.setAttribute('data-sealing', '')
       const deadline = performance.now() + 580
       function seekCover() {
