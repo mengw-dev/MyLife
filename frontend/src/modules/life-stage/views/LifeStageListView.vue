@@ -243,7 +243,7 @@ onMounted(loadLifeStages)
   <div class="list-page scroll-page">
     <header class="page-head">
       <div>
-        <h1 class="page-title">人生阶段</h1>
+        <h1 class="page-title">人生篇章</h1>
         <p v-if="list.length" class="page-sub">共 {{ list.length }} 个阶段</p>
       </div>
       <ElButton v-if="list.length || error" type="primary" @click="openCreate">新建阶段</ElButton>
@@ -256,7 +256,7 @@ onMounted(loadLifeStages)
     </div>
     <CollectionEmpty v-else-if="!list.length" illustration="flag" title="给一段时光起个名字"
       description="比如大学四年，或来到新城市的第一年。" action="新建阶段" @action="openCreate" />
-    <div v-else class="stage-grid scroll-content" tabindex="0" aria-label="人生阶段">
+    <div v-else class="stage-grid scroll-content" tabindex="0" aria-label="人生篇章">
       <article v-for="s in list" :key="s.id" class="chapter">
         <time :datetime="s.startDate">{{ s.startDate.slice(0,4) }}</time>
         <div class="chapter-copy">

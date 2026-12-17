@@ -2,10 +2,10 @@
 import { ElOption, ElSelect } from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { todayKey } from '@/shared/utils/date'
 import { useReadingSize, type ReadingSize } from '@/shared/composables/useReadingSize'
 import {
+  isValidJourneyStartYear,
   readJourneyStartPreference,
   saveJourneyStartPreference,
   type JourneyStartPreference,
@@ -23,13 +23,7 @@ const mode = ref<JourneyStartPreference['mode']>('continue')
 const year = ref(Number(todayKey().slice(0, 4)))
 const notice = ref('')
 const saveFailed = ref(false)
-const timeline = useTimelineStore()
-const validYear = computed(() => Number.isInteger(year.value)
-  && year.value >= timeline.range.firstYear && year.value <= timeline.range.lastYear)
-
-watch(mode, value => {
-  if (value === 'year' && timeline.boundsGeneration !== auth.generation) void timeline.refreshBounds()
-})
+const validYear = computed(() => isValidJourneyStartYear(year.value))
 
 watch(() => auth.user?.id, () => {
   if (!auth.user) return
@@ -61,18 +55,18 @@ function saveOpeningPosition() {
       </div>
     </fieldset>
     <form v-show="opening" class="opening-preference" @submit.prevent="saveOpeningPosition">
-      <label>年鉴打开位置
-        <ElSelect v-model="mode" aria-label="年鉴打开位置" @change="notice = ''">
+      <label>开卷位置
+        <ElSelect v-model="mode" aria-label="开卷位置" @change="notice = ''">
           <ElOption value="continue" label="继续上次浏览" />
           <ElOption value="recent" label="最近有记录的日期" />
           <ElOption value="year" label="固定到某个年份" />
         </ElSelect>
       </label>
       <label v-if="mode === 'year'">固定年份
-        <input v-model.number="year" type="number" :min="timeline.range.firstYear" :max="timeline.range.lastYear" required @input="notice = ''">
-        <span v-if="!validYear">请选择 {{ timeline.range.firstYear }} 至 {{ timeline.range.lastYear }} 年</span>
+        <input v-model.number="year" type="number" min="1000" max="9999" required @input="notice = ''">
+        <span v-if="!validYear">请选择 1000 至 9999 年</span>
       </label>
-      <button type="submit" class="quiet-button" :disabled="mode === 'year' && !validYear">保存打开位置</button>
+      <button type="submit" class="quiet-button" :disabled="mode === 'year' && !validYear">保存开卷位置</button>
       <p v-if="notice" class="save-status" role="status" :class="{ failed: saveFailed }">{{ notice }}</p>
     </form>
   </div>

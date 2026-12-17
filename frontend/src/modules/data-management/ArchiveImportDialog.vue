@@ -77,7 +77,7 @@ async function importArchive() {
       {{ busy === 'check' ? '正在上传并检查…' : '检查资料包' }}
     </button>
     <div v-if="overview" class="archive-overview">
-      <p v-if="overview.imported" role="status">此资料包已导入，可以前往记录目录或年鉴查看。</p>
+      <p v-if="overview.imported" role="status">此资料包已导入，可以前往记录库或年鉴查看。</p>
       <p v-else>资料包中的日记、笔记、照片等会作为新资料加入当前账号。已有资料会保留。<template v-if="overview.schemaVersion === 1">旧版包可能不含月度回顾或原图校验值。</template></p>
       <dl aria-label="包内记录">
         <div v-for="row in countRows" :key="row.key">

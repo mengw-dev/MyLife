@@ -36,8 +36,8 @@ const chapter = ref('appearance')
 const preference = ref<'paper' | 'reading' | 'opening'>('paper')
 const preferenceGroups = { paper: '纸张与色调', reading: '阅读', opening: '开卷' } as const
 const sections = computed(() => [
-  { id: 'appearance', title: '外观与阅读' },
-  { id: 'scene', title: '时间线场景' },
+  { id: 'appearance', title: '装帧与阅读' },
+  { id: 'scene', title: '长卷风景' },
   { id: 'account', title: auth.user?.trial ? '本次体验' : '账号与安全' },
   ...(accountArchiveAvailable && auth.user && !auth.user.trial ? [{ id: 'archive', title: '个人资料' }] : []),
   ...(!auth.user?.trial ? [{ id: 'sessions', title: '登录设备' }] : []),
@@ -159,7 +159,7 @@ async function deleteAccount() {
 <template>
   <section class="app-page account-page scroll-page">
     <header class="workspace-heading">
-      <h1>设置</h1>
+      <h1>年鉴装帧与个人设置</h1>
       <nav aria-label="设置栏目">
         <button v-for="section in sections" :key="section.id" type="button" :aria-pressed="chapter === section.id"
           @click="chapter = section.id">{{ section.title }}</button>
@@ -184,7 +184,7 @@ async function deleteAccount() {
         </div>
       </aside>
       <div class="settings-chapters">
-        <section v-show="chapter === 'appearance'" class="settings-panel" aria-label="外观与阅读">
+        <section v-show="chapter === 'appearance'" class="settings-panel" aria-label="装帧与阅读">
           <div class="chapter-body preferences">
             <div class="preference-tabs" role="group" aria-label="阅读设置分组">
               <button v-for="(label, key) in preferenceGroups" :key="key" type="button"
@@ -193,8 +193,8 @@ async function deleteAccount() {
             <div v-show="preference === 'paper'">
               <AppearanceFields show-theme-label part="theme" />
               <div class="pref-row">
-                <h3>页面质感</h3>
-                <fieldset class="night-options materials" aria-label="页面质感">
+                <h3>书页质感</h3>
+                <fieldset class="night-options materials" aria-label="书页质感">
                   <label v-for="(label, key) in papers" :key="key">
                     <input type="radio" name="paper-feel" :value="key" :checked="paper === key" @change="setPaper(key)">
                     <span><i class="texture-sample" :class="key" aria-hidden="true" />{{ label }}</span>
@@ -227,7 +227,7 @@ async function deleteAccount() {
             <div v-show="preference === 'opening'"><CoverSettings /></div>
           </div>
         </section>
-        <section v-show="chapter === 'scene'" class="settings-panel" aria-label="时间线场景">
+        <section v-show="chapter === 'scene'" class="settings-panel" aria-label="长卷风景">
           <div class="chapter-body">
             <SceneMotionSwitch class="background-motion" />
             <TimelineScenePicker v-if="chapter === 'scene'" />

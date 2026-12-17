@@ -35,10 +35,10 @@ export const routes: RouteRecordRaw[] = [
     path: '/timeline',
     component: MainLayout,
     children: [
-      { path: '', name: 'timeline', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '人生时间线', depth: 1 } },
+      { path: '', name: 'timeline', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '岁月长卷', depth: 1 } },
       { path: 'year/:year', name: 'timeline-year', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '年度章节', depth: 2 } },
-      { path: 'year/:year/month/:month', name: 'timeline-month', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '月份长廊', depth: 3 } },
-      { path: 'day/:date', name: 'timeline-day', component: () => import('@/modules/timeline/views/DayDetailView.vue'), meta: { title: '当日记录', depth: 4, dayWorkspace: true } },
+      { path: 'year/:year/month/:month', name: 'timeline-month', component: () => import('@/modules/timeline/views/JourneyView.vue'), meta: { title: '月度序言', depth: 3 } },
+      { path: 'day/:date', name: 'timeline-day', component: () => import('@/modules/timeline/views/DayDetailView.vue'), meta: { title: '正文书页', depth: 4, dayWorkspace: true } },
       { path: 'day/:date/:type/:id', name: 'timeline-entry', component: () => import('@/modules/timeline/views/EntryReadingView.vue'), meta: { title: '阅读记录', depth: 5 } },
     ],
   },
@@ -46,7 +46,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/account',
     component: MainLayout,
     children: [
-      { path: 'settings', name: 'account-settings', component: () => import('@/modules/settings/views/SettingsView.vue'), meta: { title: '设置' } },
+      { path: 'settings', name: 'account-settings', component: () => import('@/modules/settings/views/SettingsView.vue'), meta: { title: '年鉴装帧与个人设置' } },
     ],
   },
   {
@@ -85,7 +85,7 @@ export const routes: RouteRecordRaw[] = [
       { path: 'knowledge/notes/:id(\\d+)', name: 'manage-note-read', component: () => import('@/modules/knowledge/views/KnowledgeNoteReadingView.vue'), meta: { title: '阅读笔记' } },
       { path: 'knowledge/notes/:id/edit', name: 'manage-note-edit', component: () => import('@/modules/knowledge/views/KnowledgeNoteEditorView.vue'), meta: { title: '编辑笔记' } },
       { path: 'study-records', name: 'manage-study', component: () => import('@/modules/study/views/StudyRecordListView.vue'), meta: { title: '学习记录' } },
-      { path: 'stages', name: 'manage-stages', component: () => import('@/modules/life-stage/views/LifeStageListView.vue'), meta: { title: '人生阶段' } },
+      { path: 'stages', name: 'manage-stages', component: () => import('@/modules/life-stage/views/LifeStageListView.vue'), meta: { title: '人生篇章' } },
       { path: 'events', name: 'manage-events', component: () => import('@/modules/event/views/EventListView.vue'), meta: { title: '重要事件' } },
       { path: 'albums', name: 'manage-albums', component: () => import('@/modules/media/views/AlbumView.vue'), meta: { title: '相册' } },
       { path: 'months', name: 'manage-months', component: () => import('@/modules/timeline/views/MonthProfilesView.vue'), meta: { title: '月度回顾' } },
