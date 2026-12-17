@@ -4,7 +4,7 @@ import AppImage from './AppImage.vue'
 import { uploadMedia } from '@/shared/api/mediaUpload'
 import { mediaThumbnailUrl, photoAccept, photoHint, photoValidationError } from '@/shared/utils/media'
 
-const props = withDefaults(defineProps<{ modelValue: string[]; limit?: number; disabled?: boolean; ratio?: string; illustration?: string | null; replaceable?: boolean }>(), { limit: 50, ratio: '1 / 1' })
+const props = withDefaults(defineProps<{ modelValue: string[]; limit?: number; disabled?: boolean; ratio?: string; illustration?: string | null; replaceable?: boolean; album?: boolean }>(), { limit: 50, ratio: '1 / 1' })
 const emit = defineEmits<{ 'update:modelValue': [ids: string[]]; uploading: [active: boolean]; 'remove-illustration': [] }>()
 const input = ref<HTMLInputElement>()
 const busy = ref(false)
@@ -55,17 +55,17 @@ function removeAttachment(id: string) {
 </script>
 
 <template>
-  <div class="attachments" :class="{ strip: replaceable }">
+  <div class="attachments" :class="{ strip: replaceable, album }">
     <div v-if="illustration || modelValue.length" class="attached-grid">
       <div v-if="illustration" class="attached-item">
-        <AppImage :src="illustration" alt="示例插图" :ratio="ratio" />
+        <AppImage :natural="album" :src="illustration" alt="示例插图" :ratio="ratio" />
         <button type="button" class="remove-photo" aria-label="移除示例插图"
           :disabled="disabled || busy" @click="emit('remove-illustration')">×</button>
         <button type="button" class="replace-photo" :disabled="disabled || busy || modelValue.length >= limit"
           @click="choosePhoto('illustration')">更换插图</button>
       </div>
       <div v-for="(id, index) in modelValue" :key="id" class="attached-item">
-        <AppImage :src="mediaThumbnailUrl(id)" :alt="'已关联照片 ' + (index + 1)" :ratio="ratio" />
+        <AppImage :natural="album" :src="mediaThumbnailUrl(id, album ? 'medium' : 'small')" :alt="'已关联照片 ' + (index + 1)" :ratio="ratio" />
         <button type="button" class="remove-photo" :aria-label="'移除照片 ' + (index + 1)"
           :disabled="disabled || busy" @click="removeAttachment(id)">×</button>
         <button v-if="replaceable" type="button" class="replace-photo" :aria-label="'更换照片 ' + (index + 1)"
@@ -75,7 +75,7 @@ function removeAttachment(id: string) {
     <input ref="input" type="file" :accept="photoAccept" hidden @change="uploadAttachment">
     <div class="add-photo">
       <button type="button" class="quiet-button" :disabled="disabled || busy || (limit > 1 && modelValue.length >= limit)"
-      @click="choosePhoto()">{{ busy ? '正在上传…' : limit === 1 && modelValue.length ? '更换封面' : '＋ 上传照片' }}</button>
+      :title="album ? photoHint : undefined" @click="choosePhoto()">{{ busy ? '正在上传…' : limit === 1 && modelValue.length ? '更换封面' : '＋ 上传照片' }}</button>
       <p class="attachment-hint">{{ photoHint }}</p>
     </div>
     <p v-if="error" class="attachment-error" role="alert">{{ error }}</p>
@@ -105,4 +105,15 @@ function removeAttachment(id: string) {
 .attachment-hint, .attachment-error { font-size: 12px; margin: 5px 0; }
 .attachment-hint { color: var(--muted); }
 .attachment-error { color: var(--danger); }
+.album .attached-grid { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:14px; }
+.album .attached-item { width:100%; padding:5px; background:var(--surface); border:1px solid var(--line); }
+.album .attached-item:first-child:nth-last-child(odd) { grid-column:1/-1; }
+.album .remove-photo { top:10px; right:10px; }
+.album .replace-photo {
+  position:absolute; bottom:10px; right:10px; width:auto; max-width:calc(100% - 20px);
+  padding:3px 10px; color:var(--ink); background:var(--surface); border-radius:16px;
+}
+.album :deep(.natural img) { border-radius:2px; }
+.album .add-photo { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.album .attachment-hint { flex:1 1 145px; }
 </style>

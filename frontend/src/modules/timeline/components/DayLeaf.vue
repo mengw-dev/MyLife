@@ -174,10 +174,36 @@ const photo = ref<(typeof images.value)[number]>()
   .paired .day-leaf .album { margin-block:6px 0; }
   .paired .day-leaf .text :deep(p:last-child) { margin-bottom:0; }
 }
-.day-leaf:only-child:not(.with-album):not(:has(.long-prose)) :is(header,h2,.spread-content .prose),
-.day-leaf:only-child:not(.with-album):not(:has(.long-prose)) :deep(.afterthoughts) { width:100%; }
 .day-leaf.simple { display:block; }
 .day-leaf.simple :is(header,h2,.spread-content .prose), .day-leaf.simple :deep(.afterthoughts) { width:100%; columns:auto; }
 .day-leaf.simple .spread-content { display:block; }
 .day-leaf.simple .album { max-width:620px; margin:16px auto; --reading-photo-height:40dvh; }
+
+/* 短文将补写入口推到页底，长文保留自然高度。 */
+@media(min-width:681px) and (min-height:620px) {
+  .day-leaf:not(.with-album), .day-leaf.simple { display:flex; flex-direction:column; }
+  .day-leaf :deep(.afterthoughts) { display:flex; flex-direction:column; flex:1; }
+  .day-leaf :deep(.afterthoughts > .write) { align-self:flex-start; margin-top:auto; }
+}
+@media(min-width:900px) and (min-height:620px) {
+  .paired .day-leaf { display:flex; flex-direction:column; }
+  .with-album :deep(.afterthoughts) { align-self:stretch; }
+}
+
+/* 单栏里先给正文、补写留足空间，照片按剩余高度等比缩放。 */
+@media(min-width:681px) and (min-height:620px) {
+  .single .day-leaf.simple .spread-content:has(.single-print),
+  .paired .day-leaf .spread-content:has(.single-print) { display:contents; }
+  :is(.single .day-leaf.simple, .paired .day-leaf) .album.single-print {
+    flex:1 0 110px; container-type:size; justify-items:center;
+    width:100%; margin:6px auto; align-content:center;
+  }
+  :is(.single .day-leaf.simple, .paired .day-leaf) .single-print button {
+    --reading-photo-height:clamp(92px,calc(100cqh - 12px),400px); max-width:100%;
+  }
+  :is(.single .day-leaf.simple, .paired .day-leaf):has(.single-print) :deep(.afterthoughts) {
+    flex:none; margin-top:6px; padding:0; border:0;
+  }
+  .single .day-leaf.simple .prose :deep(p:last-child) { margin-bottom:0; }
+}
 </style>

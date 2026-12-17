@@ -34,7 +34,7 @@ const catalog = computed(() => route.query.view === 'catalog' || (
   route.query.view !== 'split' && !route.query.item && reading.modes.library))
 const keyword = computed(() => String(route.query.q || ''))
 const type = computed(() => String(route.query.types || ''))
-const chapter = computed(() => catalog.value && !keyword.value ? chapterRange(route.query.chapter) : undefined)
+const chapter = computed(() => !keyword.value ? chapterRange(route.query.chapter) : undefined)
 const page = computed(() => readPageNumber(route.query.page))
 const term = ref(keyword.value)
 const globalSearch = computed(() => searchAll(keyword.value, route.fullPath))
@@ -143,7 +143,7 @@ async function changeView(value: boolean) {
   const target = router.resolve({
     name: 'library',
     query: {
-      ...route.query, chapter: undefined, page: chapter.value ? undefined : route.query.page, view: value ? 'catalog' : 'split',
+      ...route.query, view: value ? 'catalog' : 'split',
       cursor: !route.query.item ? key : undefined,
       item: route.query.item ? key : undefined,
     },
@@ -260,7 +260,7 @@ onMounted(() => {
       <div class="catalog-heading">
         <h1>{{ showCatalog ? '年鉴目录' : '我的记录' }}</h1>
         <ReadingMode v-if="!editor" class="mobile-mode" :model-value="catalog" label="记录库" @update:model-value="changeView" />
-        <button v-if="showCatalog && chapter" type="button" class="all-months quiet-button" @click="openChapter()">全部月份</button>
+        <button v-if="!editor && chapter" type="button" class="all-months quiet-button" @click="openChapter()">全部月份</button>
         <button v-if="!editor && (rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
           type="button" aria-label="按日期定位" aria-haspopup="dialog" title="按日期定位" @click="calendarOpen = true">
           <Calendar aria-hidden="true" width="17" height="17" />
@@ -334,9 +334,9 @@ onMounted(() => {
           </div>
         </div>
         <nav v-if="data && data.pages > 1" class="pages" aria-label="记录列表分页">
-          <button type="button" :disabled="page <= 1" @click="changePage(page - 1)">‹ 较新记录</button>
+          <button type="button" :disabled="page <= 1" @click="changePage(page - 1)">‹ 上一页</button>
           <span aria-live="polite" class="batch-number"><b>{{ (page - 1) * data.pageSize + 1 }}–{{ (page - 1) * data.pageSize + rows.length }}</b> / {{ data.total }} 条</span>
-          <button type="button" :disabled="page >= data.pages" @click="changePage(page + 1)">更早记录 ›</button>
+          <button type="button" :disabled="page >= data.pages" @click="changePage(page + 1)">下一页 ›</button>
         </nav>
       </ResourceState>
     </aside>
@@ -384,7 +384,7 @@ onMounted(() => {
 .catalog { min-width:0; position:sticky; top:calc(var(--header-height) + 16px); max-height:max(320px,calc(100dvh - var(--header-height) - 116px)); overflow:auto; scrollbar-width:thin; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:var(--shadow-card); padding:16px; }
 .catalog-heading,.lookup,.tools,.pages,.sheet-nav { display:flex; align-items:center; gap:10px; }
 .catalog-heading,.tools,.pages,.sheet-nav { justify-content:space-between; }
-.catalog-heading { align-items:flex-end; margin-bottom:12px; }
+.catalog-heading { flex-wrap:wrap; align-items:flex-end; margin-bottom:12px; }
 .catalog-eyebrow { display:block; margin-bottom:5px; color:var(--warm); font:600 9px/1.4 var(--font-sans); letter-spacing:.16em; }
 h1 { font:600 24px/1.25 var(--font-serif); letter-spacing:-.04em; }
 .lookup { background:var(--bg); border:1px solid var(--line); padding:0 6px 0 12px; border-radius:11px; }
@@ -468,6 +468,7 @@ button:disabled { opacity:.5; }
     overscroll-behavior-y:contain;
     scrollbar-gutter:stable;
   }
+  .book .catalog-records { container-type:size scroll-state; }
   .catalog-records {
     container-type: scroll-state;
     scroll-padding-block: 42px 18px;

@@ -49,6 +49,6 @@ test('搜索页面按照片类型和日期、阶段条件请求统一查询', as
   await new Promise(resolve => setImmediate(resolve))
   const result = requests.filter(config => config.url === '/search')
   assert.equal(result.length, 1)
-  assert.deepEqual(result[0].params, { ...query, page: 1, pageSize: 10 })
+  assert.deepEqual(result[0].params, { ...query, page: 1, pageSize: 20 })
   assert.ok(!requests.some(config => config.url === '/media'))
 })

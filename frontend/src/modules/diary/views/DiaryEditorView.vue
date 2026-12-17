@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DiaryFormInitialValues, DiaryFormSubmission } from '../types/diary-form'
 import { openDiaryPreviewKey } from '@/modules/timeline/composables/editorPreview'
-import { computed, inject, onBeforeUnmount, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/shared/api/http'
 import DraftTextRecovery from '@/shared/components/DraftTextRecovery.vue'
@@ -24,8 +24,8 @@ import { diaryApi, isDiaryVersionConflict, type DiarySaveRequest } from '../api/
 import { isCloudDraftConflict, type DiaryDraftFields } from '../api/diaryDraft.api'
 import { useCloudDiaryDraft } from '../useCloudDiaryDraft'
 
-const props = defineProps<{ inlineId?: string }>()
-const emit = defineEmits<{ close: []; saved: [entry: { type: 'diary'; id: string; date: string }] }>()
+const props = defineProps<{ inlineId?: string; spread?: boolean }>()
+const emit = defineEmits<{ ready: []; close: []; saved: [entry: { type: 'diary'; id: string; date: string }] }>()
 const route = useRoute()
 const openPreview = inject(openDiaryPreviewKey, undefined)
 const router = useRouter()
@@ -144,6 +144,9 @@ const { data: initial, loading, error, retry } = useResource<DiaryFormInitialVal
   return { title: '', content: '', recordDate: typeof from === 'string' && validDateKey(from) ? from : todayKey(),
     stageId: back && typeof stage === 'string' && /^[1-9]\d{0,18}$/.test(stage) ? stage : '', mediaIds: [] }
 })
+
+// 读取草稿和原文时保留书页，避免正文先缩成一行加载提示。
+watch(loading, busy => { if (props.inlineId && !busy) emit('ready') })
 
 useUnsavedGuard(() => auth.isLoggedIn && (
   state.value === 'saving' || uploading.value || cloud.pendingClear.value
@@ -269,8 +272,8 @@ function retryCreation() {
 </script>
 
 <template>
-  <section :class="inlineId ? 'inline-editor' : 'editor-page scroll-page'">
-    <div class="editor-nav">
+  <section :data-opening="(inlineId && loading) || undefined" :class="inlineId ? 'inline-editor' : 'editor-page scroll-page'">
+    <div v-if="!inlineId || error || loading" class="editor-nav">
       <button type="button" class="back-link quiet-button" :disabled="editorBusy || uploading" @click="cancel">
         {{ inlineId ? '← 返回当天' : fromList ? '← 返回查找日记' : back && router.resolve(back).name === 'timeline-day' ? '← 返回当天' : back || savedId ? '← 返回阅读' : '← 返回记录库' }}
       </button>
@@ -312,7 +315,7 @@ function retryCreation() {
         </template>
         <p v-if="cloudMessage" role="status">{{ cloudMessage }}</p>
       </div>
-      <DiaryForm class="scroll-content" v-if="initial && state !== 'saved'" :key="editorVersion" :draft-key="key" :initial="initial" :mode="isEdit ? 'edit' : 'create'"
+      <DiaryForm :inline="!!inlineId" :spread="spread" :class="{ 'scroll-content': !inlineId }" v-if="initial && state !== 'saved'" :key="editorVersion" :draft-key="key" :initial="initial" :mode="isEdit ? 'edit' : 'create'"
         :submitting="state === 'saving'" :locked="locked || cancelling || cloudAction" :version-conflict="versionConflict"
         :cloud-conflict="cloud.status.value === 'conflict'" :restored-cloud="restoredCloud" @uploading="uploading = $event" @draft-changed="cloud.setFields"
         @reviewed-version="finishVersionReview" @submit="saveDiary" @cancel="cancel" />
@@ -321,7 +324,14 @@ function retryCreation() {
 </template>
 
 <style scoped>
-.inline-editor { max-width:840px; margin:auto; }
+.inline-editor { display:flex; flex-direction:column; min-width:0; padding:18px 0 30px; }
+.inline-editor[data-opening] { position:absolute; inset:0 0 auto auto; z-index:2; background:var(--surface); border-radius:10px;
+  animation:show-loading .1s .3s backwards;
+}
+@keyframes show-loading { from { opacity:0; } to { opacity:1; } }
+@media(min-width:900px) {
+  .inline-editor { padding:10px 0 12px; }
+}
 .inline-editor :deep(.diary-form) { padding:0; border:none; box-shadow:none; background:none; }
 .editor-page { max-width:860px; margin:0 auto; padding-top:0; }
 .editor-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }

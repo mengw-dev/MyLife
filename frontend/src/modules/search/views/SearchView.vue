@@ -53,7 +53,8 @@ function resetScope() {
 watch([from, to], () => { filterError.value = '' })
 const type = ref<'' | SearchType>('')
 const page = computed(() => readPageNumber(route.query.page))
-const pageSize = computed(() => readPageNumber(route.query.pageSize, 10, 100))
+// 旧版分页链接省略了每页 10 条的参数，翻回旧链接时保留原范围。
+const pageSize = computed(() => readPageNumber(route.query.pageSize, page.value > 1 ? 10 : 20, 100))
 const list = ref<HTMLUListElement>()
 const { asIndex, changeMode } = useSearchMode(list)
 const { pageOf, error: pageError, retry: retryPages } = usePageIndex(undefined, () => asIndex.value)
@@ -70,8 +71,8 @@ function compactPhoto(item: SearchItem, position: number) {
 
 function resultImage(item: SearchItem, position: number) {
   const next = records.value[position + 1]
-  // 索引把缩略图留给照片条目，正文仍按原有日期和页码打开。
-  if (asIndex.value && expanded.value.has(item.date) && next && compactPhoto(next, position + 1)) return
+  // 展开后把缩略图留给照片条目，正文仍按原有日期和页码打开。
+  if (expanded.value.has(item.date) && next && compactPhoto(next, position + 1)) return
   return imageFor(item)
 }
 
@@ -97,12 +98,9 @@ function dayRows(item: SearchItem) {
   return item.type === 'note' ? [item] : dayGroups.value.get(item.date) ?? []
 }
 const folios = computed(() => {
-  const seen = new Set<number>()
   return records.value.map(item => {
-    const page = asIndex.value ? bookPage(item) : 0
-    if (!page || seen.has(page)) return 0
-    seen.add(page)
-    return page
+    if (!asIndex.value || dayRows(item)[0] !== item) return 0
+    return dayRows(item).map(bookPage).find(Boolean) ?? 0
   })
 })
 const notice = ref('')
@@ -242,7 +240,7 @@ async function runSearch(p: number) {
 }
 
 async function replacePage(p: number, relocated = false) {
-  const target = { name: 'search', query: { ...route.query, page: p > 1 ? p : undefined },
+  const target = { name: 'search', query: { ...route.query, pageSize: pageSize.value, page: p > 1 ? p : undefined },
     state: { libraryOrigin: window.history.state?.libraryOrigin } }
   try {
     const saved = JSON.parse(sessionStorage.getItem(scrollKey.value) || 'null')
@@ -255,7 +253,7 @@ async function replacePage(p: number, relocated = false) {
 
 function navigateSearch(keyword: string, selected: string, p: number, size: number, scope = appliedScope.value) {
   const query = { fromCatalog: route.query.fromCatalog, q: keyword || undefined, types: selected || undefined, page: p > 1 ? p : undefined,
-    pageSize: size === 10 ? undefined : size, ...scope }
+    pageSize: p === 1 && size === 20 ? undefined : size, ...scope }
   const libraryOrigin = window.history.state?.libraryOrigin
   const target = { name: 'search', query, state: { libraryOrigin } }
   if (router.resolve(target).fullPath === route.fullPath) void runSearch(page.value)
@@ -418,37 +416,38 @@ function openSearchResult(item: SearchItem, album = false) {
       @action="navigateSearch('', '', 1, pageSize, { from: undefined, to: undefined, stageId: undefined })" />
     <CollectionEmpty v-else-if="!records.length" compact title="年鉴里还没有记录"
       description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
-    <ul v-else ref="list" :class="{ indexed: asIndex }" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
-      <li v-for="(item, position) in records" v-show="!asIndex || dayRows(item)[0] === item || expanded.has(item.date)" :class="{ 'same-day-photo': compactPhoto(item, position) }" :key="`${item.type}-${item.id}`">
+    <ul v-else ref="list" :class="{ indexed: asIndex, querying: appliedKeyword }" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
+      <li v-for="(item, position) in records" v-show="dayRows(item)[0] === item || expanded.has(item.date)" :key="`${item.type}-${item.id}`">
         <h3 v-if="asIndex && item.date.slice(0, 7) !== records[position - 1]?.date.slice(0, 7)" class="month-heading">
           {{ item.date.slice(0, 4) }} 年 {{ Number(item.date.slice(5, 7)) }} 月
         </h3>
-        <button type="button" class="result-hit reading-row" :aria-current="selectedHit === item.type + '-' + item.id || undefined" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
-          <time :datetime="item.date" :class="{ compact: !asIndex }" class="day-number" :aria-label="item.date">
-            <strong>{{ asIndex ? item.date.slice(8) : item.date.slice(5) }}</strong><span>{{ !asIndex ? item.date.slice(0,4) : item.type === 'note' ? '创建' : '日' }}</span>
-          </time>
-          <img v-if="resultImage(item, position)" class="hit-photo"
-            :src="resultImage(item, position)" alt="" loading="lazy">
-          <div class="result-line">
-            <span v-if="item.type === 'note'" class="note-kind"><Notebook aria-hidden="true" />知识笔记</span>
-            <span v-else-if="item.type === 'media'" class="note-kind"><Picture aria-hidden="true" />照片</span>
-            <RecordKind v-else :type="item.type" />
-            <span class="result-title"><template v-for="(part, index) in splitTextAtKeyword(displayTitle(item), appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
-
-          </div>
-          <p v-if="item.snippet && item.snippet.trim() !== displayTitle(item) && (!asIndex || appliedKeyword)" class="result-snippet">
-            <template v-for="(part, index) in splitTextAtKeyword(item.snippet, appliedKeyword)" :key="index">
-              <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
-            </template>
-          </p>
+        <div class="hit-row">
+          <button type="button" class="result-hit reading-row" :aria-current="selectedHit === item.type + '-' + item.id || undefined" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
+            <time :datetime="item.date" :class="{ compact: !asIndex }" class="day-number" :aria-label="item.date">
+              <strong>{{ asIndex ? item.date.slice(8) : item.date.slice(5) }}</strong><span>{{ !asIndex ? item.date.slice(0,4) : item.type === 'note' ? '创建' : '日' }}</span>
+            </time>
+            <img v-if="resultImage(item, position)" class="hit-photo"
+              :src="resultImage(item, position)" alt="" loading="lazy">
+            <div class="result-line">
+              <span v-if="item.type === 'note'" class="note-kind"><Notebook aria-hidden="true" />知识笔记</span>
+              <span v-else-if="item.type === 'media'" class="note-kind"><Picture aria-hidden="true" />照片</span>
+              <RecordKind v-else :type="item.type" />
+              <span class="result-title" :title="displayTitle(item)"><template v-for="(part, index) in splitTextAtKeyword(displayTitle(item), appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
+            </div>
+            <p v-if="item.snippet && item.snippet.trim() !== displayTitle(item) && (!asIndex || appliedKeyword)" class="result-snippet">
+              <template v-for="(part, index) in splitTextAtKeyword(item.snippet, appliedKeyword)" :key="index">
+                <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
+              </template>
+            </p>
+          </button>
+          <DayContents v-if="dayRows(item)[0] === item" :date="item.date" :rows="dayRows(item)"
+            :expanded="expanded.has(item.date)" @toggle="expanded.has(item.date) ? expanded.delete(item.date) : expanded.add(item.date)" />
           <span v-if="folios[position]" class="folio" :aria-label="'年鉴第 ' + folios[position] + ' 页'">{{ folios[position] }}<small> 页</small></span>
-        </button>
-        <DayContents v-if="asIndex && dayRows(item)[0] === item" :date="item.date" :rows="dayRows(item)"
-          :expanded="expanded.has(item.date)" @toggle="expanded.has(item.date) ? expanded.delete(item.date) : expanded.add(item.date)" />
+        </div>
       </li>
     </ul>
 
-    <AppPagination reading batch v-if="!loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+    <AppPagination reading v-if="!loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
   </div>
 </template>
 
@@ -510,7 +509,6 @@ function openSearchResult(item: SearchItem, album = false) {
   gap: 12px;
 }
 .result-list {
-  --inset:clamp(6px,1vw,14px);
   margin-top:8px; padding:4px clamp(20px,3vw,46px) 10px;
   background:var(--paper-background); box-shadow:var(--paper-shadow),var(--shadow-card);
   border:1px solid var(--line); border-radius:12px var(--radius-card) var(--radius-card) 12px;
@@ -522,102 +520,45 @@ function openSearchResult(item: SearchItem, album = false) {
 }
 .month-heading::after { content:''; flex:1; height:1px; background:var(--line); }
 .result-list li + li:not(:has(.month-heading)) { border-top:1px solid var(--line); }
+.hit-row { display:flex; align-items:center; position:relative; gap:8px; }
 .result-hit {
-  display:grid; grid-template-columns:58px minmax(0,1fr) auto; text-align:left; align-items:center;
-  margin-inline:calc(-1 * var(--inset)); padding:12px var(--inset); border:0; gap:0 15px;
-  width:calc(100% + 2 * var(--inset));
+  display:grid; grid-template-columns:54px minmax(0,1fr) auto; align-items:center; text-align:left;
+  min-width:0; flex:1; padding:6px; gap:0 10px; border:0; min-height:64px;
 }
+.result-hit::after { content:''; position:absolute; inset:0; }
+.result-hit[aria-current="true"] { box-shadow:inset 2px 0 var(--warm); }
 .day-number { grid-area:1 / 1 / 3; text-align:center; color:var(--muted); font:var(--type-meta); }
-.day-number strong { display:block; font:500 27px/1.25 var(--font-numeral); color:var(--ink-2); }
-.result-hit :is(.result-line,.result-snippet) { grid-column:2; min-width:0; }
-.result-line { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; }
-.result-line .result-title { font:600 20px/1.5 var(--font-serif); }
-.hit-photo { grid-area:1 / 3 / 3; width:118px; aspect-ratio:1.5; object-fit:cover; border-radius:9px; }
+.day-number strong { display:block; font:500 15px/1.5 var(--font-numeral); color:var(--ink-2); }
+.result-line { display:flex; align-items:center; gap:10px; grid-column:2; min-width:0; }
+.result-line:not(:has(+ .result-snippet)) { grid-row:1/3; }
+.note-kind { display:inline-flex; align-items:center; gap:4px; color:var(--ink-2); font:var(--type-meta); white-space:nowrap; }
 .note-kind svg { width:16px; height:16px; }
-.note-kind { display:inline-flex; align-items:center; gap:4px; color:var(--ink-2); font:600 12px/1.5 var(--font-sans); }
-.result-title {
-  color: var(--ink);
-  font-size: 14.5px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.result-snippet {
-  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
-  overflow:hidden; overflow-wrap:anywhere;
-  margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--ink-2);
-}
-.result-hit mark {
-  background:color-mix(in srgb,var(--warm) 14%,transparent);
-  color:color-mix(in srgb,var(--warm) 65%,var(--ink));
-  padding: 0 2px;
-  border-radius: 2px;
-}
-@media(max-width:600px) {
-  .result-hit { grid-template-columns:34px minmax(0,1fr) auto; gap:0 9px; }
-  .result-list { padding-inline:17px 10px; }
-  .day-number strong { font-size:21px; }
-  .month-heading { font-size:15px; }
-  .hit-photo { width:clamp(56px,18vw,88px); aspect-ratio:1.15; }
+.result-title, .result-snippet { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.result-title { font:600 18px/1.45 var(--font-serif); color:var(--ink); }
+.result-snippet { grid-column:2; margin:0; font:14px/1.6 var(--font-sans); color:var(--ink-2); }
+.result-hit mark { background:color-mix(in srgb,var(--warm) 14%,transparent); color:var(--warm); border-radius:2px; }
+.hit-photo { grid-area:1 / 3 / 3; width:54px; height:36px; object-fit:cover; border-radius:6px; }
+.indexed .result-hit { grid-template-columns:42px minmax(0,1fr) auto; min-height:48px; padding-block:5px; }
+.indexed.querying .result-hit { min-height:62px; }
+.indexed .day-number { display:flex; align-items:baseline; gap:2px; }
+.indexed .day-number strong { font-size:21px; }
+.indexed .hit-row:has(.folio) .result-line::after { content:''; flex:1; border-bottom:1px dotted var(--line-strong); }
+.folio { min-width:64px; text-align:right; color:var(--warm); white-space:nowrap; font:600 15px/1.5 var(--font-serif); }
+.folio small { font:var(--type-meta); color:var(--muted); }
+@media(max-width:650px) {
   .search-bar { gap:6px; }
   .search-bar :is(.quiet-button,.el-button) { padding-inline:10px; }
-  .result-line .result-title {
-    font-size:17px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
-    white-space:normal; overflow-wrap:anywhere;
-  }
-}
-.result-hit[aria-current="true"] { box-shadow:inset 2px 0 var(--warm); }
-.day-number.compact strong { font:500 15px/1.6 var(--font-numeral); white-space:nowrap; }
-.indexed .result-hit { grid-template-columns:58px minmax(0,1fr) auto minmax(52px,max-content); }
-.indexed .result-title { white-space:normal; overflow-wrap:anywhere; }
-.folio { grid-column:4; grid-row:1; white-space:nowrap; align-self:center; text-align:right; font:600 15px/1.5 var(--font-serif); color:var(--warm); font-variant-numeric:tabular-nums; }
-.folio small { font:var(--type-meta); }
-@media(max-width:600px) {
-  .result-list:not(.indexed) .result-hit { grid-template-columns:45px minmax(0,1fr) auto; }
-  .day-number.compact strong { font-size:14px; }
-  .indexed .result-hit { grid-template-columns:32px minmax(0,1fr) auto; }
-  .indexed .hit-photo { grid-row:2; align-self:end; justify-self:end; }
-  .indexed .result-hit:not(:has(.folio)) .hit-photo { grid-row:1/3; }
-  .folio { grid-column:3; grid-row:1; font-size:13px; }
-  .folio small { font-size:10px; }
-}
-/* 搜索词可能出现在很长的摘要末尾，所有宽度下都保留实际匹配文字。 */
-.result-hit :is(.result-snippet,.result-title):has(mark) {
-  display:block; overflow-wrap:anywhere; white-space:normal; overflow:visible;
-}
-.same-day-photo .day-number { opacity:0; }
-.same-day-photo .hit-photo { width:60px; border-radius:5px; }
-.same-day-photo .result-hit { padding-block:5px 9px; }
-.result-list li.same-day-photo:not(:has(.month-heading)) { border-top:0; }
-.same-day-photo .result-line .result-title { font:var(--type-meta); color:var(--ink-2); }
-.indexed .result-hit { padding-block:10px; }
-.indexed .hit-photo { width:68px; }
-.indexed .day-number strong { font-size:22px; }
-.indexed .folio { font:500 16px/1.4 var(--font-numeral); font-variant-numeric:tabular-nums; }
-@media(min-width:701px) {
-  .indexed .result-line,.same-day-photo .result-line {
-    display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 14px;
-  }
-  .indexed .result-line .result-title { font-size:18px; }
-  .indexed .result-hit:has(.folio) .result-line::after {
-    content:''; flex:1 1 0; border-bottom:1px dotted var(--line-strong);
-  }
-  .indexed .day-number { display:flex; align-items:baseline; gap:3px; }
-  .indexed .result-hit { grid-template-columns:54px minmax(0,1fr) auto minmax(64px,max-content); }
-  .indexed .folio { grid-row:1/3; }
-  .indexed li.same-day-photo .result-title { font:var(--type-meta); }
-}
-@media(max-width:600px) {
-  .result-hit .result-snippet:has(mark) { grid-column:1/-1; grid-row:3; }
-  .indexed .day-number { grid-row:1; display:flex; align-items:baseline; white-space:nowrap; }
+  .result-list { padding-inline:15px 8px; }
+  .hit-row { gap:4px; }
+  .result-list .result-hit { grid-template-columns:40px minmax(0,1fr) auto; gap:0 4px; padding-inline:0; }
+  .result-list.indexed .result-hit { grid-template-columns:32px minmax(0,1fr) auto; }
+  .day-number.compact strong { font-size:12px; }
   .indexed .day-number strong { font-size:17px; }
-  .indexed .day-number span { font-size:10px; }
-  .indexed .result-hit .hit-photo { width:46px; }
-  .indexed .result-hit .folio { font-size:13px; }
+  .result-title { font-size:16px; }
+  .result-line { gap:4px; }
+  .result-line :is(.kind,.note-kind) { font-size:0; gap:0; }
+  .hit-photo { width:36px; height:28px; }
+  .folio { font-size:13px; min-width:46px; }
 }
-.indexed .day-contents { margin-inline-start:clamp(34px,5vw,72px); }
+@media(max-width:420px) { .hit-row:has(.day-contents) .hit-photo { display:none; } }
 </style>

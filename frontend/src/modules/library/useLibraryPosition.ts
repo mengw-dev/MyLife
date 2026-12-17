@@ -45,7 +45,7 @@ export function useLibraryPosition(list: Ref<HTMLElement | undefined>, closed: R
     manuscript.value = cached.manuscript
     return true
   }
-  watch(() => [route.query.q, route.query.types, route.query.page], (next, previous) => {
+  watch(() => [route.query.q, route.query.types, route.query.page, route.query.chapter], (next, previous) => {
     if (previous.some((value, i) => value !== next[i])) modeScroll.clear()
   })
 
@@ -72,7 +72,7 @@ export function useLibraryPosition(list: Ref<HTMLElement | undefined>, closed: R
     if (position.path !== path) {
       if (!editingKey || editingKey !== route.query.item) return false
       const original = router.resolve(position.path)
-      if (['page', 'q', 'types'].some(key => route.query[key] !== original.query[key])) return false
+      if (['page', 'q', 'types', 'chapter'].some(key => route.query[key] !== original.query[key])) return false
     }
     editingKey = undefined
     pending = undefined

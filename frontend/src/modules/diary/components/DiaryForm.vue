@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecordKind from '@/shared/components/RecordKind.vue'
 import DateField from '@/shared/components/DateField.vue'
 import WeatherPicker from './WeatherPicker.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
@@ -15,6 +16,8 @@ import DiaryVersionReview from './DiaryVersionReview.vue'
 import type { DiaryDraftFields } from '../api/diaryDraft.api'
 
 const props = defineProps<{
+  inline?: boolean
+  spread?: boolean
   draftKey: string
   mode: 'create' | 'edit'
   initial: DiaryFormInitialValues
@@ -50,14 +53,17 @@ function reviewVersion(latest: Diary) {
   emit('reviewedVersion')
 }
 const draftNote = ref('')
+const titleInput = ref<HTMLTextAreaElement>()
 const bodyInput = ref<HTMLTextAreaElement>()
 // 旧浏览器无法按正文自动撑高时，仅在文字或排版宽度改变时重新量高。
 let observer: ResizeObserver | undefined
 function fitPaper() {
-  const field = bodyInput.value
-  if (!field || CSS.supports('field-sizing', 'content')) return
-  field.style.height = 'auto'
-  field.style.height = field.scrollHeight + 'px'
+  if (CSS.supports('field-sizing', 'content')) return
+  for (const field of [titleInput.value, bodyInput.value]) {
+    if (!field) continue
+    field.style.height = 'auto'
+    field.style.height = field.scrollHeight + 'px'
+  }
 }
 onMounted(() => {
   if (!bodyInput.value || CSS.supports('field-sizing', 'content')) return
@@ -69,7 +75,7 @@ onMounted(() => {
   })
   observer.observe(bodyInput.value)
 })
-watch(() => form.content, fitPaper, { flush: 'post' })
+watch(() => [form.title, form.content], fitPaper, { flush: 'post' })
 onBeforeUnmount(() => observer?.disconnect())
 onMounted(() => { if (props.mode === 'create') bodyInput.value?.focus({preventScroll:true}) })
 const suggestedTitle = computed(() => Array.from(form.content.trim().split(/[。！？\n]/u)[0] || form.content.trim()).slice(0,32).join(''))
@@ -132,8 +138,8 @@ function submitDiary() {
 </script>
 
 <template>
-  <form class="diary-form book-paper" @submit.prevent="submitDiary">
-    <EditorTimelinePreview :edit="{
+  <form :class="['diary-form', { 'book-paper': !inline, inline, spread }]" @submit.prevent="submitDiary">
+    <EditorTimelinePreview v-if="!inline" :edit="{
       level: 'day', type: 'diary', date: form.recordDate, originDate: baseline.id ? baseline.recordDate : undefined,
       id: baseline.id, createdAt: baseline.createdAt, title: form.title.trim() || suggestedTitle, content: form.content,
       originalWeather: baseline.weatherCode, originalCover: baseline.mediaIds[0],
@@ -143,25 +149,29 @@ function submitDiary() {
       :disabled="submitting || locked || uploading" @reviewed="reviewVersion" />
     <fieldset :disabled="submitting || locked">
       <div class="diary-heading">
-        <DateField v-model="form.recordDate" label="记录日期" inline required :disabled="submitting || locked" />
+        <RecordKind v-if="inline" type="diary" />
+        <DateField v-else v-model="form.recordDate" label="记录日期" inline required :disabled="submitting || locked" />
         <WeatherPicker v-model="form.weatherCode" />
-        <span class="diary-kind">生活日记</span>
+        <DateField v-if="inline" v-model="form.recordDate" label="记录日期" inline required :disabled="submitting || locked" />
+        <span v-else class="diary-kind">生活日记</span>
       </div>
-      <input v-model="form.title" class="writing-title" aria-label="日记标题" :required="mode === 'edit'" maxlength="200"
+      <textarea v-if="inline" ref="titleInput" v-model="form.title" class="writing-title" aria-label="日记标题" required
+        rows="1" maxlength="200" placeholder="填写日记标题" @keydown.enter="!$event.isComposing && $event.preventDefault()" />
+      <input v-else v-model="form.title" class="writing-title" aria-label="日记标题" :required="mode === 'edit'" maxlength="200"
         :placeholder="mode === 'edit' ? '填写日记标题' : suggestedTitle || '标题（选填）'">
-      <textarea ref="bodyInput" v-model="form.content" aria-label="正文" required maxlength="100000" rows="6"
+      <textarea ref="bodyInput" v-model="form.content" aria-label="正文" required maxlength="100000" :rows="inline ? 1 : 6"
         placeholder="写下今天想记住的事…" />
-      <div class="diary-extras">
-        <details class="photo-field" :open="photosOpen" @toggle="photosOpen = ($event.target as HTMLDetailsElement).open">
-          <summary class="disclosure-row">照片<span v-if="photoCount">{{ photoCount }} 张</span></summary>
-          <AttachmentPicker v-model="form.mediaIds" replaceable :illustration="trialIllustrationUrl(illustration, 'small')"
-            :disabled="submitting || locked" @remove-illustration="removeIllustration = true"
-            @uploading="busy => { uploading = busy; emit('uploading', busy) }" />
-          <button v-if="baseline.illustrationId && removeIllustration" type="button" class="quiet-button"
-            :disabled="uploading" @click="removeIllustration = false">恢复示例插图</button>
-        </details>
-      </div>
     </fieldset>
+    <div class="diary-extras">
+      <component :is="inline ? 'div' : 'details'" class="photo-field" :open="inline || photosOpen" @toggle="photosOpen = ($event.target as HTMLDetailsElement).open">
+        <summary v-if="!inline" class="disclosure-row">照片<span v-if="photoCount">{{ photoCount }} 张</span></summary>
+        <AttachmentPicker v-model="form.mediaIds" replaceable :album="inline" :illustration="trialIllustrationUrl(illustration, inline ? 'medium' : 'small')"
+          :disabled="submitting || locked" @remove-illustration="removeIllustration = true"
+          @uploading="busy => { uploading = busy; emit('uploading', busy) }" />
+        <button v-if="baseline.illustrationId && removeIllustration" type="button" class="quiet-button"
+          :disabled="uploading || submitting || locked" @click="removeIllustration = false">恢复示例插图</button>
+      </component>
+    </div>
     <p v-if="draftNote && !locked" class="kept-note" role="status">{{draftNote}}</p>
     <p v-if="validation" class="validation" role="alert">{{ validation }}</p>
     <div class="form-actions">
@@ -191,7 +201,7 @@ input, textarea { max-width:100%; border:0; padding:0; background:none; color:va
 textarea { display:block; width:100%; min-height:clamp(155px,25dvh,360px); margin:16px 0; resize:none; field-sizing:content; overflow-y:hidden; scroll-margin-block:96px; font:var(--type-reading); caret-color:var(--accent); }
 textarea:focus { outline:0; box-shadow:none; }
 textarea:focus-visible { outline:1px solid var(--line); outline-offset:6px; }
-.diary-form:has(.photo-field[open]) textarea { min-height:clamp(84px,13dvh,172px); }
+.diary-form:not(.inline):has(.photo-field[open]) textarea { min-height:clamp(84px,13dvh,172px); }
 .diary-extras { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
 .stage-field { width:min(228px,100%); margin-right:auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .stage-field :deep(label) { font:var(--type-meta); white-space:nowrap; }
@@ -210,6 +220,51 @@ textarea:focus-visible { outline:1px solid var(--line); outline-offset:6px; }
   textarea { min-height:24dvh; }
 }
 .photo-field summary span { color:var(--muted); font:var(--type-meta); }
-.photo-field[open] { padding-bottom:4px; }
+.photo-field[open]:is(details) { padding-bottom:4px; }
 .form-actions { position:sticky; bottom:0; margin:10px 0 0; border-top:1px solid var(--line); padding:14px 0 8px; z-index:1; background:color-mix(in srgb,var(--surface) 92%,transparent); backdrop-filter:blur(10px); }
+
+.inline { display:flex; flex-direction:column; flex:1; }
+.inline .diary-heading { gap:12px; min-height:44px; }
+.inline .diary-heading :deep(.pick) { min-height:40px; border:0; padding:0; }
+.inline .diary-heading :deep(.date-trigger) { margin-left:auto; padding:0; min-height:40px; font:var(--type-meta); }
+.inline textarea { min-height:1lh; margin:0; overflow-wrap:anywhere; text-wrap:pretty; }
+.inline textarea.writing-title { padding:0; border:0; margin:6px 0 18px; font:600 clamp(22px,2.15vw,30px)/1.48 var(--font-serif); }
+.inline .form-actions { background:var(--leaf-color,var(--surface)); position:sticky; bottom:0; backdrop-filter:none; margin-top:auto; padding-bottom:0; }
+.inline .diary-extras { margin:16px auto; width:100%; max-width:620px; --reading-photo-height:40dvh; }
+@media(min-width:900px) {
+  .inline textarea.writing-title { margin-bottom:12px; }
+  .inline.spread { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:var(--gutter); grid-template-rows:auto auto auto auto 1fr auto; }
+  .spread > * { grid-column:1; min-width:0; }
+  .spread .form-actions { grid-row:6; }
+  .spread .diary-extras { grid-column:2; grid-row:1 / 7; margin:10px 0 5px; align-self:start; --reading-photo-height:clamp(126px,26dvh,245px); }
+  .spread :deep(.attached-item:only-child) { --reading-photo-height:clamp(144px,calc(100cqh - 208px),390px); }
+  @container (height < 490px) {
+    .inline textarea.writing-title { font-size:24px; margin-block:2px 8px; }
+  }
+}
+@media(max-width:899px) {
+  .inline .form-actions { padding-block:8px max(8px,env(safe-area-inset-bottom)); }
+  .inline .diary-extras { --reading-photo-height:clamp(130px,31dvh,300px); }
+}
+@media(min-width:681px) and (min-height:620px) {
+  :is(.paired,.single) .inline:not(.spread) .diary-extras { margin-block:6px; --reading-photo-height:clamp(108px,calc(100cqh - 370px),240px); }
+  /* 单图在文字和操作栏之间伸缩，多图仍按原顺序铺开。 */
+  :is(.paired,.single) .inline:not(.spread) .diary-extras:has(.attached-item:only-child) { display:flex; flex-direction:column; flex:1; align-items:stretch; max-width:840px; }
+  :is(.paired,.single) .inline:not(.spread) .photo-field, :is(.paired,.single) .inline:not(.spread) :deep(.album:has(.attached-item:only-child)) {
+    display:flex; flex-direction:column; flex:1; align-items:stretch; width:100%; flex-wrap:nowrap; gap:4px;
+  }
+  :is(.paired,.single) .inline:not(.spread) :deep(.album:has(.attached-item:only-child)) {
+    flex-direction:row; min-height:106px; gap:10px;
+    /* 在较宽的页面给上传按钮留出对称空间，编辑时配图仍居中。 */
+    padding-inline-start:clamp(0px,100% - 340px,106px);
+  }
+  :is(.paired,.single) .inline:not(.spread) :deep(.album .attached-grid:has(.attached-item:only-child)) {
+    flex:1; min-width:0; container-type:size; justify-items:center; align-content:center;
+  }
+  :is(.paired,.single) .inline:not(.spread) :deep(.attached-item:only-child) { --reading-photo-height:clamp(92px,calc(100cqh - 12px),400px); width:fit-content; max-width:100%; }
+  :is(.paired,.single) .inline:not(.spread) :deep(.album:has(.attached-item:only-child) .add-photo) { flex:0 0 96px; align-self:center; justify-content:end; }
+  :is(.paired,.single) .inline:not(.spread) :deep(.album:has(.attached-item:only-child) .attachment-hint) { display:none; }
+  :is(.paired,.single) .inline:not(.spread) .form-actions { padding-top:5px; }
+  :is(.paired,.single) .inline:not(.spread) :deep(.album:has(.attachment-error)) { flex-wrap:wrap; }
+}
 </style>

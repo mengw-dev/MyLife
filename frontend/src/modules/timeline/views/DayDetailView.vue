@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onScopeDispose, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -30,10 +30,19 @@ const auth = useAuthStore()
 const store = useTimelineStore()
 const reading = useReadingModes()
 const book = computed(() => reading.bookFor(route.query.source))
+const desktop = typeof window !== 'undefined' && window.matchMedia?.('(min-width:900px)')
+const wide = ref(!!desktop && desktop.matches)
+if (desktop) {
+  const resize = () => { wide.value = desktop.matches }
+  desktop.addEventListener('change', resize)
+  onScopeDispose(() => desktop.removeEventListener('change', resize))
+}
+const spread = computed(() => book.value && wide.value)
 const DiaryEditor = defineAsyncComponent(() => import('@/modules/diary/views/DiaryEditorView.vue'))
 const DayRecordDialog = defineAsyncComponent(() => import('../components/DayRecordDialog.vue'))
 const composing = ref<EntryType>()
 const editingId = ref<string>()
+const editorReady = ref(false)
 const inlineId = computed(() => composing.value === 'diary' ? editingId.value : undefined)
 const {
   date, timeline, origin, index, page, temporary, resume, adjacent, jump, requested, outside, surface,
@@ -84,6 +93,7 @@ function openEditor(type: EntryType, id?: string) {
 }
 
 function closeEditor() {
+  editorReady.value = false
   composing.value = undefined
   editingId.value = undefined
 }
@@ -102,7 +112,7 @@ function jumpToPage() {
 
 <template>
   <div class="app-page day-page" :class="{ simple: !book }">
-    <nav v-show="!inlineId" class="book-nav" aria-label="阅读导航">
+    <nav :inert="!!inlineId" class="book-nav" aria-label="阅读导航">
       <button type="button" @click="goBack">← {{ origin?.label || '返回长卷' }}</button>
       <div class="calendar-nav">
         <DateField label="选择日期" required inline :model-value="date" @update:model-value="select($event)" />
@@ -112,11 +122,8 @@ function jumpToPage() {
     <section ref="surface" class="day-spread" :style="thickness" :data-page="page" :data-total="total"
       aria-label="正文书页" data-yearbook-page :data-printing="loading || undefined" @touchstart.passive="!composing && swipeStart($event)" @touchend.passive="!composing && swipeEnd($event)"
       @touchcancel.passive="swipeEnd">
-      <div v-if="inlineId" class="day-scroll editor-scroll">
-        <DiaryEditor :inline-id="inlineId" @close="closeEditor" @saved="onSaved" />
-      </div>
-      <div v-show="!inlineId" data-reading-list class="day-scroll" role="region" aria-label="当日记录" tabindex="0">
-        <header class="day-heading">
+      <div data-reading-list class="day-scroll" role="region" aria-label="当日记录" tabindex="0">
+        <header class="day-heading" :inert="!!inlineId">
           <h1>
             <time :datetime="date" :aria-label="monthDay">{{ date.slice(-2) }}</time>
             <span>{{ day.getFullYear() }} 年 {{ day.getMonth() + 1 }} 月<small>{{ weekday }}{{ date > todayKey() ? ' · 未来日期' : '' }}</small></span>
@@ -132,11 +139,11 @@ function jumpToPage() {
             </template>
           </AppPopover>
         </header>
-        <div v-if="temporary && filtered" class="scope" role="status">
+        <div v-if="temporary && filtered" class="scope" :inert="!!inlineId" role="status">
           正在临时查看全书
           <button type="button" class="quiet-button" @click="select(resume)">返回原筛选</button>
         </div>
-        <div v-else-if="showFilter && timeline.stageId.value" class="scope">
+        <div v-else-if="showFilter && timeline.stageId.value" class="scope" :inert="!!inlineId">
           <TimelineFilter :types="timeline.types.value" @change="filter($event)" />
           <button v-if="timeline.stageId.value" type="button" class="quiet-button" @click="filter(timeline.types.value, true)">查看全部阶段</button>
         </div>
@@ -147,16 +154,22 @@ function jumpToPage() {
               <CollectionEmpty v-if="filtered && !temporary" compact filtered title="当前筛选下没有记录" />
               <CollectionEmpty v-else compact illustration="house" title="这一天还没有记录" />
             </template>
-            <div v-if="data.entries.length" :inert="previewing" :class="{ paired: book && data.entries.length === 2 }">
-              <DayLeaf v-for="entry in data.entries" :key="focusKey(entry)" :row="entry" :simple="!book" :focused="focused === focusKey(entry)"
-                :bookmarks="bookmarks" :single-link="singleLink(entry)" @remember="visit.remember(focusKey(entry))"
-                @edit="openEditor(entry.type, entry.id)" @reload="retry" />
+            <div v-if="data.entries.length" :inert="previewing" :class="{ single: data.entries.length === 1, paired: spread && data.entries.length === 2 }">
+              <template v-for="entry in data.entries" :key="focusKey(entry)">
+                <DiaryEditor v-if="inlineId && entry.type === 'diary' && inlineId === entry.id"
+                  :inline-id="inlineId" :spread="spread && data.entries.length !== 2"
+                  @ready="editorReady = true" @close="closeEditor" @saved="onSaved" />
+                <DayLeaf v-show="!editorReady || entry.type !== 'diary' || inlineId !== entry.id"
+                  :inert="!!inlineId" :row="entry" :simple="!spread" :focused="focused === focusKey(entry)"
+                  :bookmarks="bookmarks" :single-link="singleLink(entry)" @remember="visit.remember(focusKey(entry))"
+                  @edit="openEditor(entry.type, entry.id)" @reload="retry" />
+              </template>
             </div>
             <p v-if="previewing" role="status">正在展开当天其余记录…</p>
           </template>
         </ResourceState>
       </div>
-      <footer v-show="!inlineId" class="page-nav" aria-label="翻阅有记录的日期">
+      <footer :inert="!!inlineId" class="page-nav" aria-label="翻阅有记录的日期">
         <button class="page-turn previous" type="button" :disabled="!adjacent.prev"
           title="翻到前一个有记录的日期" @click="select(adjacent.prev)">
           <span class="page-chevron" aria-hidden="true">‹</span>
@@ -288,7 +301,7 @@ button:disabled { opacity:.45; }
   .paired { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
   .day-scroll { scrollbar-gutter:stable both-edges; }
   /* 书脊画在整张跨页上，正文滚动和页码栏都不截断它。 */
-  .day-page:not(.simple) .day-spread:has(.with-album,.paired,.long-prose):not(:has(.editor-scroll)) {
+  .day-page:not(.simple) .day-spread {
     background:linear-gradient(90deg,transparent 46%,#160c2510 48.7%,#160c252b 49.85%,
       #160c2536 50%,#fffbef10 50.24%,#160c250b 51%,transparent 54%),var(--texture),var(--leaf-color);
   }
@@ -302,7 +315,12 @@ button:disabled { opacity:.45; }
 @media(min-width:681px) and (min-height:620px) {
   .day-page { display:flex; flex-direction:column; min-height:0; }
   .day-spread { display:flex; flex-direction:column; flex:1; min-height:0; }
-  .day-scroll { container-type:size; overflow-y:auto; min-height:0; flex:1; overscroll-behavior-y:contain; }
+  .day-scroll { display:flex; flex-direction:column; container-type:size; overflow-y:auto; min-height:0; flex:1; overscroll-behavior-y:contain; }
+  .day-scroll > * { flex:none; }
+  .day-scroll .single { display:grid; grid-template-columns:minmax(0,1fr); flex:1 0 auto; }
+  @media(min-width:900px) {
+    .day-scroll .paired { align-items:stretch; flex:1 0 auto; }
+  }
   .page-nav { flex:none; }
   @container (height < 490px) {
     .day-heading time { font-size:54px; }
@@ -317,21 +335,16 @@ button:disabled { opacity:.45; }
   .calendar-nav { order:3; width:100%; justify-content:center; }
   .book-nav { gap:0; margin-bottom:5px; }
   .page-nav { position:sticky; bottom:0; padding:4px 7px max(4px,env(safe-area-inset-bottom)); gap:3px; z-index:2; }
+  .day-spread:has(.inline-editor) .page-nav { position:static; }
   .page-nav button,.calendar-nav button { font-size:13px; padding-inline:5px; }
   .day-heading h1 { font-size:14px; gap:6px; }
   .day-heading :deep(.popover-trigger) { padding-inline:8px; font-size:13px; }
   .day-scroll { padding-bottom:30px; }
 }
-@media(min-width:900px) {
-  .day-scroll:has(.day-leaf:only-child:not(.with-album)):not(:has(.long-prose)) {
-    background:none;
-    padding-inline:max(var(--margin), (100% - 760px) / 2);
-  }
-}
 .day-page.simple { max-width:940px; }
 .day-page.simple .day-spread { background:var(--surface); border-radius:var(--radius); }
 .simple .day-spread::before,.simple .day-spread::after { display:none; }
-.simple .day-scroll,.day-scroll.editor-scroll { background:none; }
+.simple .day-scroll { background:none; }
 .simple .day-scroll > :deep(.resource-state) { max-width:none; }
-.editor-scroll { padding-block:24px; }
+.day-spread:has(.inline-editor) .page-turn { opacity:.55; }
 </style>
