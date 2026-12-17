@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ElMessageBox, ElSelect, ElOption } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import ResourceState from '@/shared/components/ResourceState.vue'
-import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import { useResource } from '@/shared/composables/useResource'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 import { useReviewPeriod } from '../composables/useReviewPeriod'
@@ -10,6 +9,8 @@ import { mediaThumbnailUrl } from '@/shared/utils/media'
 import { useAuthStore } from '@/stores/auth'
 import MonthReviewEditor from '../components/review/MonthReviewEditor.vue'
 import ReviewNavigation from '../components/review/ReviewNavigation.vue'
+import ReviewPeriodPicker from '../components/review/ReviewPeriodPicker.vue'
+import { periodRecordSearch } from '../utils/reviewPeriod'
 import { fetchMonthProfile } from '../api/timeline.api'
 import { useTimelineStore } from '../stores/timeline'
 import type { MonthProfile } from '../types/timeline'
@@ -17,8 +18,6 @@ import type { MonthProfile } from '../types/timeline'
 const auth = useAuthStore()
 const timeline = useTimelineStore()
 const { selected, year, month, query, selectPeriod } = useReviewPeriod('month', confirmLeaveEditing)
-const yearSearch = ref('')
-const optionYear = computed(() => /^[1-9]\d{3}$/.test(yearSearch.value) ? Number(yearSearch.value) : year.value)
 const editing = ref(false)
 const notice = ref('')
 const editor = ref<InstanceType<typeof MonthReviewEditor>>()
@@ -33,6 +32,7 @@ async function cancelEditing() {
 }
 
 const hasReview = computed(() => !!(data.value?.title || data.value?.summary || data.value?.coverMediaId))
+const relatedRecords = computed(() => periodRecordSearch(year.value, month.value))
 const coverUrl = computed(() => data.value?.coverMediaId ? mediaThumbnailUrl(data.value.coverMediaId, 'medium') : '')
 
 async function confirmLeaveEditing() {
@@ -71,23 +71,10 @@ function onSaved(profile: MonthProfile) {
     <header class="workspace-heading">
       <ReviewNavigation active="month" :query="query" />
       <RouterLink class="timeline-link" :to="'/timeline/year/' + year + '/month/' + month">
-        查看年鉴 ↗
+        查看长卷 ↗
       </RouterLink>
     </header>
-    <div class="period-switcher">
-      <button type="button" aria-label="上月" :disabled="editor?.busy" @click="shiftMonth(-1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
-      </button>
-      <ElSelect aria-label="选择月份或输入四位年份" filterable :model-value="selected" :disabled="editor?.busy"
-        :filter-method="(term: string) => yearSearch = term.trim()" @visible-change="yearSearch = ''" @change="selectPeriod">
-        <template #header>输入四位年份可跨年选择</template>
-        <ElOption v-for="m in 12" :key="optionYear + '-' + m" :value="optionYear + '-' + String(m).padStart(2, '0')"
-          :label="optionYear + ' 年 ' + m + ' 月'" />
-      </ElSelect>
-      <button type="button" aria-label="下月" :disabled="editor?.busy" @click="shiftMonth(1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>
-      </button>
-    </div>
+    <ReviewPeriodPicker level="month" :year="year" :month="month" :disabled="editor?.busy" @step="shiftMonth" @select="selectPeriod" />
     <div class="workspace-panel monthly-panel book-paper scroll-content">
       <ResourceState :loading="loading" :error="error" label="正在读取月度回顾…" @retry="retry">
         <template v-if="data">
@@ -95,13 +82,14 @@ function onSaved(profile: MonthProfile) {
             <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年 ${month} 月封面`"></div>
             <div class="review-body" :class="{ 'is-empty': !hasReview }">
               <p class="review-kicker">月度回顾</p>
-              <h2 v-if="!hasReview" class="review-period">{{ year }} 年 {{ month }} 月</h2>
+              <h2 class="review-period">{{ year }} 年 {{ month }} 月</h2>
               <h3 v-if="data.title" class="review-title">{{ data.title }}</h3>
               <p v-if="data.summary" class="review-summary">{{ data.summary }}</p>
-              <CollectionEmpty v-if="!hasReview" compact title="这个月还没有写下回顾" />
+              <p v-if="!hasReview" class="review-summary">还没写下这个月的回顾。你可以先翻看当月记录。</p>
               <div class="review-actions">
           <button v-if="!hasReview" type="button" class="primary-link" @click="notice = ''; editing = true">写下本月回顾</button>
           <button v-else type="button" class="quiet-button" @click="notice = ''; editing = true">编辑回顾</button>
+                <RouterLink class="quiet-button" :to="relatedRecords">翻看本月记录</RouterLink>
                 <span v-if="notice" role="status" class="review-notice">{{ notice }}</span>
               </div>
             </div>
@@ -135,4 +123,6 @@ function onSaved(profile: MonthProfile) {
   .review-spread { grid-template-columns: minmax(0, 1fr); }
   .review-cover img { aspect-ratio: 16 / 9; }
 }
+.review-body.is-empty { align-items:start; text-align:left; padding-block:clamp(8px,2vh,20px); }
+.review-body.is-empty .review-actions { justify-content:start; }
 </style>

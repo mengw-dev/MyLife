@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import EditorTimelinePreview from '@/modules/timeline/components/EditorTimelinePreview.vue'
 import { computed, ref, watch } from 'vue'
-import { todayKey } from '@/shared/utils/date'
 import { useAuthStore } from '@/stores/auth'
 import type { YearHighlight } from '@/shared/types/entities'
 import ReviewNavigation from '../components/review/ReviewNavigation.vue'
+import ReviewPeriodPicker from '../components/review/ReviewPeriodPicker.vue'
+import { periodRecordSearch } from '../utils/reviewPeriod'
 import YearHighlightEditor from '../components/review/YearHighlightEditor.vue'
 import YearHighlightList from '../components/review/YearHighlightList.vue'
 import ReviewCoverPicker from '../components/review/ReviewCoverPicker.vue'
@@ -18,26 +18,14 @@ import { isReviewVersionConflict } from '../api/timeline.api'
 import { yearProfileApi, type YearProfileForEditing } from '../api/yearProfile.api'
 import { useReviewPeriod } from '../composables/useReviewPeriod'
 import { mediaThumbnailUrl } from '@/shared/utils/media'
-import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessageBox, ElSelect, ElOption } from 'element-plus'
+import { ElDropdown, ElDropdownItem, ElDropdownMenu, ElMessageBox } from 'element-plus'
 
 const { data, error, loading, retry } = useResource(yearProfileApi.list)
 const auth = useAuthStore()
 const highlightsAvailable = computed(() => auth.user != null && !auth.user.trial)
 const timeline = useTimelineStore()
 const { year, query, selectPeriod } = useReviewPeriod('year', confirmYearChange)
-const yearSearch = ref('')
 const savedYears = computed(() => new Set(data.value?.map(row => row.year) ?? []))
-const availableYears = computed(() => {
-  const current = Number(todayKey().slice(0, 4))
-  const years = new Set([...savedYears.value, year.value])
-  for (let y = current - 100; y <= current + 5; y++) years.add(y)
-  const term = yearSearch.value.trim()
-  if (/^[1-9][0-9]{3}$/.test(term)) years.add(Number(term))
-  return [...years].filter(y => String(y).includes(term)).sort((a, b) => b - a)
-})
-function chooseYear(next: number) {
-  selectPeriod(next + '-' + query.value.month)
-}
 async function confirmYearChange() {
   if (busy.value || uploading.value) return false
   if (!hasUnsavedChanges()) return true
@@ -63,12 +51,13 @@ const saveError = ref('')
 const currentProfile = computed(() => data.value?.find(row => row.year === year.value))
 const hasReview = computed(() => !!(currentProfile.value?.title || currentProfile.value?.summary
   || currentProfile.value?.coverMediaId || currentProfile.value?.highlights?.length))
+const relatedRecords = computed(() => periodRecordSearch(year.value))
 const coverUrl = computed(() => currentProfile.value?.coverMediaId ? mediaThumbnailUrl(currentProfile.value.coverMediaId, 'medium') : '')
 const highlightKeys = (items: YearHighlight[] = []) => items.map(({ type, id }) => `${type}:${id}`).join(',')
 function shiftYear(delta: number) {
   const next = year.value + delta
   if (next < 1000 || next > 9999) return
-  void chooseYear(next)
+  selectPeriod(next + '-' + query.value.month)
 }
 function hasUnsavedChanges() {
   const original = editingBaseline.value
@@ -179,39 +168,27 @@ async function confirmYearProfileDeletion() {
   <section class="annual-page scroll-page">
     <header class="workspace-heading">
       <ReviewNavigation active="year" :query="query" />
-      <RouterLink class="timeline-link" :to="{ path: '/timeline', query: { center: year + '-01-01', scale: '.65' } }">查看年鉴 ↗</RouterLink>
+      <RouterLink class="timeline-link" :to="{ path: '/timeline', query: { center: year + '-01-01', scale: '.65' } }">查看长卷 ↗</RouterLink>
     </header>
-    <div class="period-switcher">
-      <button type="button" aria-label="上年" :disabled="busy || uploading" @click="shiftYear(-1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
-      </button>
-      <ElSelect id="review-year" aria-label="选择年份" filterable :model-value="year" :disabled="busy || uploading"
-        placeholder="选择或输入年份" :filter-method="(term: string) => yearSearch = term"
-        @visible-change="yearSearch = ''" @change="chooseYear">
-        <ElOption v-for="item in availableYears" :key="item" :value="item" :label="item + ' 年'">
-          <span>{{ item }} 年</span><small class="year-status">{{ savedYears.has(item) ? '✓ 已写' : '未写' }}</small>
-        </ElOption>
-      </ElSelect>
-      <button type="button" aria-label="下年" :disabled="busy || uploading" @click="shiftYear(1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>
-      </button>
-    </div>
+    <ReviewPeriodPicker level="year" :year="year" :month="Number(query.month)" :written-years="savedYears"
+      :disabled="busy || uploading" @step="shiftYear" @select="selectPeriod" />
     <ResourceState :loading="loading" :error="error" @retry="retry">
       <article v-if="!editing" :key="year" class="review-spread workspace-panel book-paper">
         <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年封面`"></div>
         <div class="review-body" :class="{ 'is-empty': !hasReview }">
           <p class="review-kicker">年度回顾</p>
-          <h2 v-if="!hasReview" class="review-period">{{ year }} 年</h2>
+          <h2 class="review-period">{{ year }} 年</h2>
           <h3 v-if="currentProfile?.title" class="review-title">{{ currentProfile.title }}</h3>
           <p v-if="currentProfile?.summary" class="review-summary">{{ currentProfile.summary }}</p>
           <section v-if="currentProfile?.highlights?.length" class="review-highlights" aria-label="年度精选">
             <h3>年度精选</h3>
             <YearHighlightList :items="currentProfile.highlights" />
           </section>
-          <CollectionEmpty v-if="!hasReview" compact title="这一年还没有写下回顾" />
+          <p v-if="!hasReview" class="review-summary">还没写下这一年的回顾。日记、学习和事件仍在记录库里。</p>
           <div class="review-actions">
             <button v-if="!hasReview" type="button" class="primary-link" :disabled="busy" @click="beginEditing">写下本年回顾</button>
             <button v-else type="button" class="quiet-button" :disabled="busy" @click="beginEditing">编辑回顾</button>
+            <RouterLink class="quiet-button" :to="relatedRecords">翻看本年记录</RouterLink>
             <ElDropdown v-if="savedYears.has(year)" trigger="click" @command="confirmYearProfileDeletion">
               <button type="button" class="workspace-action" :disabled="busy || uploading" aria-label="更多操作">···</button>
               <template #dropdown><ElDropdownMenu><ElDropdownItem>删除这篇回顾</ElDropdownItem></ElDropdownMenu></template>
@@ -273,7 +250,6 @@ async function confirmYearProfileDeletion() {
 .year-title { display:grid; grid-template-columns:135px minmax(0,1fr); gap:16px; }
 .field { display:grid; min-width:0; gap:7px; align-content:start; font:500 14px/1.5 var(--font-sans); }
 .field :deep(.el-select__wrapper) { min-height:45px; }
-.year-status { float:right; margin-inline-start:18px; font-size:12px; color:var(--muted); }
 .annual-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:16px; border-top:1px solid var(--line); }
 .annual-actions [role=status] { margin-right:auto; color:var(--muted); font:var(--type-meta); }
 .review-conflict p { max-height:160px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -282,4 +258,6 @@ async function confirmYearProfileDeletion() {
   .year-title { grid-template-columns:minmax(0,1fr); }
   .field .el-select { max-width:150px; }
 }
+.review-body.is-empty { align-items:start; text-align:left; padding-block:clamp(8px,2vh,20px); }
+.review-body.is-empty .review-actions { justify-content:start; }
 </style>

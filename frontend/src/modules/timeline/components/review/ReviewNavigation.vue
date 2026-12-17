@@ -1,5 +1,6 @@
 <script setup lang="ts">
-defineProps<{ active: 'month' | 'year'; query: { year: string; month: string } }>()
+import type { LocationQueryRaw } from 'vue-router'
+defineProps<{ active: 'month' | 'year'; query: LocationQueryRaw }>()
 </script>
 
 <template>

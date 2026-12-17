@@ -18,7 +18,7 @@ export function useReviewPeriod(level: 'month' | 'year', canSwitch: () => boolea
   const selected = computed(() => readReviewPeriod(route.query, today))
   const year = computed(() => Number(selected.value.slice(0, 4)))
   const month = computed(() => Number(selected.value.slice(5)))
-  const query = computed(() => ({ year: String(year.value), month: selected.value.slice(5) }))
+  const query = computed(() => ({ year: String(year.value), month: selected.value.slice(5), fromCatalog: route.query.fromCatalog }))
 
   // 同一页面的查询参数变更不会触发离页守卫，浏览器前进/后退也必须保护编辑。
   onBeforeRouteUpdate(to => {

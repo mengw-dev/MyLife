@@ -2,7 +2,7 @@
 import ReadingLight from '@/shared/components/ReadingLight.vue'
 import '@/styles/workspace.css'
 import { computed, onScopeDispose, provide, ref, shallowRef, watch, type ComputedRef } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElDrawer } from 'element-plus'
 import TimelinePreview from '@/modules/timeline/components/TimelinePreview.vue'
 import { editorPreviewKey, openDiaryPreviewKey } from '@/modules/timeline/composables/editorPreview'
@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/auth'
 import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const editor = shallowRef<ComputedRef<TimelineEdit> | null>(null)
 provide(editorPreviewKey, editor)
@@ -34,6 +35,19 @@ const destinations = computed(() => [
   { name: 'manage-years', label: '回顾' },
   ...(cloudDiaryAvailable && auth.user && !auth.user.trial ? [{ name: 'diary-drafts', label: '云草稿' }] : []),
 ])
+const reviewing = computed(() => ['manage-months', 'manage-years'].includes(String(route.name)))
+function workspaceDestination(name: string) {
+  if (name === 'manage-years' && route.name === 'library') {
+    return { name, query: { fromCatalog: route.fullPath } }
+  }
+  if (name === 'library' && reviewing.value && typeof route.query.fromCatalog === 'string'
+    && (route.query.fromCatalog === '/manage/library' || route.query.fromCatalog.startsWith('/manage/library?'))) {
+    const target = router.resolve(route.query.fromCatalog)
+    if (target.name === 'library') return target.fullPath
+  }
+  if (name === 'manage-years' && reviewing.value) return route.fullPath
+  return { name }
+}
 const section = computed(() => {
   if (route.name === 'diary-drafts') return route.name
   return ['manage-months', 'manage-years'].includes(String(route.name)) ? 'manage-years' : 'library'
@@ -47,9 +61,9 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
     <ReadingLight />
     <AppHeader managing />
     <div class="manage-layout" :class="{ organizing:organizeList }">
-      <nav v-show="route.name === 'library' || route.name === 'diary-drafts'" class="workspace-nav" aria-label="记录库工作区">
-        <RouterLink v-for="item in destinations" :key="item.name" :to="{name:item.name}"
-          :aria-current="item.name === section ? 'page' : undefined">{{ item.label }}</RouterLink>
+      <nav v-show="route.name === 'library' || route.name === 'diary-drafts' || reviewing" class="workspace-nav" aria-label="记录库工作区">
+        <RouterLink v-for="item in destinations" :key="item.name" :to="workspaceDestination(item.name)"
+          :aria-current="item.name === section ? 'page' : undefined">{{ item.name === 'library' && reviewing ? '返回记录库' : item.label }}</RouterLink>
         <div v-if="route.name === 'library'" id="catalog-actions">
           <RouterLink class="primary-link" :to="{name:'library-new',query:route.query}">＋ 写日记</RouterLink>
         </div>
@@ -176,7 +190,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 @media (min-width:1200px) {
   .review-editing { --review-tools-height: 104px; }
   .review-editing :deep(.workspace-heading) { min-height:44px; margin-bottom:8px; }
-  .review-editing :deep(.period-switcher) { min-height:44px; margin-bottom:8px; }
+  .review-editing :deep(.review-period-bar) { min-height:44px; margin-bottom:8px; }
   .review-editing .preview-rail {
     margin-top:var(--review-tools-height);
     max-height:calc(100% - var(--review-tools-height));
