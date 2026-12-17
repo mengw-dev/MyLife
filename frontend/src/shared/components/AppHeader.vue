@@ -23,7 +23,8 @@ const localBackRoutes = new Set([
 ])
 const catalogToolRoutes = new Set(['search', 'manage-diaries', 'manage-events', 'manage-study', 'manage-trash'])
 const catalogReturnPath = computed(() => {
-  const from = route.query.fromCatalog
+  const from = route.query.fromCatalog ?? (route.name === 'search' && typeof window !== 'undefined'
+    ? window.history.state?.libraryOrigin : undefined)
   if (typeof from !== 'string' || !from.startsWith('/manage/library')) return ''
   const target = router.resolve(from)
   return ['library', 'library-new', 'library-edit'].includes(String(target.name)) ? target.fullPath : ''
@@ -35,7 +36,8 @@ const albumSearchReturn = computed(() => route.name === 'manage-albums' && searc
   ? router.resolve(searchReturn.value).fullPath : undefined)
 const backLabel = computed(() => {
   if (albumSearchReturn.value) return '返回搜索结果'
-  return isCatalogTool.value && catalogReturnPath.value ? '返回目录' : '返回上一页'
+  if (isCatalogTool.value && catalogReturnPath.value) return route.name === 'search' ? '返回记录库' : '返回目录'
+  return '返回上一页'
 })
 const backFallback = computed(() => isCatalogTool.value ? '/manage/library' : '/timeline')
 
@@ -90,12 +92,12 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.25" /><path d="m12.5 12.5 4 4" /></svg>
             搜索
           </RouterLink>
-          <RouterLink class="top-link settings-link" aria-label="设置" :aria-current="route.name === 'account-settings' ? 'page' : undefined" :to="PATHS.settings">
+          <RouterLink class="top-link settings-link" aria-label="装帧与设置" title="装帧与设置" :aria-current="route.name === 'account-settings' ? 'page' : undefined" :to="PATHS.settings">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round">
               <path d="M10 2h4l.6 2.6 2.2 1.3 2.6-.8 2 3.6-2 1.9v2.8l2 1.9-2 3.6-2.6-.8-2.2 1.3L14 22h-4l-.6-2.6-2.2-1.3-2.6.8-2-3.6 2-1.9v-2.8l-2-1.9 2-3.6 2.6.8 2.2-1.3Z" />
               <circle cx="12" cy="12" r="3.3" />
             </svg>
-            设置
+            装帧与设置
           </RouterLink>
           <AppPopover v-model="accountOpen" title="账号菜单" :width="248" class="account">
             <template #trigger>
@@ -113,7 +115,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
             </template>
             <div class="account-menu">
               <RouterLink :to="PATHS.settings" @click="accountOpen = false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h8m4 0h6M3 17h4m4 0h10"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>外观与账号设置
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h8m4 0h6M3 17h4m4 0h10"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>年鉴装帧与个人设置
               </RouterLink>
               <button type="button" @click="openExport">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>导出记录
@@ -194,10 +196,11 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
 .account-menu button:last-child::before { content: ''; height: 1px; background: var(--line); }
 .account-menu button:last-child { position: relative; margin-top: 10px; }
 .account-menu button:last-child::before { position: absolute; inset: -6px 0 auto; }
-@media (max-width: 830px) {
+@media (max-width: 955px) {
   .header-inner { gap: 8px; }
   .header-leading { gap: 4px; }
   .header-back { width: 40px; }
+  .header-back :deep(span) { display:none; }
   .header-back-slot { display: none; }
   .header-back { margin-inline-start: 0; }
   .brand-copy small { display: none; }
@@ -205,7 +208,7 @@ watch(() => route.fullPath, () => { accountOpen.value = false })
   .brand-mark { width: 30px; height: 30px; }
   .top-link { padding-inline: 9px; }
 }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .top-link { gap: 0; padding-inline: 10px; font-size: 0; }
   .top-link svg { width: 18px; height: 18px; }
   .header-actions { margin-left: auto; }

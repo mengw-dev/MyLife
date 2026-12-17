@@ -13,7 +13,8 @@ const props = withDefaults(defineProps<{
 const router = useRouter()
 
 function goBack() {
-  if (props.to) void router.push(props.to)
+  if (props.to && window.history.state?.back === props.to) router.back()
+  else if (props.to) void router.push(props.to)
   else if (typeof window.history.state?.back === 'string') router.back()
   else void router.push(props.fallback)
 }

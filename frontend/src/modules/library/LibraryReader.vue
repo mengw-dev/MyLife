@@ -5,80 +5,63 @@ import DiaryAfterthoughts from '@/modules/yearbook/components/DiaryAfterthoughts
 import { elapsedDays } from '@/modules/yearbook/reading'
 import { useScrollActivity } from './useScrollActivity'
 
-import { confirmRecordDeletion } from '@/shared/composables/confirmRecordDeletion'
-import { computed, onScopeDispose, ref } from 'vue'
+import type { ReadingEntry } from '@/modules/timeline/types/timeline'
+import { computed, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { fetchEntry } from '@/modules/timeline/api/timeline.api'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
-import { diaryApi } from '@/modules/diary/api/diary.api'
-import { studyApi } from '@/modules/study/api/study.api'
-import { eventApi } from '@/modules/event/api/event.api'
 import { useResource } from '@/shared/composables/useResource'
-import RecordActions from '@/shared/components/RecordActions.vue'
+import LibraryActions from './LibraryActions.vue'
+import { bookPage } from './catalog'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import { renderMarkdown } from '@/shared/utils/markdown'
 import { todayKey } from '@/shared/utils/date'
 import { readLibraryTarget, itemKey, type LibraryItem, type LibraryTarget } from './library'
-const props = defineProps<{ item?: LibraryTarget; prev?: LibraryItem; next?: LibraryItem; previousPage?: boolean; nextPage?: boolean }>()
-const emit = defineEmits<{ previousPage: []; nextPage: [] }>()
+const props = defineProps<{
+  item?: LibraryTarget
+  pageOf: (date: string) => number
+  manuscript: number
+  busy: boolean
+  prev?: LibraryItem
+  next?: LibraryItem
+  previousPage?: boolean
+  nextPage?: boolean
+}>()
+const emit = defineEmits<{
+  previousPage: []
+  nextPage: []
+  edit: [row: LibraryItem]
+  remove: [item: LibraryTarget, data: ReadingEntry]
+}>()
 const auth = useAuthStore()
 const afterthoughts = ref<InstanceType<typeof DiaryAfterthoughts>>()
-let active = true
-onScopeDispose(() => { active = false })
 const route=useRoute(), router=useRouter(), timeline=useTimelineStore()
 const target = computed(() => props.item && itemKey(props.item))
 const { data, loading, error, retry } = useResource(async () => {
+  void auth.generation
+  void timeline.revision
   const row = readLibraryTarget(target.value)
   return row ? fetchEntry(row.type, row.id) : null
 })
+const paper = ref<HTMLElement>()
+watch([paper, () => props.manuscript], ([element, top]) => {
+  if (element && top) element.scrollTop = top
+}, { flush: 'post' })
 const body = computed(() => renderMarkdown(data.value?.content || ''))
 const { scrolling, onScroll } = useScrollActivity()
-const busy = ref(false)
 function goRecord(row: LibraryItem) {
-  void router.push({name:'library', query:{...route.query, item:itemKey(row), focusDate:row.date}})
+  void router.push({name:'library', query:{...route.query, view:'split', item:itemKey(row), focusDate:row.date}})
 }
 function openRecordEditor() {
-  const row=props.item
-  if (!row) return
-  const query={...route.query,item:itemKey(row)}
-  if (row.type==='diary') void router.push({name:'library-edit',params:{id:row.id},query})
-  else void router.push({name:row.type==='study'?'manage-study':'manage-events',query:{edit:row.id,back:router.resolve({name:'library',query}).fullPath}})
-}
-async function deleteSelectedRecord() {
-  const row = props.item
-  const entry = data.value
-  if (!row || !entry || busy.value || afterthoughts.value?.editing || afterthoughts.value?.busy) return
-  const generation = auth.generation
-  const path = route.fullPath
-  const stillSelected = () => active && generation === auth.generation && route.fullPath === path && target.value === itemKey(row)
-  try {
-    await confirmRecordDeletion(entry.title || '记录', '删除记录')
-  } catch {
-    return
-  }
-  if (!stillSelected()) return
-  busy.value = true
-  try {
-    const api = { diary: diaryApi, study: studyApi, event: eventApi }[row.type]
-    await api.remove(row.id, entry.version)
-    if (generation !== auth.generation) return
-    // 切换阅读目标后只刷新目录，不再把用户拉回删除时的页面。
-    if (stillSelected()) {
-      await router.replace({ name: 'library', query: { ...route.query, item: undefined, focusDate: undefined } })
-    }
-    if (!active || generation !== auth.generation || route.name !== 'library') return
-    timeline.invalidateTimelineData()
-  } catch {
-    // 请求错误由统一拦截器提示。保留原记录，供用户核对后再决定。
-  } finally { busy.value = false }
+  if (props.item && data.value) emit('edit', { ...props.item, date: data.value.date, snippet: '' })
 }
 </script>
 <template>
   <ResourceState v-if="item" :loading="loading" :error="error" @retry="retry">
-    <article v-if="data" class="library-reading library-scroll" :class="{ scrolling }" @scroll.passive="onScroll"
+    <article v-if="data" ref="paper" class="library-reading library-scroll" :class="{ scrolling }" @scroll.passive="onScroll"
       tabindex="0" :aria-label="data.title || '记录正文'">
       <PageCorner :key="itemKey(item)" :type="item.type" :id="item.id" />
       <div class="reading-meta">
@@ -87,7 +70,7 @@ async function deleteSelectedRecord() {
           <RecordKind :type="item.type" />
           <span v-if="data.date > todayKey()">计划</span>
         </p>
-        <RecordActions edit-label="编辑记录" :busy="busy || afterthoughts?.editing || afterthoughts?.busy" @edit="openRecordEditor" @remove="deleteSelectedRecord" />
+        <LibraryActions :date="data.date" :busy="busy || !!afterthoughts?.editing || !!afterthoughts?.busy" @edit="openRecordEditor" @remove="emit('remove', item, data)" />
       </div>
       <header class="reading-header">
         <h2>{{ data.title }}</h2>
@@ -101,10 +84,13 @@ async function deleteSelectedRecord() {
       <nav class="reading-next" aria-label="继续读">
         <button v-if="prev" type="button" class="quiet-button" :title="prev.title || prev.date" @click="goRecord(prev)">← 上一篇</button>
         <button v-else-if="previousPage" type="button" class="quiet-button" @click="emit('previousPage')">← 上一篇</button>
-        <RouterLink :to="{path:'/timeline',query:{center:data.date,scale:'55'}}">在年鉴中查看 ↗</RouterLink>
-        <RouterLink :to="{path:'/timeline/year/' + data.date.slice(0,4) + '/month/' + Number(data.date.slice(5,7))}">查看本月 ↗</RouterLink>
+        <button v-else type="button" class="quiet-button" disabled>上一篇</button>
+        <RouterLink :to="bookPage(item, data.date, route.fullPath, false)">
+          年鉴<span v-if="pageOf(data.date)"> · 第 {{ pageOf(data.date) }} 页</span> ↗
+        </RouterLink>
         <button v-if="next" type="button" class="quiet-button" :title="next.title || next.date" @click="goRecord(next)">下一篇 →</button>
         <button v-else-if="nextPage" type="button" class="quiet-button" @click="emit('nextPage')">下一篇 →</button>
+        <button v-else type="button" class="quiet-button" disabled>下一篇</button>
       </nav>
     </article>
   </ResourceState>
@@ -193,7 +179,7 @@ async function deleteSelectedRecord() {
 .reading-note p { margin-top: 6px; white-space: pre-wrap; }
 .reading-next {
   display:grid;
-  grid-template-columns: 1fr auto auto 1fr;
+  grid-template-columns: 1fr auto 1fr;
   align-items:center;
   gap:6px clamp(12px, 3vw, 48px);
   padding-top:16px;
@@ -207,14 +193,21 @@ async function deleteSelectedRecord() {
 .reading-next button:last-child { justify-self: end; }
 .reading-next a { display:inline-flex; align-items:center; min-height:36px; }
 .reading-next a:first-of-type { grid-column: 2; }
+.reading-next button:disabled { opacity:.5; cursor:default; }
 @media (max-width:540px), (min-width:721px) and (max-width:880px) {
-  .reading-next { grid-template-columns:1fr 1fr; justify-items:center; column-gap:8px; }
-  .reading-next a:first-of-type { grid-column: 1; }
-  .reading-next button:first-child { grid-area: 2 / 1; justify-self: center; }
-  .reading-next button:last-child { grid-area: 2 / 2; justify-self: center; }
+  .reading-next { gap:4px; font-size:12px; }
+  .reading-next button { padding:0; font-size:12px; }
+}
+@media(max-width:360px) {
+  .reading-next { grid-template-columns: 1fr 1fr; }
+  .reading-next a:first-of-type { grid-area: 1 / 1 / 2 / -1; justify-self:center; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.reduce-motion) .library-reading { animation:turn-entry .2s var(--ease-out); }
+  @keyframes turn-entry { from { opacity:.4; transform:translateY(4px); } }
 }
 @media (pointer: coarse) {
-  .reading-next a { min-height: 44px; }
+  .reading-next a, .reading-next .quiet-button { min-height: 44px; }
 }
 @media (min-width: 721px) and (min-height: 620px) {
   .library-reading {

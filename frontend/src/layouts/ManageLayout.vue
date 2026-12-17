@@ -30,7 +30,7 @@ const library = computed(() => route.path.startsWith('/manage/library'))
 const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit','library-new','library-edit'].includes(String(route.name)))
 const organizeList = computed(() => ['manage-diaries','manage-events','manage-study'].includes(String(route.name)))
 const destinations = computed(() => [
-  { name: 'library', label: '记录目录' },
+  { name: 'library', label: '记录库' },
   { name: 'manage-years', label: '回顾' },
   ...(cloudDiaryAvailable && auth.user && !auth.user.trial ? [{ name: 'diary-drafts', label: '云草稿' }] : []),
 ])

@@ -8,14 +8,20 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
+import { usePageIndex } from '@/modules/yearbook/pageIndex'
+import ReadingMode from '@/modules/yearbook/components/ReadingMode.vue'
+import { useSearchMode } from '../composables/useSearchMode'
+import IndexPhoto from '../components/IndexPhoto.vue'
 import SearchDateRange from '../components/SearchDateRange.vue'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
-import { validDateKey } from '@/shared/utils/date'
+import { findSearchPage } from '../composables/findSearchPage'
+import { ApiError } from '@/shared/api/http'
+import { todayKey, validDateKey } from '@/shared/utils/date'
 import AppLoading from '@/shared/components/AppLoading.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
-import { mediaThumbnailUrl } from '@/shared/utils/media'
+import { mediaThumbnailUrl, trialIllustrationUrl } from '@/shared/utils/media'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import CatalogToolHeader from '@/shared/components/CatalogToolHeader.vue'
 import { PATHS } from '@/shared/constants/paths'
@@ -48,12 +54,24 @@ const type = ref<'' | SearchType>('')
 const page = computed(() => readPageNumber(route.query.page))
 const pageSize = computed(() => readPageNumber(route.query.pageSize, 10, 100))
 const list = ref<HTMLUListElement>()
+const { asIndex, changeMode } = useSearchMode(list)
+const { pageOf, error: pageError, retry: retryPages } = usePageIndex(undefined, () => asIndex.value)
+const photo = ref<SearchItem>()
+function imageFor(item: SearchItem) {
+  if (item.coverMediaId || item.type === 'media') return mediaThumbnailUrl(item.coverMediaId || item.id)
+  return trialIllustrationUrl(item.illustrationId, 'small') || undefined
+}
+function bookPage(item: SearchItem) {
+  return item.type === 'media' || item.type === 'note' ? 0 : pageOf(item.date)
+}
 const scrollKey = computed(() => 'mylife.searchPosition.' + auth.user?.id)
 const records = ref<SearchItem[]>([])
+const notice = ref('')
+const selectedHit = ref('')
 const total = ref(0)
 const loading = ref(false)
 const error = ref(false)
-const appliedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 100) : '')
+const appliedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 200) : '')
 const appliedType = computed(() => typeOptions.find(option => option.value === route.query.types)?.value || '')
 const appliedScope = computed(() => {
   const { from, to, stageId } = route.query
@@ -104,17 +122,31 @@ const typeLabel: Record<SearchType, string> = {
   media: '照片',
 }
 
+const startEntry = computed(() => {
+  if (appliedKeyword.value || Object.values(appliedScope.value).some(Boolean)) return
+  const createDate = { createDate: todayKey() }
+  switch (appliedType.value) {
+    case 'diary': return { label: '写日记', to: PATHS.diaryNew }
+    case 'note': return { label: '写笔记', to: PATHS.noteNew }
+    case 'study': return { label: '记下学习', to: { path: PATHS.studyRecords, query: createDate } }
+    case 'event': return { label: '记录事件', to: { path: PATHS.events, query: createDate } }
+    case 'media': return { label: '前往相册', to: PATHS.albums }
+    default: return undefined
+  }
+})
+
 async function runSearch(p: number) {
   const version = ++requestVersion
   const keyword = appliedKeyword.value
   loading.value = true
   error.value = false
+  selectedHit.value = notice.value = ''
   try {
     const res = await search({ q: keyword, types: appliedType.value || undefined, ...appliedScope.value, page: p, pageSize: pageSize.value })
     if (version !== requestVersion) return
     const lastPage = Math.max(1, res.pages)
     if (p > lastPage) {
-      await router.replace({ name: 'search', query: { ...route.query, page: lastPage > 1 ? lastPage : undefined } })
+      await replacePage(lastPage)
       return
     }
     records.value = res.records
@@ -130,18 +162,57 @@ async function runSearch(p: number) {
   try {
     const saved = JSON.parse(sessionStorage.getItem(scrollKey.value) || 'null')
     if (saved?.path !== route.fullPath) return
+    const [kind, id] = String(saved.hit).split('-')
+    if (!records.value.some(item => item.type + '-' + item.id === saved.hit)) {
+      let target: number | undefined
+      try {
+        target = await findSearchPage(kind, id, saved.date, {
+          q: keyword, types: appliedType.value || undefined, ...appliedScope.value, pageSize: pageSize.value,
+        }, () => version === requestVersion)
+      } catch (cause) {
+        if (version !== requestVersion) return
+        notice.value = cause instanceof ApiError && cause.status === 404
+          ? '这篇记录已移除，原搜索条件仍保留。' : '暂时无法恢复所选记录，原搜索条件仍保留。'
+      }
+      if (version !== requestVersion) return
+      if (target && target !== p && !saved.relocated) {
+        await replacePage(target, true)
+        return
+      }
+      notice.value ||= '这条内容已不在当前结果中，原搜索条件仍保留。'
+    }
     list.value?.scrollTo({ top: saved.listTop })
     window.scrollTo({ top: saved.pageTop })
     const hits = list.value?.querySelectorAll<HTMLButtonElement>('.result-hit')
-    Array.from(hits || []).find(hit => hit.dataset.hit === saved.hit)?.focus({ preventScroll: true })
+    const row = Array.from(hits || []).find(hit => hit.dataset.hit === saved.hit)
+    if (row) {
+      selectedHit.value = saved.hit
+      row.focus({ preventScroll: true })
+      if (saved.relocated || records.value.find(item => item.type === kind && item.id === id)?.date !== saved.date) {
+        row.scrollIntoView({ block: 'nearest' })
+      }
+    }
     sessionStorage.removeItem(scrollKey.value)
   } catch { /* Scroll restoration is optional when storage is disabled. */ }
+}
+
+async function replacePage(p: number, relocated = false) {
+  const target = { name: 'search', query: { ...route.query, page: p > 1 ? p : undefined },
+    state: { libraryOrigin: window.history.state?.libraryOrigin } }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(scrollKey.value) || 'null')
+    if (saved?.path === route.fullPath) sessionStorage.setItem(scrollKey.value, JSON.stringify({
+      ...saved, relocated, path: router.resolve(target).fullPath,
+    }))
+  } catch { /* 不依赖存储完成分页。 */ }
+  await router.replace(target)
 }
 
 function navigateSearch(keyword: string, selected: string, p: number, size: number, scope = appliedScope.value) {
   const query = { fromCatalog: route.query.fromCatalog, q: keyword || undefined, types: selected || undefined, page: p > 1 ? p : undefined,
     pageSize: size === 10 ? undefined : size, ...scope }
-  const target = { name: 'search', query }
+  const libraryOrigin = window.history.state?.libraryOrigin
+  const target = { name: 'search', query, state: { libraryOrigin } }
   if (router.resolve(target).fullPath === route.fullPath) void runSearch(page.value)
   else void router.push(target)
 }
@@ -175,11 +246,12 @@ function onPageChange(payload: { page: number; pageSize: number }) {
   navigateSearch(appliedKeyword.value, appliedType.value, payload.page, payload.pageSize)
 }
 
-watch(() => route.fullPath, () => {
+watch([() => route.fullPath, () => auth.generation], () => {
   if (route.name !== 'search') {
     requestVersion++
     return
   }
+  photo.value = undefined
   q.value = appliedKeyword.value
   type.value = appliedType.value
   from.value = appliedScope.value.from ?? ''
@@ -204,12 +276,28 @@ function displayTitle(item: SearchItem) {
   return item.snippet?.trim() || title.replace(/\.(?:jpe?g|png|webp|gif)$/i, '') || title
 }
 
-function openSearchResult(item: SearchItem) {
+function readPage(entry: Pick<SearchItem, 'type' | 'id' | 'date'>) {
+  const query = { back: route.fullPath, source: 'search', focusType: entry.type, focusId: entry.id }
+  void router.push({ name: 'timeline-day', params: { date: entry.date }, query })
+}
+
+function openSearchResult(item: SearchItem, album = false) {
+  selectedHit.value = item.type + '-' + item.id
   try {
     sessionStorage.setItem(scrollKey.value, JSON.stringify({
-      path: router.resolve({ path: route.path, query: route.query }).fullPath, hit: item.type + '-' + item.id, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
+      path: router.resolve({ path: route.path, query: route.query }).fullPath, hit: selectedHit.value, date: item.date, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
     }))
   } catch { /* The query still restores the search results. */ }
+  if (asIndex.value && !album) {
+    if (item.type === 'media') {
+      photo.value = item
+      return
+    }
+    if (bookPage(item)) {
+      readPage(item)
+      return
+    }
+  }
   const fromSearch = route.fullPath
   if (item.type === 'media') {
     void router.push({ name: 'manage-albums', query: { photo: item.id, fromSearch } })
@@ -224,7 +312,10 @@ function openSearchResult(item: SearchItem) {
 
 <template>
   <div class="app-page search-page scroll-page">
-    <CatalogToolHeader title="搜索年鉴" />
+    <CatalogToolHeader :title="asIndex ? '年鉴索引' : '搜索年鉴'">
+      <ReadingMode :model-value="asIndex" classic="列表" book="索引" @update:model-value="changeMode" />
+    </CatalogToolHeader>
+    <IndexPhoto v-if="photo" :item="photo" :page-of="pageOf" @close="photo = undefined" @read="readPage" @album="openSearchResult(photo, true)" />
 
     <form @submit.prevent="submitSearch">
       <div class="search-bar">
@@ -233,8 +324,8 @@ function openSearchResult(item: SearchItem) {
         :prefix-icon="Search"
         size="large"
         clearable
-        maxlength="100"
-        :placeholder="type === 'media' ? '文件名或描述' : type === 'note' ? '搜索知识笔记的标题或正文' : '搜索标题或正文'"
+        maxlength="200"
+        :placeholder="!type ? '搜索日记、笔记、学习、事件和照片' : type === 'media' ? '文件名或描述' : type === 'note' ? '搜索知识笔记的标题或正文' : '搜索标题或正文'"
         aria-label="搜索关键词"
         @clear="submitSearch"
       />
@@ -250,7 +341,7 @@ function openSearchResult(item: SearchItem) {
         <div class="scope-fields">
           <SearchDateRange ref="dates" @collapsed="stagePicker?.reposition()" v-model:from="from" v-model:to="to" />
           <LifeStageSelect v-if="filtersOpen" ref="stagePicker" @open="dates?.close()" v-model="stageId" empty-label="全部阶段" />
-          <small v-if="stageId">知识笔记和照片未按人生阶段归类。</small>
+          <small>人生阶段筛选只适用于日记、学习和事件。</small>
           <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
         </div>
       </form>
@@ -269,6 +360,8 @@ function openSearchResult(item: SearchItem) {
     </div>
 
     <h2 class="results-heading" aria-live="polite">{{ appliedKeyword ? '搜索结果' : '按日期翻阅' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
+    <button v-if="asIndex && pageError" type="button" class="quiet-button" @click="retryPages">页码暂不可用，重新加载</button>
+    <p v-if="notice" role="status" class="scope-caption">{{ notice }}</p>
     <AppLoading v-if="loading" text="正在读取记录…" />
     <div v-else-if="error" class="result-empty">
       <p role="alert">搜索失败，请稍后重试</p>
@@ -277,23 +370,26 @@ function openSearchResult(item: SearchItem) {
     <CollectionEmpty v-else-if="!records.length && appliedType === 'note' && !appliedKeyword && !scopeLabel"
       compact title="还没有知识笔记" description="笔记用来整理知识和想法。学习记录可以关联笔记，记下每次学习的体会。"
       action="写第一篇笔记" @action="router.push(PATHS.noteNew)" />
+    <CollectionEmpty v-else-if="!records.length && appliedType && startEntry"
+      :title="'还没有' + typeLabel[appliedType]" description="添加后就能在这里找到它。"
+      :action="startEntry.label" @action="router.push(startEntry!.to)" />
     <CollectionEmpty v-else-if="!records.length && hasQuery" compact filtered
       :title="appliedKeyword ? '没有找到「' + appliedKeyword + '」相关的记录' : '没有符合条件的记录'"
       description="换个关键词，或清除筛选查看全部内容。" action="清除筛选"
       @action="navigateSearch('', '', 1, pageSize, { from: undefined, to: undefined, stageId: undefined })" />
     <CollectionEmpty v-else-if="!records.length" compact title="年鉴里还没有记录"
       description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
-    <ul v-else ref="list" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
+    <ul v-else ref="list" :class="{ indexed: asIndex }" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="(item, position) in records" :key="`${item.type}-${item.id}`">
-        <h3 v-if="item.date.slice(0, 7) !== records[position - 1]?.date.slice(0, 7)" class="month-heading">
+        <h3 v-if="asIndex && item.date.slice(0, 7) !== records[position - 1]?.date.slice(0, 7)" class="month-heading">
           {{ item.date.slice(0, 4) }} 年 {{ Number(item.date.slice(5, 7)) }} 月
         </h3>
-        <button type="button" class="result-hit reading-row" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
-          <time :datetime="item.date" class="day-number">
-            <strong>{{ item.date.slice(8) }}</strong><span>{{ item.type === 'note' ? '创建' : '日' }}</span>
+        <button type="button" class="result-hit reading-row" :aria-current="selectedHit === item.type + '-' + item.id || undefined" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
+          <time :datetime="item.date" :class="{ compact: !asIndex }" class="day-number">
+            <strong>{{ asIndex ? item.date.slice(8) : item.date.slice(5) }}</strong><span>{{ !asIndex ? item.date.slice(0,4) : item.type === 'note' ? '创建' : '日' }}</span>
           </time>
-          <img v-if="item.coverMediaId || item.type === 'media'" class="hit-photo"
-            :src="mediaThumbnailUrl(item.coverMediaId || item.id)" alt="" loading="lazy">
+          <img v-if="imageFor(item)" class="hit-photo"
+            :src="imageFor(item)" alt="" loading="lazy">
           <div class="result-line">
             <span v-if="item.type === 'note'" class="note-kind"><Notebook aria-hidden="true" />知识笔记</span>
             <span v-else-if="item.type === 'media'" class="note-kind"><Picture aria-hidden="true" />照片</span>
@@ -306,6 +402,7 @@ function openSearchResult(item: SearchItem) {
               <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
             </template>
           </p>
+          <span v-if="asIndex && bookPage(item)" class="folio">第 {{ bookPage(item) }} 页</span>
         </button>
       </li>
     </ul>
@@ -429,5 +526,19 @@ function openSearchResult(item: SearchItem) {
     font-size:17px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
     white-space:normal; overflow-wrap:anywhere;
   }
+}
+.result-hit[aria-current="true"] { box-shadow:inset 2px 0 var(--warm); }
+.day-number.compact strong { font:500 15px/1.6 var(--font-numeral); white-space:nowrap; }
+.indexed .result-hit { grid-template-columns:58px minmax(0,1fr) auto minmax(78px,max-content); }
+.indexed .result-title { white-space:normal; overflow-wrap:anywhere; }
+.indexed .hit-photo { width:80px; }
+.folio { grid-column:4; grid-row:1/3; align-self:center; text-align:right; font:600 15px/1.5 var(--font-serif); color:var(--warm); font-variant-numeric:tabular-nums; }
+@media(max-width:600px) {
+  .result-list:not(.indexed) .result-hit { grid-template-columns:45px minmax(0,1fr) auto; }
+  .day-number.compact strong { font-size:14px; }
+  .indexed .result-hit { grid-template-columns:32px minmax(0,1fr) auto; }
+  .indexed .hit-photo { grid-row:1; width:58px; justify-self:end; }
+  .folio { grid-column:3; grid-row:2; font-size:13px; }
+  .indexed .result-hit:not(:has(.hit-photo)) .folio { grid-row:1/3; }
 }
 </style>
