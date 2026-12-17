@@ -47,6 +47,10 @@ const { data, loading, error, retry } = useResource(async () => {
   return fetchEntry(props.row.type, props.row.id)
 })
 const body = computed(() => renderMarkdown(data.value?.content ?? ''))
+const substantialProse = computed(() => {
+  const record = data.value
+  return (record?.content.length ?? 0) + (record?.understanding?.length ?? 0) + (record?.questions?.length ?? 0) > 250
+})
 const title = computed(() => data.value?.title || props.row.title || ENTRY_LABELS[props.row.type])
 const images = computed(() => {
   const record = data.value
@@ -61,7 +65,7 @@ const photo = ref<(typeof images.value)[number]>()
 </script>
 
 <template>
-  <article ref="leaf" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused }">
+  <article ref="leaf" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused, 'with-album': data && data.date === row.date && images.length }">
     <PageCorner :type="row.type" :id="row.id" :bookmarks="bookmarks" />
     <header>
       <RecordKind :type="row.type" />
@@ -73,13 +77,13 @@ const photo = ref<(typeof images.value)[number]>()
     </h2>
     <ResourceState v-if="nearby || focused" :loading="loading" :error="error" label="正在展开全文…" @retry="retry">
       <template v-if="data && data.date === row.date">
-        <div class="spread-content" :class="{ illustrated: images.length }">
+        <div class="spread-content" :class="{ illustrated: images.length > 0, 'long-prose': substantialProse }">
           <div class="prose">
             <div v-if="body" class="text" v-html="body" />
             <section v-if="data.understanding"><h3>当时的理解</h3><p>{{ data.understanding }}</p></section>
             <section v-if="data.questions"><h3>还想弄明白</h3><p>{{ data.questions }}</p></section>
           </div>
-          <div v-if="images.length" class="album">
+          <div v-if="images.length" class="album" :class="{ 'single-print': images.length === 1 }">
             <button v-for="(image, i) in images" :key="image.src" type="button" :aria-label="'查看原图 ' + (i + 1)" @click="photo = image">
               <AppImage natural :src="image.thumb" :alt="title + ' 配图 ' + (i + 1)" />
             </button>
@@ -100,10 +104,10 @@ const photo = ref<(typeof images.value)[number]>()
 
 <style scoped>
 .day-leaf { position:relative; padding:18px 0 30px; overflow-wrap:anywhere; scroll-margin:18px; }
-.day-leaf + .day-leaf { padding-top:26px; border-top:1px solid var(--line); }
+.day-leaf + .day-leaf { padding-top:24px; border-top:1px solid var(--line); }
 .day-leaf.focused h2::before { content:''; position:absolute; left:-14px; height:1.4em; width:3px; background:var(--warm); }
 .day-leaf header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding-right:40px; }
-.day-leaf header button { min-height:36px; margin-left:auto; font:var(--type-meta); color:var(--muted); border:0; background:none; }
+.day-leaf header button { min-height:40px; padding-inline:8px; margin-left:auto; font:var(--type-meta); color:var(--muted); border:0; background:none; }
 .day-leaf header button:hover, .day-leaf a:hover { color:var(--accent-deep); }
 .day-leaf h2 { margin:6px 0 18px; font:600 clamp(22px,2.15vw,30px)/1.48 var(--font-serif); text-wrap:pretty; }
 .day-leaf h2 a { color:inherit; }
@@ -124,14 +128,31 @@ const photo = ref<(typeof images.value)[number]>()
 .album button { padding:5px; background:var(--surface); border:1px solid var(--line); box-shadow:0 4px 12px #21180b14; }
 .album button:first-child:nth-last-child(odd) { grid-column:1/-1; }
 .album :deep(.natural img) { border-radius:2px; }
+.album .app-image { width:100%; }
+.album.single-print { grid-template-columns:minmax(0,1fr); }
 .full-photo { width:100%; max-height:70dvh; object-fit:contain; }
 .day-leaf :deep(.afterthoughts) { padding-left:16px; border-left:2px solid var(--line-strong); border-top:none; }
 @media(min-width:900px) {
   .day-leaf header, .day-leaf h2 { width:calc(50% - var(--gutter) / 2); }
   .day-leaf header { padding-right:0; }
-  .illustrated { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gutter); }
-  .illustrated .album { margin-top:-64px; }
-  .spread-content:not(.illustrated) .prose { columns:2; column-gap:var(--gutter); }
+  .with-album {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto minmax(0,1fr) auto;
+    column-gap:var(--gutter);
+  }
+  .with-album header,.with-album h2 { grid-column:1; width:auto; align-self:start; min-width:0; }
+  .with-album header { grid-row:1; }
+  .with-album h2 { grid-row:2; }
+  .with-album .spread-content { display:contents; }
+  .with-album .prose { grid-column:1; grid-row:3; align-self:start; }
+  .with-album .album {
+    grid-column:2; grid-row:1 / span 3; align-self:start;
+    --reading-photo-height:clamp(126px,26dvh,245px);
+    margin-block:36px 5px;
+  }
+  .illustrated .single-print { --reading-photo-height:clamp(158px,35dvh,390px); }
+  .spread-content:not(.illustrated) .prose { width:calc(50% - var(--gutter) / 2); }
+  .long-prose:not(.illustrated) .prose { width:auto; columns:2; column-gap:var(--gutter); }
   .day-leaf :deep(.afterthoughts) { width:calc(50% - var(--gutter) / 2); margin-left:auto; }
+  .with-album :deep(.afterthoughts) { grid-column:2; width:100%; margin-left:0; }
 }
 </style>
