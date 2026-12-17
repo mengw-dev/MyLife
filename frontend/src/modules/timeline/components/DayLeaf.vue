@@ -65,7 +65,7 @@ const photo = ref<(typeof images.value)[number]>()
 </script>
 
 <template>
-  <article ref="leaf" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused, 'with-album': data && data.date === row.date && images.length }">
+  <article ref="leaf" :data-printing="(!nearby || loading) || undefined" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused, 'with-album': data && data.date === row.date && images.length }">
     <PageCorner :type="row.type" :id="row.id" :bookmarks="bookmarks" />
     <header>
       <RecordKind :type="row.type" />
@@ -147,12 +147,30 @@ const photo = ref<(typeof images.value)[number]>()
   .with-album .album {
     grid-column:2; grid-row:1 / span 3; align-self:start;
     --reading-photo-height:clamp(126px,26dvh,245px);
-    margin-block:36px 5px;
+    margin-block:10px 5px;
+    justify-items:center;
   }
-  .illustrated .single-print { --reading-photo-height:clamp(158px,35dvh,390px); }
+  .illustrated .single-print {
+    --reading-photo-height:clamp(144px,calc(100cqh - 208px),390px);
+    grid-row:1 / span 4;
+  }
+  .album button { max-width:100%; }
+  .day-leaf { padding-block:10px 12px; }
+  .day-leaf h2 { margin-bottom:12px; }
+  .day-leaf :deep(.afterthoughts) { margin-top:6px; padding:0; border:0; }
+  .day-leaf :deep(.afterthoughts:has(article)) { margin-top:18px; }
   .spread-content:not(.illustrated) .prose { width:calc(50% - var(--gutter) / 2); }
   .long-prose:not(.illustrated) .prose { width:auto; columns:2; column-gap:var(--gutter); }
-  .day-leaf :deep(.afterthoughts) { width:calc(50% - var(--gutter) / 2); margin-left:auto; }
-  .with-album :deep(.afterthoughts) { grid-column:2; width:100%; margin-left:0; }
+  .day-leaf :deep(.afterthoughts) { width:calc(50% - var(--gutter) / 2); margin-right:auto; }
+  .with-album :deep(.afterthoughts) { grid-column:1; grid-row:4; width:100%; }
+  .paired .day-leaf header, .paired .day-leaf h2, .paired .day-leaf .prose,
+  .paired .day-leaf :deep(.afterthoughts) { width:100%; }
+  .paired .day-leaf header { padding-right:38px; }
+  .paired .day-leaf { display:block; border:0; padding-top:10px; min-width:0; }
+  .paired .day-leaf .prose { columns:auto; }
+  .paired .day-leaf .spread-content { display:block; }
+  .paired .day-leaf .album { --reading-photo-height:clamp(108px,calc(100cqh - 370px),240px); }
+  .paired .day-leaf .album { margin-block:6px 0; }
+  .paired .day-leaf .text :deep(p:last-child) { margin-bottom:0; }
 }
 </style>

@@ -1,10 +1,11 @@
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/shared/api/http'
 import { parseDateKey, toDateKey, validDateKey } from '@/shared/utils/date'
 import { useListVisit } from '@/shared/composables/useListVisit'
 import { usePageIndex } from '@/modules/yearbook/pageIndex'
+import type { TimelineEntrySummary } from '../types/timeline'
 import { useTimeline } from './useTimeline'
 import { fetchDayDetail, fetchEntry } from '../api/timeline.api'
 import { dayOrigin, daySummaries, focusKey, neighbors, pageJump, readDayFocus, swipeStep, type DayFocus } from '../utils/dayBook'
@@ -49,14 +50,18 @@ export function useDayBook() {
     return router.replace({ path: '/timeline/day/' + target, query })
   }
 
+  const prefix = shallowRef<TimelineEntrySummary[]>()
   const resource = timeline.load(async () => {
+    prefix.value = undefined
     const revision = ++version
     const active = () => auth.generation === generation && revision === version && route.path === path
     const target = focus.value
     const all = temporary.value
     const filters = all ? {} : timeline.filterQuery()
     if (!active()) return
-    const entries = await daySummaries(date, filters, fetchDayDetail, active)
+    const entries = await daySummaries(date, filters, fetchDayDetail, active, rows => {
+      if (!target && active()) prefix.value = rows
+    })
     let note = ''
     if (active() && target && !entries.some(row => focusKey(row) === focusKey(target))) {
       // 只有目录中的原目标失配时才额外按标识核对，避免用旧页码或猜测其他记录。
@@ -75,6 +80,9 @@ export function useDayBook() {
     }
     return { entries, note }
   })
+  const previewing = computed(() => resource.loading.value && !!prefix.value)
+  const loading = computed(() => resource.loading.value && !previewing.value)
+  const data = computed(() => previewing.value ? { entries: prefix.value!, note: '' } : resource.data.value)
   const visit = useListVisit(resource.loading)
   const focused = computed(() => focus.value && focusKey(focus.value))
   watch(resource.data, async result => {
@@ -138,5 +146,5 @@ export function useDayBook() {
   }
 
   return { date, timeline, origin, index, page, temporary, resume, adjacent, jump, requested, outside, surface,
-    ...resource, focused, visit, select, goBack, singleLink, filter, dayStep, swipeStart, swipeEnd }
+    ...resource, data, loading, previewing, focused, visit, select, goBack, singleLink, filter, dayStep, swipeStart, swipeEnd }
 }

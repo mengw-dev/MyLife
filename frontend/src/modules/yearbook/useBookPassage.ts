@@ -3,7 +3,8 @@ import { useRouter } from 'vue-router'
 import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { useAuthStore } from '@/stores/auth'
 import { bookInMotion, bookPage, isCoverRequested } from './turnState'
-import { drawTurn, landscape, prepareCanvas, wash } from './turnCanvas'
+import { captureSpread } from './stackTurn'
+import { landscape, prepareCanvas, wash } from './turnCanvas'
 import { turnPlan } from './turnGeometry'
 import { prepareSeal, type Seal } from './bookSeal'
 
@@ -23,6 +24,7 @@ export function useBookPassage() {
   let scene: ReturnType<typeof landscape>
   let release: (() => void) | undefined
   let fallback = 0
+  let spread: ReturnType<typeof captureSpread>
   let seal: Seal
   let arriving: HTMLElement | undefined
 
@@ -31,6 +33,8 @@ export function useBookPassage() {
     clearTimeout(fallback)
     const focus = seal && (document.activeElement === document.body || document.activeElement?.matches('.skip-passage'))
     const cover = arriving?.querySelector<HTMLButtonElement>('.cover')
+    spread?.remove()
+    spread = undefined
     seal?.remove()
     seal = undefined
     arriving?.removeAttribute('inert')
@@ -78,7 +82,11 @@ export function useBookPassage() {
     }
     if (departing) {
       const viewport = document.querySelector<HTMLElement>('.journey-page .journey-viewport')
-      if (viewport) scene = landscape(viewport)
+      if (viewport) scene = landscape(viewport, String(to.params.date))
+    }
+    if (fromDay && !sealing.value) {
+      const current = document.querySelector<HTMLElement>('[data-yearbook-page]')
+      if (current) spread = captureSpread(current, plan)
     }
     busy.value = bookInMotion.value = true
     fallback = window.setTimeout(finish, plan.duration + 2200)
@@ -92,7 +100,8 @@ export function useBookPassage() {
     el.setAttribute('inert', '')
     release = done
     if (departing && scene && (layer = prepareCanvas(view))) {
-      run(670, t => wash(layer!, scene!, t), () => {
+      run(530, t => wash(layer!, scene!, t), () => {
+        spread = captureSpread(layer!.canvas, plan)
         release = undefined
         done()
       })
@@ -124,26 +133,31 @@ export function useBookPassage() {
       frame = requestAnimationFrame(seekCover)
       return
     }
-    frame = requestAnimationFrame(() => {
+    const deadline = performance.now() + 450
+    function seekPage() {
       const view = el.querySelector<HTMLElement>(returning ? '.journey-viewport' : '[data-yearbook-page]')
+      const printing = view?.hasAttribute('data-printing') || view?.querySelector('.day-leaf:first-of-type[data-printing]')
+      if ((!view || printing) && performance.now() < deadline) {
+        frame = requestAnimationFrame(seekPage)
+        return
+      }
       layer?.canvas.remove()
-      if (!view || !(layer = prepareCanvas(view))) return finish()
-      if (returning) scene = landscape(view)
-      const runTurn = (t: number) => drawTurn(layer!, plan, t, returning ? undefined : scene?.paper)
-      runTurn(0)
-      run(plan.duration, t => {
-        runTurn(t)
-        if (returning && scene && t > .8) {
-          const { ctx, width, height } = layer!
-          ctx.globalAlpha = (t - .8) * 5
-          if (scene.paper) ctx.drawImage(scene.paper, 0, 0, width, height)
-          ctx.globalAlpha = 1
-        }
-      }, () => {
+      layer = undefined
+      if (!view || !spread) return finish()
+      if (returning) {
+        scene = landscape(view)
+        if (!scene || !(layer = prepareCanvas(view))) return finish()
+        wash(layer, scene, 1)
+      }
+      const paint = spread.turn(layer?.canvas ?? view)
+      run(plan.duration, paint, () => {
+        spread?.remove()
+        spread = undefined
         if (!returning || !scene) return finish()
-        run(730, t => wash(layer!, scene!, 1 - t))
+        run(570, t => wash(layer!, scene!, 1 - t))
       })
-    })
+    }
+    frame = requestAnimationFrame(seekPage)
   }
 
   const props = computed(() => swapping.value

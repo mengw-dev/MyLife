@@ -19,6 +19,21 @@ export function catalogPreference(owner: Owner | null, save?: boolean) {
   return defaultCatalog(owner)
 }
 
+// 日期索引按书页升序排列。每月只需保存一个可定位的日期，不预取其他批次的正文。
+export function catalogChapters(dates: string[]) {
+  const chapters = new Map<string, { latest: string; days: number; months: Map<string, string> }>()
+  for (let i = dates.length - 1; i >= 0; i--) {
+    const date = dates[i]
+    const year = date.slice(0, 4)
+    const month = date.slice(0, 7)
+    const chapter = chapters.get(year) ?? { latest: date, days: 0, months: new Map<string, string>() }
+    chapter.days++
+    if (!chapter.months.has(month)) chapter.months.set(month, date)
+    chapters.set(year, chapter)
+  }
+  return chapters
+}
+
 export function groupCatalog(rows: LibraryItem[]) {
   const years = new Map<string, Map<string, Map<string, LibraryItem[]>>>()
   for (const row of rows) {

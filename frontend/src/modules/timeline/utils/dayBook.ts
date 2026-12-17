@@ -41,7 +41,7 @@ type FetchPage = (date: string, query: DayQuery) => Promise<TimelineDayDetail>
 
 // 摘要仅用作顺序、定位与懒读锚点。不分页截断同一天，也不预取其他日期的正文。
 export async function daySummaries(date: string, filters: Pick<DayQuery, 'types' | 'stageId'>,
-  read: FetchPage, active: () => boolean) {
+  read: FetchPage, active: () => boolean, preview?: (entries: TimelineEntrySummary[]) => void) {
   const grouped: Record<EntryType, TimelineEntrySummary[]> = { diary: [], study: [], event: [] }
   const order: EntryType[] = ['event', 'diary', 'study']
   const keys = { diary: 'diaries', study: 'studyRecords', event: 'events' } as const
@@ -53,6 +53,14 @@ export async function daySummaries(date: string, filters: Pick<DayQuery, 'types'
     const batch = page === 1 ? initial : await read(date, { ...query, diaryPage: page, studyPage: page, eventPage: page })
     for (const type of order) {
       if (page <= initial.pagination[type].pages) grouped[type].push(...batch[keys[type]])
+    }
+    // 只先展示顺序已确定的前缀，后续批次不会插入已经读过的记录之间。
+    if (page === 1 && count > 1 && preview) {
+      const prefix = order.slice(0, order.findIndex(type => initial.pagination[type].pages > 1) + 1)
+        .flatMap(type => grouped[type])
+      if (prefix.length && prefix.every(row => row.date === date) && new Set(prefix.map(focusKey)).size === prefix.length) {
+        preview(prefix)
+      }
     }
   }
   const rows = order.flatMap(type => grouped[type])

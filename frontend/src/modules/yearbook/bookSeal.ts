@@ -11,7 +11,7 @@ function div(parent: HTMLElement, style: Partial<CSSStyleDeclaration> = {}) {
 }
 
 // 两半仍是用户眼前的正文。只留在内存中的离场图层，既不生成截图，也不写出记录。
-function copyPage(view: HTMLElement, parent: HTMLElement, width: number, height: number, left = 0) {
+export function copyPage(view: HTMLElement, parent: HTMLElement, width: number, height: number, left = 0) {
   const clone = view.cloneNode(true) as HTMLElement
   const images = view.querySelectorAll('img')
   clone.querySelectorAll('img').forEach((img, i) => {
@@ -19,6 +19,7 @@ function copyPage(view: HTMLElement, parent: HTMLElement, width: number, height:
   })
   clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'))
   clone.removeAttribute('id')
+  clone.removeAttribute('data-yearbook-page')
   Object.assign(clone.style, { position: 'absolute', inset: '0 auto auto ' + left + 'px',
     width: width + 'px', height: height + 'px',
     minHeight: '0', maxHeight: 'none', margin: '0', isolation: 'isolate', overflow: 'hidden' })
@@ -90,7 +91,7 @@ export function prepareSeal(view: HTMLElement) {
     front.append(face)
     bed.append(front)
     if (single) inside = div(leaf, { position: 'absolute', inset: '0', borderRadius: '14px 2px 2px 14px',
-      background: 'linear-gradient(90deg,#e5dbc9,#f7f0df 56%,#c9b8a1)', backfaceVisibility: 'hidden', opacity: '0' })
+      background: 'linear-gradient(90deg,var(--surface),var(--surface-raised) 56%,var(--surface))', backfaceVisibility: 'hidden', opacity: '0' })
     return true
   }
 

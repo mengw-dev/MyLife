@@ -189,7 +189,7 @@ defineExpose({ advance, step, turning })
 <template>
   <section ref="book" class="yearbook-opening" aria-label="年鉴封面与扉页" tabindex="0"
     :style="{ '--turn-time': (sealing ? closeMs : turnMs) + 'ms', '--reveal-time': revealMs + 'ms',
-      '--return-time': returnLeafMs + 'ms', '--edge': (2 + paperDepth(total ?? 0)) + 'px' }"
+      '--return-time': returnLeafMs + 'ms', '--edge': (2 + paperDepth(total ?? 0) * .31) + 'px' }"
     :class="[step, { single, turning, closing, gathering, sealing, waiting: closing && !returning, still: reducedMotion || fastClose }]"
     @pointerdown.stop="step === 'revealing' && $event.target === $event.currentTarget && skip()"
     @wheel.stop.passive="step === 'revealing' && skip()"
@@ -226,6 +226,7 @@ defineExpose({ advance, step, turning })
         </div>
         <div class="leaf">
           <button type="button" class="cover" :inert="step !== 'closed'" aria-label="翻开封面" @click="advance">
+            <span aria-hidden="true" class="page-edge"></span>
             <i>MyLife</i>
             <strong :class="{ long: data.cover.title.length > 6, extended: data.cover.title.length > 14 }">{{ data.cover.title }}</strong>
             <small>{{ years }}</small>
@@ -350,8 +351,15 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
 .sealing .leaf { translate:0 0 4px; }
 .sealing .cover :deep(.emblem-star) { animation:seal-light .5s ease-out .58s both; }
 .closed .cover {
-  box-shadow:1px 1px #fff1c7,2px 2px #b7a48b,var(--edge) 4px #ecdfbe,
-    calc(var(--edge) + 2px) 5px #43384d,3px 7px 11px #170f2652,12px 23px 44px #170f263d;
+  box-shadow:0 2px #9d8766,0 4px #352a42,3px 7px 11px #170f2652,12px 23px 44px #170f263d;
+}
+.cover .page-edge { display:none; }
+.closed .cover .page-edge {
+  display:block; position:absolute; top:var(--round); bottom:var(--round); left:100%;
+  width:var(--edge); border-radius:0 4px 4px 0; pointer-events:none;
+  background:linear-gradient(#392e47a6,transparent 5%,transparent 94%,#392e47a6),
+    repeating-linear-gradient(90deg,#857768 0 1px,#b6a38a 1px 2px);
+  box-shadow:2px 1px #372c46,3px 3px 5px #170f2640;
 }
 .closing.revealing .inside, .gathering .inside { visibility:visible; transition:none; }
 .closing .inside :deep(.emblem-star), .closing .page-seal { opacity:0; animation:none; }

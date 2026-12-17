@@ -1,6 +1,7 @@
+import { parseDateKey, toDateKey, validDateKey } from '@/shared/utils/date'
 import { get } from '@/shared/api/http'
 import type { PageResponse } from '@/shared/types/http'
-import type { EntryType, TimelineRecordListItem } from '@/modules/timeline/types/timeline'
+import { ENTRY_TYPES, type EntryType, type TimelineRecordListItem } from '@/modules/timeline/types/timeline'
 
 export type LibraryItem = TimelineRecordListItem<EntryType>
 
@@ -31,7 +32,22 @@ export function readLibraryPosition(q: string, types: string, date: string) {
     { q, types: types || undefined, date }, { quiet: true })
 }
 
-export function readLibrary(q: string, types: string, page: number) {
+export function chapterRange(month: unknown) {
+  if (typeof month !== 'string' || !validDateKey(month + '-01')) return
+  const from = month + '-01'
+  const last = parseDateKey(from)
+  last.setMonth(last.getMonth() + 1, 0)
+  return { from, to: toDateKey(last) }
+}
+
+export function readLibrary(q: string, types: string, page: number, range?: ReturnType<typeof chapterRange>) {
+  // 只有搜索接口支持日期区间。显式限定目录的三种记录，保证不混入照片或知识笔记。
+  if (range) {
+    const selected = ENTRY_TYPES.filter(kind => !types || types.split(',').includes(kind))
+    if (!selected.length) return Promise.reject(new Error('请选择有效的记录类型'))
+    return get<PageResponse<LibraryItem>>('/search',
+      { q, types: selected.join(','), ...range, page, pageSize: 50 }, { quiet: true })
+  }
   return get<PageResponse<LibraryItem>>(
     '/timeline/records',
     { q, types: types || undefined, page, pageSize: libraryPageSize },

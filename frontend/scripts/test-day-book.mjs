@@ -57,7 +57,9 @@ test('同日三类记录分批提取，后批可定位，检测中途变动，�
       pagination: { diary: { pages: 3, total: 203 }, study: { pages: 0, total: 0 }, event: { pages: 1, total: 1 } },
     }
   }
-  const rows = await book.daySummaries(date, {}, mock, () => true)
+  let prefix
+  const rows = await book.daySummaries(date, {}, mock, () => true, first => { prefix = first })
+  assert.deepEqual(prefix, rows.slice(0, 101))
   assert.equal(rows.length, 204)
   assert.equal(book.focusKey(rows[203]), 'diary:203')
   let reads = 0
@@ -76,4 +78,21 @@ test('横向短促滑动可以翻页，纵向阅读、慢选文字和轻触不�
   assert.equal(book.swipeStep(100, 70, 200), 0)
   assert.equal(book.swipeStep(-30, 10, 120), 0)
   assert.equal(book.swipeStep(120, 5, 820), 0)
+})
+
+test('目录使用整本书的匹配日期，按年统计天数并定位每月最新一天', async () => {
+  const { catalogChapters } = await server.ssrLoadModule('/src/modules/library/catalog.ts')
+  const chapters = catalogChapters(['2022-01-03', '2024-02-28', '2024-02-29', '2024-06-02', '2026-06-24'])
+  assert.deepEqual([...chapters.keys()], ['2026', '2024', '2022'])
+  assert.equal(chapters.get('2024').days, 3)
+  assert.equal(chapters.get('2024').latest, '2024-06-02')
+  assert.equal(chapters.get('2024').months.get('2024-02'), '2024-02-29')
+  assert.equal(catalogChapters([]).size, 0)
+})
+
+test('月份定位按自然月闭区间取数，覆盖闰日与年末', async () => {
+  const { chapterRange } = await server.ssrLoadModule('/src/modules/library/library.ts')
+  assert.deepEqual(chapterRange('2024-02'), { from: '2024-02-01', to: '2024-02-29' })
+  assert.deepEqual(chapterRange('2025-12'), { from: '2025-12-01', to: '2025-12-31' })
+  assert.equal(chapterRange('2026-13'), undefined)
 })

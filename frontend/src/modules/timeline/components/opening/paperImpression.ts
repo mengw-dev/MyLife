@@ -33,7 +33,7 @@ function drawLayer(ctx: CanvasRenderingContext2D, origin: { x: number; y: number
 }
 
 // 共用现有图层的位置与裁切，复用已载入的插画及补色、枝梢画布，不请求或截图用户照片。
-export function makePaperImpression(viewport: HTMLElement, sheet: PaperSize): PaperImpression | undefined {
+export function makePaperImpression(viewport: HTMLElement, sheet: PaperSize, stock?: string): PaperImpression | undefined {
   const { width, height } = paperResolution(sheet)
   const surface = document.createElement('canvas')
   surface.width = width
@@ -71,15 +71,25 @@ export function makePaperImpression(viewport: HTMLElement, sheet: PaperSize): Pa
     } catch { /* 无法读取插画时仅保留纸张。 */ }
   }
 
-  writePaperPixels(image, luminance, lo, hi)
+  let tint: Uint8ClampedArray | undefined
+  if (stock) {
+    ctx.resetTransform()
+    ctx.fillStyle = stock
+    ctx.fillRect(0, 0, 1, 1)
+    tint = ctx.getImageData(0, 0, 1, 1).data
+  }
+  writePaperPixels(image, luminance, lo, hi, tint)
   ctx.putImageData(image, 0, 0)
-  return { surface, url: surface.toDataURL('image/jpeg', .92) }
+  let url: string | undefined
+  return { surface, get url() { return url ??= surface.toDataURL('image/jpeg', .92) } }
 }
 
-export function writePaperPixels(image: ImageData, luminance: Float32Array, lo: number, hi: number) {
+export function writePaperPixels(image: ImageData, luminance: Float32Array, lo: number, hi: number, tint?: Uint8ClampedArray) {
   const { width, height } = image
   // 夜景的明暗跨度小，需加强线稿。日景保留水彩层次，避免草叶变成密集的黑点。
   const range = Math.max(30, hi - lo)
+  const [red, green, blue] = tint ?? [250, 244, 229]
+  const dark = green < 128
   const lineGain = .68 + 1.02 * clamp((105 - range) / 75)
   for (let y = 0; y < height; y++) {
     const above = y > 0 ? width : 0
@@ -96,11 +106,11 @@ export function writePaperPixels(image: ImageData, luminance: Float32Array, lo: 
       const detail = Math.max(0, (left + right + top + bottom) * .25 - luma)
       const edge = Math.min(34, Math.max(0, slope + detail - 2) * lineGain)
       const wash = clamp((hi - luma) / range)
-      const ink = hi > lo ? 36 * wash + edge : 0
+      const ink = hi > lo ? (dark ? 31 * wash + edge - 21 : 36 * wash + edge) : 0
       const texture = grain(x, y) * 12 + grain(x >> 3, y >> 1) * 4 + Math.cos(x / width * Math.PI * 4) * 2.2
-      image.data[i * 4] = 250 + texture - ink
-      image.data[i * 4 + 1] = 244 + texture - ink * 1.04
-      image.data[i * 4 + 2] = 229 + texture - ink * .92
+      image.data[i * 4] = red + texture - ink
+      image.data[i * 4 + 1] = green + texture - ink * 1.04
+      image.data[i * 4 + 2] = blue + texture - ink * .92
       image.data[i * 4 + 3] = 255
     }
   }

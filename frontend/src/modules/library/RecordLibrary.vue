@@ -17,7 +17,7 @@ import YearbookCatalog from './YearbookCatalog.vue'
 import { useScrollActivity } from './useScrollActivity'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import { readPageNumber } from '@/shared/utils/pagination'
-import { itemKey, readLibrary, readLibraryTarget, type LibraryItem } from './library'
+import { chapterRange, itemKey, readLibrary, readLibraryTarget, type LibraryItem } from './library'
 import { ENTRY_LABELS, ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
@@ -33,6 +33,7 @@ const catalog = computed(() => route.query.view === 'catalog' || (
   route.query.view !== 'split' && !route.query.item && preference.value))
 const keyword = computed(() => String(route.query.q || ''))
 const type = computed(() => String(route.query.types || ''))
+const chapter = computed(() => catalog.value && !keyword.value ? chapterRange(route.query.chapter) : undefined)
 const page = computed(() => readPageNumber(route.query.page))
 const term = ref(keyword.value)
 const globalSearch = computed(() => searchAll(keyword.value, route.fullPath))
@@ -68,11 +69,11 @@ async function returnToCatalog() {
   const cursor = route.query.item
   await navigateToCatalog({ ...route.query, cursor, item: undefined, focusDate: undefined })
 }
-const filterActive = computed(() => !!keyword.value || !!type.value)
+const filterActive = computed(() => !!keyword.value || !!type.value || !!chapter.value)
 const { data, loading, error, retry } = useResource(() => {
   void auth.generation
   void timeline.revision
-  return readLibrary(keyword.value, type.value, page.value)
+  return readLibrary(keyword.value, type.value, page.value, chapter.value)
 })
 const rows = computed(() => data.value?.records || [])
 watch(data, result => {
@@ -128,7 +129,12 @@ const empty = computed(() => !editor.value && !loading.value && data.value && !r
   && !filterActive.value && page.value === 1 && !requested.value)
 const showCatalog = computed(() => !editor.value && catalog.value && !empty.value)
 const current = computed(() => highlighted.value || (selected.value && itemKey(selected.value)))
-const { pageOf, loading: indexLoading, error: indexError, retry: retryIndex } = usePageIndex()
+const { pageOf, matchingDates, loading: indexLoading, error: indexError, retry: retryIndex } =
+  usePageIndex(() => ({ types: type.value || undefined }))
+
+function openChapter(date?: string) {
+  void navigateToCatalog({ types: type.value || undefined, chapter: date?.slice(0, 7) })
+}
 
 async function changeView(value: boolean) {
   if (value === catalog.value || removing.value) return
@@ -136,7 +142,7 @@ async function changeView(value: boolean) {
   const target = router.resolve({
     name: 'library',
     query: {
-      ...route.query, view: value ? 'catalog' : 'split',
+      ...route.query, chapter: undefined, page: chapter.value ? undefined : route.query.page, view: value ? 'catalog' : 'split',
       cursor: !route.query.item ? key : undefined,
       item: route.query.item ? key : undefined,
     },
@@ -181,7 +187,7 @@ async function locateDate(date: string, targetPage: number, clear: boolean) {
   closeCalendar()
   if (clear) term.value = ''
   const query = clear ? {} : { q: keyword.value || undefined, types: type.value || undefined }
-  if (page.value === targetPage && !(clear && filterActive.value)) retry()
+  if (!chapter.value && page.value === targetPage && !(clear && filterActive.value)) retry()
   await navigateToCatalog({ ...query, page: targetPage > 1 ? targetPage : undefined, locate: date })
 }
 
@@ -217,7 +223,11 @@ watch([catalogRecords, () => route.fullPath, loading, editor], async () => {
     if (!row) return
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches && !!route.query.focusDate
       && !document.documentElement.classList.contains('reduce-motion')
-    row.scrollIntoView({ block: mobile || route.query.focusDate ? 'center' : 'nearest', behavior: smooth ? 'smooth' : 'auto' })
+    if (showCatalog.value && route.query.focusDate && !mobile) {
+      const scroll = catalogRecords.value
+      const offset = row.getBoundingClientRect().top - scroll.getBoundingClientRect().top
+      scroll.scrollTo({ top: scroll.scrollTop + offset - 46, behavior: smooth ? 'smooth' : 'auto' })
+    } else row.scrollIntoView({ block: mobile || route.query.focusDate ? 'center' : 'nearest', behavior: smooth ? 'smooth' : 'auto' })
     if (smooth) row.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 24%, var(--surface))' },
       { backgroundColor: 'color-mix(in srgb, var(--accent) 10%, var(--surface))' }], { duration: 850 })
   })
@@ -250,6 +260,7 @@ onMounted(() => {
       <div class="catalog-heading">
         <h1>{{ showCatalog ? '年鉴目录' : '我的记录' }}</h1>
         <ReadingMode v-if="!editor" class="mobile-mode" :model-value="catalog" classic="分栏" book="目录" @update:model-value="changeView" />
+        <button v-if="showCatalog && chapter" type="button" class="all-months quiet-button" @click="openChapter()">全部月份</button>
         <button v-if="!editor && (rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
           type="button" aria-label="按日期定位" aria-haspopup="dialog" title="按日期定位" @click="calendarOpen = true">
           <Calendar aria-hidden="true" width="17" height="17" />
@@ -297,9 +308,10 @@ onMounted(() => {
       <ResourceState :loading="loading" :error="error" @retry="retry">
         <div ref="catalogRecords" class="catalog-records library-scroll" :class="{ scrolling }" @scroll.passive="onScroll"
           role="region" aria-label="按月浏览记录" tabindex="0">
-          <YearbookCatalog v-if="showCatalog && rows.length" :rows="rows" :page-of="pageOf" :closed="closedMonths"
+          <YearbookCatalog v-if="showCatalog && rows.length" :rows="rows" :page-of="pageOf"
+            :dates="keyword ? [] : matchingDates" :active-date="readingDate || rows[0].date"
             :current="current" :busy="removing" :index-loading="indexLoading" :index-error="!!indexError"
-            @toggle="toggleMonthGroup" @edit="edit" @remove="remove" @retry-index="retryIndex"
+            @locate="openChapter" @edit="edit" @remove="remove" @retry-index="retryIndex"
             @select="highlighted = itemKey($event)" />
           <template v-if="!showCatalog">
             <section v-for="[key, items] in months" :key="key" class="month">
@@ -322,9 +334,9 @@ onMounted(() => {
           </div>
         </div>
         <nav v-if="data && data.pages > 1" class="pages" aria-label="记录列表分页">
-          <button type="button" :disabled="page <= 1" @click="changePage(page - 1)">‹ 上一批</button>
-          <span aria-live="polite" class="batch-number"><b>{{ page }}</b> / {{ data.pages }} 批</span>
-          <button type="button" :disabled="page >= data.pages" @click="changePage(page + 1)">下一批 ›</button>
+          <button type="button" :disabled="page <= 1" @click="changePage(page - 1)">‹ 较新记录</button>
+          <span aria-live="polite" class="batch-number"><b>{{ (page - 1) * data.pageSize + 1 }}–{{ (page - 1) * data.pageSize + rows.length }}</b> / {{ data.total }} 条</span>
+          <button type="button" :disabled="page >= data.pages" @click="changePage(page + 1)">更早记录 ›</button>
         </nav>
       </ResourceState>
     </aside>
@@ -618,6 +630,7 @@ button:disabled { opacity:.5; }
   background:linear-gradient(90deg,rgb(36 22 14 / 4%),transparent 4%),var(--texture),var(--surface);
 }
 .book .catalog-heading { align-items:center; }
+.all-months { color:var(--accent-deep); font:var(--type-meta); padding-inline:6px; }
 .book .catalog-heading h1 { font:600 clamp(21px,2vw,28px)/1.35 var(--font-serif); }
 .book .catalog-calendar { display:flex; align-items:center; gap:6px; width:auto; padding-inline:10px; border:1px solid var(--line); }
 .book .catalog-calendar svg { flex:none; }
@@ -643,6 +656,7 @@ button:disabled { opacity:.5; }
   .library .mobile-mode { display:inline-flex; }
   .catalog-heading { align-items:center; flex-wrap:wrap; gap:6px; }
   .catalog-heading h1, .book .catalog-heading h1 { font-size:19px; }
+  .all-months { order:3; }
   .catalog-heading .mobile-mode { order:3; margin-left:auto; }
   .catalog-heading .primary-link { padding:6px 9px; }
   .catalog-calendar { margin-left:0; order:1; }

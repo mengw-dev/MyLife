@@ -32,7 +32,7 @@ const composing = ref<EntryType>()
 const editingId = ref<string>()
 const {
   date, timeline, origin, index, page, temporary, resume, adjacent, jump, requested, outside, surface,
-  data, loading, error, retry, focused, visit, select, goBack, singleLink, filter, dayStep, swipeStart, swipeEnd,
+  data, loading, previewing, error, retry, focused, visit, select, goBack, singleLink, filter, dayStep, swipeStart, swipeEnd,
 } = useDayBook()
 const day = parseDateKey(date)
 const weekday = day.toLocaleDateString('zh-CN', { weekday: 'long' })
@@ -112,7 +112,7 @@ function jumpToPage() {
       <button type="button" class="close-yearbook" @click="closeBook">合上年鉴</button>
     </nav>
     <section ref="surface" class="day-spread" :style="thickness" :data-page="page" :data-total="total"
-      aria-label="正文书页" data-yearbook-page @touchstart.passive="swipeStart" @touchend.passive="swipeEnd"
+      aria-label="正文书页" data-yearbook-page :data-printing="loading || undefined" @touchstart.passive="swipeStart" @touchend.passive="swipeEnd"
       @touchcancel.passive="swipeEnd">
       <div data-reading-list class="day-scroll" role="region" aria-label="当日记录" tabindex="0">
         <header class="day-heading">
@@ -120,6 +120,7 @@ function jumpToPage() {
             <time :datetime="date" :aria-label="monthDay">{{ date.slice(-2) }}</time>
             <span>{{ day.getFullYear() }} 年 {{ day.getMonth() + 1 }} 月<small>{{ weekday }}{{ date > todayKey() ? ' · 未来日期' : '' }}</small></span>
           </h1>
+          <TimelineFilter v-if="showFilter && !timeline.stageId.value" :types="timeline.types.value" @change="filter($event)" />
           <AppPopover title="添加记录" :width="210">
             <template #trigger>＋ 添加记录</template>
             <template #default="{ close }">
@@ -134,7 +135,7 @@ function jumpToPage() {
           正在临时查看全书
           <button type="button" class="quiet-button" @click="select(resume)">返回原筛选</button>
         </div>
-        <div v-else-if="showFilter" class="scope">
+        <div v-else-if="showFilter && timeline.stageId.value" class="scope">
           <TimelineFilter :types="timeline.types.value" @change="filter($event)" />
           <button v-if="timeline.stageId.value" type="button" class="quiet-button" @click="filter(timeline.types.value, true)">查看全部阶段</button>
         </div>
@@ -145,9 +146,12 @@ function jumpToPage() {
               <CollectionEmpty v-if="filtered && !temporary" compact filtered title="当前筛选下没有记录" />
               <CollectionEmpty v-else compact illustration="house" title="这一天还没有记录" />
             </template>
-            <DayLeaf v-for="entry in data.entries" :key="focusKey(entry)" :row="entry" :focused="focused === focusKey(entry)"
-              :bookmarks="bookmarks" :single-link="singleLink(entry)" @remember="visit.remember(focusKey(entry))"
-              @edit="openEditor(entry.type, entry.id)" @reload="retry" />
+            <div v-if="data.entries.length" :inert="previewing" :class="{ paired: data.entries.length === 2 }">
+              <DayLeaf v-for="entry in data.entries" :key="focusKey(entry)" :row="entry" :focused="focused === focusKey(entry)"
+                :bookmarks="bookmarks" :single-link="singleLink(entry)" @remember="visit.remember(focusKey(entry))"
+                @edit="openEditor(entry.type, entry.id)" @reload="retry" />
+            </div>
+            <p v-if="previewing" role="status">正在展开当天其余记录…</p>
           </template>
         </ResourceState>
       </div>
@@ -224,6 +228,10 @@ button:disabled { opacity:.45; }
 .day-scroll { padding:clamp(12px,2vh,24px) var(--margin) 16px; min-width:0; scrollbar-width:thin; scrollbar-color:var(--line-strong) transparent; }
 .day-heading h1 { display:flex; gap:14px; align-items:center; font:600 16px/1.5 var(--font-serif); }
 .day-heading time { font:500 clamp(54px,6vw,86px)/1.05 var(--font-numeral); letter-spacing:-.05em; }
+.day-heading :deep(.timeline-filter) { padding:4px 0; }
+@media(max-width:899px) {
+  .day-heading :deep(.timeline-filter) { order:3; width:100%; }
+}
 .day-heading small { display:block; font:var(--type-meta); color:var(--warm); }
 .day-heading :deep(.popover-trigger) { color:var(--accent-deep); background:none; border-radius:24px; }
 .create-kinds { display:grid; gap:4px; }
@@ -251,6 +259,7 @@ button:disabled { opacity:.45; }
 .jump-form input { width:92px; min-height:44px; background:var(--bg); color:var(--ink); padding:9px; border:1px solid var(--line-strong); border-radius:7px; font-size:16px; }
 .jump-form .jump-date { color:var(--muted); }
 @media(min-width:900px) {
+  .paired { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
   .day-scroll {
     background:linear-gradient(90deg,transparent 46%,#331d1105 48%,#1e0d0826 49.95%,#fffbef15 50.15%,#25140512 51%,transparent 54%);
     scrollbar-gutter:stable both-edges;
@@ -261,8 +270,13 @@ button:disabled { opacity:.45; }
 @media(min-width:681px) and (min-height:620px) {
   .day-page { display:flex; flex-direction:column; min-height:0; }
   .day-spread { display:flex; flex-direction:column; flex:1; min-height:0; }
-  .day-scroll { overflow-y:auto; min-height:0; flex:1; overscroll-behavior-y:contain; }
+  .day-scroll { container-type:size; overflow-y:auto; min-height:0; flex:1; overscroll-behavior-y:contain; }
   .page-nav { flex:none; }
+  @container (height < 490px) {
+    .day-heading time { font-size:54px; }
+    .day-scroll :deep(.day-leaf h2) { font-size:24px; margin-block:2px 8px; }
+    .day-scroll :deep(.text p:last-child) { margin-bottom:8px; }
+  }
 }
 @media(max-width:680px) {
   .day-page { padding-inline:12px; }

@@ -2,39 +2,32 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { createServer } from 'vite'
 
-let server, turnPlan, activeSheets, paperDepth, sealPlacement
+let server, turnPlan, turnAngle, paperDepth, sealPlacement
 before(async () => {
   server = await createServer({
     server: { middlewareMode: true, ws: false, watch: null },
     appType: 'custom',
     optimizeDeps: { noDiscovery: true, include: [] },
   })
-  ;({ turnPlan, activeSheets, paperDepth } = await server.ssrLoadModule('/src/modules/yearbook/turnGeometry.ts'))
+  ;({ turnPlan, turnAngle, paperDepth } = await server.ssrLoadModule('/src/modules/yearbook/turnGeometry.ts'))
   ;({ sealPlacement } = await server.ssrLoadModule('/src/modules/yearbook/bookSeal.ts'))
 })
 after(() => server.close())
 
-test('以实际跨页差反向翻页，首尾逐张，中段仅计算可见纸扇', () => {
-  const samples = [[1, 1], [7, 7], [15, 15], [30, 22], [100, 35], [500, 55], [1000, 70], [3000, 90]]
-  for (const [distance, count] of samples) {
-    const plan = turnPlan(distance)
+test('整叠纸只过脊一次，方向由日期决定，远跳限制总时长', () => {
+  let previous = 0
+  for (const count of [1, 7, 30, 100, 500, 1385, 90000]) {
+    const plan = turnPlan(count)
     assert.equal(plan.count, count)
-    assert.ok(plan.duration >= 700 && plan.duration <= 4200)
-    assert.deepEqual(turnPlan(-distance), { ...plan, forward: false })
-    const seen = new Set()
-    for (let ms = 0; ms < plan.duration; ms += 16) {
-      const active = activeSheets(ms / plan.duration, count)
-      assert.ok(active.length <= 9)
-      for (const leaf of active) {
-        assert.ok(leaf.phase >= 0 && leaf.phase <= 1)
-        seen.add(leaf.index)
-      }
-    }
-    assert.equal(seen.size, count)
-    assert.deepEqual(activeSheets(1, count), [])
+    assert.ok(plan.duration >= previous && plan.duration <= 1160)
+    previous = plan.duration
+    assert.deepEqual(turnPlan(-count), { ...plan, forward: false })
   }
   assert.equal(turnPlan(0).duration, 0)
-  assert.equal(turnPlan(90000).duration, 4200)
+  assert.equal(turnAngle(0), 0)
+  assert.equal(turnAngle(.5), 90)
+  assert.equal(turnAngle(1), 180)
+  for (let i = 1; i <= 100; i++) assert.ok(turnAngle(i / 100) > turnAngle((i - 1) / 100))
 })
 
 test('同样的第 50 页，两册左侧纸厚相同，右侧相差 940 页', () => {

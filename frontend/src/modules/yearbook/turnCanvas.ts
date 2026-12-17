@@ -1,7 +1,6 @@
 import { starShape } from './components/opening/yearbookStar'
 import { makePaperImpression } from '@/modules/timeline/components/opening/paperImpression'
 import { dryField, dryMs, smooth, soakMs } from '@/modules/timeline/components/opening/starlightTiming'
-import { activeSheets, turnPlan } from './turnGeometry'
 
 export interface InkPoint { x: number; y: number }
 export function starPosition(view: HTMLElement, selector = '.journey-node.selected .node-dot') {
@@ -28,9 +27,10 @@ export function drawStar(c: CanvasRenderingContext2D, x: number, y: number, size
 }
 
 // 只从标记过的风景图层取纸面；不复制当前记录、照片或彩色层上的控件。
-export function landscape(view: HTMLElement) {
+export function landscape(view: HTMLElement, date?: string) {
   const { clientWidth: width, clientHeight: height } = view
-  const origin = starPosition(view)
+  const target = date && starPosition(view, '[data-time="' + CSS.escape(date) + '"] .node-dot')
+  const origin = target && target.x >= 0 && target.x <= 1 ? target : starPosition(view)
   if (!origin || !width || !height) return
   const route = view.querySelector<SVGPathElement>('.route-line')
   const span = route?.getTotalLength() ?? 0
@@ -49,7 +49,9 @@ export function landscape(view: HTMLElement) {
   delays.forEach((_, i) => {
     delays[i] = delay(i % mask.width * width / mask.width, Math.floor(i / mask.width) * height / mask.height)
   })
-  return { origin, paper: makePaperImpression(view, { width, height })?.surface, mask, alpha, pixels, delays }
+  const stock = getComputedStyle(view).getPropertyValue('--surface').trim()
+  const paper = makePaperImpression(view, { width, height }, stock)?.surface
+  return { origin, paper, mask, alpha, pixels, delays }
 }
 
 export function prepareCanvas(view: HTMLElement) {
@@ -85,7 +87,7 @@ export function wash({ ctx: c, width: w, height: h }: Layer, scene: Landscape, t
   const { alpha, mask, pixels, delays } = scene
   if (t < 1 && (!alpha || !pixels)) c.globalAlpha = smooth(t)
   if (scene.paper) c.drawImage(scene.paper, 0, 0, w, h)
-  else { c.fillStyle = '#f7efde'; c.fillRect(0, 0, w, h) }
+  else { c.fillStyle = getComputedStyle(c.canvas).getPropertyValue('--surface'); c.fillRect(0, 0, w, h) }
   if (t < 1 && alpha && pixels) {
     for (let i = 0; i < delays.length; i++) {
       pixels.data[i * 4 + 3] = 255 * smooth((t * dryMs - delays[i]) / soakMs)
@@ -96,71 +98,4 @@ export function wash({ ctx: c, width: w, height: h }: Layer, scene: Landscape, t
   }
   c.restore()
   if (star) drawStar(c, x, y, 7 + Math.sin(Math.PI * t) * 3)
-}
-
-// 只画正在经过书脊的纸。以三次贝塞尔曲线弯起纸角，用前缘亮边/背面阴影表现叠放。
-function sheet(c: CanvasRenderingContext2D, width: number, height: number, phase: number, dark: boolean) {
-  const angle = phase * Math.PI
-  const lift = Math.sin(angle), edge = width * Math.cos(angle)
-  // 让书脊固定，翻起的自由边向上收成纸扇。横向和纵向同时弯曲，
-  // 纸顶、纸脚都在裁剪框内，能看出每张纸而非平行的明暗条纹。
-  const bow = width * .21 * lift
-  const rise = height * .10 * lift
-  const bend = width * .085 * lift
-  const control = edge * .52 + bow
-  const head = height * .1, foot = height * .985
-  c.beginPath()
-  c.moveTo(0, head)
-  c.bezierCurveTo(edge * .18, head - rise * .82, control, head - rise * 1.36, edge, head - rise * .88)
-  c.bezierCurveTo(edge - bend, height * .23, edge - bend * 1.1, height * .73, edge, foot - rise * .52)
-  c.bezierCurveTo(control, foot - rise * .96, edge * .25, foot - rise * .85, 0, foot)
-  c.closePath()
-  const light = c.createLinearGradient(0, 0, edge || .01, 0)
-  light.addColorStop(0, dark ? '#382e40' : '#bcae98')
-  light.addColorStop(.13, dark ? '#615565' : '#e9dfcc')
-  light.addColorStop(.6, dark ? '#877987' : '#fffbef')
-  light.addColorStop(1, dark ? '#574859' : '#eaddc7')
-  c.fillStyle = light
-  c.shadowColor = '#20131c50'
-  c.shadowBlur = 8 + lift * 12
-  c.shadowOffsetX = lift * (edge < 0 ? -5 : 5)
-  c.fill()
-  c.shadowBlur = c.shadowOffsetX = 0
-  c.lineWidth = 1.4
-  c.strokeStyle = dark ? '#a297a5' : '#b29a72'
-  c.stroke()
-}
-
-export function drawTurn(layer: Layer, plan: ReturnType<typeof turnPlan>, t: number, paper?: HTMLCanvasElement) {
-  const { ctx: c, width: w, height: h } = layer
-  const dark = document.documentElement.classList.contains('dark')
-  const pages = activeSheets(t, plan.count).sort((a, b) => Math.abs(b.phase - .5) - Math.abs(a.phase - .5))
-  c.clearRect(0, 0, w, h)
-  c.save()
-  const coverage = Math.min(1, (1 - t) * 5)
-  c.globalAlpha = coverage
-  if (paper) c.drawImage(paper, 0, 0, w, h)
-  else {
-    c.fillStyle = dark ? '#463d50' : '#f6eddc'
-    c.fillRect(0, 0, w, h)
-  }
-  // 书口内静止的两叠纸，反衬前景翻动中的曲面和方向。
-  const pile = Math.min(1, t * 7, (1 - t) * 7)
-  c.globalAlpha = coverage * pile
-  const fold = c.createLinearGradient(0, 0, w, 0)
-  const sheetColor = dark ? '#54475c' : '#fff9e9'
-  const spineColor = dark ? '#251e2b' : '#bba891'
-  for (const p of [0, .43, .57, 1]) fold.addColorStop(p, sheetColor)
-  fold.addColorStop(.5, spineColor)
-  c.fillStyle = fold
-  c.strokeStyle = dark ? '#958372' : '#c7b497'
-  c.beginPath()
-  c.roundRect(w * .006, h * .1, w * .988, h * .885, 9)
-  c.fill()
-  c.stroke()
-  c.globalAlpha = coverage
-  c.translate(w / 2, 0)
-  c.scale(plan.forward ? 1 : -1, 1)
-  for (const { phase } of pages) sheet(c, w * .494, h, phase, dark)
-  c.restore()
 }

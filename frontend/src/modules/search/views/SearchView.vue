@@ -61,6 +61,19 @@ function imageFor(item: SearchItem) {
   if (item.coverMediaId || item.type === 'media') return mediaThumbnailUrl(item.coverMediaId || item.id)
   return trialIllustrationUrl(item.illustrationId, 'small') || undefined
 }
+// 同日的照片仍是独立命中，可单独打开。紧随正文时压缩排版，不按标题推断归属。
+function compactPhoto(item: SearchItem, position: number) {
+  const previous = records.value[position - 1]
+  return item.type === 'media' && previous?.date === item.date && previous.type !== 'media'
+}
+
+function resultImage(item: SearchItem, position: number) {
+  const next = records.value[position + 1]
+  // 索引把缩略图留给照片条目，正文仍按原有日期和页码打开。
+  if (asIndex.value && next && compactPhoto(next, position + 1)) return
+  return imageFor(item)
+}
+
 function bookPage(item: SearchItem) {
   return item.type === 'media' || item.type === 'note' ? 0 : pageOf(item.date)
 }
@@ -302,7 +315,7 @@ function openSearchResult(item: SearchItem, album = false) {
       photo.value = item
       return
     }
-    if (bookPage(item)) {
+    if (item.type !== 'note') {
       readPage(item)
       return
     }
@@ -369,7 +382,9 @@ function openSearchResult(item: SearchItem, album = false) {
     </div>
 
     <div class="results-bar">
-      <h2 class="results-heading" aria-live="polite">{{ appliedKeyword ? '搜索结果' : '按日期翻阅' }}<small v-if="!loading && !error">{{ total }} 条</small></h2>
+      <h2 class="results-heading" aria-live="polite">
+        {{ appliedKeyword ? '搜索结果' : '按日期翻阅' }}<small v-if="!loading && !error">{{ total }} 条</small>
+      </h2>
       <button v-if="asIndex && pageError" type="button" class="quiet-button index-retry" @click="retryPages">重试读取书页</button>
     </div>
     <p v-if="notice" role="status" class="scope-caption">{{ notice }}</p>
@@ -391,16 +406,16 @@ function openSearchResult(item: SearchItem, album = false) {
     <CollectionEmpty v-else-if="!records.length" compact title="年鉴里还没有记录"
       description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
     <ul v-else ref="list" :class="{ indexed: asIndex }" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
-      <li v-for="(item, position) in records" :key="`${item.type}-${item.id}`">
+      <li v-for="(item, position) in records" :class="{ 'same-day-photo': compactPhoto(item, position) }" :key="`${item.type}-${item.id}`">
         <h3 v-if="asIndex && item.date.slice(0, 7) !== records[position - 1]?.date.slice(0, 7)" class="month-heading">
           {{ item.date.slice(0, 4) }} 年 {{ Number(item.date.slice(5, 7)) }} 月
         </h3>
         <button type="button" class="result-hit reading-row" :aria-current="selectedHit === item.type + '-' + item.id || undefined" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
-          <time :datetime="item.date" :class="{ compact: !asIndex }" class="day-number">
+          <time :datetime="item.date" :class="{ compact: !asIndex }" class="day-number" :aria-label="item.date">
             <strong>{{ asIndex ? item.date.slice(8) : item.date.slice(5) }}</strong><span>{{ !asIndex ? item.date.slice(0,4) : item.type === 'note' ? '创建' : '日' }}</span>
           </time>
-          <img v-if="imageFor(item)" class="hit-photo"
-            :src="imageFor(item)" alt="" loading="lazy">
+          <img v-if="resultImage(item, position)" class="hit-photo"
+            :src="resultImage(item, position)" alt="" loading="lazy">
           <div class="result-line">
             <span v-if="item.type === 'note'" class="note-kind"><Notebook aria-hidden="true" />知识笔记</span>
             <span v-else-if="item.type === 'media'" class="note-kind"><Picture aria-hidden="true" />照片</span>
@@ -408,7 +423,7 @@ function openSearchResult(item: SearchItem, album = false) {
             <span class="result-title"><template v-for="(part, index) in splitTextAtKeyword(displayTitle(item), appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
 
           </div>
-          <p v-if="item.snippet && item.snippet.trim() !== displayTitle(item)" class="result-snippet">
+          <p v-if="item.snippet && item.snippet.trim() !== displayTitle(item) && (!asIndex || appliedKeyword)" class="result-snippet">
             <template v-for="(part, index) in splitTextAtKeyword(item.snippet, appliedKeyword)" :key="index">
               <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
             </template>
@@ -424,7 +439,7 @@ function openSearchResult(item: SearchItem, album = false) {
 
 <style scoped>
 .search-page {
-  max-width: 1020px;
+  max-width: 1100px;
   padding-top:clamp(10px,1.6vh,16px);
 }
 .search-page :deep(.collection-empty.compact) { padding-block:clamp(14px,4vh,38px); gap:6px; }
@@ -432,7 +447,7 @@ function openSearchResult(item: SearchItem, album = false) {
 .search-page :deep(.collection-empty.compact h2) { font:600 24px/1.5 var(--font-serif); }
 .results-bar { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 .index-retry { font:var(--type-meta); min-height:32px; white-space:nowrap; }
-.results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:12px 0 0; }
+.results-heading { display:flex; align-items:baseline; gap:8px; font:600 16px/1.5 var(--font-sans); margin:6px 0 0; }
 .results-heading small { color:var(--muted); font:var(--type-meta); }
 .search-bar {
   display: flex;
@@ -454,7 +469,7 @@ function openSearchResult(item: SearchItem, album = false) {
 .scope-trigger:not(:disabled):hover { background:color-mix(in srgb,var(--accent) 10%,var(--surface)); }
 .type-filter {
   --slot:clamp(50px,15vw,64px);
-  position:relative; display:flex; overflow-x:auto; scrollbar-width:none; margin:14px 0 4px;
+  position:relative; display:flex; overflow-x:auto; scrollbar-width:none; margin:8px 0 0;
 }
 .type-filter label { position:relative; flex:0 0 var(--slot); }
 .type-filter input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
@@ -481,7 +496,7 @@ function openSearchResult(item: SearchItem, album = false) {
 }
 .result-list {
   --inset:clamp(6px,1vw,14px);
-  margin-top:12px; padding:8px clamp(20px,4vw,60px) 12px;
+  margin-top:8px; padding:4px clamp(20px,3vw,46px) 10px;
   background:var(--paper-background); box-shadow:var(--paper-shadow),var(--shadow-card);
   border:1px solid var(--line); border-radius:12px var(--radius-card) var(--radius-card) 12px;
   scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--muted) 40%,transparent) transparent;
@@ -494,7 +509,7 @@ function openSearchResult(item: SearchItem, album = false) {
 .result-list li + li:not(:has(.month-heading)) { border-top:1px solid var(--line); }
 .result-hit {
   display:grid; grid-template-columns:58px minmax(0,1fr) auto; text-align:left; align-items:center;
-  margin-inline:calc(-1 * var(--inset)); padding:16px var(--inset); border:0; gap:0 15px;
+  margin-inline:calc(-1 * var(--inset)); padding:12px var(--inset); border:0; gap:0 15px;
   width:calc(100% + 2 * var(--inset));
 }
 .day-number { grid-area:1 / 1 / 3; text-align:center; color:var(--muted); font:var(--type-meta); }
@@ -516,9 +531,9 @@ function openSearchResult(item: SearchItem, album = false) {
 .result-snippet {
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
   overflow:hidden; overflow-wrap:anywhere;
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.65;
   color: var(--ink-2);
 }
 .result-hit mark {
@@ -544,16 +559,49 @@ function openSearchResult(item: SearchItem, album = false) {
 .day-number.compact strong { font:500 15px/1.6 var(--font-numeral); white-space:nowrap; }
 .indexed .result-hit { grid-template-columns:58px minmax(0,1fr) auto minmax(52px,max-content); }
 .indexed .result-title { white-space:normal; overflow-wrap:anywhere; }
-.indexed .hit-photo { width:80px; }
 .folio { grid-column:4; grid-row:1; white-space:nowrap; align-self:center; text-align:right; font:600 15px/1.5 var(--font-serif); color:var(--warm); font-variant-numeric:tabular-nums; }
 .folio small { font:var(--type-meta); }
 @media(max-width:600px) {
   .result-list:not(.indexed) .result-hit { grid-template-columns:45px minmax(0,1fr) auto; }
   .day-number.compact strong { font-size:14px; }
   .indexed .result-hit { grid-template-columns:32px minmax(0,1fr) auto; }
-  .indexed .hit-photo { grid-row:2; width:49px; align-self:end; justify-self:end; }
+  .indexed .hit-photo { grid-row:2; align-self:end; justify-self:end; }
   .indexed .result-hit:not(:has(.folio)) .hit-photo { grid-row:1/3; }
   .folio { grid-column:3; grid-row:1; font-size:13px; }
   .folio small { font-size:10px; }
+}
+/* 搜索词可能出现在很长的摘要末尾，所有宽度下都保留实际匹配文字。 */
+.result-hit :is(.result-snippet,.result-title):has(mark) {
+  display:block; overflow-wrap:anywhere; white-space:normal; overflow:visible;
+}
+.same-day-photo .day-number { opacity:0; }
+.same-day-photo .hit-photo { width:60px; border-radius:5px; }
+.same-day-photo .result-hit { padding-block:5px 9px; }
+.result-list li.same-day-photo:not(:has(.month-heading)) { border-top:0; }
+.same-day-photo .result-line .result-title { font:var(--type-meta); color:var(--ink-2); }
+.indexed .result-hit { padding-block:10px; }
+.indexed .hit-photo { width:68px; }
+.indexed .day-number strong { font-size:22px; }
+.indexed .folio { font:500 16px/1.4 var(--font-numeral); font-variant-numeric:tabular-nums; }
+@media(min-width:701px) {
+  .indexed .result-line,.same-day-photo .result-line {
+    display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 14px;
+  }
+  .indexed .result-line .result-title { font-size:18px; }
+  .indexed .result-hit:has(.folio) .result-line::after {
+    content:''; flex:1 1 0; border-bottom:1px dotted var(--line-strong);
+  }
+  .indexed .day-number { display:flex; align-items:baseline; gap:3px; }
+  .indexed .result-hit { grid-template-columns:54px minmax(0,1fr) auto minmax(64px,max-content); }
+  .indexed .folio { grid-row:1/3; }
+  .indexed li.same-day-photo .result-title { font:var(--type-meta); }
+}
+@media(max-width:600px) {
+  .result-hit .result-snippet:has(mark) { grid-column:1/-1; grid-row:3; }
+  .indexed .day-number { grid-row:1; display:flex; align-items:baseline; white-space:nowrap; }
+  .indexed .day-number strong { font-size:17px; }
+  .indexed .day-number span { font-size:10px; }
+  .indexed .result-hit .hit-photo { width:46px; }
+  .indexed .result-hit .folio { font-size:13px; }
 }
 </style>
