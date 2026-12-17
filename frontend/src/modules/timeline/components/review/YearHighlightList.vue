@@ -14,7 +14,8 @@ const labels = { diary: '日记', event: '事件', photo: '照片' }
         <AppImage class="highlight-photo" :src="mediaThumbnailUrl(item.id)" :alt="item.title || '精选照片'" />
         {{ item.title || labels[item.type] }}
       </a>
-      <RouterLink v-else-if="item.date" :to="{ name: 'timeline-entry', params: { date: item.date, type: item.type, id: item.id } }">
+      <RouterLink v-else-if="item.date" :to="{ name: 'timeline-day', params: { date: item.date },
+        query: { source: 'review', back: $route.fullPath, focusType: item.type, focusId: item.id } }">
         {{ item.title || labels[item.type] }}
       </RouterLink>
       <span v-else>{{ item.title || labels[item.type] }}</span>

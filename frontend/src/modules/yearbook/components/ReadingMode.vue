@@ -1,12 +1,12 @@
 <script setup lang="ts">
-defineProps<{ modelValue: boolean; classic: string; book: string }>()
+defineProps<{ modelValue: boolean; label?: string }>()
 defineEmits<{ 'update:modelValue': [value: boolean] }>()
 </script>
 
 <template>
-  <div class="reading-mode" role="group" aria-label="切换视图">
-    <button type="button" :aria-pressed="!modelValue" @click="$emit('update:modelValue', false)">{{ classic }}</button>
-    <button type="button" :aria-pressed="modelValue" @click="$emit('update:modelValue', true)">{{ book }}</button>
+  <div class="reading-mode" role="group" :aria-label="(label || '') + '阅读模式'">
+    <button type="button" :aria-pressed="!modelValue" @click="$emit('update:modelValue', false)">简洁</button>
+    <button type="button" :aria-pressed="modelValue" @click="$emit('update:modelValue', true)">书页</button>
   </div>
 </template>
 

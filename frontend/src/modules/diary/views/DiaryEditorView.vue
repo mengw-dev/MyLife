@@ -24,6 +24,8 @@ import { diaryApi, isDiaryVersionConflict, type DiarySaveRequest } from '../api/
 import { isCloudDraftConflict, type DiaryDraftFields } from '../api/diaryDraft.api'
 import { useCloudDiaryDraft } from '../useCloudDiaryDraft'
 
+const props = defineProps<{ inlineId?: string }>()
+const emit = defineEmits<{ close: []; saved: [entry: { type: 'diary'; id: string; date: string }] }>()
 const route = useRoute()
 const openPreview = inject(openDiaryPreviewKey, undefined)
 const router = useRouter()
@@ -33,8 +35,8 @@ const sessionGeneration = auth.generation
 let active = true
 const isCurrent = () => active && auth.generation === sessionGeneration
 const timeline = useTimelineStore()
-const isEdit = route.params.id != null
-const id = String(route.params.id ?? '')
+const isEdit = !!props.inlineId || route.params.id != null
+const id = String(props.inlineId ?? route.params.id ?? '')
 const cloudKey = isEdit ? 'edit.' + id : 'new.' + route.query.draft
 const key = draftKey(String(auth.user?.id), cloudKey)
 const cloud = useCloudDiaryDraft(cloudKey, key)
@@ -70,6 +72,7 @@ const editorBusy = computed(() => cancelling.value || cloudAction.value || state
 async function cancel() {
   if (editorBusy.value || uploading.value) return
   if (loading.value || error.value || state.value === 'saved' || state.value === 'saved-stale') {
+    if (props.inlineId) return emit('close')
     await router.push(back || fromList || returnToCatalog())
     return
   }
@@ -90,6 +93,7 @@ async function cancel() {
     creation.discard()
     forgetDraft(key)
     preview.discard()
+    if (props.inlineId) return emit('close')
     const failure = await router.push(back || fromList || returnToCatalog())
     if (failure) cloud.resume()
   } catch (cause) {
@@ -205,6 +209,11 @@ async function saveDiary(submission: DiaryFormSubmission) {
   if (!isCurrent()) return
   forgetDraft(key)
   preview.commit()
+  if (props.inlineId) {
+    state.value = 'saved'
+    emit('saved', { type: 'diary', id, date: request.recordDate })
+    return
+  }
   timeline.invalidateTimelineData()
   await refreshSavedDiaryDay()
 }
@@ -260,12 +269,13 @@ function retryCreation() {
 </script>
 
 <template>
-  <section class="editor-page scroll-page">
+  <section :class="inlineId ? 'inline-editor' : 'editor-page scroll-page'">
     <div class="editor-nav">
       <button type="button" class="back-link quiet-button" :disabled="editorBusy || uploading" @click="cancel">
-        {{ fromList ? '← 返回查找日记' : back && router.resolve(back).name === 'timeline-day' ? '← 返回当天' : back || savedId ? '← 返回阅读' : '← 返回记录库' }}
+        {{ inlineId ? '← 返回当天' : fromList ? '← 返回查找日记' : back && router.resolve(back).name === 'timeline-day' ? '← 返回当天' : back || savedId ? '← 返回阅读' : '← 返回记录库' }}
       </button>
-      <button v-if="initial && state !== 'saved' && openPreview" type="button" class="preview-link quiet-button" @click="openPreview()">查看预览</button>
+      <slot name="tools" />
+      <button v-if="initial && state !== 'saved' && openPreview" type="button" class="preview-link quiet-button" @click="openPreview()">年鉴预览</button>
     </div>
 
     <h1 class="editor-title">{{ isEdit ? '编辑日记' : '写下一天' }}</h1>
@@ -311,7 +321,9 @@ function retryCreation() {
 </template>
 
 <style scoped>
-.editor-page { max-width: 860px; margin: auto; }
+.inline-editor { max-width:840px; margin:auto; }
+.inline-editor :deep(.diary-form) { padding:0; border:none; box-shadow:none; background:none; }
+.editor-page { max-width:860px; margin:0 auto; padding-top:0; }
 .editor-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .back-link { background:none; border:0; padding-inline:0; align-self:flex-start; margin-bottom:12px; color:var(--accent-deep); }
 .save-notice { padding: 12px 15px; margin-bottom: 12px; background: var(--accent-soft); border: 1px solid var(--line-strong); border-radius: var(--radius); }
@@ -335,13 +347,18 @@ function retryCreation() {
 .cloud-notice { margin-bottom:10px; color:var(--muted); font:var(--type-meta); }
 .cloud-notice p { margin-block:4px; }
 .cloud-excerpt { max-height:180px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
-.editor-nav { display:contents; }
+.editor-nav {
+  display:flex; align-items:center; gap:8px; min-height:var(--editor-tools,56px); padding-bottom:10px;
+}
+.editor-nav .back-link { margin:0 auto 0 0; align-self:center; }
 .preview-link { display:none; }
+@media(max-width:1199px) {
+  .preview-link { display:block; }
+}
 @media(max-width:720px) {
-  .editor-nav { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px; margin-bottom:8px; }
+  .editor-nav { justify-content:space-between; flex-wrap:wrap; gap:4px; }
   .editor-nav .back-link { margin:0; }
   .editor-nav button { min-height:44px; white-space:normal; }
-  .preview-link { display:block; }
   .editor-page :deep(textarea) { scroll-margin-bottom:104px; }
 }
 </style>

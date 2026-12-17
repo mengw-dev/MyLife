@@ -5,6 +5,8 @@ import { useAuthStore } from '@/stores/auth'
 import type { YearHighlight } from '@/shared/types/entities'
 import ReviewNavigation from '../components/review/ReviewNavigation.vue'
 import ReviewPeriodPicker from '../components/review/ReviewPeriodPicker.vue'
+import ReviewCalendar from '../components/ReviewCalendar.vue'
+import { useReadingModes } from '@/modules/yearbook/readingModes'
 import { periodRecordSearch } from '../utils/reviewPeriod'
 import YearHighlightEditor from '../components/review/YearHighlightEditor.vue'
 import YearHighlightList from '../components/review/YearHighlightList.vue'
@@ -49,6 +51,7 @@ const latest = ref<YearProfileForEditing>()
 const needsReview = ref(false)
 const saveError = ref('')
 const currentProfile = computed(() => data.value?.find(row => row.year === year.value))
+const reading = useReadingModes()
 const hasReview = computed(() => !!(currentProfile.value?.title || currentProfile.value?.summary
   || currentProfile.value?.coverMediaId || currentProfile.value?.highlights?.length))
 const relatedRecords = computed(() => periodRecordSearch(year.value))
@@ -173,7 +176,7 @@ async function confirmYearProfileDeletion() {
     <ReviewPeriodPicker level="year" :year="year" :month="Number(query.month)" :written-years="savedYears"
       :disabled="busy || uploading" @step="shiftYear" @select="selectPeriod" />
     <ResourceState :loading="loading" :error="error" @retry="retry">
-      <article v-if="!editing" :key="year" class="review-spread workspace-panel book-paper">
+      <article v-if="!editing" :key="year" class="review-spread workspace-panel book-paper" :class="{ compact: !reading.modes.library }">
         <div v-if="coverUrl" class="review-cover"><img :src="coverUrl" :alt="`${year} 年封面`"></div>
         <div class="review-body" :class="{ 'is-empty': !hasReview }">
           <p class="review-kicker">年度回顾</p>
@@ -184,7 +187,7 @@ async function confirmYearProfileDeletion() {
             <h3>年度精选</h3>
             <YearHighlightList :items="currentProfile.highlights" />
           </section>
-          <p v-if="!hasReview" class="review-summary">还没写下这一年的回顾。日记、学习和事件仍在记录库里。</p>
+          <p v-if="!hasReview" class="review-summary">这一年，有哪些事想留在年鉴里？</p>
           <div class="review-actions">
             <button v-if="!hasReview" type="button" class="primary-link" :disabled="busy" @click="beginEditing">写下本年回顾</button>
             <button v-else type="button" class="quiet-button" :disabled="busy" @click="beginEditing">编辑回顾</button>
@@ -196,6 +199,7 @@ async function confirmYearProfileDeletion() {
             <span role="status" class="review-notice">{{ notice }}</span>
           </div>
         </div>
+        <ReviewCalendar v-if="!hasReview" :year="year" />
       </article>
       <form v-else class="annual-form workspace-panel book-paper" @submit.prevent="saveYearProfile">
         <EditorTimelinePreview :edit="{
@@ -233,7 +237,7 @@ async function confirmYearProfileDeletion() {
 <style scoped>
 .annual-page { max-width:1020px; margin-inline:auto; }
 .review-spread { display:grid; grid-template-columns:minmax(0,46%) minmax(0,1fr); gap:clamp(16px,2.6vw,28px); align-items:center; padding:clamp(18px,3vw,32px); }
-.review-spread:not(:has(.review-cover)) { grid-template-columns:minmax(0,1fr); }
+.review-spread:not(:has(.review-cover,.calendar)) { grid-template-columns:minmax(0,1fr); }
 .review-cover img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:14px; border:1px solid var(--line); }
 .review-body { min-width:0; }
 .review-kicker { margin:0 0 6px; color:var(--warm); font:600 13px/1.5 var(--font-sans); letter-spacing:.17em; }
@@ -260,4 +264,13 @@ async function confirmYearProfileDeletion() {
 }
 .review-body.is-empty { align-items:start; text-align:left; padding-block:clamp(8px,2vh,20px); }
 .review-body.is-empty .review-actions { justify-content:start; }
+.review-spread:has(.calendar) { padding:clamp(16px,3vw,44px); }
+.review-spread.compact { background-image:none; box-shadow:none; }
+.review-spread.compact .review-period { font:var(--type-subtitle); }
+@media(min-width:761px) {
+  .review-spread .calendar { border-inline-start:1px solid var(--line); padding-inline-start:clamp(14px,3vw,40px); }
+}
+@media(max-width:760px) {
+  .review-spread:has(.calendar) { grid-template-columns:minmax(0,1fr); }
+}
 </style>

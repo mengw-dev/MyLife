@@ -7,7 +7,8 @@ import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { useResource } from '@/shared/composables/useResource'
 import { Calendar } from '@element-plus/icons-vue'
 import LibraryDateDialog from './LibraryDateDialog.vue'
-import { catalogPreference, searchAll } from './catalog'
+import { useReadingModes } from '@/modules/yearbook/readingModes'
+import { searchAll } from './catalog'
 import { useLibraryPosition } from './useLibraryPosition'
 import { useLibraryLocator } from './useLibraryLocator'
 import { useLibraryActions } from './useLibraryActions'
@@ -27,10 +28,10 @@ import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 
 const route = useRoute(), router = useRouter(), auth = useAuthStore(), timeline = useTimelineStore()
 const RecordDialog = defineAsyncComponent(() => import('@/modules/timeline/components/DayRecordDialog.vue'))
-const preference = ref(catalogPreference(auth.user))
+const reading = useReadingModes()
 // 旧的单篇深链沿用经典手稿。目录只为改期或跨页定位读取单篇。
 const catalog = computed(() => route.query.view === 'catalog' || (
-  route.query.view !== 'split' && !route.query.item && preference.value))
+  route.query.view !== 'split' && !route.query.item && reading.modes.library))
 const keyword = computed(() => String(route.query.q || ''))
 const type = computed(() => String(route.query.types || ''))
 const chapter = computed(() => catalog.value && !keyword.value ? chapterRange(route.query.chapter) : undefined)
@@ -150,8 +151,7 @@ async function changeView(value: boolean) {
   prepareSwitch(catalog.value, target.fullPath, key)
   if (await router.replace(target.fullPath)) return
   collapsed.value = false
-  preference.value = value
-  catalogPreference(auth.user, value)
+  reading.change('library', value)
 }
 
 function navigateToCatalog(query: LocationQueryRaw) {
@@ -249,7 +249,7 @@ onMounted(() => {
     detail:(!showCatalog && !!route.query.item) || editor,editing:editor,
     unmatched:!showCatalog && filterActive && !rows.length && !loading && !error}">
     <Teleport defer v-if="!editor" to="#catalog-actions">
-      <ReadingMode :model-value="catalog" classic="分栏" book="目录" @update:model-value="changeView" />
+      <ReadingMode :model-value="catalog" label="记录库" @update:model-value="changeView" />
     </Teleport>
     <RecordDialog v-if="editing" :type="editing.type" :date="editing.date" :day-label="editing.date" :record-id="editing.id"
       @close="editing = undefined" @saved="saved" @recheck="timeline.invalidateTimelineData()" />
@@ -259,7 +259,7 @@ onMounted(() => {
     <aside class="catalog" id="record-catalog" aria-label="记录库目录">
       <div class="catalog-heading">
         <h1>{{ showCatalog ? '年鉴目录' : '我的记录' }}</h1>
-        <ReadingMode v-if="!editor" class="mobile-mode" :model-value="catalog" classic="分栏" book="目录" @update:model-value="changeView" />
+        <ReadingMode v-if="!editor" class="mobile-mode" :model-value="catalog" label="记录库" @update:model-value="changeView" />
         <button v-if="showCatalog && chapter" type="button" class="all-months quiet-button" @click="openChapter()">全部月份</button>
         <button v-if="!editor && (rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
           type="button" aria-label="按日期定位" aria-haspopup="dialog" title="按日期定位" @click="calendarOpen = true">
@@ -341,10 +341,10 @@ onMounted(() => {
       </ResourceState>
     </aside>
     <div v-if="!showCatalog" class="sheet">
-      <div class="sheet-nav" :class="{ 'catalog-open': !collapsed, 'editor-nav': editor }"><button v-if="collapsed" ref="showCatalogButton" class="desktop-only" aria-controls="record-catalog" :aria-expanded="!collapsed" @click="toggleCatalog">› 展开目录</button>
+      <div v-if="!editor" class="sheet-nav" :class="{ 'catalog-open': !collapsed }"><button v-if="collapsed" ref="showCatalogButton" class="desktop-only" aria-controls="record-catalog" :aria-expanded="!collapsed" @click="toggleCatalog">› 展开目录</button>
         <button class="mobile-back" @click="returnToCatalog">← 目录</button>
-        <ReadingMode v-if="!editor" class="mobile-mode" :model-value="catalog" classic="分栏" book="目录" @update:model-value="changeView" />
-        <RouterLink v-if="!editor && collapsed" class="desktop-only primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink>
+        <ReadingMode class="mobile-mode" :model-value="catalog" label="记录库" @update:model-value="changeView" />
+        <RouterLink v-if="collapsed" class="desktop-only primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink>
       </div>
       <p v-if="!editor && !error && (route.query.locate || route.query.edge)" role="status">正在定位…</p>
       <section v-else-if="!editor && !loading && data && !selected && filterActive" class="library-welcome no-match">
@@ -363,7 +363,12 @@ onMounted(() => {
       </section>
       <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path + ':' + (route.name === 'library-new' ? route.query.draft : '') : 'reader'" v-bind="editor ? {} : { item:selected, pageOf, manuscript, onEdit:edit, onRemove:remove, busy:removing, prev:prevItem, next:nextItem,
         previousPage:currentIndex === 0 && page > 1, nextPage:currentIndex >= 0 && currentIndex === rows.length - 1 && page < (data?.pages || 1),
-        onPreviousPage:() => changePage(page - 1, 'last'), onNextPage:() => changePage(page + 1, 'first') }" /></RouterView>
+        onPreviousPage:() => changePage(page - 1, 'last'), onNextPage:() => changePage(page + 1, 'first') }">
+        <template v-if="editor" #tools>
+          <button v-if="collapsed" ref="showCatalogButton" type="button" class="expand-catalog"
+            aria-controls="record-catalog" :aria-expanded="false" @click="toggleCatalog">展开目录 ›</button>
+        </template>
+      </component></RouterView>
     </div>
   </section>
 </template>
@@ -552,7 +557,7 @@ button:disabled { opacity:.5; }
   .sheet,.detail .catalog,.sheet-nav .desktop-only { display:none; }
   .detail .sheet,.mobile-back { display:block; }
   .sheet-nav.catalog-open { display:flex; }
-  .detail .sheet-nav.editor-nav { display:none; }
+  .expand-catalog { display:none; }
   .catalog-fold { display:none; }
   .row { padding:10px 8px; }
   .row time { font-size:18px; }
@@ -575,13 +580,14 @@ button:disabled { opacity:.5; }
   .library .catalog { align-self:stretch; }
   .catalog-records { flex:1; }
   .sheet :deep(.library-reading) { flex:1; }
-  .editing .sheet { position:relative; }
-  .editing .sheet-nav:not(.catalog-open) {
-    position:absolute; right:0; top:8px; z-index:1;
-    margin:0; padding:0; border:none;
+  .expand-catalog { padding:0 6px; min-height:40px; font:var(--type-meta); color:var(--accent-deep); }
+  .expand-catalog:hover { color:var(--ink); }
+  .editing .sheet { container-type:inline-size; }
+  @container (width < 620px) {
+    .sheet :deep(.diary-form) { padding:18px 22px; }
+    .sheet :deep(.stage-field) { width:100%; }
+    .sheet :deep(.diary-kind) { display:none; }
   }
-  .editing .sheet-nav .desktop-only { min-height:40px; color:var(--accent-deep); }
-  .editing .sheet :deep(.back-link) { margin-right:100px; }
 
 }
 @media(max-width:720px) {

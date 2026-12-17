@@ -60,7 +60,7 @@ export function captureSpread(source: HTMLElement, plan: ReturnType<typeof turnP
   const edge = panel(stack, {
     inset: '0 auto 0 ' + (single || forward ? '100%' : '0'), width: depth + 'px',
     transform: 'translateX(-50%) rotateY(90deg)',
-    background: 'repeating-linear-gradient(90deg,var(--surface-raised) 0 1px,var(--line-strong) 1px 2px),var(--surface)',
+    background: 'repeating-linear-gradient(90deg,transparent 0 3px,color-mix(in srgb,var(--ink) 12%,transparent) 3px 4px),var(--surface)',
   })
   edge.hidden = depth < 1
   function start(target: HTMLElement) {

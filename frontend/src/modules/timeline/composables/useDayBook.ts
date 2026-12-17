@@ -2,7 +2,7 @@ import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/shared/api/http'
-import { parseDateKey, toDateKey, validDateKey } from '@/shared/utils/date'
+import { validDateKey } from '@/shared/utils/date'
 import { useListVisit } from '@/shared/composables/useListVisit'
 import { usePageIndex } from '@/modules/yearbook/pageIndex'
 import type { TimelineEntrySummary } from '../types/timeline'
@@ -121,11 +121,6 @@ export function useDayBook() {
     } })
   }
 
-  function dayStep(delta: number) {
-    const next = parseDateKey(date)
-    next.setDate(next.getDate() + delta)
-    return select(toDateKey(next))
-  }
 
   let start: { x: number; y: number; at: number } | undefined
   function swipeStart(event: TouchEvent) {
@@ -146,5 +141,5 @@ export function useDayBook() {
   }
 
   return { date, timeline, origin, index, page, temporary, resume, adjacent, jump, requested, outside, surface,
-    ...resource, data, loading, previewing, focused, visit, select, goBack, singleLink, filter, dayStep, swipeStart, swipeEnd }
+    ...resource, data, loading, previewing, focused, visit, select, goBack, singleLink, filter, swipeStart, swipeEnd }
 }

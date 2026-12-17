@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test'
 import { effectScope, nextTick, ref } from 'vue'
 import { createServer } from 'vite'
 
-let server, useBookArrival, reducedMotion, starFlight, liftStar, returnStar, dryField, wakeField, liftMs, releaseMs
+let server, useBookArrival, reducedMotion, starFlight, dryField, wakeField
 let coverCrop, paperResolution, writePaperPixels
 const previousDocument = globalThis.document
 const previousMatchMedia = globalThis.matchMedia
@@ -21,7 +21,7 @@ before(async () => {
   globalThis.matchMedia = () => Object.assign(new EventTarget(), { matches: false })
   ;({ reducedMotion } = await server.ssrLoadModule('/src/shared/composables/useMotionPreference.ts'))
   ;({ useBookArrival } = await server.ssrLoadModule('/src/modules/timeline/composables/useBookArrival.ts'))
-  ;({ starFlight, liftStar, returnStar, dryField, wakeField, liftMs, releaseMs } = await server.ssrLoadModule('/src/modules/timeline/components/opening/starlightTiming.ts'))
+  ;({ starFlight, dryField, wakeField } = await server.ssrLoadModule('/src/modules/timeline/components/opening/starlightTiming.ts'))
   ;({ coverCrop, paperResolution, writePaperPixels } = await server.ssrLoadModule(
     '/src/modules/timeline/components/opening/paperImpression.ts',
   ))
@@ -168,22 +168,20 @@ test('局部显色与实际落点、路径及前景层级有关，并保持纹�
   assert.ok(another(220, 250) > arrival(220, 250))
 })
 
-test('合书等待纸面和星星归位，停在封面后仍可重新开卷', t => {
+test('合书落印后直接回到封面，可重新开卷', t => {
   const { arrival, cover } = opening(t)
   arrival.skip()
   arrival.returnToCover()
   assert.equal(arrival.phase.value, 'preparing')
   arrival.dry()
   assert.equal(arrival.phase.value, 'preparing')
-  arrival.lift(emblem)
-  assert.equal(arrival.phase.value, 'lifting')
-  arrival.returnStar()
-  assert.equal(arrival.phase.value, 'lifting')
+  arrival.mark()
+  assert.equal(arrival.phase.value, 'marking')
+  arrival.seal()
+  assert.equal(arrival.phase.value, 'marking')
   arrival.dry()
   assert.equal(arrival.phase.value, 'drying')
-  arrival.returnStar()
-  assert.equal(arrival.phase.value, 'returning')
-  arrival.land()
+  arrival.seal()
   assert.equal(arrival.phase.value, 'covered')
   assert.equal(cover.value, true)
   assert.equal(arrival.source.value, undefined)
@@ -198,9 +196,9 @@ test('合书中断后不接受迟到事件，减少动效时直接回封面', as
   arrival.returnToCover()
   doc.hidden = true
   doc.dispatchEvent(new Event('visibilitychange'))
-  arrival.lift(emblem)
+  arrival.mark()
   arrival.dry()
-  arrival.returnStar()
+  arrival.seal()
   arrival.land()
   assert.equal(arrival.phase.value, 'covered')
   doc.hidden = false
@@ -211,20 +209,6 @@ test('合书中断后不接受迟到事件，减少动效时直接回封面', as
   assert.equal(arrival.phase.value, 'covered')
 })
 
-test('星星从当前节点抬起，悬停和归位的轨迹连续且与扉页图案对齐', () => {
-  for (const sheet of [{ width: 1180, height: 480 }, { width: 344, height: 580 }]) {
-    const node = { x: sheet.width * .62, y: sheet.height * .5 }
-    const start = liftStar(node, sheet, 0)
-    assert.deepEqual([start.x, start.y], [node.x, node.y])
-    assert.ok(liftStar(node, sheet, releaseMs / liftMs).y < node.y - 10)
-    const hover = liftStar(node, sheet, 1)
-    const depart = returnStar(node, emblem, sheet, 0)
-    assert.deepEqual([hover.x, hover.y, hover.radius], [depart.x, depart.y, depart.radius])
-    const end = returnStar(node, emblem, sheet, 1)
-    assert.ok(Math.hypot(end.x - emblem.x, end.y - emblem.y) < .001)
-    assert.equal(end.radius, emblem.radius)
-  }
-})
 
 test('合书由选中位置最先露纸，向两侧和上下扩散，边界保留纸纹差异', () => {
   const sheet = { width: 1200, height: 500 }
@@ -237,4 +221,23 @@ test('合书由选中位置最先露纸，向两侧和上下扩散，边界保�
     assert.notEqual(dry(x - 180, 250), dry(x + 180, 250))
     assert.equal(dry(500, 300), dry(500, 300))
   }
+})
+
+test('只关闭翻页动画时不强制关闭长卷其他动效', () => {
+  const scope = effectScope()
+  const cover = ref(false)
+  reducedMotion.value = false
+  const animationOff = ref(true)
+  try {
+    const arrival = scope.run(() => useBookArrival(cover, animationOff))
+    arrival.returnToCover()
+    assert.equal(arrival.phase.value, 'covered')
+    arrival.print(emblem)
+    assert.equal(arrival.phase.value, 'covered')
+    assert.equal(reducedMotion.value, false)
+    arrival.skip()
+    animationOff.value = false
+    arrival.returnToCover()
+    assert.equal(arrival.phase.value, 'preparing')
+  } finally { scope.stop() }
 })

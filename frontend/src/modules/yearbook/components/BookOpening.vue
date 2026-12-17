@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useResource } from '@/shared/composables/useResource'
-import { reducedMotion } from '@/shared/composables/useMotionPreference'
+import { useReadingModes } from '../readingModes'
+import { reducedMotion as systemReduced } from '@/shared/composables/useMotionPreference'
 import { yearbookApi } from '../api/yearbook.api'
 import { paperDepth } from '../turnGeometry'
 import CoverSwitch from './CoverSwitch.vue'
@@ -9,8 +10,10 @@ import BookEmblem from './BookEmblem.vue'
 import TurningPage from './TurningPage.vue'
 import { starShape, type StarSource } from './opening/yearbookStar'
 
-const props = defineProps<{ viewport: HTMLElement; total?: number; paperReady?: boolean; closing?: boolean; returning?: boolean }>()
-const emit = defineEmits<{ lift: [source: StarSource]; settle: []; close: []; print: [source: StarSource]; opened: [] }>()
+const reading = useReadingModes()
+const reducedMotion = computed(() => systemReduced.value || !reading.animate)
+const props = defineProps<{ viewport: HTMLElement; total?: number; paperReady?: boolean; closing?: boolean }>()
+const emit = defineEmits<{ mark: []; settle: []; close: []; print: [source: StarSource]; opened: [] }>()
 const book = ref<HTMLElement>()
 const step = ref<'closed' | 'spread' | 'revealing'>(props.closing ? 'spread' : 'closed')
 const { data, error, retry } = useResource(yearbookApi.cover)
@@ -29,73 +32,44 @@ let observer: ResizeObserver | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let startFrame = 0
 const fastClose = ref(false)
-const gathering = ref(false)
 const sealing = ref(false)
 const closeMs = 810
-const returnLeafMs = 890
-let hardCoverPending = false
-
 function skip() {
-  if (sealing.value || hardCoverPending) {
+  if (sealing.value) {
     clearTimeout(timer)
+    turning.value = sealing.value = false
     fastClose.value = true
-    hardCoverPending = false
-    step.value = 'closed'
-    turning.value = sealing.value = gathering.value = false
     startFrame = requestAnimationFrame(() => { fastClose.value = false })
-    return
-  }
-  if (!props.closing) return emit('close')
-  fastClose.value = true
-  emit('settle')
+  } else if (props.closing) {
+    fastClose.value = true
+    emit('settle')
+  } else emit('close')
 }
 
-// 等同一版面的纸纹与扉页图案就位，再测量星星的归处。封面加载失败也能回到重试页。
 watch([data, error, () => props.paperReady], () => {
-  if (!props.closing || props.returning) return
+  if (!props.closing) return
   if (error.value) return skip()
-  if (!data.value || !props.paperReady) return
-  const source = readSource()
-  if (source) emit('lift', source)
-  else skip()
+  if (data.value && props.paperReady) emit('mark')
 }, { flush: 'post' })
 
-watch(() => props.returning, value => {
-  if (value) step.value = 'revealing'
-})
-watch([() => props.closing, () => props.returning], ([closing], [wasClosing, wasReturning]) => {
-  if (closing || !wasClosing) return
+// 纸面干透后由封面直接合拢。封面内侧沿用风景，两页不再回到寄语。
+watch(() => props.closing, closing => {
+  if (closing) return
   clearTimeout(timer)
-  // 起星和显纸时扉页也处于 spread，但仍藏在画布后。此时改尺寸应直接落到封面。
-  const animate = wasReturning && !fastClose.value && !reducedMotion.value && !document.hidden
-  if (animate && step.value === 'revealing') {
-    // 星星可能先到。扉页与硬壳是两张纸：必须让扉页实物落稳，再启动硬壳。
-    gathering.value = hardCoverPending = true
-    timer = setTimeout(() => closeHardCover(true), 280)
-  } else closeHardCover(animate)
-})
-
-function closeHardCover(animate: boolean) {
-  clearTimeout(timer)
-  hardCoverPending = gathering.value = false
-  sealing.value = animate
+  const animate = !fastClose.value && !reducedMotion.value && !document.hidden
+  sealing.value = turning.value = animate
   fastClose.value = !animate
   step.value = 'closed'
-  turning.value = animate
   if (animate) timer = setTimeout(() => { turning.value = sealing.value = false }, closeMs)
   else startFrame = requestAnimationFrame(() => { fastClose.value = false })
-}
+})
 
 watch(turning, moving => {
   if (moving || step.value !== 'closed' || document.activeElement !== book.value) return
   void nextTick(() => book.value?.querySelector<HTMLButtonElement>('.cover')?.focus({ preventScroll: true }))
 })
 function pageSettled() {
-  if (hardCoverPending) return closeHardCover(true)
-  gathering.value = false
-  if (step.value !== 'revealing') return
-  if (props.closing) step.value = 'spread'
-  else emit('opened')
+  if (step.value === 'revealing') emit('opened')
 }
 
 
@@ -108,7 +82,7 @@ onMounted(() => {
     const old = sheet.value
     sheet.value = { width, height }
     // 正在弯折的纸背是旧尺寸下的刻度快照。改尺寸后直接交还真实画布，不能拉伸旧刻度。
-    if ((props.closing || sealing.value || hardCoverPending || step.value === 'revealing') && (Math.abs(old.width - width) >= 1 || Math.abs(old.height - height) >= 1)) {
+    if ((props.closing || sealing.value || step.value === 'revealing') && (Math.abs(old.width - width) >= 1 || Math.abs(old.height - height) >= 1)) {
       skip()
     }
   })
@@ -123,7 +97,7 @@ watch(reducedMotion, reduced => {
   if (!reduced) return
   clearTimeout(timer)
   turning.value = false
-  if (props.closing || sealing.value || hardCoverPending || step.value === 'revealing') skip()
+  if (props.closing || sealing.value || step.value === 'revealing') skip()
 })
 
 // 首次绘制纸背时，显卡可能要先准备材质。只在掀页的短段内按实际出帧推进，
@@ -189,8 +163,8 @@ defineExpose({ advance, step, turning })
 <template>
   <section ref="book" class="yearbook-opening" aria-label="年鉴封面与扉页" tabindex="0"
     :style="{ '--turn-time': (sealing ? closeMs : turnMs) + 'ms', '--reveal-time': revealMs + 'ms',
-      '--return-time': returnLeafMs + 'ms', '--edge': (2 + paperDepth(total ?? 0) * .31) + 'px' }"
-    :class="[step, { single, turning, closing, gathering, sealing, waiting: closing && !returning, still: reducedMotion || fastClose }]"
+      '--edge': (2 + paperDepth(total ?? 0) * .31) + 'px' }"
+    :class="[step, { single, turning, closing, sealing, waiting: closing, still: reducedMotion || fastClose }]"
     @pointerdown.stop="step === 'revealing' && $event.target === $event.currentTarget && skip()"
     @wheel.stop.passive="step === 'revealing' && skip()"
     @keydown.enter.self.exact.prevent="!$event.repeat && advance()"
@@ -221,8 +195,8 @@ defineExpose({ advance, step, turning })
             </svg>
             <span v-else-if="reducedMotion" aria-hidden="true">—　✧　—</span>
           </section>
-          <TurningPage v-if="(step === 'revealing' || gathering) && paper"
-            :source="paper" :viewport="viewport" :duration="closing || gathering ? returnLeafMs : revealMs" :reverse="closing || gathering" />
+          <TurningPage v-if="(step === 'revealing') && paper"
+            :source="paper" :viewport="viewport" :duration="revealMs" />
         </div>
         <div class="leaf">
           <button type="button" class="cover" :inert="step !== 'closed'" aria-label="翻开封面" @click="advance">
@@ -342,12 +316,12 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
 }
 .waiting .volume, .closing .cover-preference, .closing .notice { visibility:hidden; }
 .closing .paper { pointer-events:none; }
-.closing.revealing .flyleaf, .gathering .flyleaf {
-  transform:translateZ(2px);
-  animation:settle var(--return-time) linear reverse both;
-  visibility:visible;
+.sealing .inside, .sealing .paper {
+  background:var(--paper-impression, var(--surface)) left center / 200% 100% no-repeat;
 }
-.gathering .flyleaf > .paper { visibility:hidden; }
+.sealing .paper { background-position:right center; }
+.single.sealing .paper { background-size:100% 100%; }
+.sealing :is(.inside,.paper) > *, .sealing .paper::before { visibility:hidden; }
 .sealing .leaf { translate:0 0 4px; }
 .sealing .cover :deep(.emblem-star) { animation:seal-light .5s ease-out .58s both; }
 .closed .cover {
@@ -361,9 +335,6 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
     repeating-linear-gradient(90deg,#857768 0 1px,#b6a38a 1px 2px);
   box-shadow:2px 1px #372c46,3px 3px 5px #170f2640;
 }
-.closing.revealing .inside, .gathering .inside { visibility:visible; transition:none; }
-.closing .inside :deep(.emblem-star), .closing .page-seal { opacity:0; animation:none; }
-.closing .flyleaf .paper::before { opacity:0; animation:none; }
 .turning footer { opacity: 0; pointer-events: none; }
 footer, .cover-preference { transition: opacity .19s ease; }
 .revealing .cover-preference,.revealing .page-seal,.revealing .inside :deep(.emblem-star) { opacity: 0; }
@@ -415,4 +386,9 @@ footer, .cover-preference { transition: opacity .19s ease; }
 .single strong { font-size: min(10cqw, 9cqh) }
 .single strong.long { font-size: min(7cqw, 6cqh) }
 .single strong.extended { font-size: min(5.4cqw, 4.8cqh) }
+:root.dark .yearbook-opening:not(.sealing) :is(.inside,.paper) {
+  color:var(--ink); background:linear-gradient(90deg,#160f2326,transparent 16%,#fff1 68%,transparent),var(--texture),var(--surface);
+}
+:root.dark .yearbook-opening h2 { color:var(--ink); }
+:root.dark .yearbook-opening :is(.inside,em,.page-seal,.paper span) { color:var(--warm); }
 </style>

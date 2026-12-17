@@ -14,6 +14,7 @@ import AppDialog from '@/shared/components/AppDialog.vue'
 import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 import { draftKey } from '@/modules/diary/draft'
 import { useBookmarks } from '@/modules/yearbook/reading'
+import { useReadingModes } from '@/modules/yearbook/readingModes'
 import { useDayTurns } from '@/modules/yearbook/useDayTurns'
 import { paperDepth } from '@/modules/yearbook/turnGeometry'
 import { useDayBook } from '../composables/useDayBook'
@@ -27,12 +28,16 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const store = useTimelineStore()
+const reading = useReadingModes()
+const book = computed(() => reading.bookFor(route.query.source))
+const DiaryEditor = defineAsyncComponent(() => import('@/modules/diary/views/DiaryEditorView.vue'))
 const DayRecordDialog = defineAsyncComponent(() => import('../components/DayRecordDialog.vue'))
 const composing = ref<EntryType>()
 const editingId = ref<string>()
+const inlineId = computed(() => composing.value === 'diary' ? editingId.value : undefined)
 const {
   date, timeline, origin, index, page, temporary, resume, adjacent, jump, requested, outside, surface,
-  data, loading, previewing, error, retry, focused, visit, select, goBack, singleLink, filter, dayStep, swipeStart, swipeEnd,
+  data, loading, previewing, error, retry, focused, visit, select, goBack, singleLink, filter, swipeStart, swipeEnd,
 } = useDayBook()
 const day = parseDateKey(date)
 const weekday = day.toLocaleDateString('zh-CN', { weekday: 'long' })
@@ -63,19 +68,14 @@ function openEditor(type: EntryType, id?: string) {
     ElMessage.info('请先保存或取消正在写的「后来」。')
     return
   }
-  if (type === 'diary' && cloudDiaryAvailable && auth.user && !auth.user.trial) {
-    // 旧日视图草稿及保存回执继续走原弹窗，避免丢失本标签页已存在的输入。
-    const localKey = draftKey(auth.user.id, id ? 'edit.' + id : 'new.' + date)
-    let hasLegacyDraft = false
-    if (!id) {
-      try {
-        hasLegacyDraft = !!(sessionStorage.getItem(localKey) || sessionStorage.getItem(localKey + ':pending-create'))
-      } catch { /* Browser storage is optional. */ }
-    }
-    if (!hasLegacyDraft) {
-      void router.push(id
-        ? { name: 'manage-diary-edit', params: { id }, query: { back: route.fullPath } }
-        : { name: 'manage-diary-new', query: { back: route.fullPath, recordDate: date, stageId: timeline.stageId.value } })
+  if (type === 'diary' && !id && cloudDiaryAvailable && auth.user && !auth.user.trial) {
+    const localKey = draftKey(auth.user.id, 'new.' + date)
+    let legacy = false
+    try {
+      legacy = !!(sessionStorage.getItem(localKey) || sessionStorage.getItem(localKey + ':pending-create'))
+    } catch { /* Browser storage is optional. */ }
+    if (!legacy) {
+      void router.push({ name: 'manage-diary-new', query: { back: route.fullPath, recordDate: date, stageId: timeline.stageId.value } })
       return
     }
   }
@@ -101,20 +101,21 @@ function jumpToPage() {
 </script>
 
 <template>
-  <div class="app-page day-page">
-    <nav class="book-nav" aria-label="阅读导航">
+  <div class="app-page day-page" :class="{ simple: !book }">
+    <nav v-show="!inlineId" class="book-nav" aria-label="阅读导航">
       <button type="button" @click="goBack">← {{ origin?.label || '返回长卷' }}</button>
       <div class="calendar-nav">
-        <button type="button" :disabled="date === '1000-01-01'" @click="dayStep(-1)">‹ 前一天</button>
         <DateField label="选择日期" required inline :model-value="date" @update:model-value="select($event)" />
-        <button type="button" :disabled="date === '9999-12-31'" @click="dayStep(1)">后一天 ›</button>
       </div>
-      <button type="button" class="close-yearbook" @click="closeBook">合上年鉴</button>
+      <button v-if="book" type="button" class="close-yearbook" @click="closeBook">合上年鉴</button>
     </nav>
     <section ref="surface" class="day-spread" :style="thickness" :data-page="page" :data-total="total"
-      aria-label="正文书页" data-yearbook-page :data-printing="loading || undefined" @touchstart.passive="swipeStart" @touchend.passive="swipeEnd"
+      aria-label="正文书页" data-yearbook-page :data-printing="loading || undefined" @touchstart.passive="!composing && swipeStart($event)" @touchend.passive="!composing && swipeEnd($event)"
       @touchcancel.passive="swipeEnd">
-      <div data-reading-list class="day-scroll" role="region" aria-label="当日记录" tabindex="0">
+      <div v-if="inlineId" class="day-scroll editor-scroll">
+        <DiaryEditor :inline-id="inlineId" @close="closeEditor" @saved="onSaved" />
+      </div>
+      <div v-show="!inlineId" data-reading-list class="day-scroll" role="region" aria-label="当日记录" tabindex="0">
         <header class="day-heading">
           <h1>
             <time :datetime="date" :aria-label="monthDay">{{ date.slice(-2) }}</time>
@@ -146,8 +147,8 @@ function jumpToPage() {
               <CollectionEmpty v-if="filtered && !temporary" compact filtered title="当前筛选下没有记录" />
               <CollectionEmpty v-else compact illustration="house" title="这一天还没有记录" />
             </template>
-            <div v-if="data.entries.length" :inert="previewing" :class="{ paired: data.entries.length === 2 }">
-              <DayLeaf v-for="entry in data.entries" :key="focusKey(entry)" :row="entry" :focused="focused === focusKey(entry)"
+            <div v-if="data.entries.length" :inert="previewing" :class="{ paired: book && data.entries.length === 2 }">
+              <DayLeaf v-for="entry in data.entries" :key="focusKey(entry)" :row="entry" :simple="!book" :focused="focused === focusKey(entry)"
                 :bookmarks="bookmarks" :single-link="singleLink(entry)" @remember="visit.remember(focusKey(entry))"
                 @edit="openEditor(entry.type, entry.id)" @reload="retry" />
             </div>
@@ -155,31 +156,36 @@ function jumpToPage() {
           </template>
         </ResourceState>
       </div>
-      <footer class="page-nav" aria-label="翻阅有记录的日期">
+      <footer v-show="!inlineId" class="page-nav" aria-label="翻阅有记录的日期">
         <button class="page-turn previous" type="button" :disabled="!adjacent.prev"
           title="翻到前一个有记录的日期" @click="select(adjacent.prev)">
           <span class="page-chevron" aria-hidden="true">‹</span>
-          <span>上一页<time v-if="adjacent.prev" :datetime="adjacent.prev" :title="adjacent.prev">{{ previewDate(adjacent.prev) }}</time></span>
+          <span>{{ book ? '上一页' : '上个记录日' }}<time v-if="adjacent.prev" :datetime="adjacent.prev" :title="adjacent.prev">{{ previewDate(adjacent.prev) }}</time></span>
         </button>
         <div class="folio-number">
-          <template v-if="index.error.value">
+          <span v-if="!book && !index.error.value">{{ monthDay }}</span>
+          <template v-else-if="index.error.value">
             <span role="status">页码暂不可用</span>
             <button class="folio-action" type="button" @click="index.retry">重试</button>
           </template>
           <span v-else-if="index.loading.value" role="status">正在读取页码</span>
           <template v-else-if="total">
-            <button class="folio-action folio-entry" type="button" aria-haspopup="dialog" aria-label="跳至年鉴页码"
-              :aria-expanded="pageNumberOpen" @click="showPageNumber">
+            <div class="folio-label">
               <span v-if="page">第 <strong>{{ page }}</strong> 页</span>
               <span v-else>空白日</span>
-              <small>全书 {{ total }} 页<span aria-hidden="true"> · 跳页</span></small>
-            </button>
+            </div>
+            <div class="folio-tools">
+              <small v-if="page === total">末页</small>
+              <small v-else>共 {{ total }} 页</small>
+              <button v-if="total > 1 || !page" class="folio-action folio-entry" type="button" aria-haspopup="dialog"
+                aria-label="跳至年鉴页码" :aria-expanded="pageNumberOpen" @click="showPageNumber">跳页</button>
+            </div>
           </template>
           <span v-else>年鉴还没有正文</span>
         </div>
         <button class="page-turn next" type="button" :disabled="!adjacent.next"
           title="翻到下一个有记录的日期" @click="select(adjacent.next)">
-          <span>下一页<time v-if="adjacent.next" :datetime="adjacent.next" :title="adjacent.next">{{ previewDate(adjacent.next) }}</time></span>
+          <span>{{ book ? '下一页' : '下个记录日' }}<time v-if="adjacent.next" :datetime="adjacent.next" :title="adjacent.next">{{ previewDate(adjacent.next) }}</time></span>
           <span class="page-chevron" aria-hidden="true">›</span>
         </button>
       </footer>
@@ -194,7 +200,7 @@ function jumpToPage() {
         <button type="submit" class="primary-link" :disabled="!requested">{{ outside ? '临时查看' : '翻到这一页' }}</button>
       </form>
     </AppDialog>
-    <DayRecordDialog v-if="composing" :type="composing" :date="date" :day-label="monthDay"
+    <DayRecordDialog v-if="composing && !inlineId" :type="composing" :date="date" :day-label="monthDay"
       :record-id="editingId" :stage-id="timeline.stageId.value" @close="closeEditor" @saved="onSaved" @recheck="store.invalidateTimelineData()" />
   </div>
 </template>
@@ -215,12 +221,14 @@ button:disabled { opacity:.45; }
   --margin:clamp(24px,4.6vw,68px);
   --leaf-color:color-mix(in srgb,var(--surface) 97%,var(--warm));
   position:relative; isolation:isolate; border:1px solid var(--line); border-radius:10px 14px 14px 10px;
-  background-color:var(--leaf-color); background-image:var(--texture);
+  background:var(--texture),var(--leaf-color);
   box-shadow:0 14px 38px #180e231a, inset 0 1px 0 var(--line);
 }
 .day-spread::before,.day-spread::after {
   content:''; position:absolute; top:4px; bottom:3px; z-index:-1; pointer-events:none;
-  background:repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 3px),var(--leaf-color);
+  background:linear-gradient(90deg,#180e2621,transparent 40%,#16082325),
+    repeating-linear-gradient(90deg,transparent 0 3px,color-mix(in srgb,var(--ink) 12%,transparent) 3px 4px),
+    var(--leaf-color);
   border-radius:6px; box-shadow:0 5px 9px #1d132336;
 }
 .day-spread::before { width:var(--stack-left); right:100%; transform:skewY(-10deg); }
@@ -249,21 +257,45 @@ button:disabled { opacity:.45; }
 .page-turn.next { justify-self:end; text-align:right; }
 .page-chevron { font:22px/1 var(--font-serif); color:var(--warm); }
 .page-turn time { display:block; font:11px/1.4 var(--font-sans); font-variant-numeric:tabular-nums; color:var(--muted); }
-.folio-number { display:grid; justify-items:center; text-align:center; line-height:1.35; }
-.folio-entry > span { display:block; color:var(--warm); font:15px/1.3 var(--font-serif); }
-.folio-entry strong { font:650 20px/1.2 var(--font-numeral); font-variant-numeric:tabular-nums; }
-.folio-entry small { white-space:nowrap; display:block; color:var(--muted); font:11px/1.4 var(--font-sans); }
-.folio-action { color:var(--accent-deep); }
+.folio-number { display:flex; align-items:center; justify-content:center; gap:14px; text-align:center; font-variant-numeric:tabular-nums; }
+.folio-label { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+.folio-label span { color:var(--warm); font:15px/1.5 var(--font-serif); }
+.folio-label strong { font:600 18px/1.3 var(--font-serif); font-variant-numeric:lining-nums tabular-nums; }
+.folio-tools { display:flex; gap:12px; align-items:center; white-space:nowrap; }
+.folio-tools small { font:var(--type-meta); }
+.page-nav .folio-entry {
+  padding:4px 12px; border:1px solid var(--line-strong); min-height:34px;
+  font:var(--type-meta); color:var(--accent-deep); border-radius:20px;
+}
+@media(max-width:560px) {
+  .folio-number { gap:6px; }
+  .folio-tools { display:contents; }
+  .folio-tools small { display:none; }
+  .page-nav .page-turn { gap:3px; padding-inline:2px; }
+  .page-nav .folio-entry { padding-inline:8px; }
+  .folio-label span { font-size:13px; }
+  .folio-label strong { font-size:15px; }
+}
+@media(max-width:360px) {
+  .folio-number { flex-direction:column; gap:0; }
+  .page-nav .folio-entry { min-height:28px; }
+}
 .jump-form { display:grid; gap:14px; justify-items:center; font:var(--type-meta); }
 .jump-form label { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .jump-form input { width:92px; min-height:44px; background:var(--bg); color:var(--ink); padding:9px; border:1px solid var(--line-strong); border-radius:7px; font-size:16px; }
 .jump-form .jump-date { color:var(--muted); }
 @media(min-width:900px) {
   .paired { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
-  .day-scroll {
-    background:linear-gradient(90deg,transparent 46%,#331d1105 48%,#1e0d0826 49.95%,#fffbef15 50.15%,#25140512 51%,transparent 54%);
-    scrollbar-gutter:stable both-edges;
+  .day-scroll { scrollbar-gutter:stable both-edges; }
+  /* 书脊画在整张跨页上，正文滚动和页码栏都不截断它。 */
+  .day-page:not(.simple) .day-spread:has(.with-album,.paired,.long-prose):not(:has(.editor-scroll)) {
+    background:linear-gradient(90deg,transparent 46%,#160c2510 48.7%,#160c252b 49.85%,
+      #160c2536 50%,#fffbef10 50.24%,#160c250b 51%,transparent 54%),var(--texture),var(--leaf-color);
   }
+  .page-nav { background:none; }
+  .folio-number:has(.folio-label) { display:grid; grid-template-columns:repeat(2,minmax(144px,auto)); gap:30px; }
+  .folio-label { justify-self:end; }
+  .folio-tools { justify-self:start; }
   .day-scroll :deep(.collection-empty), .day-scroll > :deep(.resource-state),
   .scope :deep(.timeline-filter) { max-width:calc(50% - var(--gutter) / 2); }
 }
@@ -290,4 +322,16 @@ button:disabled { opacity:.45; }
   .day-heading :deep(.popover-trigger) { padding-inline:8px; font-size:13px; }
   .day-scroll { padding-bottom:30px; }
 }
+@media(min-width:900px) {
+  .day-scroll:has(.day-leaf:only-child:not(.with-album)):not(:has(.long-prose)) {
+    background:none;
+    padding-inline:max(var(--margin), (100% - 760px) / 2);
+  }
+}
+.day-page.simple { max-width:940px; }
+.day-page.simple .day-spread { background:var(--surface); border-radius:var(--radius); }
+.simple .day-spread::before,.simple .day-spread::after { display:none; }
+.simple .day-scroll,.day-scroll.editor-scroll { background:none; }
+.simple .day-scroll > :deep(.resource-state) { max-width:none; }
+.editor-scroll { padding-block:24px; }
 </style>

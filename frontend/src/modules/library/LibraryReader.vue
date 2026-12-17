@@ -87,7 +87,7 @@ function openRecordEditor() {
         <button v-else-if="previousPage" type="button" class="quiet-button" @click="emit('previousPage')">← 上一篇</button>
         <button v-else type="button" class="quiet-button" disabled>上一篇</button>
         <RouterLink class="reading-folio" :to="bookPage(item, data.date, route.fullPath, false)">
-          {{ folio ? '年鉴第 ' + folio + ' 页' : '查看当天书页' }} <span aria-hidden="true">↗</span>
+          {{ folio ? '查看当天 · 第 ' + folio + ' 页' : '查看当天' }} <span aria-hidden="true">↗</span>
         </RouterLink>
         <button v-if="next" type="button" class="quiet-button" :title="next.title || next.date" @click="goRecord(next)">下一篇 →</button>
         <button v-else-if="nextPage" type="button" class="quiet-button" @click="emit('nextPage')">下一篇 →</button>

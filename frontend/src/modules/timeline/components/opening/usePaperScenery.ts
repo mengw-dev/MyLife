@@ -11,7 +11,10 @@ export function usePaperScenery(viewport: Ref<HTMLElement | undefined>, preparin
     let timer = 0
     const prepare = () => {
       window.clearTimeout(timer)
-      timer = window.setTimeout(() => { paper.value = makePaperImpression(element, { width: w, height: h }) }, 65)
+      timer = window.setTimeout(() => {
+        const stock = getComputedStyle(element).getPropertyValue('--surface').trim()
+        paper.value = makePaperImpression(element, { width: w, height: h }, stock)
+      }, 65)
     }
     const observer = new MutationObserver(prepare)
     observer.observe(scene, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-paper-layer', 'src'] })

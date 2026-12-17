@@ -28,6 +28,7 @@ import samplePhoto from '@/assets/reading-sample.webp'
 import { PATHS } from '@/shared/constants/paths'
 import { timestampDate } from '@/shared/utils/date'
 import CoverSettings from '@/modules/yearbook/components/CoverSettings.vue'
+import ReadingModes from '../components/ReadingModes.vue'
 import ReadingPreferences from '../components/ReadingPreferences.vue'
 import RecoveryCodeSetting from '../components/RecoveryCodeSetting.vue'
 
@@ -211,6 +212,7 @@ async function deleteAccount() {
                 </fieldset>
               </div>
             </div>
+            <ReadingModes v-show="preference === 'reading'" />
             <ReadingPreferences v-show="preference !== 'paper'" :opening="preference === 'opening'" />
             <div v-show="preference === 'reading'">
               <div class="pref-row">

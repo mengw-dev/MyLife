@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import BookOpening from '@/modules/yearbook/components/BookOpening.vue'
+import ReadingMode from '@/modules/yearbook/components/ReadingMode.vue'
+import { useReadingModes } from '@/modules/yearbook/readingModes'
 import { useCoverPreference } from '@/modules/yearbook/coverPreference'
 import { useBookmarks } from '@/modules/yearbook/reading'
 import { bindBookPages, takeCover } from '@/modules/yearbook/turnState'
@@ -31,14 +33,15 @@ const router = useRouter(), route = useRoute(), auth = useAuthStore(), store = u
 const MemoryPicker = defineAsyncComponent(() => import('@/modules/yearbook/components/MemoryPicker.vue'))
 const page = ref<HTMLElement>()
 // 路由守卫会给首页补上上次位置。只看最初入口，以免遮住带日期或筛选的直达链接。
+const reading = useReadingModes()
 const { takeFirstOpening } = useCoverPreference()
 const entry = route.redirectedFrom ?? route
 const book = ref<InstanceType<typeof BookOpening>>()
 const index = usePageIndex()
 bindBookPages(() => index.dates.value)
-const coverOpen = ref(takeCover(route.fullPath, auth.generation) || (['/', '/timeline', '/login'].includes(entry.path) &&
+const coverOpen = ref(takeCover(route.fullPath, auth.generation) || (reading.modes.journey && ['/', '/timeline', '/login'].includes(entry.path) &&
   !Object.keys(entry.query).length && !entry.hash && takeFirstOpening()))
-const arrival = useBookArrival(coverOpen)
+const arrival = useBookArrival(coverOpen, computed(() => journeyReduced.value || !reading.animate))
 function openTimeline(skip = false) {
   // 导航栏和账号菜单始终可操作，翻页结束不能把用户从这些位置拉回画布。
   const restoreFocus = page.value?.contains(document.activeElement)
@@ -268,19 +271,20 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   <div ref="page" class="journey-page" :data-arrival="arrival.phase.value"
     @pointerdown="markGestureSeen" @wheel.passive="markGestureSeen">
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @lifted="arrival.dry" @landed="arrival.land" @dried="arrival.returnStar"
+    <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @marked="arrival.dry" @landed="arrival.land" @dried="arrival.seal"
       @finish="finishArrival"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @read-day="openDay(dateKey($event))" @inspect="showPeriodPreview">
       <template #book="{ viewport, paperReady }">
         <BookOpening v-if="coverOpen" ref="book" :total="index.dates.value.length"
           :viewport="viewport" :paper-ready="paperReady" :closing="arrival.closing.value"
-          :returning="arrival.phase.value === 'returning'" @lift="arrival.lift" @settle="arrival.reset"
+          @mark="arrival.mark" @settle="arrival.reset"
           @print="arrival.print" @opened="openTimeline()" @close="openTimeline(true)" />
       </template>
       <template #tools>
         <div class="journey-actions">
           <template v-if="store.boundsFailed"><span role="status">未能读取长卷范围</span><button @click="store.refreshBounds()">重试</button></template>
           <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
+          <ReadingMode label="年鉴" :model-value="reading.modes.journey" @update:model-value="reading.change('journey', $event)" />
           <JourneyOptions :visible="options" :range="range" :types="timeline.types.value" :stage-id="timeline.stageId.value" :current-date="dateKey(camera.position.value.center)"
             :busy="destinationBusy" :error="destinationError" :event-year="data.getPeriodPreview(settled.center,'year').eventCount ? currentYear : undefined"
             @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="selectStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
@@ -314,7 +318,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
           随手翻一页
         </button>
         <button v-if="coverOpen && !arrival.closing.value && !book?.turning" type="button" class="open-book" @click="book?.advance()"><Reading />打开年鉴</button>
-        <button v-else type="button" class="close-book" @click="closeBook"><Notebook />合上年鉴</button>
+        <button v-else-if="reading.modes.journey" type="button" class="close-book" @click="closeBook"><Notebook />合上年鉴</button>
       </div>
     </footer>
     <AppDialog :icon="Reading" v-if="chosen" :visible="true" width="560px" :title="chosen.label" :before-close="closeMemory" @close="selected = null">
@@ -334,11 +338,10 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 .memory-actions :is(.close-book,.open-book) { order:3; justify-content:center; min-inline-size:102px; }
 .memory-actions :is(.close-book,.open-book) svg { width:18px; height:18px; }
 .memory-actions .open-book,.memory-actions button:hover { color:var(--warm); }
-.journey-context[inert],.memory-actions [inert],.memory-actions:has(.open-book)::before { visibility:hidden; }
+.journey-context[inert],.memory-actions [inert] { visibility:hidden; }
 .journey-page[data-sealing] :deep(.yearbook-opening), .journey-page[data-sealing] .journey-footer { visibility:hidden; }
 .memory-actions { display:flex; align-items:center; margin-inline-start:auto; }
-.memory-actions .random-page { color:var(--warm); font:600 16px var(--font-serif); }
-.memory-actions::before { content:''; height:15px; width:1px; background:var(--line-strong); order:1; }
+
 .random-page { order:2; }
 .memory-actions button:hover { background:var(--accent-soft); }
 @media(max-width:900px) {
@@ -367,8 +370,8 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 }
 /* 隐藏时仍按正常内容占位，标题和页脚的淡入不改变书本或画布的高度。 */
 .journey-footer[inert], .journey-page :deep(.journey-intro[inert]) { visibility:hidden; }
-.journey-page:is([data-arrival="preparing"],[data-arrival="lifting"]) .journey-footer,
-.journey-page:is([data-arrival="preparing"],[data-arrival="lifting"]) :deep(.journey-intro) {
+.journey-page:is([data-arrival="preparing"],[data-arrival="marking"]) .journey-footer,
+.journey-page:is([data-arrival="preparing"],[data-arrival="marking"]) :deep(.journey-intro) {
   visibility:visible;
   animation: retire-tools .18s ease-out both;
 }
@@ -381,7 +384,12 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 @keyframes reveal-tools { from { opacity:0; } }
 .journey-footer, .journey-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 .journey-footer { justify-content:space-between; padding:10px 2px 16px; color:var(--muted); font-size:12px; }
-.parent-view { margin-inline-start:8px; min-height:36px; border:1px solid var(--line); color:var(--ink-2); background:var(--surface); border-radius:999px; padding:7px 12px; font:550 12px/1.4 var(--font-sans); }
+.parent-view, .memory-actions button {
+  min-height:40px; padding:6px 11px; border:0; border-radius:10px; background:none;
+  color:var(--ink-2); font:550 14px/1.45 var(--font-sans); white-space:nowrap;
+}
+.memory-actions svg { width:17px; height:17px; }
+.journey-context .parent-view:hover { background:var(--accent-soft); }
 .parent-view:hover { background:var(--accent-soft); color:var(--accent-deep); }
 .journey-context { flex:1; display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:0; font-variant-numeric:tabular-nums; }
 .journey-context strong { margin-right:auto; color:var(--ink-2); font:550 13px/1.5 var(--font-sans); }

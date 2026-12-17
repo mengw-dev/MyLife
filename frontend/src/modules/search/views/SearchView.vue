@@ -9,6 +9,7 @@ import { ElButton, ElInput } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
 import { usePageIndex } from '@/modules/yearbook/pageIndex'
+import DayContents from '@/modules/yearbook/components/DayContents.vue'
 import ReadingMode from '@/modules/yearbook/components/ReadingMode.vue'
 import { useSearchMode } from '../composables/useSearchMode'
 import IndexPhoto from '../components/IndexPhoto.vue'
@@ -70,7 +71,7 @@ function compactPhoto(item: SearchItem, position: number) {
 function resultImage(item: SearchItem, position: number) {
   const next = records.value[position + 1]
   // 索引把缩略图留给照片条目，正文仍按原有日期和页码打开。
-  if (asIndex.value && next && compactPhoto(next, position + 1)) return
+  if (asIndex.value && expanded.value.has(item.date) && next && compactPhoto(next, position + 1)) return
   return imageFor(item)
 }
 
@@ -79,6 +80,22 @@ function bookPage(item: SearchItem) {
 }
 const scrollKey = computed(() => 'mylife.searchPosition.' + auth.user?.id)
 const records = ref<SearchItem[]>([])
+// 只合并当前批次中属于同一天的命中，不合并按创建日期显示的独立笔记。
+const expanded = ref(new Set<string>())
+watch(records, () => { expanded.value.clear() })
+const dayGroups = computed(() => {
+  const groups = new Map<string, SearchItem[]>()
+  for (const row of records.value) {
+    if (row.type === 'note') continue
+    const items = groups.get(row.date) ?? []
+    items.push(row)
+    groups.set(row.date, items)
+  }
+  return groups
+})
+function dayRows(item: SearchItem) {
+  return item.type === 'note' ? [item] : dayGroups.value.get(item.date) ?? []
+}
 const folios = computed(() => {
   const seen = new Set<number>()
   return records.value.map(item => {
@@ -203,6 +220,12 @@ async function runSearch(p: number) {
       }
       notice.value ||= '这条内容已不在当前结果中，原搜索条件仍保留。'
     }
+    const selected = records.value.find(item => item.type + '-' + item.id === saved.hit)
+    if (selected && dayRows(selected)[0] !== selected) {
+      expanded.value.add(selected.date)
+      await nextTick()
+      if (version !== requestVersion) return
+    }
     list.value?.scrollTo({ top: saved.listTop })
     window.scrollTo({ top: saved.pageTop })
     const hits = list.value?.querySelectorAll<HTMLButtonElement>('.result-hit')
@@ -310,32 +333,22 @@ function openSearchResult(item: SearchItem, album = false) {
       path: router.resolve({ path: route.path, query: route.query }).fullPath, hit: selectedHit.value, date: item.date, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
     }))
   } catch { /* The query still restores the search results. */ }
-  if (asIndex.value && !album) {
-    if (item.type === 'media') {
-      photo.value = item
-      return
-    }
-    if (item.type !== 'note') {
-      readPage(item)
-      return
-    }
-  }
   const fromSearch = route.fullPath
   if (item.type === 'media') {
-    void router.push({ name: 'manage-albums', query: { photo: item.id, fromSearch } })
-    return
+    if (album) void router.push({ name: 'manage-albums', query: { photo: item.id, fromSearch } })
+    else photo.value = item
+  } else if (item.type === 'note') {
+    void router.push({ path: PATHS.noteRead(item.id), query: { fromSearch } })
+  } else {
+    readPage(item)
   }
-  const target = item.type === 'note'
-    ? PATHS.noteRead(item.id)
-    : `/timeline/day/${item.date}/${item.type}/${encodeURIComponent(item.id)}`
-  void router.push({ path: target, query: { fromSearch } })
 }
 </script>
 
 <template>
   <div class="app-page search-page scroll-page">
     <CatalogToolHeader :title="asIndex ? '年鉴索引' : '搜索年鉴'">
-      <ReadingMode :model-value="asIndex" classic="列表" book="索引" @update:model-value="changeMode" />
+      <ReadingMode :model-value="asIndex" label="搜索" @update:model-value="changeMode" />
     </CatalogToolHeader>
     <IndexPhoto v-if="photo" :item="photo" :page-of="pageOf" @close="photo = undefined" @read="readPage" @album="openSearchResult(photo, true)" />
 
@@ -406,7 +419,7 @@ function openSearchResult(item: SearchItem, album = false) {
     <CollectionEmpty v-else-if="!records.length" compact title="年鉴里还没有记录"
       description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
     <ul v-else ref="list" :class="{ indexed: asIndex }" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
-      <li v-for="(item, position) in records" :class="{ 'same-day-photo': compactPhoto(item, position) }" :key="`${item.type}-${item.id}`">
+      <li v-for="(item, position) in records" v-show="!asIndex || dayRows(item)[0] === item || expanded.has(item.date)" :class="{ 'same-day-photo': compactPhoto(item, position) }" :key="`${item.type}-${item.id}`">
         <h3 v-if="asIndex && item.date.slice(0, 7) !== records[position - 1]?.date.slice(0, 7)" class="month-heading">
           {{ item.date.slice(0, 4) }} 年 {{ Number(item.date.slice(5, 7)) }} 月
         </h3>
@@ -430,6 +443,8 @@ function openSearchResult(item: SearchItem, album = false) {
           </p>
           <span v-if="folios[position]" class="folio" :aria-label="'年鉴第 ' + folios[position] + ' 页'">{{ folios[position] }}<small> 页</small></span>
         </button>
+        <DayContents v-if="asIndex && dayRows(item)[0] === item" :date="item.date" :rows="dayRows(item)"
+          :expanded="expanded.has(item.date)" @toggle="expanded.has(item.date) ? expanded.delete(item.date) : expanded.add(item.date)" />
       </li>
     </ul>
 
@@ -604,4 +619,5 @@ function openSearchResult(item: SearchItem, album = false) {
   .indexed .result-hit .hit-photo { width:46px; }
   .indexed .result-hit .folio { font-size:13px; }
 }
+.indexed .day-contents { margin-inline-start:clamp(34px,5vw,72px); }
 </style>

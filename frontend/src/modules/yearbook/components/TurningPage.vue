@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
-const props = defineProps<{ source: HTMLElement; viewport: HTMLElement; duration: number; reverse?: boolean }>()
+const props = defineProps<{ source: HTMLElement; viewport: HTMLElement; duration: number }>()
 const sheet = ref<HTMLElement>()
 const strips = 16
 const samples = 48
@@ -72,7 +72,7 @@ onMounted(() => {
     print(blade.querySelector('.back')!, width - width * i / strips - span, span)
     blade.style.setProperty('--offset', width * i / strips + 'px')
     blade.animate(frames[i], {
-      duration: props.duration, fill: 'both', direction: props.reverse ? 'reverse' : 'normal',
+      duration: props.duration, fill: 'both',
     })
   })
   if (scrollTop) root.querySelectorAll('.letter').forEach(el => { el.scrollTop = scrollTop })
@@ -98,6 +98,9 @@ onMounted(() => {
   background:linear-gradient(90deg,#f3e9d5,#fffbf1 22%,#f6efde 50%,#eee4cd 93%,#c5b49a);
   background-size:var(--page-width) 100%;
   background-position:right calc(-1 * var(--offset)) top;
+}
+:root.dark .back {
+  background-image:linear-gradient(90deg, var(--surface),var(--surface-raised) 30%,var(--surface) 88%,var(--bg));
 }
 .blade:last-child .back {
   border-radius:var(--round) 0 0 var(--round);

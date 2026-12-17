@@ -13,6 +13,8 @@ export function readDayFocus(type: unknown, id: unknown): DayFocus | undefined {
 export function dayOrigin(source: unknown, back: unknown) {
   if (typeof back !== 'string' || /[#\\\x00-\x1f]/.test(back)) return
   const path = back.split('?')[0]
+  if (path === '/manage/years' && source === 'review') return { path: back, label: '返回年度回顾' }
+  if (path === '/manage/months' && source === 'review') return { path: back, label: '返回月度回顾' }
   if (path === '/search' && source === 'search') return { path: back, label: '返回搜索结果' }
   if (path === '/manage/library' && (source === 'library' || source === 'catalog')) {
     return { path: back, label: source === 'catalog' ? '返回目录' : '返回记录库' }

@@ -70,7 +70,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
       </nav>
       <div class="manage-columns" :class="{ 'review-editing': edit && wide && edit.level !== 'day' }">
       <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList, 'editor-scroll': diaryEditor }">
-        <div v-if="edit && !wide" class="preview-tools" :class="{ 'diary-preview': diaryEditor }">
+        <div v-if="edit && !wide && !diaryEditor" class="preview-tools">
           <button type="button" class="quiet-button" :aria-expanded="previewOpen" @click="previewOpen = !previewOpen">
             {{ previewOpen ? '收起时间线预览' : '查看效果' }}
           </button>
@@ -86,7 +86,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
       </aside>
       </div>
 
-      <ElDrawer v-if="edit && !wide" v-model="previewOpen" size="min(350px, 100vw)" title="时间线预览" destroy-on-close>
+      <ElDrawer v-if="edit && !wide" v-model="previewOpen" size="min(350px, 100vw)" title="年鉴预览" destroy-on-close>
         <TimelinePreview :edit="edit" />
       </ElDrawer>
     </div>
@@ -101,7 +101,6 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 .workspace-nav > a[aria-current] { color:var(--accent-deep); border-color:var(--accent); font-weight:650; }
 #catalog-actions { margin-left:auto; display:flex; align-items:center; gap:12px; }
 @media (max-width:720px) {
-  .diary-preview { display:none; }
   .workspace-nav { gap:16px; margin-bottom:12px; }
   .workspace-nav > a { font-size:14px; }
   #catalog-actions { display:none; }
@@ -153,7 +152,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 
 .manage-layout {max-width:var(--journey-width);margin:auto;padding:14px var(--journey-gutter) 32px;min-width:0}
 .preview-tools {text-align:right}.manage-main{min-width:0}
-.manage-columns { display:flex; flex-direction:column; min-height:0; flex:1; gap:20px; }
+.manage-columns { --editor-tools:56px; display:flex; flex-direction:column; min-height:0; flex:1; gap:20px; }
 .preview-rail { display:none; }
 @media (min-width:1200px) {
   .manage-columns:has(.preview-rail) { flex-direction:row; align-items:stretch; }
@@ -185,7 +184,16 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
   }
 }
 @media(min-width:1200px) {
-  .manage-columns:has(.editor-scroll) .preview-rail { margin-top:60px; max-height:calc(100% - 60px); padding:24px; border-radius:var(--radius-card); }
+  .manage-columns:has(.editor-scroll) {
+    --preview-width:clamp(300px,25vw,360px);
+    width:100%; max-width:calc(880px + var(--preview-width) + 20px); margin-inline:auto;
+  }
+  .manage-columns:has(.editor-scroll .library:not(.collapsed)) { max-width:none; }
+  .manage-columns:has(.editor-scroll) .preview-rail {
+    width:var(--preview-width); margin-top:var(--editor-tools); max-height:calc(100% - var(--editor-tools));
+    padding:clamp(14px,1.4vw,20px); border-radius:var(--radius-card); scrollbar-width:thin;
+  }
+  .manage-main.secondary.editor-scroll { max-width:880px; }
 }
 @media (min-width:1200px) {
   .review-editing { --review-tools-height: 104px; }

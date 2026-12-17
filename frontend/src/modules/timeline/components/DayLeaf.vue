@@ -22,6 +22,7 @@ const props = defineProps<{
   row: TimelineEntrySummary
   bookmarks: ReturnType<typeof useBookmarks>
   singleLink: { path: string; query: Record<string, string> }
+  simple: boolean
   focused: boolean
 }>()
 defineEmits<{ edit: []; remember: []; reload: [] }>()
@@ -65,15 +66,16 @@ const photo = ref<(typeof images.value)[number]>()
 </script>
 
 <template>
-  <article ref="leaf" :data-printing="(!nearby || loading) || undefined" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused, 'with-album': data && data.date === row.date && images.length }">
-    <PageCorner :type="row.type" :id="row.id" :bookmarks="bookmarks" />
+  <article ref="leaf" :data-printing="(!nearby || loading) || undefined" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused, simple, 'with-album': data && data.date === row.date && images.length }">
     <header>
       <RecordKind :type="row.type" />
       <WeatherLabel v-if="data?.weatherCode" :code="data.weatherCode" />
-      <button type="button" :disabled="later?.editing || later?.busy || hasUnsavedChanges()" :aria-label="'编辑' + title" @click="$emit('edit')">编辑</button>
+      <button class="edit" type="button" :disabled="later?.editing || later?.busy || hasUnsavedChanges()" :aria-label="'编辑' + title" @click="$emit('edit')">编辑</button>
+      <PageCorner inline :type="row.type" :id="row.id" :bookmarks="bookmarks" />
     </header>
     <h2>
-      <RouterLink :to="singleLink" :aria-label="'查看单篇：' + title" @click="$emit('remember')">{{ title }} <small aria-hidden="true">↗</small></RouterLink>
+      <template v-if="row.type === 'diary'">{{ title }}</template>
+      <RouterLink v-else :to="singleLink" :aria-label="'查看单篇：' + title" @click="$emit('remember')">{{ title }} <small aria-hidden="true">↗</small></RouterLink>
     </h2>
     <ResourceState v-if="nearby || focused" :loading="loading" :error="error" label="正在展开全文…" @retry="retry">
       <template v-if="data && data.date === row.date">
@@ -106,8 +108,8 @@ const photo = ref<(typeof images.value)[number]>()
 .day-leaf { position:relative; padding:18px 0 30px; overflow-wrap:anywhere; scroll-margin:18px; }
 .day-leaf + .day-leaf { padding-top:24px; border-top:1px solid var(--line); }
 .day-leaf.focused h2::before { content:''; position:absolute; left:-14px; height:1.4em; width:3px; background:var(--warm); }
-.day-leaf header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding-right:40px; }
-.day-leaf header button { min-height:40px; padding-inline:8px; margin-left:auto; font:var(--type-meta); color:var(--muted); border:0; background:none; }
+.day-leaf header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding-right:0; }
+.day-leaf header .edit { min-height:40px; padding-inline:8px; margin-left:auto; font:var(--type-meta); color:var(--muted); border:0; background:none; }
 .day-leaf header button:hover, .day-leaf a:hover { color:var(--accent-deep); }
 .day-leaf h2 { margin:6px 0 18px; font:600 clamp(22px,2.15vw,30px)/1.48 var(--font-serif); text-wrap:pretty; }
 .day-leaf h2 a { color:inherit; }
@@ -136,7 +138,7 @@ const photo = ref<(typeof images.value)[number]>()
   .day-leaf header, .day-leaf h2 { width:calc(50% - var(--gutter) / 2); }
   .day-leaf header { padding-right:0; }
   .with-album {
-    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto minmax(0,1fr) auto;
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto auto minmax(0,1fr);
     column-gap:var(--gutter);
   }
   .with-album header,.with-album h2 { grid-column:1; width:auto; align-self:start; min-width:0; }
@@ -145,7 +147,7 @@ const photo = ref<(typeof images.value)[number]>()
   .with-album .spread-content { display:contents; }
   .with-album .prose { grid-column:1; grid-row:3; align-self:start; }
   .with-album .album {
-    grid-column:2; grid-row:1 / span 3; align-self:start;
+    grid-column:2; grid-row:1 / span 4; align-self:start;
     --reading-photo-height:clamp(126px,26dvh,245px);
     margin-block:10px 5px;
     justify-items:center;
@@ -162,10 +164,9 @@ const photo = ref<(typeof images.value)[number]>()
   .spread-content:not(.illustrated) .prose { width:calc(50% - var(--gutter) / 2); }
   .long-prose:not(.illustrated) .prose { width:auto; columns:2; column-gap:var(--gutter); }
   .day-leaf :deep(.afterthoughts) { width:calc(50% - var(--gutter) / 2); margin-right:auto; }
-  .with-album :deep(.afterthoughts) { grid-column:1; grid-row:4; width:100%; }
+  .with-album :deep(.afterthoughts) { grid-column:1; grid-row:4; align-self:start; width:100%; }
   .paired .day-leaf header, .paired .day-leaf h2, .paired .day-leaf .prose,
   .paired .day-leaf :deep(.afterthoughts) { width:100%; }
-  .paired .day-leaf header { padding-right:38px; }
   .paired .day-leaf { display:block; border:0; padding-top:10px; min-width:0; }
   .paired .day-leaf .prose { columns:auto; }
   .paired .day-leaf .spread-content { display:block; }
@@ -173,4 +174,10 @@ const photo = ref<(typeof images.value)[number]>()
   .paired .day-leaf .album { margin-block:6px 0; }
   .paired .day-leaf .text :deep(p:last-child) { margin-bottom:0; }
 }
+.day-leaf:only-child:not(.with-album):not(:has(.long-prose)) :is(header,h2,.spread-content .prose),
+.day-leaf:only-child:not(.with-album):not(:has(.long-prose)) :deep(.afterthoughts) { width:100%; }
+.day-leaf.simple { display:block; }
+.day-leaf.simple :is(header,h2,.spread-content .prose), .day-leaf.simple :deep(.afterthoughts) { width:100%; columns:auto; }
+.day-leaf.simple .spread-content { display:block; }
+.day-leaf.simple .album { max-width:620px; margin:16px auto; --reading-photo-height:40dvh; }
 </style>

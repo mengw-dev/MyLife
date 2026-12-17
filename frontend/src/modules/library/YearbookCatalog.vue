@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import DayContents from '@/modules/yearbook/components/DayContents.vue'
 import RecordActions from '@/shared/components/RecordActions.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import { ENTRY_LABELS } from '@/shared/types/entry'
@@ -17,7 +18,18 @@ const props = defineProps<{
   indexLoading: boolean
   indexError: boolean
 }>()
-defineEmits<{ edit: [row: LibraryItem]; remove: [row: LibraryItem]; locate: [date: string]; select: [row: LibraryItem]; retryIndex: [] }>()
+const emit = defineEmits<{ edit: [row: LibraryItem]; remove: [row: LibraryItem]; locate: [date: string]; select: [row: LibraryItem]; retryIndex: [] }>()
+const openYear = ref('')
+watch(() => props.activeDate, date => { openYear.value = date.slice(0, 4) }, { immediate: true })
+function toggleYear(year: string, latest: string) {
+  openYear.value = openYear.value === year ? '' : year
+  if (openYear.value && !props.activeDate.startsWith(year)) emit('locate', latest)
+}
+const expanded = ref(new Set<string>())
+watch([() => props.current, () => props.rows], ([key, rows]) => {
+  const row = rows.find(row => itemKey(row) === key)
+  if (row && rows.find(entry => entry.date === row.date) !== row) expanded.value.add(row.date)
+}, { immediate: true })
 const chapters = computed(() => catalogChapters(props.dates))
 const years = computed(() => groupCatalog(props.rows))
 const { data, error, retry } = useBookmarks()
@@ -29,10 +41,10 @@ const folded = computed(() => new Set(data.value?.map(itemKey)))
     <nav v-if="chapters.size" class="chapters" aria-label="按年份和月份翻阅">
       <section v-for="[year, chapter] in chapters" :key="year">
         <button type="button" class="chapter" :aria-current="activeDate.startsWith(year) || undefined"
-          @click="$emit('locate', chapter.latest)">
+          :aria-expanded="openYear === year" @click="toggleYear(year, chapter.latest)">
           <span>{{ year }}</span><small>{{ chapter.days }} 天</small>
         </button>
-        <div v-if="activeDate.startsWith(year)" class="months">
+        <div v-if="openYear === year" class="months">
           <button v-for="[month, date] in chapter.months" :key="month" type="button"
             :aria-current="activeDate.startsWith(month) || undefined"
             :aria-label="year + ' 年 ' + Number(month.slice(5)) + ' 月'" @click="$emit('locate', date)">
@@ -59,23 +71,27 @@ const folded = computed(() => new Set(data.value?.map(itemKey)))
               <div v-for="[date, records] in days" :key="date" class="date-group">
                 <time :datetime="date">{{ date.slice(8) }}</time>
                 <div>
-                  <div v-for="(row, index) in records" :key="itemKey(row)" class="catalog-line">
-                    <RouterLink :to="bookPage(row, date, $route.fullPath, true)" :data-key="itemKey(row)"
-                      :aria-current="current === itemKey(row) ? 'true' : undefined" @click="$emit('select', row)">
-                      <RecordKind :type="row.type" icon-only />
-                      <span class="entry-title">{{ row.title || ENTRY_LABELS[row.type] }}</span>
-                      <svg v-if="row.coverMediaId || row.illustrationId" class="picture" viewBox="0 0 20 20" role="img" aria-label="有照片">
-                        <rect x="2" y="3" width="16" height="14" rx="2"/>
-                        <path d="M3 15l5-5 3 3 2-2 4 4"/><circle cx="13" cy="7" r="1.2"/>
-                      </svg>
-                      <i v-if="folded.has(itemKey(row))" class="fold" role="img" aria-label="已折页"></i>
-                      <span class="leader" :class="{ shown: index === 0 && pageOf(date) > 0 }" aria-hidden="true"></span>
-                      <span class="folio">
-                        <template v-if="index === 0 && pageOf(date) > 0">{{ pageOf(date) }}<small>页</small></template>
-                      </span>
-                    </RouterLink>
-                    <RecordActions menu-only :busy="busy" @edit="$emit('edit', row)" @remove="$emit('remove', row)" />
-                  </div>
+                  <template v-for="(row, index) in records" :key="itemKey(row)">
+                    <div v-show="!index || expanded.has(date)" class="catalog-line">
+                      <RouterLink :to="bookPage(row, date, $route.fullPath, true)" :data-key="itemKey(row)"
+                        :aria-current="current === itemKey(row) ? 'true' : undefined" @click="$emit('select', row)">
+                        <RecordKind :type="row.type" icon-only />
+                        <span class="entry-title">{{ row.title || ENTRY_LABELS[row.type] }}</span>
+                        <svg v-if="row.coverMediaId || row.illustrationId" class="picture" viewBox="0 0 20 20" role="img" aria-label="有照片">
+                          <rect x="2" y="3" width="16" height="14" rx="2"/>
+                          <path d="M3 15l5-5 3 3 2-2 4 4"/><circle cx="13" cy="7" r="1.2"/>
+                        </svg>
+                        <i v-if="folded.has(itemKey(row))" class="fold" role="img" aria-label="已折页"></i>
+                        <span class="leader" :class="{ shown: index === 0 && pageOf(date) > 0 }" aria-hidden="true"></span>
+                        <span class="folio">
+                          <template v-if="index === 0 && pageOf(date) > 0">{{ pageOf(date) }}<small>页</small></template>
+                        </span>
+                      </RouterLink>
+                      <RecordActions menu-only :busy="busy" @edit="$emit('edit', row)" @remove="$emit('remove', row)" />
+                    </div>
+                    <DayContents v-if="!index" :date="date" :rows="records" :expanded="expanded.has(date)"
+                      @toggle="expanded.has(date) ? expanded.delete(date) : expanded.add(date)" />
+                  </template>
                 </div>
               </div>
             </div>
@@ -119,20 +135,21 @@ h2 { font:600 20px/1.5 var(--font-serif); color:var(--warm); padding-block:8px; 
 .contents { display:flex; align-items:start; gap:clamp(16px,3vw,44px); padding:10px 6px 0; }
 .book-index { flex:1; min-width:0; }
 .chapters {
-  flex:none; width:clamp(154px,17vw,206px); position:sticky; top:0;
+  flex:none; width:clamp(154px,17vw,206px);
   padding-right:clamp(12px,2vw,26px); border-right:1px solid var(--line);
-  max-height:44dvh; overflow:auto; scrollbar-width:thin;
 }
 .chapter { width:100%; min-height:44px; justify-content:space-between; color:var(--ink-2); }
 .chapter span { font:500 22px/1.4 var(--font-numeral); }
-.chapter small { font:var(--type-meta); color:var(--muted); }
+.chapter::after { content:''; width:6px; height:6px; border:solid var(--muted); border-width:0 1px 1px 0; transform:rotate(-45deg); }
+.chapter[aria-expanded=true]::after { transform:rotate(45deg); }
+.chapter small { margin-left:auto; font:var(--type-meta); color:var(--muted); }
 .months { display:grid; grid-template-columns:repeat(3,1fr); padding-bottom:10px; gap:3px; }
 .months button { justify-content:center; min-height:32px; border-radius:8px; font:var(--type-meta); }
 .chapters button:is(:hover,[aria-current]) { color:var(--warm); }
 .months button:is(:hover,[aria-current]) { background:var(--accent-soft); color:var(--accent-deep); }
 @media(max-width:720px) {
   .contents { display:block; padding:0; }
-  .chapters { display:flex; width:100%; overflow-x:auto; gap:14px; position:static; padding:0; border:0; }
+  .chapters { display:flex; width:100%; gap:14px; position:static; padding:0; border:0; }
   .chapter span { font-size:17px; }
   .chapter small { display:none; }
   .chapters { flex-wrap:wrap; gap:0 12px; }
@@ -152,7 +169,7 @@ a:is(:hover,:focus-visible,[aria-current]) { background:color-mix(in srgb,var(--
 .fold { width:10px; height:10px; flex:none; background:linear-gradient(45deg,var(--warm) 50%,transparent 51%); }
 .leader { flex:1 1 56px; min-width:0; display:flex; justify-content:flex-end; }
 .leader.shown::after { content:''; width:100%; border-bottom:1px dotted var(--line-strong); transform:translateY(4px); }
-.folio { flex:none; min-width:5.8ch; text-align:right; font:500 16px/1.3 var(--font-numeral); font-variant-numeric:tabular-nums; color:var(--ink-2); white-space:nowrap; }
+.folio { flex:none; min-width:5.8ch; text-align:right; font:600 15px/1.5 var(--font-serif); font-variant-numeric:tabular-nums; color:var(--warm); white-space:nowrap; }
 .folio small { margin-inline-start:3px; font:var(--type-meta); color:var(--muted); }
 @media(pointer:coarse) {
   .book-index { --row-action-size: 44px; }

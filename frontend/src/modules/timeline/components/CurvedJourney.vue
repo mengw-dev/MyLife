@@ -34,7 +34,7 @@ const props = defineProps<{
   starSource?: StarSource
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
 }>()
-const emit = defineEmits<{ lifted: []; dried: []; landed: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; readDay: [day: number]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
+const emit = defineEmits<{ marked: []; dried: []; landed: []; finish: []; resize: [width: number]; focus: [tick: TimeTick]; readDay: [day: number]; inspect: [tick: Pick<TimeTick, 'day' | 'level'>] }>()
 const viewport = ref<HTMLElement>(), width = ref(900), height = ref(400)
 const metricsRevision = ref(0)
 const { opening, shift, resting, skipOpening } = useJourneyEffects(() => props.position, !!props.previewLevel)
@@ -124,14 +124,12 @@ const chapter = computed(() => {
   }
 })
 const covered = computed(() => props.arrival === 'covered')
-const lifting = computed(() => props.arrival === 'lifting')
+const marking = computed(() => props.arrival === 'marking')
 const drying = computed(() => props.arrival === 'drying')
-const returning = computed(() => props.arrival === 'returning')
-const homeward = computed(() => lifting.value || drying.value || returning.value)
-const closing = computed(() => props.arrival === 'preparing' || homeward.value)
+const closing = computed(() => props.arrival === 'preparing' || marking.value || drying.value)
 const blocked = computed(() => covered.value || props.arrival === 'printed' || closing.value)
 const live = computed(() => !props.arrival || props.arrival === 'live')
-const printed = computed(() => returning.value || props.arrival === 'printed' || props.arrival === 'flight')
+const printed = computed(() => props.arrival === 'printed' || props.arrival === 'flight')
 const awakening = computed(() => props.arrival === 'awakening')
 const travelling = computed(() => props.arrival === 'printed' || props.arrival === 'flight')
 const paperSize = computed(() => ({ width: width.value, height: height.value }))
@@ -150,14 +148,15 @@ watch(blocked, value => {
   if (value) skipOpening()
 }, { immediate: true })
 // 测量当前真实高亮节点。若节点已随外部导航移走，则不另造一个落点。
-watch(() => props.starSource, source => {
+watch([() => props.starSource, marking], ([source, placing]) => {
+  if (!placing && drying.value) return
   starTarget.value = undefined
-  if (!source) return
+  if (!source && !placing) return
   const element = viewport.value
   const dot = element?.querySelector('.journey-node.selected .node-dot')
   if (!element) return emit('finish')
   if (!dot) {
-    if (lifting.value) {
+    if (marking.value) {
       // 小屏上月初或年初可能不在视野内，沿当前日期在曲线上的投影收起这一页。
       const center = screenX(props.position.center, props.position, width.value)
       starTarget.value = { x: center, y: lineAt(center) }
@@ -186,7 +185,7 @@ function takeControl() {
 function nodeLight(x: number) {
   return starTarget.value ? Math.abs(x - starTarget.value.x) / raySpeed + 'ms' : undefined
 }
-const showSceneMotion = computed(() => (live.value || props.arrival === 'preparing' || lifting.value || drying.value)
+const showSceneMotion = computed(() => (live.value || props.arrival === 'preparing' || marking.value || drying.value)
   && !bookInMotion.value && !props.previewLevel && sceneMotionActive.value
   && (activeLevel.value !== 'day' || ['lake', 'steps', 'rain', 'snow'].includes(timelineScene.value)))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
@@ -410,7 +409,7 @@ onBeforeUnmount(() => {
       <slot name="tools" />
     </header>
     <div class="journey-stage" :class="{ preview: !!previewLevel }" :style="paperStyle">
-    <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && live, covered, printed, awakening, lifting, drying,
+    <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && live, covered, printed, awakening, marking, drying,
       single: width / height < 1.3, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel || blocked" :tabindex="previewLevel || blocked ? -1 : 0"
     aria-label="岁月长卷，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
@@ -499,10 +498,11 @@ onBeforeUnmount(() => {
     </template>
     </section>
     <slot v-if="viewport" name="book" :viewport="viewport" :paper-ready="!!paper" />
-    <JourneyStar v-if="(travelling || homeward) && starSource && starTarget"
-      :homeward="homeward" :returning="returning" @lifted="emit('lifted')" :source="starSource"
+    <span v-if="marking && starTarget" class="reading-mark" aria-hidden="true"
+      :style="{ left: starTarget.x + 'px', top: starTarget.y + 'px' }" @animationend.self="emit('marked')">✦</span>
+    <JourneyStar v-if="travelling && starSource && starTarget" :source="starSource"
       :class="{ clipped: starTarget.x < 0 || starTarget.x > width }"
-      :target="starTarget" :sheet="paperSize" :clear-to-land="homeward || arrival === 'flight'" @landed="emit('landed')" />
+      :target="starTarget" :sheet="paperSize" :clear-to-land="arrival === 'flight'" @landed="emit('landed')" />
     <button v-if="arrival === 'flight' || awakening" type="button" class="skip-starlight" @click="emit('finish')">
       跳过　×
     </button>
@@ -711,7 +711,22 @@ onBeforeUnmount(() => {
 .day-weather.compact :deep(svg) { display:none; }
 /* 同一张印刷图用于铺开的纸和弯折的纸背。照片和记录不参与翻页复制。 */
 .print-copy { position:absolute; top:0; height:100%; border:1px solid transparent; isolation:isolate; }
-.printed {
+.reading-mark {
+  position:absolute; z-index:8; pointer-events:none; translate:-50% -50%;
+  color:#ffdf99; font:24px/1 serif; text-shadow:0 0 12px #ffc756;
+  animation:mark-page .48s ease-in both;
+}
+.reading-mark::before {
+  content:''; position:absolute; bottom:86%; height:68px; left:50%; width:1px;
+  background:linear-gradient(transparent,currentColor);
+}
+@keyframes mark-page {
+  from { opacity:0; transform:translateY(-76px) }
+  45% { opacity:1 }
+  80% { transform:translateY(0); opacity:1 }
+  to { opacity:0; transform:scale(.45) }
+}
+:root:not(.dark) .printed {
   --ink:#443634; --ink-2:#645046; --muted:#695850; --warm:#985023;
   --accent:#95663c; --accent-deep:#743b1b; --surface:#faf1de; --bg:#faf1de;
   --line-strong:#997652; --accent-blue:#6b6057;
@@ -719,11 +734,11 @@ onBeforeUnmount(() => {
 .printed :is(.journey-label,.period-heading) { text-shadow:none }
 .printed :is(.node-memory,.kind-marks,.node-star,.period-heading) { visibility:hidden }
 .printed .journey-node:not(.selected) .node-dot {
-  inset:18px; border:1px solid #997652; border-radius:50%; background:#f8efdb;
+  inset:18px; border:1px solid #997652; border-radius:50%; background:var(--surface);
   box-shadow:none; transform:none;
 }
 .printed .journey-node.selected .node-dot {
-  inset: 16px; background:#fff6e4; border:2px solid #a16a32; box-shadow:0 0 0 3px #e2cea7;
+  inset: 16px; background:var(--surface); border:2px solid var(--warm); box-shadow:0 0 0 3px var(--line);
 }
 .printed :is(.journey-node,.node-memory,.node-cover,.node-dot) { transition:none }
 .printed::before, .journey-viewport:is(.printed,.awakening,.drying)::after {
@@ -740,7 +755,7 @@ onBeforeUnmount(() => {
   background:linear-gradient(90deg,transparent 45%,#65411f22 49.4%,#44281542 50%,#fff7 50.3%,#91592019 51%,transparent 55%);
 }
 .journey-viewport.single::after { background:none }
-.journey-viewport:is(.lifting,.drying) .node-star { visibility:hidden }
+.journey-viewport:is(.marking,.drying) .node-star { visibility:hidden }
 .drying::after { animation: bind-spine .62s ease-in-out .55s both; }
 .drying .route-line { animation: print-route .67s ease .29s forwards; }
 .drying .journey-label { animation: print-label .4s ease var(--wake-at,0ms) forwards; }

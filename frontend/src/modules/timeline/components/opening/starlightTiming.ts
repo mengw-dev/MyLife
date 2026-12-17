@@ -6,12 +6,8 @@ export interface PaperSize { width: number; height: number }
 export const flightMs = 2020
 export const wakeMs = 2940
 export const colourMs = 1370
-// 起星前段只提亮，等星尖与节点分开才让纸纹浮现。
-export const liftMs = 820
-export const releaseMs = 325
 export const dryMs = 1100
 export const soakMs = 440
-export const homeMs = 750
 export const raySpeed = .8
 
 export function clamp(value: number) {
@@ -35,31 +31,6 @@ export function starFlight(from: StarSource, to: Point, sheet: PaperSize, progre
     radius: from.radius + (Math.min(18, Math.max(9, sheet.height * .036)) - from.radius) * smooth(t / .31)
       - 5 * smooth((t - .86) / .14),
     angle: 10 * Math.sin(3.3 * Math.PI * t) * (1 - t),
-  }
-}
-
-// 合书时先从节点竖直起星，在纸面上方稍作停留，再沿舒展的弧线归入扉页。
-export function liftStar(node: Point, sheet: PaperSize, progress: number) {
-  const t = clamp(progress)
-  const rise = smooth((t - .2) / .8)
-  const room = Math.max(0, node.y - 24)
-  return {
-    x: node.x + Math.min(12, sheet.width * .014) * rise,
-    y: node.y - Math.min(room, sheet.height * .19) * rise,
-    radius: 7 + Math.min(10, sheet.height * .022) * smooth(t / .56),
-    angle: -8 * Math.sin(Math.PI * rise),
-  }
-}
-
-export function returnStar(node: Point, emblem: StarSource, sheet: PaperSize, progress: number) {
-  const from = liftStar(node, sheet, 1)
-  const travel = smooth(progress / .94)
-  const arc = Math.sin(Math.PI * travel)
-  return {
-    x: from.x + (emblem.x - from.x) * travel,
-    y: from.y + (emblem.y - from.y) * travel - Math.min(sheet.height * .14, from.y * .62) * arc,
-    radius: from.radius + (emblem.radius - from.radius) * smooth((progress - .45) / .49),
-    angle: 12 * arc,
   }
 }
 

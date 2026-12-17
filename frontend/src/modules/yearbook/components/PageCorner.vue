@@ -6,7 +6,7 @@ import type { EntryType } from '@/modules/timeline/types/timeline'
 import { yearbookApi } from '../api/yearbook.api'
 import { refreshBookmarks, useBookmarks } from '../reading'
 
-const props = defineProps<{ type: EntryType; id: string; bookmarks?: ReturnType<typeof useBookmarks> }>()
+const props = defineProps<{ inline?: boolean; type: EntryType; id: string; bookmarks?: ReturnType<typeof useBookmarks> }>()
 const auth = useAuthStore()
 const { data, error, loading, retry } = props.bookmarks ?? useBookmarks()
 const saving = ref(false)
@@ -26,8 +26,13 @@ async function toggle() {
 </script>
 
 <template>
-  <button type="button" class="page-corner" :aria-label="label" :title="label" :aria-pressed="folded"
-    :disabled="loading || saving" @click="toggle"><span v-if="error">↻</span></button>
+  <button type="button" class="page-corner" :class="{ inline }" :aria-label="label" :title="label" :aria-pressed="folded"
+    :disabled="loading || saving" @click="toggle"><span v-if="error">↻</span>
+    <svg v-else-if="inline" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"
+      stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" :fill="folded ? 'currentColor' : 'none'">
+      <path d="M5 3h14v18l-7-5-7 5z"/>
+    </svg>
+  </button>
 </template>
 
 <style scoped>
@@ -50,4 +55,7 @@ async function toggle() {
 @media (prefers-reduced-motion:no-preference) {
   :root:not(.reduce-motion) .page-corner::after { transition:transform .26s ease }
 }
+.page-corner.inline { position:static; color:var(--muted); width:36px; }
+.page-corner.inline::after { display:none; }
+.page-corner.inline:is(:hover,[aria-pressed=true]) { color:var(--warm); }
 </style>

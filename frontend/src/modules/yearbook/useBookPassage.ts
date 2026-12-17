@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { bookInMotion, bookPage, isCoverRequested } from './turnState'
 import { captureSpread } from './stackTurn'
 import { landscape, prepareCanvas, wash } from './turnCanvas'
+import { useReadingModes } from './readingModes'
 import { turnPlan } from './turnGeometry'
 import { prepareSeal, type Seal } from './bookSeal'
 
@@ -12,6 +13,8 @@ const scroll = new Set(['timeline', 'timeline-year', 'timeline-month'])
 
 // 用长驻布局承接两个路由。只保留风景纸样和页码差，不复制或请求中间各日的内容。
 export function useBookPassage() {
+  const reading = useReadingModes()
+  let returnDate = ''
   const router = useRouter()
   const auth = useAuthStore()
   const busy = ref(false)
@@ -71,6 +74,9 @@ export function useBookPassage() {
     sealing.value = returning && isCoverRequested(to.fullPath, auth.generation)
     swapping.value = departing || returning || (fromDay && toDay)
     if (!swapping.value || document.hidden || reducedMotion.value) return
+    if (!reading.animate || (fromDay && !reading.bookFor(from.query.source)) ||
+        (toDay && !reading.bookFor(to.query.source)) || ((departing || returning) && !reading.modes.journey)) return
+    returnDate = String(from.params.date)
     const start = fromDay ? bookPage(from.params.date) : 0
     const end = toDay ? bookPage(to.params.date) : 0
     if (!sealing.value && ((fromDay && !start) || (toDay && !end))) return
@@ -137,24 +143,27 @@ export function useBookPassage() {
     function seekPage() {
       const view = el.querySelector<HTMLElement>(returning ? '.journey-viewport' : '[data-yearbook-page]')
       const printing = view?.hasAttribute('data-printing') || view?.querySelector('.day-leaf:first-of-type[data-printing]')
-      if ((!view || printing) && performance.now() < deadline) {
+      const ready = !returning || (view?.querySelector('.node-dot') &&
+        Array.from(view.querySelectorAll<HTMLImageElement | HTMLCanvasElement>('[data-paper-layer]'))
+          .some(layer => layer instanceof HTMLImageElement ? layer.naturalWidth > 0 : layer.width > 0))
+      if ((!view || printing || !ready) && performance.now() < deadline) {
         frame = requestAnimationFrame(seekPage)
         return
       }
       layer?.canvas.remove()
       layer = undefined
-      if (!view || !spread) return finish()
+      if (!view || !spread || !ready) return finish()
       if (returning) {
-        scene = landscape(view)
+        scene = landscape(view, returnDate)
         if (!scene || !(layer = prepareCanvas(view))) return finish()
-        wash(layer, scene, 1)
+        wash(layer, scene, 1, false)
       }
       const paint = spread.turn(layer?.canvas ?? view)
       run(plan.duration, paint, () => {
         spread?.remove()
         spread = undefined
         if (!returning || !scene) return finish()
-        run(570, t => wash(layer!, scene!, 1 - t))
+        run(570, t => wash(layer!, scene!, 1 - t, false))
       })
     }
     frame = requestAnimationFrame(seekPage)
