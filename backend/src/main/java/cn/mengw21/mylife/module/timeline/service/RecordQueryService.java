@@ -4,11 +4,15 @@ import cn.mengw21.mylife.common.api.ApiResponse;
 import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.common.util.RecordDates;
+import cn.mengw21.mylife.module.media.mapper.MediaFileMapper;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper;
 import cn.mengw21.mylife.module.timeline.vo.LibraryDayMarkVO;
 import cn.mengw21.mylife.module.timeline.vo.LibraryPositionVO;
+import cn.mengw21.mylife.module.timeline.vo.PageIndexVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
+import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper.IllustratedDiaryLink;
+import cn.mengw21.mylife.module.trial.illustration.CollegeLifeIllustrations;
 import cn.mengw21.mylife.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,7 +29,67 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class RecordQueryService {
+    private static final Set<String> BOOK_TYPES = Set.of("diary", "study", "event");
+
     private final TimelineReadMapper mapper;
+    private final MediaFileMapper media;
+    private final CollegeLifeIllustrations illustrations;
+
+    /** 同一只读快照中获取全书与筛选日期。只传业务日期，不为每个命中项单独查询排名。 */
+    public PageIndexVO pageIndex(String types, Long stageId) {
+        long userId = CurrentUser.requireUserId();
+        Long template = CurrentUser.getTrialTemplateUserId();
+        var selected = libraryTypes(types);
+        var dates = mapper.selectPageDates(BOOK_TYPES, userId, template, null);
+        var matching = stageId == null && selected.equals(BOOK_TYPES)
+            ? null : mapper.selectPageDates(selected, userId, template, stageId);
+        return new PageIndexVO(dates, matching);
+    }
+
+    /** 模板照片不是普通上传的附件。使用不可编辑的插图清单日期，不根据拍摄日猜测关联。 */
+    public List<IllustratedDiaryLink> linkedTemplateDiaries(long mediaId) {
+        long userId = CurrentUser.requireUserId();
+        Long template = CurrentUser.getTrialTemplateUserId();
+        if (template == null) {
+            return List.of();
+        }
+        var photo = media.selectTrialAlbumMedia(userId, template, mediaId);
+        if (photo == null || photo.getTemplateIllustrationDate() == null) {
+            return List.of();
+        }
+        return findIllustratedDiaries(userId, template, null, photo.getTemplateIllustrationDate());
+    }
+
+    private List<IllustratedDiaryLink> findIllustratedDiaries(
+        long userId, long template, List<Long> visibleIds, LocalDate illustrationDate
+    ) {
+        var catalog = illustrations.findForCurrentTrial().orElse(null);
+        if (catalog == null) {
+            return List.of();
+        }
+        return mapper.selectIllustratedDiaryLinks(userId, template, visibleIds, illustrationDate).stream()
+            .filter(row -> row.original()
+                ? catalog.idForDiary(row.date(), row.title()) != null
+                : catalog.contains(row.illustrationId()))
+            .toList();
+    }
+
+    private List<TimelineLibraryItemVO> withIllustrations(
+        long userId, Long template, List<TimelineLibraryItemVO> records
+    ) {
+        if (template == null) {
+            return records;
+        }
+        var ids = records.stream().filter(item -> "diary".equals(item.type()))
+            .map(item -> Long.valueOf(item.id())).toList();
+        if (ids.isEmpty()) {
+            return records;
+        }
+        var byId = findIllustratedDiaries(userId, template, ids, null).stream()
+            .collect(Collectors.toMap(IllustratedDiaryLink::id, IllustratedDiaryLink::illustrationId));
+        return records.stream().map(item -> "diary".equals(item.type()) && byId.containsKey(item.id())
+            ? item.withIllustration(byId.get(item.id())) : item).toList();
+    }
 
     public PageResponse<TimelineLibraryItemVO> listLibraryRecords(
         String types,
@@ -90,6 +154,7 @@ public class RecordQueryService {
         List<TimelineLibraryItemVO> records = offset < total
             ? mapper.selectRecords(types, userId, templateUserId, stageId, from, to, keyword, offset, size)
             : List.of();
-        return new PageResponse<>(records, page, size, total, Math.ceilDiv(total, size));
+        return new PageResponse<>(withIllustrations(userId, templateUserId, records),
+            page, size, total, Math.ceilDiv(total, size));
     }
 }

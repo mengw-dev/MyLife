@@ -8,7 +8,7 @@ export function registerSearchMock(): void {
     const keyword = (q.q ?? '').trim()
     const { stageId, from, to } = q
     const wanted = q.types === undefined ? undefined : q.types.split(',')
-    if (q.q === undefined || q.q.length > 100 || wanted?.some(type => !['diary', 'note', 'study', 'event', 'media'].includes(type))
+    if (q.q === undefined || q.q.length > 200 || wanted?.some(type => !['diary', 'note', 'study', 'event', 'media'].includes(type))
       || (stageId !== undefined && !/^[1-9]\d{0,18}$/.test(stageId))
       || (from !== undefined && !validDateKey(from)) || (to !== undefined && !validDateKey(to))
       || (from && to && from > to)) {

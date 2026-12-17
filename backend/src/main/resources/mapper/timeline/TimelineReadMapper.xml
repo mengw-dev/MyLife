@@ -378,6 +378,26 @@
         ORDER BY day_key DESC, kind ASC, visible_id DESC
     </select>
 
+    <!-- 普通全书直接读已维护的日汇总。阶段及体验会话复用正文的归属与覆盖规则。 -->
+    <select id="selectPageDates" resultType="java.time.LocalDate">
+        <choose>
+            <when test="templateUserId == null and stageId == null">
+                SELECT DISTINCT record_date
+                FROM timeline_daily_summary
+                WHERE user_id = #{userId} AND record_count &gt; 0 AND record_type IN
+                  <foreach collection="types" item="type" open="(" separator="," close=")">#{type}</foreach>
+            </when>
+            <otherwise>
+                <foreach collection="types" item="type" separator=" UNION ">
+                    SELECT DISTINCT <include refid="sourceRecordDate"/> AS record_date
+                    <include refid="visibleRecordSource"/>
+                    <include refid="selectedStage"/>
+                </foreach>
+            </otherwise>
+        </choose>
+        ORDER BY record_date
+    </select>
+
     <select id="selectRecordDateBounds" resultMap="boundsResult">
         <choose>
             <when test="templateUserId != null or stageId != null">
@@ -493,6 +513,30 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
+    <!-- 列表只查当前页中的可见日记；由照片反查时以资源日期关联，不用改期后的日记日期。
+         私人副本只有保留了插图才参与，不能用同名同日的自写日记替代原稿。 -->
+    <select id="selectIllustratedDiaryLinks" resultType="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper$IllustratedDiaryLink">
+        <bind name="type" value="'diary'"/>
+        SELECT <include refid="visibleRecordId"/> AS id,
+               source_record.record_date AS date, source_record.title,
+               CASE WHEN source_record.user_id = #{templateUserId} THEN source_record.record_date
+                    ELSE source_record.trial_illustration_date END AS illustration_id,
+               source_record.user_id = #{templateUserId} AS original
+        <include refid="visibleRecordSource"/>
+          AND (source_record.user_id = #{templateUserId} OR source_record.trial_illustration_date IS NOT NULL)
+        <choose>
+            <when test="illustrationDate != null">
+              AND ((source_record.user_id = #{templateUserId} AND source_record.record_date = #{illustrationDate})
+                   OR source_record.trial_illustration_date = #{illustrationDate})
+            </when>
+            <otherwise>
+              AND <include refid="visibleRecordId"/> IN
+              <foreach collection="visibleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </otherwise>
+        </choose>
+        ORDER BY source_record.record_date DESC, id
+    </select>
+
     <!-- 原稿按清单日期匹配，体验副本按当前记录日期归入时间段，沿用原插图。 -->
     <select id="selectVisibleIllustratedDiaries" resultMap="entryResult">
         <bind name="type" value="'diary'"/>
@@ -563,16 +607,37 @@
             </otherwise>
         </choose>
     </select>
-    <!-- 一次取整月。仅当该日可见日记已填写的天气一致时，才在日期上展示。 -->
+    <!-- 只为有图记录排名，每月每种类型至多返回 31 行。模板插图另按原稿可见性读取。 -->
+    <select id="selectDayCovers" resultType="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper$DayCover">
+        SELECT DAYOFMONTH(record_date) AS day_of_month, media_id
+        FROM (
+            SELECT <include refid="sourceRecordDate"/> AS record_date, link.media_id,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY <include refid="sourceRecordDate"/>
+                       ORDER BY source_record.created_at, source_record.id, link.id
+                   ) AS photo_rank
+            FROM <include refid="sourceRecordTable"/> AS source_record
+            <choose>
+                <when test='type == "diary"'>JOIN diary_media link ON link.diary_id = source_record.id</when>
+                <otherwise>JOIN event_media link ON link.event_id = source_record.id</otherwise>
+            </choose>
+            JOIN media_file photo ON photo.id = link.media_id AND photo.user_id = #{userId}
+            WHERE source_record.user_id = #{userId}
+              AND <include refid="sourceRecordDate"/> BETWEEN #{start} AND #{end}
+            <include refid="selectedStage"/>
+        ) AS ranked
+        WHERE photo_rank = 1
+    </select>
+
+    <!-- 编辑时可从当天计数扣掉原值再计入草稿，不必下载同日所有正文。 -->
     <select id="selectDayWeather" resultType="cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper$DayWeather">
         <bind name="type" value="'diary'"/>
         SELECT DAYOFMONTH(source_record.record_date) AS day_of_month,
-               MIN(source_record.weather_code) AS weather_code
+               source_record.weather_code, COUNT(*) AS total
         <include refid="visibleRecordSource"/>
           AND source_record.record_date BETWEEN #{start} AND #{end}
           AND source_record.weather_code IS NOT NULL
         <include refid="selectedStage"/>
-        GROUP BY source_record.record_date
-        HAVING COUNT(DISTINCT source_record.weather_code) = 1
+        GROUP BY source_record.record_date, source_record.weather_code
     </select>
 </mapper>

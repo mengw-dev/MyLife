@@ -27,7 +27,7 @@ public class RecordSearchController {
 
     @GetMapping
     public ApiResponse<PageResponse<TimelineLibraryItemVO>> search(
-        @RequestParam @Size(max = 100) String q,
+        @RequestParam @Size(max = 200) String q,
         @RequestParam(required = false) String types,
         @RequestParam(required = false) @Positive Long stageId,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

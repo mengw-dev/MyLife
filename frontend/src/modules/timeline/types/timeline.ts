@@ -3,6 +3,8 @@ import type { WeatherCode } from '@/shared/types/weather'
 import type { Pagination } from '@/shared/types/http'
 
 export interface TimelineBounds {
+  firstRecordDate?: string | null
+  lastRecordDate?: string | null
   firstDate: string | null
   lastDate: string | null
   recentDate: string | null
@@ -16,6 +18,7 @@ export interface TimelineRecordListItem<Type extends string> {
   title?: string | null
   date: string
   snippet: string
+  illustrationId?: string | null
   coverMediaId?: string | null
 }
 
@@ -57,6 +60,8 @@ export interface TimelineYearDetail {
 }
 
 export interface TimelineDayOverview extends TimelinePeriodOverview {
+  coverMediaId?: string | null
+  weatherCounts?: Partial<Record<WeatherCode, number>>
   weatherCode?: WeatherCode | null
   date: string
 }

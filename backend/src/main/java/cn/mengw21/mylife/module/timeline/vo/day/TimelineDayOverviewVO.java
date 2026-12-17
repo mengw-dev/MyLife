@@ -4,6 +4,7 @@ import cn.mengw21.mylife.module.timeline.vo.shared.TimelineEntrySummaryVO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.LocalDate;
+import java.util.Map;
 
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record TimelineDayOverviewVO(
@@ -13,6 +14,8 @@ public record TimelineDayOverviewVO(
     long eventCount,
     boolean hasRecords,
     String weatherCode,
+    Map<String, Long> weatherCounts,
+    String coverMediaId,
     TimelineEntrySummaryVO preview
 ) {
 }

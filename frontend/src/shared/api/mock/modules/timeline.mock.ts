@@ -51,7 +51,8 @@ function buildTimelineSnapshot(userId: string, stageId?: string, includeProfiles
   ])
   const profiles = !includeProfiles ? []
     : stageId ? mockDb.yearProfiles.filter(profile => years.has(profile.year)) : mockDb.yearProfiles
-  const monthProfiles = mockDb.monthProfiles.filter(profile => profile.userId === userId)
+  const monthProfiles = mockDb.monthProfiles.filter(profile => profile.userId === userId
+    && (profile.title || profile.summary || profile.coverMediaId) && (!stageId || years.has(profile.year)))
   return snapshotTimeline({ diaries, studyRecords, events, profiles, monthProfiles })
 }
 
@@ -179,13 +180,34 @@ export function registerTimelineMock() {
     const count = records.filter(row => row.date === q.date).length
     return ok({ offset, count, previousDate: records[offset + count]?.date, nextDate: records[offset - 1]?.date })
   })
+  registerMock('GET', '/timeline/page-index', (_p, _b, q, cfg) => {
+    requireMockUser(cfg)
+    const types = q.types?.split(',')
+    if (types?.some(type => !['diary', 'study', 'event'].includes(type))
+      || (q.stageId !== undefined && !/^[1-9]\d{0,18}$/.test(q.stageId))) {
+      throw mockFail(cfg, 400, 40001, '书页筛选条件不合法')
+    }
+    const dates = new Set<string>()
+    const matches = new Set<string>()
+    function add(type: string, date: string, stageId?: string | null) {
+      dates.add(date)
+      if ((!types || types.includes(type)) && (!q.stageId || q.stageId === stageId)) matches.add(date)
+    }
+    for (const row of mockDb.diaries) add('diary', row.recordDate, row.stageId)
+    for (const row of mockDb.events) add('event', row.eventDate, row.stageId)
+    for (const row of mockDb.records) add('study', row.studyDate, row.stageId)
+    const filtered = q.stageId || (types && new Set(types).size < 3)
+    return ok({ dates: [...dates].sort(), matchingDates: filtered ? [...matches].sort() : null })
+  })
   registerMock('GET', '/timeline/bounds', (_p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
     return ok(buildTimelineSnapshot(userId, q.stageId, !q.stageId).bounds(q.types, !q.stageId))
   })
   registerMock('GET', '/timeline/years', (_p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)
-    return ok(buildTimelineSnapshot(userId, q.stageId).years(q.types, Number(q.fromYear ?? 1000), Number(q.toYear ?? 9999)))
+    return ok(buildTimelineSnapshot(userId, q.stageId).years(
+      q.types, Number(q.fromYear ?? 1000), Number(q.toYear ?? 9999), !q.stageId,
+    ))
   })
   registerMock('GET', '/timeline/years/:year', (p, _b, q, cfg) => {
     const userId = requireMockUser(cfg)

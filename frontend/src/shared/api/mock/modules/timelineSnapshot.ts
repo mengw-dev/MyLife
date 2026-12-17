@@ -1,3 +1,4 @@
+import type { WeatherCode } from '@/shared/types/weather'
 import type { Diary, ImportantEvent, StudyRecord, YearProfile } from '@/shared/types/entities'
 import { todayKey } from '@/shared/utils/date'
 import { diaryReading, eventReading, studyReading } from '@/modules/timeline/api/timeline.api'
@@ -22,7 +23,7 @@ interface Snapshot {
 function summarize(type: EntryType, record: ReadingEntry, original: Diary | StudyRecord | ImportantEvent): TimelineEntrySummary {
   const snippet = [...record.content].slice(0, 160).join('').replaceAll('<', '‹').replaceAll('>', '›').replace(/\s+/g, ' ').trim()
   return { type, id: original.id, date: record.date, title: original.title, snippet,
-    stageId: original.stageId, coverMediaId: record.mediaIds[0] ?? null,
+    stageId: original.stageId, coverMediaId: record.mediaIds[0] ?? null, illustrationId: record.illustrationId,
     createdAt: original.createdAt, updatedAt: original.updatedAt }
 }
 
@@ -70,10 +71,15 @@ export function snapshotTimeline(snapshot: Snapshot) {
         : []
       const all = [...dates, ...snapshot.profiles.map(p => `${p.year}-01-01`), ...monthDates].sort()
       return { firstDate: all[0] ?? null, lastDate: all.at(-1) ?? null,
+        firstRecordDate: dates[0] ?? null, lastRecordDate: dates.at(-1) ?? null,
         recentDate: dates.filter(d => d <= todayKey()).at(-1) ?? null }
     },
-    years(types?: string, fromYear = 1000, toYear = 9999) {
-      const years = new Set([...snapshot.profiles.map(p => p.year), ...matching('', types).map(e => Number(e.date.slice(0, 4)))])
+    years(types?: string, fromYear = 1000, toYear = 9999, includeProfiles = true) {
+      const years = new Set(matching('', types).map(e => Number(e.date.slice(0, 4))))
+      if (includeProfiles) {
+        for (const row of snapshot.profiles) years.add(row.year)
+        for (const row of snapshot.monthProfiles ?? []) years.add(row.year)
+      }
       return [...years].filter(y => y >= fromYear && y <= toYear).sort((a, b) => a - b)
         .map(y => ({ ...profile(y), ...statsOf(matching(String(y), types)) }))
     },
@@ -95,11 +101,23 @@ export function snapshotTimeline(snapshot: Snapshot) {
     },
     month(year: number, month: number, types?: string): TimelineMonthDetail {
       const rows = matching(`${year}-${String(month).padStart(2, '0')}`, types)
+      const weatherByDate = new Map<string, Partial<Record<WeatherCode, number>>>()
+      if (rows.some(item => item.type === 'diary')) {
+        for (const { recordDate, weatherCode } of snapshot.diaries) {
+          if (!weatherCode || !recordDate.startsWith(`${year}-${String(month).padStart(2, '0')}`)) continue
+          const counts = weatherByDate.get(recordDate) ?? {}
+          counts[weatherCode] = (counts[weatherCode] ?? 0) + 1
+          weatherByDate.set(recordDate, counts)
+        }
+      }
       const days = [...new Set(rows.map(e => e.date))].sort().map(date => {
         const daily = rows.filter(e => e.date === date)
-        const codes = new Set(snapshot.diaries.filter(d => d.recordDate === date && d.weatherCode
-          && daily.some(e => e.type === 'diary' && e.id === d.id)).map(d => d.weatherCode))
-        return { date, ...statsOf(daily), weatherCode: codes.size === 1 ? [...codes][0] : null }
+        const weatherCounts = weatherByDate.get(date) ?? {}
+        const codes = Object.keys(weatherCounts) as WeatherCode[]
+        const stats = statsOf(daily)
+        const coverMediaId = stats.preview?.coverMediaId
+          ?? statsOf(daily.filter(item => item.coverMediaId)).preview?.coverMediaId ?? null
+        return { date, ...stats, coverMediaId, weatherCounts, weatherCode: codes.length === 1 ? codes[0] : null }
       })
       return { year, month, title: monthProfile(year, month)?.title ?? null, days }
     },

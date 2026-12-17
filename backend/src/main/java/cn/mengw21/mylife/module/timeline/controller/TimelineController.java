@@ -5,9 +5,10 @@ import cn.mengw21.mylife.common.api.PageResponse;
 import cn.mengw21.mylife.common.exception.BusinessException;
 import cn.mengw21.mylife.module.timeline.service.RecordQueryService;
 import cn.mengw21.mylife.module.timeline.service.TimelineService;
-import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
 import cn.mengw21.mylife.module.timeline.vo.LibraryDayMarkVO;
 import cn.mengw21.mylife.module.timeline.vo.LibraryPositionVO;
+import cn.mengw21.mylife.module.timeline.vo.PageIndexVO;
+import cn.mengw21.mylife.module.timeline.vo.TimelineBoundsVO;
 import cn.mengw21.mylife.module.timeline.vo.TimelineLibraryItemVO;
 import cn.mengw21.mylife.module.timeline.vo.day.TimelineDayDetailVO;
 import cn.mengw21.mylife.module.timeline.vo.month.TimelineMonthDetailVO;
@@ -62,6 +63,14 @@ public class TimelineController {
         @RequestParam(defaultValue = "") @jakarta.validation.constraints.Size(max = 200) String q
     ) {
         return ApiResponse.success(recordQueries.getLibraryPosition(types, q.strip(), date));
+    }
+
+    @GetMapping("/page-index")
+    public ApiResponse<PageIndexVO> pageIndex(
+        @RequestParam(required = false) String types,
+        @RequestParam(required = false) @Positive Long stageId
+    ) {
+        return ApiResponse.success(recordQueries.pageIndex(types, stageId));
     }
 
     @GetMapping("/bounds")

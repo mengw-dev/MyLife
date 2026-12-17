@@ -10,8 +10,17 @@ public record TimelineLibraryItemVO(
     LocalDate date,
     String title,
     String snippet,
-    String coverMediaId
+    String coverMediaId,
+    LocalDate illustrationId
 ) {
+    public TimelineLibraryItemVO(String type, String id, LocalDate date, String title, String snippet, String coverMediaId) {
+        this(type, id, date, title, snippet, coverMediaId, null);
+    }
+
+    public TimelineLibraryItemVO withIllustration(LocalDate resourceDate) {
+        return new TimelineLibraryItemVO(type, id, date, title, snippet, coverMediaId, resourceDate);
+    }
+
     public TimelineLibraryItemVO {
         snippet = TimelineSnippetNormalizer.normalize(snippet);
     }

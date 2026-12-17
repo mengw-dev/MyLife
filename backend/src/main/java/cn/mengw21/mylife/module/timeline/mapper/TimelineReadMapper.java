@@ -35,9 +35,47 @@ public interface TimelineReadMapper {
 
     record DayWeather(
         int dayOfMonth,
-        String weatherCode
+        String weatherCode,
+        long total
     ) {
     }
+
+    record IllustratedDiaryLink(
+        String id,
+        LocalDate date,
+        String title,
+        LocalDate illustrationId,
+        boolean original
+    ) {
+    }
+
+    List<IllustratedDiaryLink> selectIllustratedDiaryLinks(
+        @Param("userId") long userId,
+        @Param("templateUserId") long templateUserId,
+        @Param("visibleIds") List<Long> visibleIds,
+        @Param("illustrationDate") LocalDate illustrationDate
+    );
+
+    record DayCover(
+        int dayOfMonth,
+        String mediaId
+    ) {
+    }
+
+    List<DayCover> selectDayCovers(
+        @Param("type") String type,
+        @Param("userId") long userId,
+        @Param("stageId") Long stageId,
+        @Param("start") LocalDate start,
+        @Param("end") LocalDate end
+    );
+
+    List<LocalDate> selectPageDates(
+        @Param("types") Set<String> types,
+        @Param("userId") long userId,
+        @Param("templateUserId") Long templateUserId,
+        @Param("stageId") Long stageId
+    );
 
     List<DayWeather> selectDayWeather(
         @Param("userId") long userId,

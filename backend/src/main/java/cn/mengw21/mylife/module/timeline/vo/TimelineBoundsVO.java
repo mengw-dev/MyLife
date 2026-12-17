@@ -8,6 +8,11 @@ import java.time.LocalDate;
 public record TimelineBoundsVO(
     LocalDate firstDate,
     LocalDate lastDate,
-    LocalDate recentDate
+    LocalDate recentDate,
+    LocalDate firstRecordDate,
+    LocalDate lastRecordDate
 ) {
+    public TimelineBoundsVO(LocalDate firstDate, LocalDate lastDate, LocalDate recentDate) {
+        this(firstDate, lastDate, recentDate, null, null);
+    }
 }

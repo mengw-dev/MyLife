@@ -110,6 +110,13 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.total").value(1))
             .andExpect(jsonPath("$.data.records[0].id").value(Long.toString(privateId)));
 
+        mockMvc.perform(get("/api/v1/yearbook/photos/{id}/entries", originalId).session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data[0].date").value("2022-09-04"));
+        mockMvc.perform(get("/api/v1/search").param("q", "").param("types", "diary")
+                .param("from", "2022-09-04").param("to", "2022-09-04").session(guest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.records[0].illustrationId").value("2022-09-04"));
         byte[] albumImage = mockMvc.perform(get("/api/v1/media/{id}/content", originalId).session(guest))
             .andExpect(status().isOk())
             .andExpect(content().contentType("image/webp"))
@@ -472,6 +479,13 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
             .andExpect(jsonPath("$.data.mediaIds.length()").value(0));
         mockMvc.perform(get("/api/v1/timeline/days/2021-06-01").session(guest))
             .andExpect(jsonPath("$.data.diaries[0].illustrationId").value("2026-06-24"));
+        long photo = findTemplateMediaId(templateUserId(), "2026-06-24");
+        String links = "/api/v1/yearbook/photos/{id}/entries";
+        mockMvc.perform(get(links, photo).session(guest))
+            .andExpect(jsonPath("$.data[0].date").value("2021-06-01"))
+            .andExpect(jsonPath("$.data[0].id").value(id.toString()));
+        mockMvc.perform(get("/api/v1/timeline/records").param("q", "我的新标题").session(guest))
+            .andExpect(jsonPath("$.data.records[0].illustrationId").value("2026-06-24"));
         edit.put("expectedVersion", version + 1).put("removeIllustration", true);
         mockMvc.perform(withCsrf(put(path), fetchCsrfToken()).session(guest)
                 .contentType(MediaType.APPLICATION_JSON).content(edit.toString()))
@@ -479,6 +493,10 @@ class CollegeLifeTemplateSeedTest extends BaseIntegrationTest {
         mockMvc.perform(get(path).session(guest))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.illustrationId").doesNotExist());
+        mockMvc.perform(get(links, photo).session(guest))
+            .andExpect(jsonPath("$.data.length()").value(0));
+        mockMvc.perform(get(links, photo).session(other))
+            .andExpect(jsonPath("$.data[0].date").value("2026-06-24"));
         mockMvc.perform(get(path).session(other))
             .andExpect(jsonPath("$.data.illustrationId").value("2026-06-24"))
             .andExpect(jsonPath("$.data.title").value("校门外还有一段路"));

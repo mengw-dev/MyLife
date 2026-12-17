@@ -61,27 +61,31 @@ public class TimelineServiceImpl implements TimelineService {
                 type.getCode(), userId, CurrentUser.getTrialTemplateUserId(), stageId, today
             ));
         }
-        if (stageId == null) {
-            values.add(mapper.selectProfileDateBounds(userId));
-        }
         values.removeIf(Objects::isNull);
+        LocalDate firstRecord = firstDate(values);
+        LocalDate lastRecord = lastDate(values);
+        if (stageId == null) {
+            var profile = mapper.selectProfileDateBounds(userId);
+            if (profile != null) {
+                values.add(profile);
+            }
+        }
         return new TimelineBoundsVO(
-            values.stream()
-                .map(TimelineBoundsVO::firstDate)
-                .filter(Objects::nonNull)
-                .min(LocalDate::compareTo)
-                .orElse(null),
-            values.stream()
-                .map(TimelineBoundsVO::lastDate)
-                .filter(Objects::nonNull)
-                .max(LocalDate::compareTo)
-                .orElse(null),
-            values.stream()
-                .map(TimelineBoundsVO::recentDate)
-                .filter(Objects::nonNull)
-                .max(LocalDate::compareTo)
-                .orElse(null)
+            firstDate(values), lastDate(values),
+            values.stream().map(TimelineBoundsVO::recentDate).filter(Objects::nonNull)
+                .max(LocalDate::compareTo).orElse(null),
+            firstRecord, lastRecord
         );
+    }
+
+    private static LocalDate firstDate(List<TimelineBoundsVO> values) {
+        return values.stream().map(TimelineBoundsVO::firstDate).filter(Objects::nonNull)
+            .min(LocalDate::compareTo).orElse(null);
+    }
+
+    private static LocalDate lastDate(List<TimelineBoundsVO> values) {
+        return values.stream().map(TimelineBoundsVO::lastDate).filter(Objects::nonNull)
+            .max(LocalDate::compareTo).orElse(null);
     }
 
     @Override
@@ -199,25 +203,39 @@ public class TimelineServiceImpl implements TimelineService {
         if (stageId == null && selectedTypes.contains(EntryType.DIARY)) {
             previews.putAll(loadIllustratedPreviews(userId, start, end).dayPreviews());
         }
-        Map<Integer, String> weatherByDay = new HashMap<>();
+        // 日代表图与预览文章可不同来源；不改变文章自己的封面归属。
+        Map<Integer, String> covers = new HashMap<>();
+        for (EntryType type : List.of(EntryType.EVENT, EntryType.DIARY)) {
+            if (selectedTypes.contains(type) && !buckets.counts().getOrDefault(type, Map.of()).isEmpty()) {
+                for (var row : mapper.selectDayCovers(type.getCode(), userId, stageId, start, end)) {
+                    covers.putIfAbsent(row.dayOfMonth(), row.mediaId());
+                }
+            }
+        }
+        Map<Integer, Map<String, Long>> weatherByDay = new HashMap<>();
         if (selectedTypes.contains(EntryType.DIARY)) {
             for (var row : mapper.selectDayWeather(
                 userId, CurrentUser.getTrialTemplateUserId(), stageId, start, end
             )) {
-                weatherByDay.put(row.dayOfMonth(), row.weatherCode());
+                weatherByDay.computeIfAbsent(row.dayOfMonth(), ignored -> new HashMap<>())
+                    .put(row.weatherCode(), row.total());
             }
         }
         var days = IntStream.rangeClosed(1, yearMonth.lengthOfMonth())
             .mapToObj(day -> {
                 var count = readBucketCounts(buckets.counts(), day);
+                var weather = weatherByDay.getOrDefault(day, Map.of());
+                var preview = previews.get(day);
                 return new TimelineDayOverviewVO(
                     yearMonth.atDay(day),
                     count.diaryCount(),
                     count.studyCount(),
                     count.eventCount(),
                     count.hasRecords(),
-                    weatherByDay.get(day),
-                    previews.get(day)
+                    weather.size() == 1 ? weather.keySet().iterator().next() : null,
+                    weather,
+                    preview != null && preview.coverMediaId() != null ? preview.coverMediaId() : covers.get(day),
+                    preview
                 );
             })
             .filter(TimelineDayOverviewVO::hasRecords)

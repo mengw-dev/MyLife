@@ -6,6 +6,7 @@ import cn.mengw21.mylife.module.auth.service.AccountWriteLock;
 import cn.mengw21.mylife.module.media.service.MediaService;
 import cn.mengw21.mylife.module.timeline.enums.EntryType;
 import cn.mengw21.mylife.module.timeline.mapper.TimelineReadMapper;
+import cn.mengw21.mylife.module.timeline.service.RecordQueryService;
 import cn.mengw21.mylife.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class YearbookService {
     private static final List<String> TYPES = Arrays.stream(EntryType.values()).map(EntryType::getCode).toList();
 
     private final MediaService media;
+    private final RecordQueryService recordQueries;
     private final YearbookMapper mapper;
     private final TimelineReadMapper timeline;
     private final AccountWriteLock accountLock;
@@ -70,7 +72,11 @@ public class YearbookService {
     }
 
     public List<YearbookEntryVO> photoEntries(long mediaId) {
-        media.getDetail(mediaId);
+        if (media.getDetail(mediaId).templatePhoto()) {
+            return recordQueries.linkedTemplateDiaries(mediaId).stream()
+                .map(row -> new YearbookEntryVO("diary", row.id(), row.date(), row.title()))
+                .toList();
+        }
         return mapper.selectPhotoEntries(
             CurrentUser.requireUserId(), CurrentUser.getTrialTemplateUserId(), List.of("diary", "event"), mediaId
         );

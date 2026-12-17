@@ -30,6 +30,76 @@ class TimelineFlowTest extends BaseIntegrationTest {
 
     private static final String TIMELINE = "/api/v1/timeline";
 
+    @Test
+    void pageIndexDeduplicatesDatesAndKeepsTheFullBookWhenFiltering() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        var other = registerAndLogin(randomUsername(), "a-long-test-password");
+        String index = TIMELINE + "/page-index";
+        mockMvc.perform(get(index)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(index).session(owner).param("types", "note")).andExpect(status().isBadRequest());
+        mockMvc.perform(get(index).session(owner).param("stageId", "0")).andExpect(status().isBadRequest());
+        createDiary(owner, "2024-02-20", List.of());
+        createDiary(owner, "2024-02-24", List.of());
+        long id = createDiary(owner, "2024-02-22", List.of());
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(withCsrf(post("/api/v1/events"), fetchCsrfToken()).session(owner)
+                    .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"title":"活动","eventDate":"2024-02-22"}
+                    """)).andExpect(status().isCreated());
+        }
+        mockMvc.perform(get(index).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.dates", hasSize(3)))
+            .andExpect(jsonPath("$.data.dates[1]").value("2024-02-22"))
+            .andExpect(jsonPath("$.data.matchingDates").isEmpty());
+        mockMvc.perform(get(index).session(other)).andExpect(jsonPath("$.data.dates", hasSize(0)));
+        createDiary(owner, "2024-02-21", List.of());
+        mockMvc.perform(withCsrf(delete("/api/v1/diaries/{id}", id), fetchCsrfToken()).session(owner))
+            .andExpect(status().isOk());
+        mockMvc.perform(get(index).session(owner).param("types", "diary"))
+            .andExpect(jsonPath("$.data.dates", hasSize(4)))
+            .andExpect(jsonPath("$.data.dates[2]").value("2024-02-22"))
+            .andExpect(jsonPath("$.data.matchingDates", hasSize(3)))
+            .andExpect(jsonPath("$.data.matchingDates[2]").value("2024-02-24"));
+        mockMvc.perform(get(index).session(owner).param("types", "study"))
+            .andExpect(jsonPath("$.data.matchingDates", hasSize(0)));
+        mockMvc.perform(get("/api/v1/search").session(owner).param("q", "字".repeat(200)))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/search").session(owner).param("q", "字".repeat(201)))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void dayPhotoMayDifferFromPreviewButNeverCrossesFilters() throws Exception {
+        var owner = registerAndLogin(randomUsername(), "a-long-test-password");
+        long mediaId = uploadPng(owner);
+        createDiary(owner, "2024-02-29", List.of(mediaId));
+        mockMvc.perform(withCsrf(post("/api/v1/events"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"无图活动","eventDate":"2024-02-29"}
+                """)).andExpect(status().isCreated());
+        String month = TIMELINE + "/months/2024/2";
+        for (String code : List.of("LIGHT_RAIN", "LIGHT_RAIN", "SUNNY")) {
+            mockMvc.perform(withCsrf(post("/api/v1/diaries"), fetchCsrfToken()).session(owner)
+                    .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"title":"天气","content":"窗外","recordDate":"2024-02-29","weatherCode":"%s"}
+                    """.formatted(code))).andExpect(status().isCreated());
+            if ("LIGHT_RAIN".equals(code)) {
+                mockMvc.perform(get(month).session(owner))
+                    .andExpect(jsonPath("$.data.days[0].weatherCode").value(code));
+            }
+        }
+        mockMvc.perform(get(month).session(owner))
+            .andExpect(jsonPath("$.data.days[0].preview.type").value("event"))
+            .andExpect(jsonPath("$.data.days[0].preview.coverMediaId").isEmpty())
+            .andExpect(jsonPath("$.data.days[0].coverMediaId").value(Long.toString(mediaId)))
+            .andExpect(jsonPath("$.data.days[0].weatherCode").isEmpty())
+            .andExpect(jsonPath("$.data.days[0].weatherCounts.LIGHT_RAIN").value(2))
+            .andExpect(jsonPath("$.data.days[0].weatherCounts.SUNNY").value(1));
+        mockMvc.perform(get(month).session(owner).param("types", "event"))
+            .andExpect(jsonPath("$.data.days[0].coverMediaId").isEmpty())
+            .andExpect(jsonPath("$.data.days[0].weatherCounts").isEmpty());
+    }
+
     @ParameterizedTest
     @CsvSource({"diaries,recordDate", "events,eventDate", "study-records,studyDate"})
     void recordWritesRejectDatesOutsideTheTimeline(String endpoint, String dateField) throws Exception {
@@ -123,6 +193,8 @@ class TimelineFlowTest extends BaseIntegrationTest {
         mockMvc.perform(get(TIMELINE + "/bounds").session(owner))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.firstDate").value("2024-02-01"))
+            .andExpect(jsonPath("$.data.firstRecordDate").isEmpty())
+            .andExpect(jsonPath("$.data.lastRecordDate").isEmpty())
             .andExpect(jsonPath("$.data.recentDate").isEmpty());
         mockMvc.perform(get(TIMELINE + "/years/2024").session(owner))
             .andExpect(status().isOk())
@@ -161,6 +233,10 @@ class TimelineFlowTest extends BaseIntegrationTest {
         String diaryId = Long.toString(idOf(diaryResult.getResponse().getContentAsString(), "$.data.id"));
         createDiary(owner, "2024-02-29", List.of());
         createDiary(owner, "2023-01-01", List.of());
+        mockMvc.perform(get(TIMELINE + "/page-index").param("stageId", stageId).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.dates", hasSize(2)))
+            .andExpect(jsonPath("$.data.matchingDates", hasSize(1)))
+            .andExpect(jsonPath("$.data.matchingDates[0]").value("2024-02-29"));
         mockMvc.perform(get(TIMELINE + "/bounds").param("stageId", stageId).session(owner))
             .andExpect(status().isOk()).andExpect(jsonPath("$.data.firstDate").value("2024-02-29"));
         mockMvc.perform(get(TIMELINE + "/years").param("stageId", stageId).session(owner))

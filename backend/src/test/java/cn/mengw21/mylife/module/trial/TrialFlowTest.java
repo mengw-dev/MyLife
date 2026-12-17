@@ -205,6 +205,13 @@ class TrialFlowTest extends BaseIntegrationTest {
 
         updateRecord(a, DIARIES, original, withDiaryVersion(diary("A 的第一次修改", "2025-05-01"), 0));
         updateRecord(a, DIARIES, original, withDiaryVersion(diary("A 的第二次修改", "2025-05-01"), 1));
+        mockMvc.perform(get("/api/v1/timeline/page-index").session(a).param("types", "diary"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.dates.length()").value(2))
+            .andExpect(jsonPath("$.data.matchingDates[0]").value("2025-04-02"))
+            .andExpect(jsonPath("$.data.matchingDates[1]").value("2025-05-01"));
+        mockMvc.perform(get("/api/v1/timeline/page-index").session(b))
+            .andExpect(jsonPath("$.data.dates[0]").value("2025-04-01"));
         assertTitle(a, DIARIES, original, "A 的第二次修改");
         assertTitle(b, DIARIES, original, "模板原文");
         assertTitle(template, DIARIES, original, "模板原文");
