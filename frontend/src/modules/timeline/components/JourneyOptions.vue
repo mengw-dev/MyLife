@@ -24,11 +24,11 @@ async function togglePicker() {
   <AppPopover :model-value="visible" :title="month ? '定位日期' : '浏览选项'" @update:model-value="emit('update:visible', $event)">
     <template #trigger>浏览选项<span v-if="types || stageId"> · 已筛选</span></template>
     <div v-if="month" class="picker">
-      <CalendarMonth :month="month" :from="currentDate" :first-year="range.firstYear" :last-year="range.lastYear"
+      <CalendarMonth :month="month" :from="currentDate"
         @change="month = $event" @select="emit('locate', $event)" />
       <div class="picker-actions">
         <button ref="toggle" type="button" class="quiet-button" @click="togglePicker">‹ 返回</button>
-        <span>{{ range.firstYear }} — {{ range.lastYear }}</span>
+        <span>可补写其他年份</span>
         <button type="button" class="primary-link" @click="emit('locate', todayKey())">今天</button>
       </div>
     </div>
@@ -45,7 +45,7 @@ async function togglePicker() {
       </button>
       <p v-if="error" role="alert" class="option-error">{{ error }}</p>
       <p v-if="busy" role="status" class="option-status">正在定位你的记录…</p>
-      <footer><button v-if="eventYear" type="button" @click="emit('events')">{{ eventYear }} 年事件</button><button type="button" :disabled="busy" @click="emit('overview')">全览时间线</button><button type="button" :disabled="busy" @click="emit('recent')">回到最近记录</button></footer>
+      <footer><button v-if="eventYear" type="button" @click="emit('events')">{{ eventYear }} 年事件</button><button type="button" :disabled="busy" @click="emit('overview')">全览长卷</button><button type="button" :disabled="busy" @click="emit('recent')">回到最近记录</button></footer>
       <div class="reading-options"><slot /></div>
     </div>
   </AppPopover>

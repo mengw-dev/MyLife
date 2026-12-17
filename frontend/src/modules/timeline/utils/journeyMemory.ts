@@ -26,7 +26,8 @@ export function buildJourneyMemory(
   const yearCover = profile?.coverMediaId ? mediaThumbnailUrl(profile.coverMediaId) : trialIllustrationUrl(profile?.illustrationId, 'small')
   const entryCover = preview?.coverMediaId ? mediaThumbnailUrl(preview.coverMediaId) : trialIllustrationUrl(preview?.illustrationId, 'small')
   const monthCover = monthCoverMediaId ? mediaThumbnailUrl(monthCoverMediaId) : null
-  const cover = yearCover ?? monthCover ?? entryCover
+  const representative = level === 'day' ? (row as TimelineDayOverview | undefined)?.coverMediaId : null
+  const cover = representative ? mediaThumbnailUrl(representative) : yearCover ?? monthCover ?? entryCover
   return {
     entry: hasYearProfile ? undefined : preview ?? undefined,
     key: p.key, day: p.start, level, status,

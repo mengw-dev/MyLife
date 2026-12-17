@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { journeyReduced, sceneMotionActive, showWeatherMotion, timelineScene } from '../composables/useJourneyPreferences'
+import { journeyReduced, sceneMotionActive, showWeatherMotion, showPreviewWeather, timelineScene } from '../composables/useJourneyPreferences'
 import type { BookArrival } from '../composables/useBookArrival'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useJourneyEffects } from '../composables/useJourneyEffects'
@@ -7,7 +7,9 @@ import { ENTRY_LABELS } from '../types/timeline'
 import AppImage from '@/shared/components/AppImage.vue'
 import { weatherLabels } from '@/shared/types/weather'
 import WeatherLabel from '@/shared/components/WeatherLabel.vue'
-import WindowWeather from './WindowWeather.vue'
+import PhotoWeather from './PhotoWeather.vue'
+import { layoutDayPhotos } from '../utils/dayPhotos'
+import { bookInMotion } from '@/modules/yearbook/turnState'
 import JourneyStar from './opening/JourneyStar.vue'
 import SceneryAwakening from './opening/SceneryAwakening.vue'
 import { usePaperScenery } from './opening/usePaperScenery'
@@ -18,7 +20,7 @@ import JourneyScenery from './JourneyScenery.vue'
 import type { useJourneyCamera } from '../composables/useJourneyCamera'
 import type { LifeStage } from '@/shared/types/entities'
 import type { JourneyMemory } from '../types/journey'
-import { calendar, detailLevel, layoutLabels, pathY, period, screenX, smooth, timeAt, visibleTicks, type TimeTick, type CameraPosition, type JourneyRange } from '../utils/journeyTime'
+import { calendar, detailLevel, layoutLabels, levelBounds, pathY, period, screenX, smooth, timeAt, visibleTicks, type TimeTick, type CameraPosition, type JourneyRange } from '../utils/journeyTime'
 import { neighboringPeriods } from '../utils/preview'
 
 const props = defineProps<{
@@ -83,15 +85,15 @@ const ticks = computed(() => {
     const meaningfulYear = tick.level === 'year' && memory.status === 'ready' && memory.source !== 'empty'
     const recordedDay = tick.level === 'day' && memory.count > 0
     const parentLabel = (level === 'day' && tick.level !== 'day') || (level === 'month' && tick.level === 'year')
-    const focusedYear = tick.level === 'year' && tick.key === selectedKey.value
-    const emptyYear = tick.level === 'year' && !meaningfulYear && !focusedYear
-    const labelOpacity = focusedYear || meaningfulYear || recordedDay ? tick.opacity : tick.labelOpacity
+    const focused = tick.key === selectedKey.value
+    const emptyYear = tick.level === 'year' && !meaningfulYear && !focused
+    const labelOpacity = focused || meaningfulYear || recordedDay ? tick.opacity : tick.labelOpacity
     return {
       ...tick,
       nodeInset: props.previewLevel || tick.level === 'day' ? 16 : tick.level === 'year' ? 25 : 70,
       labelOpacity: parentLabel ? 0 : labelOpacity,
       opacity: parentLabel ? 0 : emptyYear ? tick.labelOpacity : tick.opacity,
-      priority: focusedYear ? 110 : meaningfulYear || recordedDay ? 100 : tick.priority,
+      priority: focused ? 110 : meaningfulYear || recordedDay ? 100 : tick.priority,
       x: screenX(tick.day, position, width.value),
       y: routeY(tick.day),
       memory,
@@ -185,7 +187,7 @@ function nodeLight(x: number) {
   return starTarget.value ? Math.abs(x - starTarget.value.x) / raySpeed + 'ms' : undefined
 }
 const showSceneMotion = computed(() => (live.value || props.arrival === 'preparing' || lifting.value || drying.value)
-  && !props.previewLevel && sceneMotionActive.value
+  && !bookInMotion.value && !props.previewLevel && sceneMotionActive.value
   && (activeLevel.value !== 'day' || ['lake', 'steps', 'rain', 'snow'].includes(timelineScene.value)))
 const selectedKey = computed(() => period(props.position.center, activeLevel.value).key)
 const yearPreview = computed(() => {
@@ -194,15 +196,48 @@ const yearPreview = computed(() => {
   const memory = ticks.value.find(tick => tick.key === selectedKey.value)?.memory
   if (memory?.status === 'ready' && memory.source !== 'empty') return memory
 })
-const stillDate = ref('')
-const finishedVisit = ref(false)
-watch(() => [props.position.center, props.position.scale, props.camera?.dragging.value], (_, __, cleanup) => {
-  stillDate.value = ''
-  finishedVisit.value = false
-  if (props.previewLevel || props.camera?.dragging.value || activeLevel.value !== 'day') return
-  const timer = window.setTimeout(() => { stillDate.value = selectedKey.value }, 350)
-  cleanup(() => window.clearTimeout(timer))
-}, { immediate: true })
+const visible = ref(true)
+const foreground = ref(!document.hidden)
+const syncForeground = () => { foreground.value = !document.hidden }
+const photoMotion = computed(() => live.value && visible.value && foreground.value && !bookInMotion.value
+  && !journeyReduced.value && (props.previewLevel ? showPreviewWeather.value : showWeatherMotion.value))
+const bounds = computed(() => props.range && levelBounds(props.range, activeLevel.value))
+// 图片失败只撤掉这一张。离开可见区、换筛选或记录更新后允许重新读取。
+const missingPhotos = ref(new Map<string, string>())
+watch(ticks, current => {
+  if (!missingPhotos.value.size) return
+  for (const [key, src] of missingPhotos.value) {
+    if (!current.some(tick => tick.key === key && tick.memory.cover === src)) missingPhotos.value.delete(key)
+  }
+})
+function hideFailedPhoto(key: string, src: string | null) {
+  if (src) missingPhotos.value.set(key, src)
+}
+
+// 镜头停在两天之间时，平滑收回到对应日期，而不是在惯性结束时突然换图。
+const focusOffset = ref(0)
+watch(() => props.camera?.moving.value, (moving, previous, onCleanup) => {
+  focusOffset.value = 0
+  if (moving || !previous || journeyReduced.value || activeLevel.value !== 'day') return
+  const offset = props.position.center - Math.floor(props.position.center)
+  if (offset < .001) return
+  const start = performance.now()
+  let frame = 0
+  function settle(now: number) {
+    const progress = Math.min(1, Math.max(0, (now - start) / 180))
+    focusOffset.value = offset * (1 - progress) ** 2
+    if (progress < 1) frame = requestAnimationFrame(settle)
+  }
+  settle(start)
+  onCleanup(() => cancelAnimationFrame(frame))
+})
+const dayPhotos = computed(() => {
+  if (activeLevel.value !== 'day') return []
+  const images = ticks.value.filter(tick => tick.level === 'day' && tick.memory.status === 'ready' && tick.memory.cover
+    && missingPhotos.value.get(tick.key) !== tick.memory.cover)
+  const center = props.position.center
+  return layoutDayPhotos(images, width.value, props.camera?.moving.value ? center : Math.floor(center) + focusOffset.value)
+})
 
 const labels = computed(() => {
   void metricsRevision.value
@@ -226,8 +261,8 @@ const headings = computed(() => {
   if (level === 'year' || props.previewLevel) return []
   const parent = level === 'day' ? 'month' : 'year'
   const camera = props.position
-  const first = period(Math.max(timeAt(0, camera, width.value), props.range?.firstDay ?? -Infinity), parent)
-  const right = Math.min(timeAt(width.value, camera, width.value), props.range?.lastDay ?? Infinity)
+  const first = period(Math.max(timeAt(0, camera, width.value), bounds.value?.start ?? -Infinity), parent)
+  const right = Math.min(timeAt(width.value, camera, width.value), bounds.value?.end ?? Infinity)
   const groups: { day: number; level: typeof parent; text: string; fullLabel: string; left: number; boundary: number; top: number }[] = []
   let range = first
   while (range.start <= right) {
@@ -282,24 +317,17 @@ const memories = computed(() => {
     const below = label.level === 'month'
     const edge = label.y + (below ? 1 : -1) * (label.height / 2 + 5)
     const room = below ? height.value - edge : edge
-    // 密集日期优先保证选中照片可辨认，文字仍按原列宽排布。
-    const focusedDay = label.level === 'day' && label.key === selectedKey.value
-    const photoWidth = focusedDay && available <= 106
-      ? Math.min(138, available * 1.8, 2 * Math.min(label.x, width.value - label.x) - 6)
-      : column
-    const photoSpace = label.level === 'day'
-      ? (focusedDay ? smooth(36, 64, photoWidth) : smooth(100, 148, column))
-      : label.level === 'year' ? smooth(54, 82, column) : smooth(70, 120, column)
+    const photoSpace = label.level === 'year' ? smooth(54, 82, column) : smooth(70, 120, column)
     const photoAlpha = photoSpace * smooth(82, 116, room)
     if (label.level === 'month' && memory.source !== 'profile' && photoAlpha <= .01) return []
-    return [{ label, memory, alpha, column, photoWidth, edge, below, photoAlpha }]
+    return [{ label, memory, alpha, column, edge, below, photoAlpha }]
   })
 })
 const route = computed(() => {
   const camera = props.position
-  const start = props.range ? Math.max(-24, screenX(props.range.firstDay, camera, width.value)) : -24
-  const end = props.range
-    ? Math.min(width.value + 24, screenX(period(props.range.lastDay, activeLevel.value).start, camera, width.value))
+  const start = bounds.value ? Math.max(-24, screenX(bounds.value.start, camera, width.value)) : -24
+  const end = bounds.value
+    ? Math.min(width.value + 24, screenX(bounds.value.end, camera, width.value))
     : width.value + 24
   const point = (x: number) => `${x},${routeY(timeAt(x, camera, width.value)).toFixed(2)}`
   let d = 'M' + point(start)
@@ -336,6 +364,7 @@ function handleWheel(event: WheelEvent) {
   props.camera?.handleWheel(event)
 }
 let observer: ResizeObserver | undefined
+let visibility: IntersectionObserver | undefined
 onMounted(() => {
   const element = viewport.value!
   fontFamily = getComputedStyle(element).getPropertyValue('--font-numeral') || fontFamily
@@ -349,9 +378,16 @@ onMounted(() => {
     width.value = entry.contentRect.width; height.value = entry.contentRect.height; emit('resize', width.value)
   })
   observer.observe(element)
+  document.addEventListener('visibilitychange', syncForeground)
+  if (typeof IntersectionObserver !== 'undefined') {
+    visibility = new IntersectionObserver(([entry]) => { visible.value = entry.isIntersecting })
+    visibility.observe(element)
+  }
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
+  visibility?.disconnect()
+  document.removeEventListener('visibilitychange', syncForeground)
   viewport.value?.removeEventListener('wheel', handleWheel)
 })
 </script>
@@ -368,7 +404,7 @@ onBeforeUnmount(() => {
     <div class="journey-stage" :class="{ preview: !!previewLevel }" :style="paperStyle">
     <section ref="viewport" class="journey-viewport" :class="{ opening, resting: resting && live, covered, printed, awakening, lifting, drying,
       single: width / height < 1.3, dragging: camera?.dragging.value, miniature: !!previewLevel }" :inert="!!previewLevel || blocked" :tabindex="previewLevel || blocked ? -1 : 0"
-    aria-label="人生时间线，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
+    aria-label="岁月长卷，滚轮缩放，左右拖动浏览；可在操作帮助使用辅助导航"
     :data-scale="position.scale" :data-center="position.center" :data-level="activeLevel"
     @keydown.capture="takeControl" @pointerdown.capture="takeControl"
     @pointerdown="camera?.handlePointerDown($event)" @pointermove="camera?.handlePointerMove($event)" @pointerup="camera?.handlePointerEnd($event)" @pointercancel="camera?.handlePointerEnd($event)" @lostpointercapture="camera?.handlePointerEnd($event)" @keydown="handleTimelineKeydown">
@@ -418,35 +454,38 @@ onBeforeUnmount(() => {
       :disabled="label.level !== activeLevel || label.labelOpacity < .2" tabindex="-1"
       :data-label-time="label.key" :data-label-level="label.level" @click="handleTickClick(label, $event)"
       :style="{ left:label.x+'px', top:label.y+'px', width:label.width+'px', fontSize:label.fontSize+'px', opacity:label.labelOpacity }">{{ label.label }}</button>
+    <button v-for="{ point, edge, width: photoWidth, focus } in dayPhotos" :key="'photo:' + point.key"
+      type="button" class="node-memory day-photo" :data-photo-date="point.key"
+      @error.capture="hideFailedPhoto(point.key, point.memory.cover)"
+      :aria-label="[point.memory.label, point.memory.title, point.memory.weatherCode && weatherLabels[point.memory.weatherCode], '选择这一天'].filter(Boolean).join('，')"
+      :style="{ left: point.x+'px', top: edge+'px', width: photoWidth+'px', opacity: point.opacity }"
+      @click="handleTickClick(point, $event)">
+      <span class="node-cover" :style="{ '--arrival': entryDelay(point.x), '--focus': focus }">
+        <AppImage :key="point.memory.cover ?? ''" :src="point.memory.cover" alt="" ratio="3 / 2" />
+        <PhotoWeather v-if="photoMotion && point.memory.weatherCode" :day="point.day"
+          :class="{ 'in-transit': camera?.moving.value }" :code="point.memory.weatherCode" :focus="focus" />
+      </span>
+    </button>
     <template v-for="note in memories" :key="note.label.key">
-    <button v-if="note.label.level !== 'day' || (note.memory.cover && note.photoAlpha > .01)" type="button" class="node-memory"
+    <button v-if="note.label.level !== 'day'" type="button" class="node-memory"
       :class="{ below: note.below, focused: note.label.key === selectedKey }" :disabled="note.alpha < .2 || note.label.level !== activeLevel"
-      :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'month' ? '，查看月度概况' : note.label.level === 'day' ? '，查看当天记录' : '，展开时间线')"
-      :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.photoWidth+'px', opacity:note.alpha }"
+      :aria-label="note.memory.label + '，' + note.memory.title + (note.label.level === 'month' ? '，查看月度概况' : '，展开长卷')"
+      :style="{ left:note.label.x+'px', top:note.edge+'px', width:note.column+'px', opacity:note.alpha }"
       @click="handleMemoryClick(note.label, $event)">
       <span v-if="note.memory.cover && note.photoAlpha > .01" class="node-cover" :style="{ opacity: note.photoAlpha, '--arrival': entryDelay(note.label.x) }">
         <AppImage :src="note.memory.cover" alt="" ratio="3 / 2" />
-        <span v-if="live && note.label.key === stillDate && note.memory.weatherCode && !finishedVisit && showWeatherMotion && !journeyReduced
-          && timelineScene !== 'rain' && timelineScene !== 'snow'" class="weather-glass" aria-hidden="true"
-          @animationend.self="finishedVisit = true">
-          <WindowWeather v-if="/RAIN$|SNOW$|THUNDERSTORM/.test(note.memory.weatherCode)"
-            :snow="note.memory.weatherCode.endsWith('SNOW')"
-            :heavy="note.memory.weatherCode.startsWith('HEAVY_') || note.memory.weatherCode === 'THUNDERSTORM'"
-            animated miniature />
-          <i v-else :class="{ sunlight: ['SUNNY','RAINBOW'].includes(note.memory.weatherCode) }" />
-        </span>
       </span>
       <span v-if="(note.label.level === 'year' && (yearPreview?.key !== note.label.key || !note.memory.cover)) || (note.label.level === 'month' && note.memory.source === 'profile')" class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
     </button>
     <button v-if="note.label.level === 'day'" type="button" class="node-memory day-caption"
       :data-day-caption="note.label.key" :disabled="activeLevel !== 'day'"
-      :aria-label="[note.memory.label, note.memory.title, note.memory.weatherCode && weatherLabels[note.memory.weatherCode], '查看当天记录'].filter(Boolean).join('，')"
+      :aria-label="[note.memory.label, note.memory.title, note.memory.weatherCode && weatherLabels[note.memory.weatherCode], '选择这一天'].filter(Boolean).join('，')"
       :style="{ left: note.label.x + 'px', top: (routeY(note.label.day) + 17) + 'px', width: note.column + 'px', opacity: note.alpha }"
       @click="handleTickClick(note.label, $event)">
       <span class="node-title" :title="note.memory.title">{{ note.memory.title }}</span>
-      <WeatherLabel v-if="note.label.key === stillDate && note.memory.weatherCode"
-        :code="note.memory.weatherCode" still class="day-weather" />
-      <small v-if="note.memory.count > 1">共 {{ note.memory.count }} 条</small>
+      <WeatherLabel v-if="(note.label.key === selectedKey || !photoMotion) && note.column >= 36 && note.memory.weatherCode && routeY(note.label.day) + 92 < height - (previewLevel ? 0 : 46)"
+        :code="note.memory.weatherCode" still class="day-weather" :class="{ compact: note.column < (note.memory.weatherCode === 'RAINBOW' ? 72 : 48) }" />
+      <small v-if="note.memory.count > 1 && note.column >= 54 && routeY(note.label.day) + 106 < height - (previewLevel ? 0 : 46)">共 {{ note.memory.count }} 条</small>
     </button>
     </template>
     </section>
@@ -581,10 +620,13 @@ onBeforeUnmount(() => {
 .node-cover { position:relative; width:min(96px,84%); overflow:hidden; border:1px solid var(--line-strong); border-radius:11px; box-shadow:var(--shadow-panel); pointer-events:none; }
 .node-cover :deep(.app-image) { border:none; }
 .focused .node-cover { width:min(142px,98%); border-color:var(--warm); box-shadow:var(--shadow-card); }
-.weather-glass { position:absolute; inset:0; animation:weather-visit 5s both; }
-.weather-glass > i { display:block; height:100%; background:linear-gradient(140deg,#eae9ff88,transparent 54%); }
-.weather-glass .sunlight { background:radial-gradient(ellipse at top left,#ffdb86aa,transparent 70%); }
-@keyframes weather-visit { 0%,100% { opacity:0; } 15%,75% { opacity:1; } }
+.day-photo .node-cover {
+  width:100%;
+  border-radius:clamp(6px, .6vw, 10px);
+  border-color:color-mix(in srgb, #d6ac64 calc(100% * var(--focus)), var(--line-strong));
+  box-shadow:0 2px 7px #24193326;
+}
+.day-photo :deep(.app-image) { border-radius:inherit; }
 .journey-label.current { color:var(--warm); font-weight:650; }
 
 .period-heading { position:absolute; z-index:3; padding:4px 0; background:none; border:0; color:var(--ink-2); font:500 15px/1.45 var(--font-serif); white-space:nowrap; }
@@ -655,6 +697,8 @@ onBeforeUnmount(() => {
 .year-excerpt:hover small { text-decoration:underline; }
 .day-weather { white-space: nowrap; font-size: 12px; gap: 3px; }
 .day-weather :deep(svg) { width: 16px; height: 16px; }
+.day-weather.compact { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.day-weather.compact :deep(svg) { display:none; }
 /* 同一张印刷图用于铺开的纸和弯折的纸背。照片和记录不参与翻页复制。 */
 .print-copy { position:absolute; top:0; height:100%; border:1px solid transparent; isolation:isolate; }
 .printed {

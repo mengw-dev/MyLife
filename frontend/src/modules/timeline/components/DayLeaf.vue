@@ -1,0 +1,137 @@
+<script setup lang="ts">
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { Picture } from '@element-plus/icons-vue'
+import AppDialog from '@/shared/components/AppDialog.vue'
+import ResourceState from '@/shared/components/ResourceState.vue'
+import AppImage from '@/shared/components/AppImage.vue'
+import RecordKind from '@/shared/components/RecordKind.vue'
+import WeatherLabel from '@/shared/components/WeatherLabel.vue'
+import { hasUnsavedChanges } from '@/shared/composables/useUnsavedGuard'
+import { useResource } from '@/shared/composables/useResource'
+import { renderMarkdown } from '@/shared/utils/markdown'
+import { mediaThumbnailUrl, mediaUrl, trialIllustrationUrl } from '@/shared/utils/media'
+import PageCorner from '@/modules/yearbook/components/PageCorner.vue'
+import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
+import DiaryAfterthoughts from '@/modules/yearbook/components/DiaryAfterthoughts.vue'
+import type { useBookmarks } from '@/modules/yearbook/reading'
+import { ENTRY_LABELS, type TimelineEntrySummary } from '../types/timeline'
+import { fetchEntry } from '../api/timeline.api'
+import { focusKey } from '../utils/dayBook'
+
+const props = defineProps<{
+  row: TimelineEntrySummary
+  bookmarks: ReturnType<typeof useBookmarks>
+  singleLink: { path: string; query: Record<string, string> }
+  focused: boolean
+}>()
+defineEmits<{ edit: []; remember: []; reload: [] }>()
+const leaf = ref<HTMLElement>()
+const nearby = ref(props.focused)
+watch(() => props.focused, focused => { if (focused) nearby.value = true })
+const later = ref<InstanceType<typeof DiaryAfterthoughts>>()
+let observer: IntersectionObserver | undefined
+
+// 一天有很多篇时，仅请求目标和视口附近的记录。展开后一直保留，避免丢失正在写的「后来」。
+onMounted(() => {
+  if (!leaf.value || !window.IntersectionObserver) { nearby.value = true; return }
+  observer = new IntersectionObserver(entries => {
+    if (!entries.some(item => item.isIntersecting)) return
+    nearby.value = true
+    observer?.disconnect()
+  }, { rootMargin: '240px' })
+  observer.observe(leaf.value)
+})
+onScopeDispose(() => observer?.disconnect())
+const { data, loading, error, retry } = useResource(async () => {
+  if (!nearby.value) return
+  return fetchEntry(props.row.type, props.row.id)
+})
+const body = computed(() => renderMarkdown(data.value?.content ?? ''))
+const title = computed(() => data.value?.title || props.row.title || ENTRY_LABELS[props.row.type])
+const images = computed(() => {
+  const record = data.value
+  if (!record) return []
+  const list: { src: string; thumb: string; id?: string }[] = []
+  const original = trialIllustrationUrl(record.illustrationId)
+  if (original) list.push({ src: original, thumb: trialIllustrationUrl(record.illustrationId, 'medium') || original })
+  for (const id of record.mediaIds ?? []) list.push({ id, src: mediaUrl(id), thumb: mediaThumbnailUrl(id, 'medium') })
+  return list
+})
+const photo = ref<(typeof images.value)[number]>()
+</script>
+
+<template>
+  <article ref="leaf" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused }">
+    <PageCorner :type="row.type" :id="row.id" :bookmarks="bookmarks" />
+    <header>
+      <RecordKind :type="row.type" />
+      <WeatherLabel v-if="data?.weatherCode" :code="data.weatherCode" />
+      <button type="button" :disabled="later?.editing || later?.busy || hasUnsavedChanges()" :aria-label="'编辑' + title" @click="$emit('edit')">编辑</button>
+    </header>
+    <h2>
+      <RouterLink :to="singleLink" :aria-label="'查看单篇：' + title" @click="$emit('remember')">{{ title }} <small aria-hidden="true">↗</small></RouterLink>
+    </h2>
+    <ResourceState v-if="nearby || focused" :loading="loading" :error="error" label="正在展开全文…" @retry="retry">
+      <template v-if="data && data.date === row.date">
+        <div class="spread-content" :class="{ illustrated: images.length }">
+          <div class="prose">
+            <div v-if="body" class="text" v-html="body" />
+            <section v-if="data.understanding"><h3>当时的理解</h3><p>{{ data.understanding }}</p></section>
+            <section v-if="data.questions"><h3>还想弄明白</h3><p>{{ data.questions }}</p></section>
+          </div>
+          <div v-if="images.length" class="album">
+            <button v-for="(image, i) in images" :key="image.src" type="button" :aria-label="'查看原图 ' + (i + 1)" @click="photo = image">
+              <AppImage natural :src="image.thumb" :alt="title + ' 配图 ' + (i + 1)" />
+            </button>
+          </div>
+        </div>
+        <DiaryAfterthoughts v-if="row.type === 'diary'" ref="later" :id="row.id" :date="data.date" />
+      </template>
+      <button v-else class="quiet-button" type="button" :disabled="hasUnsavedChanges()" @click="$emit('reload')">记录已变动，重新定位</button>
+    </ResourceState>
+    <p v-else class="waiting">展开全文…</p>
+    <AppDialog v-if="photo" :icon="Picture" visible title="记录配图" width="880px" @close="photo = undefined">
+      <PhotoFlip :media-id="photo.id" :date="row.date" :caption="title" @navigate="photo = undefined">
+        <img :src="photo.src" alt="记录配图原图" class="full-photo">
+      </PhotoFlip>
+    </AppDialog>
+  </article>
+</template>
+
+<style scoped>
+.day-leaf { position:relative; padding:18px 0 30px; overflow-wrap:anywhere; scroll-margin:18px; }
+.day-leaf + .day-leaf { padding-top:26px; border-top:1px solid var(--line); }
+.day-leaf.focused h2::before { content:''; position:absolute; left:-14px; height:1.4em; width:3px; background:var(--warm); }
+.day-leaf header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding-right:40px; }
+.day-leaf header button { min-height:36px; margin-left:auto; font:var(--type-meta); color:var(--muted); border:0; background:none; }
+.day-leaf header button:hover, .day-leaf a:hover { color:var(--accent-deep); }
+.day-leaf h2 { margin:6px 0 18px; font:600 clamp(22px,2.15vw,30px)/1.48 var(--font-serif); text-wrap:pretty; }
+.day-leaf h2 a { color:inherit; }
+.day-leaf h2 small { font:16px var(--font-sans); color:var(--warm); }
+.waiting { min-height:96px; color:var(--muted); }
+.prose { min-width:0; font:var(--type-reading); text-wrap:pretty; }
+.text :deep(:is(p,ul,ol,blockquote)) { margin:0 0 1em; }
+.text :deep(:is(ul,ol)) { list-style:disc; padding-left:1.4em; }
+.text :deep(ol) { list-style:decimal; }
+.text :deep(blockquote) { padding-inline-start:1em; border-left:2px solid var(--warm); color:var(--ink-2); }
+.text :deep(a) { text-decoration:underline; color:var(--accent-deep); }
+.text :deep(:is(pre,table)) { display:block; max-width:100%; overflow:auto; break-inside:avoid; }
+.text :deep(:is(h1,h2,h3)) { font:var(--type-subtitle); margin-bottom:8px; break-after:avoid; }
+.prose section { margin-top:15px; }
+.prose h3 { font:var(--type-subtitle); color:var(--warm); break-after:avoid; }
+.prose p { white-space:pre-wrap; }
+.album { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:14px; min-width:0; }
+.album button { padding:5px; background:var(--surface); border:1px solid var(--line); box-shadow:0 4px 12px #21180b14; }
+.album button:first-child:nth-last-child(odd) { grid-column:1/-1; }
+.album :deep(.natural img) { border-radius:2px; }
+.full-photo { width:100%; max-height:70dvh; object-fit:contain; }
+.day-leaf :deep(.afterthoughts) { padding-left:16px; border-left:2px solid var(--line-strong); border-top:none; }
+@media(min-width:900px) {
+  .day-leaf header, .day-leaf h2 { width:calc(50% - var(--gutter) / 2); }
+  .day-leaf header { padding-right:0; }
+  .illustrated { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gutter); }
+  .illustrated .album { margin-top:-64px; }
+  .spread-content:not(.illustrated) .prose { columns:2; column-gap:var(--gutter); }
+  .day-leaf :deep(.afterthoughts) { width:calc(50% - var(--gutter) / 2); margin-left:auto; }
+}
+</style>

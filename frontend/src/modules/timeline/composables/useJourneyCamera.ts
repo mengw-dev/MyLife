@@ -110,7 +110,7 @@ export function useJourneyCamera(
 
   function zoomByFactor(factor: number, x = width.value / 2) {
     const scale = interactiveScale(position.value.scale, factor, width.value)
-    const next = anchoredZoom(position.value, scale, x, width.value)
+    const next = anchoredZoom(position.value, scale, x, width.value, range.value)
     animateCameraTo(next)
   }
 
@@ -121,6 +121,7 @@ export function useJourneyCamera(
     const element = e.currentTarget as HTMLElement
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
       stopCameraAnimation()
+      moving.value = true
       const dayShift = clamp(e.deltaX, -200, 200) / position.value.scale
       setCameraPosition({ ...position.value, center: position.value.center + dayShift })
       settleTimer = setTimeout(notifyCameraSettled, 180)
@@ -138,7 +139,7 @@ export function useJourneyCamera(
     moving.value = true
     zooming = true
     if (reduced.value) {
-      setCameraPosition(anchoredZoom(position.value, targetScale, x, width.value))
+      setCameraPosition(anchoredZoom(position.value, targetScale, x, width.value, range.value))
       settleTimer = setTimeout(notifyCameraSettled, 180)
       return
     }
@@ -245,7 +246,10 @@ export function useJourneyCamera(
     cancelCameraInteraction()
     notifyCameraSettled()
   })
-  watch([width, range], () => {
+  watch([width, range], ([size, bounds], [previous]) => {
+    // 主动定位先拓宽范围，不应中断同一帧发起的镜头移动。
+    const next = constrain(position.value, size, bounds)
+    if (size === previous && (moving.value || (next.center === position.value.center && next.scale === position.value.scale))) return
     cancelCameraInteraction()
     setCameraPosition(position.value)
     notifyCameraSettled()

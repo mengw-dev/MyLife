@@ -10,7 +10,7 @@ const group = useId()
 </script>
 
 <template>
-  <fieldset class="scene-picker" aria-label="时间线场景">
+  <fieldset class="scene-picker" aria-label="长卷风景">
     <label v-for="scene in timelineScenes" :key="scene.value" :class="{ panorama: scene.value === 'steps' }">
       <input type="radio" :name="group" :checked="timelineScene === scene.value"
         @change="setTimelineScene(scene.value)">
@@ -42,7 +42,7 @@ const group = useId()
   <div class="motion-option">
     <input :id="group" type="checkbox" :checked="showWeatherMotion" :disabled="journeyReduced"
       @change="setWeatherMotion(!showWeatherMotion)">
-    <label :for="group">停在某一天时，在照片上短暂显示日记天气</label>
+    <label :for="group">让长卷中的照片持续呈现当天的天气</label>
     <small v-if="journeyReduced">减少动效已开启</small>
   </div>
 </template>

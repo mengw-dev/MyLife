@@ -136,6 +136,7 @@ function submitDiary() {
     <EditorTimelinePreview :edit="{
       level: 'day', type: 'diary', date: form.recordDate, originDate: baseline.id ? baseline.recordDate : undefined,
       id: baseline.id, createdAt: baseline.createdAt, title: form.title.trim() || suggestedTitle, content: form.content,
+      originalWeather: baseline.weatherCode, originalCover: baseline.mediaIds[0],
       coverMediaId: form.mediaIds[0], illustrationId: illustration, weatherCode: form.weatherCode, dirty: preview.hasDraft,
     }" />
     <DiaryVersionReview v-if="needsVersionReview && initial.id" :id="initial.id" :draft-stage-id="form.stageId"

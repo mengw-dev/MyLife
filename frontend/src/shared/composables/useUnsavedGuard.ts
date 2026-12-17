@@ -13,6 +13,9 @@ type EditorRoute = Pick<RouteLocationNormalized, 'name' | 'params' | 'query' | '
 export function changesEditor(to: EditorRoute, from: EditorRoute) {
   const name = String(from.name)
   if (['id', 'date', 'type'].some(key => to.params[key] !== from.params[key])) return true
+  if (name === 'timeline-day') {
+    return ['stageId', 'types', 'temporary', 'focusType', 'focusId'].some(key => to.query[key] !== from.query[key])
+  }
   if (name === 'library') return to.fullPath !== from.fullPath
   if (name === 'manage-albums') return to.query.photo !== from.query.photo
   if (['timeline', 'timeline-year', 'timeline-month'].includes(name)) {

@@ -9,9 +9,9 @@ const timeline = useTimeline()
   <nav class="reading-nav" aria-label="阅读导航">
     <template v-if="single">
       <slot />
-      <RouterLink :to="timeline.returnLink(date)" class="timeline-link">查看时间线 ↗</RouterLink>
+      <RouterLink :to="timeline.returnLink(date)" class="timeline-link">查看岁月长卷 ↗</RouterLink>
     </template>
-    <RouterLink v-else :to="timeline.returnLink(date)" class="back-link"><span aria-hidden="true">←</span> {{ timeline.departure.value ? '回到刚才' : '返回时间线' }}</RouterLink>
+    <RouterLink v-else :to="timeline.returnLink(date)" class="back-link"><span aria-hidden="true">←</span> {{ timeline.departure.value ? '回到刚才' : '返回长卷' }}</RouterLink>
     <div v-if="!single" class="adjacent"><slot /></div>
   </nav>
 </template>

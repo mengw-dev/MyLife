@@ -8,10 +8,10 @@ export const wakeMs = 2940
 export const colourMs = 1370
 // 起星前段只提亮，等星尖与节点分开才让纸纹浮现。
 export const liftMs = 820
-export const releaseMs = 390
-export const dryMs = 1240
+export const releaseMs = 325
+export const dryMs = 1100
 export const soakMs = 440
-export const homeMs = 1060
+export const homeMs = 750
 export const raySpeed = .8
 
 export function clamp(value: number) {

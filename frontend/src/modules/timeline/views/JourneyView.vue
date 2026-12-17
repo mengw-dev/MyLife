@@ -2,7 +2,9 @@
 import BookOpening from '@/modules/yearbook/components/BookOpening.vue'
 import { useCoverPreference } from '@/modules/yearbook/coverPreference'
 import { useBookmarks } from '@/modules/yearbook/reading'
-import { Reading } from '@element-plus/icons-vue'
+import { bindBookPages, takeCover } from '@/modules/yearbook/turnState'
+import { usePageIndex } from '@/modules/yearbook/pageIndex'
+import { Reading, Notebook } from '@element-plus/icons-vue'
 import TimelineScenePicker from '../components/TimelineScenePicker.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -31,8 +33,11 @@ const page = ref<HTMLElement>()
 // 路由守卫会给首页补上上次位置。只看最初入口，以免遮住带日期或筛选的直达链接。
 const { takeFirstOpening } = useCoverPreference()
 const entry = route.redirectedFrom ?? route
-const coverOpen = ref(['/', '/timeline', '/login'].includes(entry.path) &&
-  !Object.keys(entry.query).length && !entry.hash && takeFirstOpening())
+const book = ref<InstanceType<typeof BookOpening>>()
+const index = usePageIndex()
+bindBookPages(() => index.dates.value)
+const coverOpen = ref(takeCover(route.fullPath, auth.generation) || (['/', '/timeline', '/login'].includes(entry.path) &&
+  !Object.keys(entry.query).length && !entry.hash && takeFirstOpening()))
 const arrival = useBookArrival(coverOpen)
 function openTimeline(skip = false) {
   // 导航栏和账号菜单始终可操作，翻页结束不能把用户从这些位置拉回画布。
@@ -48,9 +53,11 @@ function finishArrival() {
   if (coverOpen.value || document.activeElement?.matches('.skip-starlight')) openTimeline(true)
   else arrival.reset()
 }
-function reopenBook() {
+function closeBook() {
+  if (arrival.phase.value !== 'live') return
   options.value = false
   camera.cancelCameraInteraction()
+  void location.saveCameraLocation(camera.position.value)
   arrival.returnToCover()
 }
 const discovery = ref<'random' | 'today'>()
@@ -66,7 +73,7 @@ async function readMemory(date: string) {
   await location.saveCameraLocation(camera.position.value)
   if (!mode || discovery.value !== mode || previousScope !== scope.value || !page.value) return
   discovery.value = undefined
-  await router.push({ path: '/timeline/day/' + date, query: { fromYearbook: route.fullPath } })
+  await router.push({ path: '/timeline/day/' + date, query: { ...timeline.filterQuery(), temporary: '1', fromYearbook: route.fullPath } })
 }
 const width = ref(900), options = ref(false), events = ref(false)
 // 只在用户主动选择阶段并合上菜单后展示，拖动年鉴时不推测记录所属阶段。
@@ -133,7 +140,7 @@ const focusedSummaryLabel = computed(() => level.value === 'year' ? '查看年�
 function openFocusedSummary() {
   const center = camera.position.value.center
   if (level.value === 'day') {
-    enterTimelinePeriod({ day: Math.floor(center), level: 'day' })
+    void openDay(dateKey(Math.floor(center)))
     return
   }
   showPeriodPreview({ day: period(center, level.value === 'year' ? 'year' : 'month').start, level: level.value === 'year' ? 'year' : 'month' })
@@ -193,10 +200,18 @@ watch(options, value => {
   destinationSequence++; destinationBusy.value = false; destinationError.value = ''
   if (value) { camera.cancelCameraInteraction(); settled.value = { ...camera.position.value }; data.loadVisiblePeriods(settled.value, width.value) }
 })
+async function openDay(date: string, focus?: { type: string; id: string }) {
+  const before = scope.value
+  camera.cancelCameraInteraction()
+  await location.saveCameraLocation(camera.position.value)
+  if (!page.value || before !== scope.value) return
+  await router.push({ path: '/timeline/day/' + date, query: {
+    ...timeline.filterQuery(), fromYearbook: route.fullPath, focusType: focus?.type, focusId: focus?.id,
+  } })
+}
 function enterTimelinePeriod(tick: Pick<TimeTick, 'day' | 'level'>) {
   if (tick.level === 'day') {
-    camera.cancelCameraInteraction()
-    void location.saveCameraLocation(camera.position.value).then(() => router.push(timeline.dayLink(dateKey(tick.day))))
+    camera.animateCameraTo({ center: tick.day, scale: camera.position.value.scale })
     return
   }
   pushOnSettle = true
@@ -205,21 +220,22 @@ function enterTimelinePeriod(tick: Pick<TimeTick, 'day' | 'level'>) {
 async function openPreviewEntry() {
   const entry = chosen.value?.entry
   if (!entry) return
-  await location.saveCameraLocation(camera.position.value)
-  await router.push(timeline.entryLink(entry))
+  selected.value = null
+  await openDay(entry.date, entry)
 }
 function openPreviewPeriod() {
   const memory = chosen.value
   if (!memory) return
   selected.value = null
   if (memory.level === 'day') {
-    void location.saveCameraLocation(camera.position.value).then(() => router.push(timeline.dayLink(dateKey(memory.day))))
+    void openDay(dateKey(memory.day))
   } else enterTimelinePeriod(memory)
 }
 function centerOnDate(date: string) {
   const day = dayNumber(date)
   if (!Number.isFinite(day)) return
   options.value = false; pushOnSettle = true
+  store.allowVisit(day)
   camera.animateCameraTo(cameraForDate(day, width.value))
 }
 function applyRecordTypeFilter(types?: string) {
@@ -256,21 +272,22 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
       @finish="finishArrival"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @inspect="showPeriodPreview">
       <template #book="{ viewport, paperReady }">
-        <BookOpening v-if="coverOpen" :viewport="viewport" :paper-ready="paperReady" :closing="arrival.closing.value"
+        <BookOpening v-if="coverOpen" ref="book" :total="index.dates.value.length"
+          :viewport="viewport" :paper-ready="paperReady" :closing="arrival.closing.value"
           :returning="arrival.phase.value === 'returning'" @lift="arrival.lift" @settle="arrival.reset"
           @print="arrival.print" @opened="openTimeline()" @close="openTimeline(true)" />
       </template>
       <template #tools>
         <div class="journey-actions">
+          <template v-if="store.boundsFailed"><span role="status">未能读取长卷范围</span><button @click="store.refreshBounds()">重试</button></template>
           <template v-if="data.errors.value"><span role="status">部分记录未能读取</span><button @click="data.retryFailedPeriods">重试</button></template>
           <JourneyOptions :visible="options" :range="range" :types="timeline.types.value" :stage-id="timeline.stageId.value" :current-date="dateKey(camera.position.value.center)"
             :busy="destinationBusy" :error="destinationError" :event-year="data.getPeriodPreview(settled.center,'year').eventCount ? currentYear : undefined"
             @update:visible="options = $event" @filter="applyRecordTypeFilter" @stage="selectStage" @locate="centerOnDate" @overview="navigateToOverviewOrRecent('all')" @recent="navigateToOverviewOrRecent('recent')"
             @events="options = false; events = true">
-            <button class="return-cover" @click="reopenBook">翻到封面</button>
             <JourneyHelp :camera="camera" />
             <details>
-              <summary>时间线场景</summary>
+              <summary>长卷风景</summary>
               <TimelineScenePicker />
             </details>
           </JourneyOptions>
@@ -281,21 +298,23 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
         </div>
       </template>
     </CurvedJourney>
-    <footer class="journey-footer" :inert="arrival.phase.value !== 'live'">
-      <p class="journey-context"><strong :key="currentYear" class="focused-period">{{ focusedLabel }}</strong>
+    <footer class="journey-footer" :inert="arrival.phase.value !== 'live' && (arrival.phase.value !== 'covered' || book?.step !== 'closed' || book?.turning)">
+      <p class="journey-context" :inert="coverOpen"><strong :key="currentYear" class="focused-period">{{ focusedLabel }}</strong>
         <span v-if="!gestureSeen" class="journey-gesture">拖动穿行 · 滚轮缩放</span>
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
         <button type="button" class="parent-view" @click="openFocusedSummary">{{ focusedSummaryLabel }}</button>
       </p>
-      <div class="memory-actions">
-        <button type="button" @click="discovery = 'today'">那年今日</button>
-        <button type="button" class="random-page" @click="discovery = 'random'">
+      <div class="memory-actions book-tools">
+        <button :inert="coverOpen" type="button" @click="discovery = 'today'">那年今日</button>
+        <button :inert="coverOpen" type="button" class="random-page" @click="discovery = 'random'">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V8M12 6v14M12 6l7-4v13l-7 5" />
           </svg>
           随手翻一页
         </button>
+        <button v-if="coverOpen && !arrival.closing.value && !book?.turning" type="button" class="open-book" @click="book?.advance()"><Reading />打开年鉴</button>
+        <button v-else type="button" class="close-book" @click="closeBook"><Notebook />合上年鉴</button>
       </div>
     </footer>
     <AppDialog :icon="Reading" v-if="chosen" :visible="true" width="560px" :title="chosen.label" :before-close="closeMemory" @close="selected = null">
@@ -308,21 +327,31 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 <style scoped>
 :root:not(.reduce-motion) .focused-period { animation: year-turn .38s ease-out; }
 @keyframes year-turn { from { opacity: .36; translate: 0 4px; } }
-.return-cover, .memory-actions button {
+.memory-actions button {
   display:inline-flex; align-items:center; gap:7px; padding:6px 10px; min-height:40px;
   background:none; color:var(--ink-2); border:0; border-radius:10px; font:var(--type-meta);
 }
-.return-cover { width:100%; justify-content:center; color:var(--accent-deep); }
+.memory-actions :is(.close-book,.open-book) { order:3; }
+.memory-actions :is(.close-book,.open-book) svg { width:18px; height:18px; }
+.memory-actions .open-book,.memory-actions button:hover { color:var(--warm); }
+.journey-context[inert],.memory-actions [inert],.memory-actions:has(.open-book)::before { visibility:hidden; }
 .memory-actions { display:flex; align-items:center; margin-inline-start:auto; }
 .memory-actions .random-page { color:var(--warm); font:600 16px var(--font-serif); }
 .memory-actions::before { content:''; height:15px; width:1px; background:var(--line-strong); order:1; }
 .random-page { order:2; }
-.memory-actions button:hover, .return-cover:hover { background:var(--accent-soft); }
-@media(max-width:720px) {
-  .journey-page .journey-context { flex-basis:100%; }
-  .memory-actions { margin-inline:auto; }
+.memory-actions button:hover { background:var(--accent-soft); }
+@media(max-width:900px) {
+  .journey-page .journey-context { flex-basis:100%; gap:4px; }
+  .journey-context .parent-view { margin:0; white-space:nowrap; padding-inline:8px; }
+  .journey-context .journey-gesture { display:none; }
 }
-@media(pointer:coarse) { .memory-actions button, .return-cover { min-height:44px; } }
+@media(pointer:coarse) { .memory-actions button { min-height:44px; } }
+@media(max-width:440px) {
+  .memory-actions button,.memory-actions .random-page { gap:4px; padding-inline:6px; font-size:13px; }
+}
+@media(max-width:352px) {
+  .memory-actions button,.memory-actions .random-page { gap:3px; padding-inline:4px; font-size:12px; }
+}
 .journey-page {
   box-sizing: border-box;
   width: 100%;

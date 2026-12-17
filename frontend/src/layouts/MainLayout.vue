@@ -4,6 +4,9 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppHeader from '@/shared/components/AppHeader.vue'
 
+import { useBookPassage } from '@/modules/yearbook/useBookPassage'
+
+const { busy, props: passage, finish } = useBookPassage()
 const route = useRoute()
 const immersive = computed(() => Number(route.meta.depth) >= 1 && Number(route.meta.depth) <= 3)
 const transition = ref('fade')
@@ -18,15 +21,23 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
   <AppHeader />
   <main id="main-content" class="main-body">
     <RouterView v-slot="{ Component, route: current }">
-      <Transition :name="transition" mode="out-in">
+      <Transition v-bind="passage" :name="transition" mode="out-in">
         <component :is="Component" :key="Number(current.meta.depth) <= 3 ? 'timeline-journey' : current.path" />
       </Transition>
     </RouterView>
+    <Teleport to="body">
+      <button v-if="busy" class="skip-passage" type="button" @click="finish">跳过翻页　×</button>
+    </Teleport>
   </main>
   </div>
 </template>
 
 <style scoped>
+.skip-passage {
+  position:fixed; right:max(12px, 3vw); top:calc(var(--header-height) + 10px); z-index:65;
+  border:1px solid var(--line); border-radius:24px; min-height:42px; padding:0 16px;
+  color:var(--ink-2); background:var(--surface); font:550 13px var(--font-sans);
+}
 .main-shell { isolation: isolate; }
 .main-body { min-height: calc(100dvh - var(--header-height)); }
 .main-shell.immersive { display:grid; grid-template-rows:auto minmax(0,1fr); min-height:100dvh; }

@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { createServer } from 'vite'
+
+let server, book, listOrigin
+before(async () => {
+  server = await createServer({
+    configFile: 'vite.config.ts',
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    appType: 'custom',
+  })
+  book = await server.ssrLoadModule('/src/modules/timeline/utils/dayBook.ts')
+  ;({ listOrigin } = await server.ssrLoadModule('/src/shared/utils/listOrigin.ts'))
+})
+after(() => server?.close())
+
+test('翻页只走匹配日，空白日期能向两边定位，指定页码使用全书', () => {
+  const dates = ['2024-02-20', '2024-02-22', '2024-02-24']
+  assert.deepEqual(book.neighbors(dates, dates[0]), { prev: undefined, next: dates[1] })
+  assert.deepEqual(book.neighbors(dates, '2024-02-21'), { prev: dates[0], next: dates[1] })
+  assert.deepEqual(book.neighbors(dates, dates[2]), { prev: dates[1], next: undefined })
+  const matching = [dates[0], dates[2]]
+  assert.equal(book.neighbors(matching, dates[0]).next, dates[2])
+  assert.equal(book.pageJump('2', dates), dates[1])
+  for (const invalid of ['1.5', '-1', '0', '4', '1e0']) assert.equal(book.pageJump(invalid, dates), undefined)
+  dates.splice(1, 0, '2024-02-21')
+  assert.equal(book.pageJump('3', dates), '2024-02-22')
+})
+
+test('只允许固定来源，目录到正文到单篇往返不丢定位', () => {
+  const path = '/timeline/day/2024-02-29'
+  const back = '/manage/library?view=catalog&q=毕业&page=2'
+  const from = path + '?' + new URLSearchParams({ source: 'catalog', focusId: '101', focusType: 'event', back, edit: '1' })
+  const result = listOrigin(from, path)
+  assert.equal(result.query.edit, undefined)
+  assert.deepEqual(book.dayOrigin(result.query.source, result.query.back), { path: back, label: '返回目录' })
+  assert.equal(book.focusKey(book.readDayFocus(result.query.focusType, result.query.focusId)), 'event:101')
+  assert.equal(book.readDayFocus('photo', '1'), undefined)
+  assert.equal(book.readDayFocus('event', '0'), undefined)
+  for (const invalid of ['//search', '/search/x', '/login', 'https://example.com/search', ['/search']]) {
+    assert.equal(book.dayOrigin('search', invalid), undefined)
+  }
+})
+
+test('同日三类记录分批提取，后批可定位，检测中途变动，离场停止继续请求', async () => {
+  const date = '2024-02-29'
+  const mock = (day, query) => {
+    assert.equal(day, date)
+    assert.equal(query.pageSize, 100)
+    const start = ((query.diaryPage || 1) - 1) * 100
+    const diaries = Array.from({ length: Math.min(100, 203 - start) }, (_, i) => ({
+      date, id: String(start + i + 1), type: 'diary',
+    }))
+    return {
+      diaries, studyRecords: [], events: [{ type: 'event', id: '1', date }],
+      pagination: { diary: { pages: 3, total: 203 }, study: { pages: 0, total: 0 }, event: { pages: 1, total: 1 } },
+    }
+  }
+  const rows = await book.daySummaries(date, {}, mock, () => true)
+  assert.equal(rows.length, 204)
+  assert.equal(book.focusKey(rows[203]), 'diary:203')
+  let reads = 0
+  await book.daySummaries(date, {}, (...args) => { reads++; return mock(...args) }, () => reads < 2)
+  assert.equal(reads, 2)
+  await assert.rejects(book.daySummaries(date, {}, (d, q) => {
+    const batch = mock(d, q)
+    if (q.diaryPage === 2) batch.diaries.pop()
+    return batch
+  }, () => true), /刚刚变动/)
+})
+
+test('横向短促滑动可以翻页，纵向阅读、慢选文字和轻触不翻页', () => {
+  assert.equal(book.swipeStep(-85, 16, 250), 1)
+  assert.equal(book.swipeStep(100, -4, 410), -1)
+  assert.equal(book.swipeStep(100, 70, 200), 0)
+  assert.equal(book.swipeStep(-30, 10, 120), 0)
+  assert.equal(book.swipeStep(120, 5, 820), 0)
+})

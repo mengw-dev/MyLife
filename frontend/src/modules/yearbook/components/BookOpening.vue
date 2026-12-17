@@ -3,12 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useResource } from '@/shared/composables/useResource'
 import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { yearbookApi } from '../api/yearbook.api'
+import { paperDepth } from '../turnGeometry'
 import CoverSwitch from './CoverSwitch.vue'
 import BookEmblem from './BookEmblem.vue'
 import TurningPage from './TurningPage.vue'
 import { starShape, type StarSource } from './opening/yearbookStar'
 
-const props = defineProps<{ viewport: HTMLElement; paperReady?: boolean; closing?: boolean; returning?: boolean }>()
+const props = defineProps<{ viewport: HTMLElement; total?: number; paperReady?: boolean; closing?: boolean; returning?: boolean }>()
 const emit = defineEmits<{ lift: [source: StarSource]; settle: []; close: []; print: [source: StarSource]; opened: [] }>()
 const book = ref<HTMLElement>()
 const step = ref<'closed' | 'spread' | 'revealing'>(props.closing ? 'spread' : 'closed')
@@ -28,8 +29,19 @@ let observer: ResizeObserver | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let startFrame = 0
 const fastClose = ref(false)
+const gathering = ref(false)
+const sealing = ref(false)
+const closeMs = 780
+const returnLeafMs = 990
 
 function skip() {
+  if (sealing.value) {
+    clearTimeout(timer)
+    fastClose.value = true
+    turning.value = sealing.value = gathering.value = false
+    startFrame = requestAnimationFrame(() => { fastClose.value = false })
+    return
+  }
   if (!props.closing) return emit('close')
   fastClose.value = true
   emit('settle')
@@ -52,15 +64,25 @@ watch([() => props.closing, () => props.returning], ([closing], [wasClosing, was
   if (closing || !wasClosing) return
   clearTimeout(timer)
   // 起星和显纸时扉页也处于 spread，但仍藏在画布后。此时改尺寸应直接落到封面。
-  const animate = wasReturning && step.value === 'spread' && !fastClose.value && !reducedMotion.value && !document.hidden
+  const animate = wasReturning && !fastClose.value && !reducedMotion.value && !document.hidden
+  // 星标先落稳。保持同一张扉页的切片，封面起动后让它再翻完末段。
+  gathering.value = animate && step.value === 'revealing'
+  sealing.value = animate
   fastClose.value = !animate
   step.value = 'closed'
   turning.value = animate
-  if (animate) timer = setTimeout(() => { turning.value = false }, turnMs)
+  if (animate) timer = setTimeout(() => {
+    turning.value = sealing.value = gathering.value = false
+  }, closeMs)
   else startFrame = requestAnimationFrame(() => { fastClose.value = false })
 })
 
+watch(turning, moving => {
+  if (moving || step.value !== 'closed' || document.activeElement !== book.value) return
+  void nextTick(() => book.value?.querySelector<HTMLButtonElement>('.cover')?.focus({ preventScroll: true }))
+})
 function pageSettled() {
+  gathering.value = false
   if (step.value !== 'revealing') return
   if (props.closing) step.value = 'spread'
   else emit('opened')
@@ -76,7 +98,7 @@ onMounted(() => {
     const old = sheet.value
     sheet.value = { width, height }
     // 正在弯折的纸背是旧尺寸下的刻度快照。改尺寸后直接交还真实画布，不能拉伸旧刻度。
-    if ((props.closing || step.value === 'revealing') && (Math.abs(old.width - width) >= 1 || Math.abs(old.height - height) >= 1)) {
+    if ((props.closing || sealing.value || step.value === 'revealing') && (Math.abs(old.width - width) >= 1 || Math.abs(old.height - height) >= 1)) {
       skip()
     }
   })
@@ -91,7 +113,7 @@ watch(reducedMotion, reduced => {
   if (!reduced) return
   clearTimeout(timer)
   turning.value = false
-  if (props.closing || step.value === 'revealing') skip()
+  if (props.closing || sealing.value || step.value === 'revealing') skip()
 })
 
 // 首次绘制纸背时，显卡可能要先准备材质。只在掀页的短段内按实际出帧推进，
@@ -151,12 +173,14 @@ function turn(next: typeof step.value) {
 function advance() {
   turn(step.value === 'closed' ? 'spread' : 'revealing')
 }
+defineExpose({ advance, step, turning })
 </script>
 
 <template>
   <section ref="book" class="yearbook-opening" aria-label="年鉴封面与扉页" tabindex="0"
-    :style="{ '--turn-time': turnMs + 'ms', '--reveal-time': revealMs + 'ms' }"
-    :class="[step, { single, turning, closing, waiting: closing && !returning, still: reducedMotion || fastClose }]"
+    :style="{ '--turn-time': (sealing ? closeMs : turnMs) + 'ms', '--reveal-time': revealMs + 'ms',
+      '--return-time': returnLeafMs + 'ms', '--edge': (2 + paperDepth(total ?? 0)) + 'px' }"
+    :class="[step, { single, turning, closing, gathering, sealing, waiting: closing && !returning, still: reducedMotion || fastClose }]"
     @pointerdown.stop="step === 'revealing' && $event.target === $event.currentTarget && skip()"
     @wheel.stop.passive="step === 'revealing' && skip()"
     @keydown.enter.self.exact.prevent="!$event.repeat && advance()"
@@ -187,8 +211,8 @@ function advance() {
             </svg>
             <span v-else-if="reducedMotion" aria-hidden="true">—　✧　—</span>
           </section>
-          <TurningPage v-if="step === 'revealing' && paper"
-            :source="paper" :viewport="viewport" :duration="closing ? 870 : revealMs" :reverse="closing" />
+          <TurningPage v-if="(step === 'revealing' || gathering) && paper"
+            :source="paper" :viewport="viewport" :duration="closing || gathering ? returnLeafMs : revealMs" :reverse="closing || gathering" />
         </div>
         <div class="leaf">
           <button type="button" class="cover" :inert="step !== 'closed'" aria-label="翻开封面" @click="advance">
@@ -203,9 +227,9 @@ function advance() {
           </div>
         </div>
       </div>
-      <footer :inert="turning || step === 'revealing'">
-        <button v-if="step !== 'closed'" type="button" class="previous" :aria-disabled="turning" @click="turn('closed')">‹　封面</button>
-        <button type="button" class="next" :aria-disabled="turning" @click="advance">{{ step === 'closed' ? '翻开年鉴' : '继续浏览' }}　→</button>
+      <footer v-if="step === 'spread' && !closing" :inert="turning">
+        <button type="button" class="previous" :aria-disabled="turning" @click="turn('closed')">‹　封面</button>
+        <button type="button" class="next" :aria-disabled="turning" @click="advance">继续浏览　→</button>
       </footer>
     </template>
   </section>
@@ -307,7 +331,18 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
 }
 .waiting .volume, .closing .cover-preference, .closing .notice { visibility:hidden; }
 .closing .paper { pointer-events:none; }
-.closing.revealing .flyleaf { animation-duration:870ms; animation-direction:reverse; }
+.closing.revealing .flyleaf, .gathering .flyleaf {
+  transform:translateZ(2px);
+  animation:settle var(--return-time) linear reverse both;
+  visibility:visible;
+}
+.gathering .flyleaf > .paper { visibility:hidden; }
+.sealing .leaf { translate:0 0 4px; }
+.sealing .cover :deep(.emblem-star) { animation:seal-light .5s ease-out .58s both; }
+.closed .cover {
+  box-shadow:1px 1px #fff1c7,2px 2px #b7a48b,var(--edge) 4px #ecdfbe,
+    calc(var(--edge) + 2px) 5px #43384d,3px 7px 11px #170f2652,12px 23px 44px #170f263d;
+}
 .closing.revealing .inside { visibility:visible; transition:none; }
 .closing .inside :deep(.emblem-star), .closing .page-seal { opacity:0; animation:none; }
 .closing .flyleaf .paper::before { opacity:0; animation:none; }

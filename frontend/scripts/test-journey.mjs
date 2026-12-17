@@ -27,37 +27,51 @@ test('zoom keeps an off-center pointer date fixed throughout intermediate scales
   }
 })
 
-test('年鉴首尾限制在完整年份，有更早或更晚的记录时自动扩大', () => {
-  const standard = time.journeyRange(2026, null, null)
-  assert.equal(time.dateKey(standard.firstDay), '1900-01-01')
-  assert.equal(time.dateKey(standard.lastDay), '2027-12-31')
-  assert.deepEqual(time.journeyRange(2026, '2020-06-01', '2026-12-13'), standard)
-  const extended = time.journeyRange(2026, '1875-11-11', '2031-02-01')
-  assert.equal(time.dateKey(extended.firstDay), '1875-01-01')
-  assert.equal(time.dateKey(extended.lastDay), '2031-12-31')
+test('长卷按层级留白，年月概览不占正文日期，空书从今天起笔', () => {
+  const empty = time.journeyRange('2026-12-17')
+  assert.equal(time.dateKey(empty.firstDay), '2026-12-17')
+  assert.equal(time.dateKey(empty.lastDay), '2026-12-24')
+  const range = time.journeyRange('2026-12-17', '2019-01-01', '2024-12-01', '2022-04-10', '2024-02-25')
+  assert.deepEqual([range.firstYear, range.lastYear], [2019, 2025])
+  assert.equal(time.dateKey(range.firstMonth), '2019-01-01')
+  assert.equal(time.dateKey(range.lastMonth), '2025-02-01')
+  assert.equal(time.dateKey(range.firstDay), '2022-04-10')
+  assert.equal(time.dateKey(range.lastDay), '2024-03-03')
+  const profiles = time.journeyRange('2026-12-17', '2011-05-01', '2018-11-01', null, null)
+  assert.equal(time.dateKey(profiles.firstDay), '2026-12-17')
+  assert.equal(time.dateKey(profiles.lastMonth), '2019-01-01')
+  const extreme = time.journeyRange('2026-12-17', '1000-01-01', '9999-12-31')
+  assert.equal(extreme.lastDay, time.MAX_DAY)
+  assert.equal(time.dateKey(extreme.lastMonth), '9999-12-01')
+  assert.equal(extreme.lastYear, 9999)
 })
 
 test('越界定位、拖动后首末节点仍能居中，屏幕不生成范围外的刻度', () => {
-  const range = time.journeyRange(2026)
+  const range = time.journeyRange('2026-12-17', '2023-09-20', '2026-12-13')
   for (const width of [350, 1360]) {
-    for (const [scale, end] of [[.45, '2027-01-01'], [4, '2027-12-01'], [80, '2027-12-31']]) {
+    for (const [scale, end] of [[.45, '2027-01-01'], [4, '2027-02-01'], [80, '2026-12-20']]) {
       const left = time.constrain({ center: time.dayNumber('1709-07-01'), scale }, width, range)
       const right = time.constrain({ center: time.MAX_DAY, scale }, width, range)
-      assert.equal(left.center, range.firstDay)
+      assert.equal(left.center, time.levelBounds(range, time.detailLevel(scale)).start)
       assert.equal(time.dateKey(right.center), end)
       for (const camera of [left, right]) {
         const ticks = time.visibleTicks(camera, width, range)
         assert.ok(ticks.some(t => t.day === camera.center && t.level === time.detailLevel(scale)))
-        assert.ok(ticks.every(t => t.day >= range.firstDay && t.day <= range.lastDay))
+        for (const tick of ticks) {
+          const { start, end } = time.levelBounds(range, tick.level)
+          assert.ok(tick.day >= start && tick.day <= end)
+        }
       }
     }
   }
 })
 
 test('日期定位在窄屏与年鉴边界保持日层，普通日期也可点击', () => {
-  const range = time.journeyRange(2026)
+  const recorded = time.journeyRange('2026-12-17')
   for (const width of [286, 288, 356, 1360]) {
     for (const key of ['1900-01-01', '2024-02-29', '2027-12-31']) {
+      const range = time.includeVisit(recorded, time.dayNumber(key), 'day')
+      assert.equal(time.dateKey(recorded.firstDay), '2026-12-17')
       const camera = time.constrain(time.cameraForDate(time.dayNumber(key), width), width, range)
       assert.equal(time.detailLevel(camera.scale), 'day')
       assert.equal(time.dateKey(camera.center), key)
@@ -133,6 +147,13 @@ test('route periods validate calendar parameters before building a camera', () =
   for (const [year, month] of [['10000', '1'], ['999', '1'], ['2025', '13'], ['2025', '1.5'], ['2025', ['2']], ['2e3', '1']]) {
     assert.equal(time.cameraForRoutePeriod(year, month, NaN, 900), null)
   }
+  const sparse = time.journeyRange('2026-12-17', '2024-02-29', '2024-02-29')
+  const sparseMonth = time.cameraForRoutePeriod('2024', '02', NaN, 900, sparse)
+  assert.equal(time.dateKey(sparseMonth.center), '2024-02-29')
+  const outside = time.cameraForRoutePeriod('2023', '01', NaN, 900, sparse)
+  assert.equal(time.dateKey(outside.center).slice(0, 7), '2023-01')
+  const edge = time.cameraForRoutePeriod('1000', '01', time.MIN_DAY, 900, sparse)
+  assert.equal(time.anchoredZoom(edge, 40, 450, 900, time.includeVisit(sparse, time.MIN_DAY, 'day')).center, time.MIN_DAY)
   const camera = time.cameraForRoutePeriod('2024', '02', NaN, 900)
   assert.equal(time.dateKey(camera.center), '2024-02-15')
   const legacy = time.dayNumber('2025-08-12')

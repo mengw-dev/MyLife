@@ -1,6 +1,7 @@
 import { onBeforeUnmount, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useTimelineStore } from '../stores/timeline'
 import { useTimeline } from './useTimeline'
 import { calendar, cameraForRoutePeriod, constrain, dateKey, dayNumber, detailLevel, type CameraPosition, type JourneyRange } from '../utils/journeyTime'
 import { readJourneyCamera, readJourneyStartPreference, saveJourneyCamera } from './journeyStartPreference'
@@ -14,6 +15,7 @@ export function useJourneyLocation(width: Ref<number>, range: Ref<JourneyRange>,
   const router = useRouter()
   const auth = useAuthStore()
   const timeline = useTimeline()
+  const store = useTimelineStore()
   const internal = new Set<string>()
   // 导航守卫是异步的：跳转尚未完成时相机 settling 仍可能写回 URL 并顶掉本次跳转。
   let leftJourney = false
@@ -26,9 +28,9 @@ export function useJourneyLocation(width: Ref<number>, range: Ref<JourneyRange>,
     if (Number.isFinite(center) && Number.isFinite(offset) && offset >= 0 && offset < 1 && Number.isFinite(scale) && scale > 0) return { center: center + offset, scale }
     const at = typeof route.query.at === 'string' ? route.query.at : ''
     const legacy = dayNumber(at.length === 4 ? `${at}-01-01` : at.length === 7 ? `${at}-01` : at)
-    const periodCamera = cameraForRoutePeriod(route.params.year, route.params.month, legacy, width.value)
+    const periodCamera = cameraForRoutePeriod(route.params.year, route.params.month, legacy, width.value, store.recordedRange)
     if (periodCamera) return periodCamera
-    if (Number.isFinite(legacy)) return constrain({ center: legacy, scale: .65 }, width.value)
+    if (Number.isFinite(legacy)) return { center: legacy, scale: .65 }
     const from = Number(route.query.from)
     if (Number.isInteger(from) && from >= 1000 && from <= 9999) return constrain({ center: dayNumber(`${from}-01-01`) + 365 * 2, scale: .65 }, width.value)
     const user = auth.user
@@ -36,13 +38,18 @@ export function useJourneyLocation(width: Ref<number>, range: Ref<JourneyRange>,
       const saved = readJourneyCamera(user.id, user.trial)
       if (saved) return saved
     }
-    const year = Number(todayKey().slice(0, 4))
-    return constrain({ center: dayNumber(`${year - 2}-07-01`), scale: .65 }, width.value)
+    const recent = store.bounds?.recentDate || store.bounds?.lastDate
+    return recent ? { center: dayNumber(recent), scale: .65 } : { center: dayNumber(todayKey()), scale: 65 }
   }
+  // 在长卷内直接保存月度序言时不会触发路由守卫，也需要重读首尾。
+  watch(() => store.revision, () => {
+    if (!leftJourney) void store.refreshBounds()
+  })
   watch(() => [route.fullPath, auth.generation], () => {
     if (internal.delete(route.fullPath)) return
     if (!JOURNEY_ROUTES.has(String(route.name))) return
     const requested = restoreCameraFromLocation()
+    store.allowVisit(requested.center, detailLevel(requested.scale))
     const camera = constrain(requested, width.value, range.value)
     apply(camera)
     if (camera.center !== requested.center) void saveCameraLocation(camera)
@@ -65,6 +72,6 @@ export function useJourneyLocation(width: Ref<number>, range: Ref<JourneyRange>,
     internal.add(full)
     try { await (push ? router.push(target) : router.replace(target)) } finally { internal.delete(full) }
   }
-  onBeforeUnmount(() => { internal.clear(); removeGuard() })
+  onBeforeUnmount(() => { internal.clear(); removeGuard(); store.visit = null })
   return { saveCameraLocation }
 }

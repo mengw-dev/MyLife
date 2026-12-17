@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useResource } from '@/shared/composables/useResource'
 import { fetchDayDetail, fetchMonthDetail, fetchTimelineYears, fetchYearDetail } from '../api/timeline.api'
 import { useTimelineStore } from '../stores/timeline'
-import type { TimelinePeriodOverview } from '../types/timeline'
+import type { TimelineDayOverview, TimelinePeriodOverview } from '../types/timeline'
 import { calendar, dayNumber, period, type JourneyLevel } from '../utils/journeyTime'
 import { buildJourneyMemory } from '../utils/journeyMemory'
 import { neighboringPeriods, projectEditedDay, type TimelineEdit } from '../utils/preview'
@@ -66,7 +66,7 @@ function memory(day: number, nodeLevel: JourneyLevel) {
   if (edit.dirty && nodeLevel === edit.level && data.value) {
     if (edit.level === 'day') {
       const details = data.value.days.find(item => item.date === key)
-      if (details) row = projectEditedDay(details, edit, saved?.preview)
+      if (details) row = projectEditedDay(details, edit, saved?.preview, saved as TimelineDayOverview | undefined)
     } else if (day === center.value) {
       const profile = {
         diaryCount: 0, studyCount: 0, eventCount: 0, hasRecords: false, ...saved,
@@ -79,14 +79,17 @@ function memory(day: number, nodeLevel: JourneyLevel) {
   return buildJourneyMemory(day, nodeLevel, loading.value ? 'loading' : error.value ? 'error' : 'ready', row)
 }
 const focused = computed(() => Number.isFinite(center.value) ? memory(center.value, level.value) : null)
+// 有照片时天气只在照片内出现；纯文字日记沿用原有的写作氛围预览。
+const showBackdrop = computed(() => weather.value && focused.value?.weatherCode === weather.value
+  && !neighboringPeriods(center.value, 'day').some(p => memory(p.start, 'day').cover))
 </script>
 
 <template>
   <figure class="timeline-preview">
     <figcaption>
-      <div v-if="heading || (weather && focused)" class="weather-control">
+      <div v-if="heading || (level === 'day' && focused)" class="weather-control">
         <strong v-if="heading">{{ heading }}</strong>
-        <button v-if="weather && focused" type="button" role="switch" aria-label="预览天气动效"
+        <button v-if="level === 'day' && focused" type="button" role="switch" aria-label="预览天气动效"
           :aria-checked="showPreviewWeather && !journeyReduced" :disabled="journeyReduced"
           @click="setPreviewWeather(!showPreviewWeather)">
           {{ journeyReduced ? '已减少动效' : '天气动效' }} <i aria-hidden="true" />
@@ -99,7 +102,7 @@ const focused = computed(() => Number.isFinite(center.value) ? memory(center.val
     </figcaption>
     <div v-if="focused" role="img" :aria-label="focused.label + '，' + focused.title">
       <CurvedJourney :position="position" :preview-level="level" :memory="memory" @resize="width = $event || width">
-        <template v-if="weather" #scenery>
+        <template v-if="weather && showBackdrop" #scenery>
           <DiaryPreviewScenery :weather="weather" :month="calendar(center).month" />
         </template>
       </CurvedJourney>

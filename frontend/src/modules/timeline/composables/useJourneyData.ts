@@ -1,7 +1,7 @@
 import { buildJourneyMemory } from '../utils/journeyMemory'
 import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watch, type Ref } from 'vue'
 import type { useTimeline } from './useTimeline'
-import { calendar, period, timeAt, type CameraPosition, type JourneyLevel, type JourneyRange } from '../utils/journeyTime'
+import { calendar, detailLevel, levelBounds, period, timeAt, type CameraPosition, type JourneyLevel, type JourneyRange } from '../utils/journeyTime'
 import type { JourneyMemory } from '../types/journey'
 import type {
   TimelineYearOverview,
@@ -76,14 +76,14 @@ export function useJourneyData(
       queueBucketLoad(key, load)
     }
     // Read the visible range plus a small buffer, never all years or every date's full record.
-    const { firstYear, lastYear, firstDay, lastDay } = range.value
+    const { start: firstDay, end: lastDay } = levelBounds(range.value, detailLevel(camera.scale))
     const left = calendar(Math.max(timeAt(-100, camera, width), firstDay))
     const right = calendar(Math.min(timeAt(width + 100, camera, width), lastDay))
     for (let y = left.year; y <= right.year; y++) {
       const span = camera.scale < .16 ? 20 : 4
       const start = Math.floor(y / span) * span
       include(`years:${start}:${span}`, () =>
-        timeline.years(Math.max(firstYear, start), Math.min(lastYear, start + span - 1)))
+        timeline.years(Math.max(1000, start), Math.min(9999, start + span - 1)))
       if (camera.scale >= 1.55) include(`months:${y}`, () => timeline.year(y))
       if (camera.scale >= 12) for (let m = 1; m <= 12; m++) {
         if ((y === left.year && m < left.month) || (y === right.year && m > right.month)) continue

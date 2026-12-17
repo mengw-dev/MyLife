@@ -6,9 +6,9 @@ import type { EntryType } from '@/modules/timeline/types/timeline'
 import { yearbookApi } from '../api/yearbook.api'
 import { refreshBookmarks, useBookmarks } from '../reading'
 
-const props = defineProps<{ type: EntryType; id: string }>()
+const props = defineProps<{ type: EntryType; id: string; bookmarks?: ReturnType<typeof useBookmarks> }>()
 const auth = useAuthStore()
-const { data, error, loading, retry } = useBookmarks()
+const { data, error, loading, retry } = props.bookmarks ?? useBookmarks()
 const saving = ref(false)
 const folded = computed(() => !!data.value?.some(row => row.type === props.type && row.id === props.id))
 const label = computed(() => error.value ? '重新读取折页' : folded.value ? '抚平折角' : '折起这一页')

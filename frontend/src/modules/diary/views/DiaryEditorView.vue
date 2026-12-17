@@ -48,6 +48,19 @@ const restoredCloud = ref<WrittenFields>()
 const cloudAction = ref(false)
 const cloudMessage = ref('')
 const back = typeof route.query.back === 'string' && /^\/timeline\/day\//.test(route.query.back) ? route.query.back : ''
+function backToReading(date: string) {
+  const path = PATHS.timelineDay(date)
+  if (!back) return fromList
+    ? { path: path + '/diary/' + savedId.value, query: { fromList: route.query.fromList } }
+    : returnToCatalog()
+  const target = router.resolve(back)
+  const query = target.query
+  if (target.name !== 'timeline-day') return { path: path + '/diary/' + savedId.value, query }
+  const outside = (typeof query.types === 'string' && !query.types.split(',').includes('diary'))
+    || (query.stageId && query.stageId !== submitted.value?.stageId)
+  return { path, query: { ...query, focusType: 'diary', focusId: savedId.value,
+    temporary: outside ? '1' : query.temporary, resumeDate: outside ? target.params.date : query.resumeDate } }
+}
 const fromList = !back && isEdit ? listOrigin(route.query.fromList, PATHS.diaries) : undefined
 const returnToCatalog = () => ({name:'library',query:{...route.query, draft:undefined, back:undefined, fromList:undefined,
   focusDate:submitted.value?.recordDate, item:savedId.value ? 'diary-'+savedId.value : undefined}})
@@ -250,7 +263,7 @@ function retryCreation() {
   <section class="editor-page scroll-page">
     <div class="editor-nav">
       <button type="button" class="back-link quiet-button" :disabled="editorBusy || uploading" @click="cancel">
-        {{ fromList ? '← 返回查找日记' : back && router.resolve(back).name === 'timeline-day' ? '← 返回当天' : back || savedId ? '← 返回阅读' : '← 返回记录目录' }}
+        {{ fromList ? '← 返回查找日记' : back && router.resolve(back).name === 'timeline-day' ? '← 返回当天' : back || savedId ? '← 返回阅读' : '← 返回记录库' }}
       </button>
       <button v-if="initial && state !== 'saved' && openPreview" type="button" class="preview-link quiet-button" @click="openPreview()">查看预览</button>
     </div>
@@ -272,7 +285,7 @@ function retryCreation() {
           <button v-if="state === 'saved-stale'" type="button" class="quiet-button" :disabled="checking" @click="refreshSavedDiaryDay">刷新时间线</button>
           <RouterLink class="quiet-button" :to="'/timeline/day/' + submitted.recordDate">{{ state === 'uncertain' ? '核对当日记录' : '查看这一天' }}</RouterLink>
           <RouterLink v-if="state !== 'uncertain'" class="quiet-button" :to="{path:'/timeline',query:{center:submitted.recordDate,scale:'55'}}">在年鉴中查看</RouterLink>
-          <RouterLink v-if="state !== 'uncertain'" class="primary-link" :to="back ? {path:'/timeline/day/'+submitted.recordDate+'/diary/'+savedId,query:router.resolve(back).query} : fromList ? {path:PATHS.timelineDay(submitted.recordDate)+'/diary/'+savedId,query:{fromList:route.query.fromList}} : returnToCatalog()">返回阅读</RouterLink>
+          <RouterLink v-if="state !== 'uncertain'" class="primary-link" :to="backToReading(submitted.recordDate)">返回阅读</RouterLink>
         </div>
       </div>
       <div v-if="cloudStatus && state === 'idle'" class="cloud-notice">

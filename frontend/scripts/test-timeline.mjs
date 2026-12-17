@@ -43,7 +43,7 @@ test('年鉴错误数跟随视口，重访缓存、移出失败区和重试都�
   const { journeyRange } = await server.ssrLoadModule('/src/modules/timeline/utils/journeyTime.ts')
   const scope = effectScope()
   let offline = true
-  const data = scope.run(() => useJourneyData(ref('all'), ref(journeyRange(2050)), {
+  const data = scope.run(() => useJourneyData(ref('all'), ref(journeyRange('2050-01-01', '2017-01-01', '2049-01-01')), {
     years: async from => {
       if (offline && from === 2040) throw new Error('读取失败')
       return []
@@ -174,4 +174,38 @@ test('Mock 月度标题独立于代表记录并按账号读取', async () => {
   await request('put', profileUrl, { title: null, summary: null, expectedVersion: 2 })
   assert.equal((await request('get', profileUrl)).summary, null)
   assert.equal((await request('get', monthUrl)).title, null)
+})
+
+test('日图与标题分别占位：连续拖动、缩放、窄屏下不撞图，不跨出视口', async () => {
+  const { layoutDayPhotos } = await server.ssrLoadModule('/src/modules/timeline/utils/dayPhotos.ts')
+  for (const width of [320, 390, 1366]) for (const scale of [32, 42, 60, 80, 100]) {
+    for (let center = -.9; center < 1; center += .03) {
+      const points = Array.from({ length: 41 }, (_, i) => ({ day: i - 20, x: width / 2 + (i - 20 - center) * scale, y: 190 }))
+      const images = layoutDayPhotos(points, width, center)
+      assert.ok(images.length >= 2)
+      let last = -2
+      for (const image of images) {
+        assert.ok(image.point.x - image.width / 2 >= last + 5.99)
+        last = image.point.x + image.width / 2
+        assert.ok(last <= width)
+      }
+    }
+  }
+  const anchors = [0, 1, 2].map(day => ({ day, x: 100 + day * 80, y: 190 }))
+  const images = layoutDayPhotos(anchors, 360, 1)
+  assert.equal(images.length, 3)
+  assert.ok(images[1].width > images[0].width)
+  assert.ok(images[1].width < layoutDayPhotos([anchors[1]], 360, 1)[0].width)
+})
+
+test('预览按原始计数计算改期和编辑，无天气不算冲突，其他记录的天气不能被覆盖', () => {
+  const detail = snapshotTimeline(snapshot).day('2024-02-29')
+  const edit = { level: 'day', type: 'diary', id: '1', originDate: detail.date, date: detail.date,
+    title: '编辑', content: '', originalWeather: 'SUNNY', weatherCode: 'LIGHT_RAIN' }
+  const forecast = (weatherCounts, change = {}) => projectEditedDay(detail, { ...edit, ...change }, null, { weatherCounts }).weatherCode
+  assert.equal(forecast({ SUNNY: 1 }), 'LIGHT_RAIN')
+  assert.equal(forecast({ SUNNY: 2 }), null)
+  assert.equal(forecast({ SUNNY: 1, LIGHT_RAIN: 2 }), 'LIGHT_RAIN')
+  assert.equal(forecast({ SUNNY: 1, HEAVY_SNOW: 1 }, { weatherCode: null }), 'HEAVY_SNOW')
+  assert.equal(forecast({ SUNNY: 1, CLOUDY: 1 }, { date: '2024-03-01' }), 'CLOUDY')
 })

@@ -5,18 +5,59 @@ export const MAX_DAY = Date.UTC(9999, 11, 31) / DAY_MS
 export const MAX_SCALE = 100
 export type JourneyLevel = 'year' | 'month' | 'day'
 export interface CameraPosition { center: number; scale: number }
-export interface JourneyRange { firstYear: number; lastYear: number; firstDay: number; lastDay: number }
+export interface JourneyRange {
+  firstYear: number
+  lastYear: number
+  firstMonth: number
+  lastMonth: number
+  firstDay: number
+  lastDay: number
+}
 
-// 只限定年鉴浏览。保留日期字段的完整取值范围，已有记录可以拓宽两端。
-export function journeyRange(currentYear: number, firstDate?: string | null, lastDate?: string | null): JourneyRange {
-  const firstYear = Math.min(1900, firstDate ? Number(firstDate.slice(0, 4)) : 1900)
-  const lastYear = Math.max(currentYear + 1, lastDate ? Number(lastDate.slice(0, 4)) : currentYear + 1)
+// 年月资料可以延伸概览，但不能凭空给正文增加一个有记录的日期。
+export function journeyRange(
+  today: string,
+  firstDate?: string | null,
+  lastDate?: string | null,
+  firstRecordDate = firstDate,
+  lastRecordDate = lastDate,
+): JourneyRange {
+  const first = dayNumber(firstDate || today)
+  const last = calendar(dayNumber(lastDate || today))
   return {
-    firstYear, lastYear,
-    firstDay: Date.UTC(firstYear, 0, 1) / DAY_MS,
-    lastDay: Date.UTC(lastYear, 11, 31) / DAY_MS,
+    firstYear: calendar(first).year,
+    lastYear: Math.min(9999, last.year + 1),
+    firstMonth: period(first, 'month').start,
+    lastMonth: Math.min(Date.UTC(last.year, last.month + 1, 1) / DAY_MS, Date.UTC(9999, 11, 1) / DAY_MS),
+    firstDay: dayNumber(firstRecordDate || today),
+    lastDay: Math.min(MAX_DAY, dayNumber(lastRecordDate || today) + 7),
   }
 }
+
+export function levelBounds(range: JourneyRange, level: JourneyLevel) {
+  if (level === 'year') return {
+    start: Date.UTC(range.firstYear, 0, 1) / DAY_MS,
+    end: Date.UTC(range.lastYear, 0, 1) / DAY_MS,
+  }
+  if (level === 'month') return { start: range.firstMonth, end: range.lastMonth }
+  return { start: range.firstDay, end: range.lastDay }
+}
+
+// 临时补写点只影响这次浏览，既不写入资料范围也不参与页码计算。
+export function includeVisit(range: JourneyRange, day: number, level: JourneyLevel): JourneyRange {
+  const { year } = calendar(day)
+  const month = period(day, 'month').start
+  const date = Math.floor(day)
+  return {
+    firstYear: Math.min(range.firstYear, year),
+    lastYear: Math.max(range.lastYear, year),
+    firstMonth: level === 'year' ? range.firstMonth : Math.min(range.firstMonth, month),
+    lastMonth: level === 'year' ? range.lastMonth : Math.max(range.lastMonth, month),
+    firstDay: level !== 'day' ? range.firstDay : Math.min(range.firstDay, date),
+    lastDay: level !== 'day' ? range.lastDay : Math.max(range.lastDay, date),
+  }
+}
+
 export interface TimeTick { key: string; day: number; level: JourneyLevel; label: string; opacity: number; labelOpacity: number; priority: number }
 
 export function dayNumber(key: string): number {
@@ -45,17 +86,17 @@ export function constrain(camera: CameraPosition, width: number, range?: Journey
   const scale = clamp(camera.scale, minScale(width), MAX_SCALE)
   if (range) {
     // 末年的节点在一月，收住最后一个可见节点，避免越过它后留下整屏空白。
-    const lastTick = period(range.lastDay, detailLevel(scale)).start
-    return { scale, center: clamp(camera.center, range.firstDay, lastTick) }
+    const { start, end } = levelBounds(range, detailLevel(scale))
+    return { scale, center: clamp(camera.center, start, end) }
   }
   const half = width / (2 * scale)
   return { scale, center: clamp(camera.center, MIN_DAY + half, MAX_DAY - half) }
 }
 export const screenX = (day: number, camera: CameraPosition, width: number) => width / 2 + (day - camera.center) * camera.scale
 export const timeAt = (x: number, camera: CameraPosition, width: number) => camera.center + (x - width / 2) / camera.scale
-export function anchoredZoom(camera: CameraPosition, scale: number, x: number, width: number): CameraPosition {
+export function anchoredZoom(camera: CameraPosition, scale: number, x: number, width: number, range?: JourneyRange): CameraPosition {
   const next = clamp(scale, minScale(width), MAX_SCALE)
-  return constrain({ center: timeAt(x, camera, width) - (x - width / 2) / next, scale: next }, width)
+  return constrain({ center: timeAt(x, camera, width) - (x - width / 2) / next, scale: next }, width, range)
 }
 export function detailLevel(scale: number): JourneyLevel { return scale >= 32 ? 'day' : scale >= 2.5 ? 'month' : 'year' }
 // 主动定位必须落到日层，即使窄屏也让普通日期的标签保持可点。
@@ -96,7 +137,7 @@ export function insidePeriod(day: number, level: 'year' | 'month', width: number
   }
 }
 
-export function cameraForRoutePeriod(year: unknown, month: unknown, legacyDay: number, width: number) {
+export function cameraForRoutePeriod(year: unknown, month: unknown, legacyDay: number, width: number, range?: JourneyRange) {
   if (typeof year !== 'string' || !/^[1-9]\d{3}$/.test(year)) return null
   const hasMonth = month !== undefined && month !== ''
   if (hasMonth && (typeof month !== 'string' || !/^(0?[1-9]|1[0-2])$/.test(month))) return null
@@ -104,14 +145,22 @@ export function cameraForRoutePeriod(year: unknown, month: unknown, legacyDay: n
   const monthKey = hasMonth ? String(month).padStart(2, '0') : '01'
   const start = dayNumber(year + '-' + monthKey + '-01')
   const frame = insidePeriod(start, hasMonth ? 'month' : 'year', width)
-  return constrain({ ...frame, center: Number.isFinite(legacyDay) ? legacyDay : frame.center }, width)
+  if (Number.isFinite(legacyDay)) return { ...frame, center: legacyDay }
+  // 打开月份或年份时，优先给该段已有的刻度取景，不因月中或年中这个默认焦点人为扩大首尾。
+  if (range) {
+    const { start: first, end: last } = levelBounds(range, hasMonth ? 'day' : 'month')
+    const { end } = period(start, hasMonth ? 'month' : 'year')
+    if (first < end && last >= start) return constrain(frame, width, range)
+  }
+  return frame
 }
 
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 /** Visible ticks only; blending happens in one coordinate system, never by replacing scenes. */
 export function visibleTicks(camera: CameraPosition, width: number, range?: JourneyRange): TimeTick[] {
-  const left = Math.max(timeAt(-140, camera, width), range?.firstDay ?? MIN_DAY)
-  const right = Math.min(timeAt(width + 140, camera, width), range?.lastDay ?? MAX_DAY)
+  const bounds = range && levelBounds(range, detailLevel(camera.scale))
+  const left = Math.max(timeAt(-140, camera, width), bounds?.start ?? MIN_DAY)
+  const right = Math.min(timeAt(width + 140, camera, width), bounds?.end ?? MAX_DAY)
   const first = calendar(left), last = calendar(right), ticks: TimeTick[] = []
   const monthAlpha = smooth(48, 96, camera.scale * 30)
   const dayAlpha = smooth(12, 36, camera.scale)
@@ -132,7 +181,11 @@ export function visibleTicks(camera: CameraPosition, width: number, range?: Jour
     const label = `${c.day} 日`
     ticks.push({ key: dateKey(day), day, level: 'day', label, opacity: dayAlpha, labelOpacity: dayAlpha * density, priority: c.day === 1 ? 4 : major ? 3 : 1 })
   }
-  return ticks
+  if (!range) return ticks
+  return ticks.filter(tick => {
+    const { start, end } = levelBounds(range, tick.level)
+    return tick.day >= start && tick.day <= end
+  })
 }
 
 export interface TickLabel extends TimeTick { x: number; y: number; width: number; height: number; fontSize: number }
