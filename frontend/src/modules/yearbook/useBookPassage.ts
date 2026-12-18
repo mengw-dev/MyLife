@@ -4,7 +4,7 @@ import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { useAuthStore } from '@/stores/auth'
 import { bookInMotion, bookPage, isCoverRequested } from './turnState'
 import { captureSpread } from './stackTurn'
-import { printableScene } from '@/modules/timeline/composables/useJourneyPreferences'
+import { useJourneyMotion } from '@/modules/timeline/composables/useJourneyPreferences'
 import { useReadingModes } from './readingModes'
 import { turnPlan } from './turnGeometry'
 import { prepareSeal, type Seal } from './bookSeal'
@@ -14,6 +14,7 @@ const scroll = new Set(['timeline', 'timeline-year', 'timeline-month'])
 // 用长驻布局承接两个路由。只保留当前画面和页码差，不复制或请求中间各日的内容。
 export function useBookPassage() {
   const reading = useReadingModes()
+  const animateJourney = useJourneyMotion(reading)
   const router = useRouter()
   const auth = useAuthStore()
   const busy = ref(false)
@@ -70,7 +71,7 @@ export function useBookPassage() {
     swapping.value = departing || returning || (fromDay && toDay)
     if (!swapping.value || document.hidden || reducedMotion.value) return
     if (!reading.animate || (fromDay && !reading.bookFor(from.query.source)) ||
-        (toDay && !reading.bookFor(to.query.source)) || ((departing || returning) && (!reading.modes.journey || !printableScene.value))) return
+        (toDay && !reading.bookFor(to.query.source)) || ((departing || returning) && !animateJourney.value)) return
     const start = fromDay ? bookPage(from.params.date) : 0
     const end = toDay ? bookPage(to.params.date) : 0
     if (!sealing.value && ((fromDay && !start) || (toDay && !end))) return

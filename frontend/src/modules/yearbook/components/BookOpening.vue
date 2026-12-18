@@ -170,7 +170,9 @@ defineExpose({ advance, step, turning })
     @keydown.left.exact.prevent="!$event.repeat && step === 'spread' && turn('closed')">
     <header>
       <span class="cover-preference" :inert="closing || step === 'revealing'"><CoverSwitch /></span>
-      <button type="button" class="skip" @click="skip">跳过　×</button>
+      <button v-if="!reducedMotion || step === 'closed' || !data" type="button" class="skip" @click="skip">
+        {{ reducedMotion ? '进入长卷 →' : '跳过　×' }}
+      </button>
     </header>
     <div v-if="!data" class="notice" role="status">
       <button v-if="error" type="button" @click="retry">封面读取失败，点击重试</button>
@@ -195,7 +197,7 @@ defineExpose({ advance, step, turning })
             :source="paper" :viewport="viewport" :duration="revealMs" />
         </div>
         <div class="leaf">
-          <button type="button" class="cover" :inert="step !== 'closed'" aria-label="翻开封面" @click="advance">
+          <button type="button" class="cover" :inert="step !== 'closed'" :aria-label="reducedMotion ? '阅读序言' : '翻开封面'" @click="advance">
             <span aria-hidden="true" class="page-edge"></span>
             <i>MyLife</i>
             <strong :class="{ long: data.cover.title.length > 6, extended: data.cover.title.length > 14 }">{{ data.cover.title }}</strong>
@@ -210,7 +212,7 @@ defineExpose({ advance, step, turning })
       </div>
       <footer v-if="step === 'spread' && !closing" :inert="turning">
         <button type="button" class="previous" :aria-disabled="turning" @click="turn('closed')">‹　封面</button>
-        <button type="button" class="next" :aria-disabled="turning" @click="advance">继续浏览　→</button>
+        <button type="button" class="next" :aria-disabled="turning" @click="advance">{{ reducedMotion ? '进入长卷 →' : '继续浏览　→' }}</button>
       </footer>
     </template>
   </section>

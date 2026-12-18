@@ -72,7 +72,7 @@ async function save() {
     })
     if (generation !== auth.generation) return
     opened.value = false
-    ElMessage.success('已保存，在岁月长卷中合上年鉴即可查看封面')
+    ElMessage.success('已保存，可在岁月长卷中查看封面')
   } catch (cause) {
     conflict.value = cause instanceof ApiError && cause.code === 40901
     error.value = cause instanceof Error ? cause.message : '未能保存，请重试。'

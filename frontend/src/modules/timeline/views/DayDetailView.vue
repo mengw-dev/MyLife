@@ -11,6 +11,7 @@ import RecordKind from '@/shared/components/RecordKind.vue'
 import DateField from '@/shared/components/DateField.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import { useBookmarks } from '@/modules/yearbook/reading'
+import { useJourneyMotion } from '../composables/useJourneyPreferences'
 import { useReadingModes } from '@/modules/yearbook/readingModes'
 import { useDayTurns } from '@/modules/yearbook/useDayTurns'
 import { paperDepth } from '@/modules/yearbook/turnGeometry'
@@ -25,6 +26,7 @@ const route = useRoute()
 const router = useRouter()
 const store = useTimelineStore()
 const reading = useReadingModes()
+const animateJourney = useJourneyMotion(reading)
 const book = computed(() => reading.bookFor(route.query.source))
 const desktop = typeof window !== 'undefined' && window.matchMedia?.('(min-width:900px)')
 const wide = ref(!!desktop && desktop.matches)
@@ -108,7 +110,7 @@ function jumpToPage() {
       <div class="calendar-nav">
         <DateField label="选择日期" required inline :model-value="date" @update:model-value="select($event)" />
       </div>
-      <button v-if="book" type="button" class="close-yearbook" @click="closeBook">合上年鉴</button>
+      <button v-if="book" type="button" class="close-yearbook" @click="closeBook">{{ animateJourney ? '合上年鉴' : '查看封面' }}</button>
     </nav>
     <section ref="surface" class="day-spread" :style="thickness" :data-page="page" :data-total="total"
       aria-label="正文书页" data-yearbook-page :data-printing="loading || undefined" @touchstart.passive="!composing && swipeStart($event)" @touchend.passive="!composing && swipeEnd($event)"

@@ -198,10 +198,11 @@ test('花下石阶按画面位移起风，反向有惯性，停下后衰减，�
   assert.ok(Math.abs(wind.gust) < .001 && Math.abs(wind.sway) < .35)
 })
 
-test('只有提供印刷图层的风景启用开合动效，切换场景立即生效', async t => {
+test('只有花下石阶和湖畔启用开合动效，窗雨和初雪不使用湖畔的纸面', async t => {
   const { timeline } = await loadPreferences(t, { getItem: () => null, setItem() {} })
+  const motion = timeline.useJourneyMotion({ animate: true, modes: { journey: true } })
   for (const scene of timeline.timelineScenes) {
     timeline.setTimelineScene(scene.value)
-    assert.equal(timeline.printableScene.value, ['steps', 'lake', 'rain', 'snow'].includes(scene.value), scene.label)
+    assert.equal(motion.value, ['steps', 'lake'].includes(scene.value), scene.label)
   }
 })

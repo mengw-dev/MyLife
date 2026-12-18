@@ -24,7 +24,7 @@ import { useBookArrival } from '../composables/useBookArrival'
 import { useJourneyCamera } from '../composables/useJourneyCamera'
 import { useJourneyData } from '../composables/useJourneyData'
 import { useJourneyLocation } from '../composables/useJourneyLocation'
-import { journeyReduced, printableScene, takeSceneMotionHint } from '../composables/useJourneyPreferences'
+import { journeyReduced, takeSceneMotionHint, useJourneyMotion } from '../composables/useJourneyPreferences'
 import { useTimeline } from '../composables/useTimeline'
 import { useTimelineStore } from '../stores/timeline'
 import { calendar, cameraForDate, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
@@ -41,7 +41,8 @@ const index = usePageIndex()
 bindBookPages(() => index.dates.value)
 const coverOpen = ref(takeCover(route.fullPath, auth.generation) || (reading.modes.journey && ['/', '/timeline', '/login'].includes(entry.path) &&
   !Object.keys(entry.query).length && !entry.hash && takeFirstOpening()))
-const skipBookMotion = computed(() => journeyReduced.value || !reading.animate || !reading.modes.journey || !printableScene.value)
+const animateJourney = useJourneyMotion(reading)
+const skipBookMotion = computed(() => !animateJourney.value)
 const arrival = useBookArrival(coverOpen, skipBookMotion)
 function openTimeline(skip = false) {
   // 导航栏和账号菜单始终可操作，翻页结束不能把用户从这些位置拉回画布。
@@ -272,7 +273,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   <div ref="page" class="journey-page" :data-arrival="arrival.phase.value"
     @pointerdown="markGestureSeen" @wheel.passive="markGestureSeen">
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :print-scenery="!skipBookMotion" :arrival="arrival.phase.value" :star-source="arrival.source.value" @marked="arrival.dry" @landed="arrival.land" @dried="arrival.seal"
+    <CurvedJourney :print-scenery="animateJourney" :arrival="arrival.phase.value" :star-source="arrival.source.value" @marked="arrival.dry" @landed="arrival.land" @dried="arrival.seal"
       @finish="finishArrival"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @read-day="openDay(dateKey($event))" @inspect="showPeriodPreview">
       <template #book="{ viewport, paperReady }">
@@ -309,7 +310,11 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
         <button v-if="level !== 'year'" type="button" class="parent-view" @click="zoomOutPeriod">↑ {{ level === 'day' ? '返回月份' : '返回年份' }}</button>
         <button type="button" class="parent-view" @click="openFocusedSummary">{{ focusedSummaryLabel }}</button>
       </p>
-      <div class="memory-actions book-tools">
+      <div v-if="coverOpen && !animateJourney" class="memory-actions book-tools">
+        <span role="status">静态封面</span>
+        <button type="button" class="read-preface" @click="book?.advance()">阅读序言 →</button>
+      </div>
+      <div v-else class="memory-actions book-tools">
         <button :inert="coverOpen" type="button" @click="discovery = 'today'">那年今日</button>
         <button :inert="coverOpen" type="button" class="random-page" @click="discovery = 'random'">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -319,7 +324,8 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
           随手翻一页
         </button>
         <button v-if="coverOpen && !arrival.closing.value && !book?.turning" type="button" class="open-book" @click="book?.advance()"><Reading />打开年鉴</button>
-        <button v-else-if="reading.modes.journey" type="button" class="close-book" @click="closeBook"><Notebook />合上年鉴</button>
+        <button v-else-if="animateJourney" type="button" class="close-book" @click="closeBook"><Notebook />合上年鉴</button>
+        <button v-else-if="reading.modes.journey" type="button" class="view-cover" @click="closeBook">查看封面</button>
       </div>
     </footer>
     <AppDialog :icon="Reading" v-if="chosen" :visible="true" width="560px" :title="chosen.label" :before-close="closeMemory" @close="selected = null">
@@ -336,8 +342,9 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   display:inline-flex; align-items:center; gap:7px; padding:6px 10px; min-height:40px;
   background:none; color:var(--ink-2); border:0; border-radius:10px; font:var(--type-meta);
 }
-.memory-actions :is(.close-book,.open-book) { order:3; justify-content:center; min-inline-size:102px; }
+.memory-actions :is(.close-book,.open-book,.view-cover) { order:3; justify-content:center; min-inline-size:102px; }
 .memory-actions :is(.close-book,.open-book) svg { width:18px; height:18px; }
+.memory-actions .read-preface { margin-inline-start:10px; color:var(--accent-deep); }
 .memory-actions .open-book,.memory-actions button:hover { color:var(--warm); }
 .journey-context[inert],.memory-actions [inert] { visibility:hidden; }
 .journey-page[data-sealing] :deep(.yearbook-opening), .journey-page[data-sealing] .journey-footer { visibility:hidden; }

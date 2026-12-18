@@ -24,7 +24,7 @@ const group = useId()
       </span>
     </label>
   </fieldset>
-  <p class="intensity-hint">开启翻页动效后，「风景入纸」仅在开合年鉴时将风景印上纸面。「直接切换」跳过开合年鉴和进出长卷的动画。两种背景下，正文之间都可翻页。</p>
+  <p class="intensity-hint">「风景入纸」仅在开合年鉴时呈现。「直接切换」使用静态封面，进出长卷不播放动画。正文翻页不受风景选择影响。</p>
   <div v-if="timelineScene === 'lake'" class="motion-option">
     <input :id="group + '-seasons'" type="checkbox" :checked="seasonalLake" @change="setSeasonalLake(!seasonalLake)">
     <label :for="group + '-seasons'">湖畔随年鉴月份换季，年份总览保留原景</label>
