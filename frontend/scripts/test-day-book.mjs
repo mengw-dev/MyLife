@@ -96,3 +96,27 @@ test('月份定位按自然月闭区间取数，覆盖闰日与年末', async ()
   assert.deepEqual(chapterRange('2025-12'), { from: '2025-12-01', to: '2025-12-31' })
   assert.equal(chapterRange('2026-13'), undefined)
 })
+
+test('旧日记入口只带回列表条件，并按记录库页长定位', async () => {
+  const { diaryCatalog, diaryOrigin } = await server.ssrLoadModule('/src/modules/library/diaryLinks.ts')
+  const { readScope } = await server.ssrLoadModule('/src/modules/search/scope.ts')
+  const scope = { from: '2026-01-02', to: '2026-01-31', stageId: '98' }
+  const legacy = diaryCatalog({ ...scope, keyword: '一月', page: '3', draft: 'other', item: 'event-5' })
+  assert.deepEqual(legacy, { name: 'library', query: { ...scope, types: 'diary', q: '一月', page: 2 } })
+  assert.deepEqual(readScope(legacy.query), scope)
+  assert.deepEqual(readScope({ from: '2026-02-30', stageId: '0' }),
+    { from: undefined, to: undefined, stageId: undefined })
+  const fromSearch = '/search?q=雨&types=diary&page=3'
+  assert.deepEqual(diaryOrigin({ fromSearch }, '2026-01-03'), { source: 'search', back: fromSearch })
+  assert.equal(diaryOrigin({ fromSearch: '/search-fake' }, '2026-01-03').back, undefined)
+  const fromDay = '/timeline/day/2026-01-03?source=catalog&back=/manage/library&draft=x'
+  assert.deepEqual(diaryOrigin({ fromDay }, '2026-01-03'), { source: 'catalog', back: '/manage/library' })
+})
+
+test('记录库的区间筛选排除知识笔记和独立照片，保留阶段及手动指定的类型', async () => {
+  const { scopedParams } = await server.ssrLoadModule('/src/modules/library/library.ts')
+  const scope = { stageId: '9', to: '2026-01-31' }
+  assert.deepEqual(scopedParams('照片', 'diary', scope), { q: '照片', types: 'diary', ...scope, pageSize: 20 })
+  assert.deepEqual(scopedParams('', '', scope).types.split(',').sort(), ['diary', 'event', 'study'])
+  assert.throws(() => scopedParams('', 'note', scope))
+})

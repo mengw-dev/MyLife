@@ -74,7 +74,7 @@ const folded = computed(() => new Set(data.value?.map(itemKey)))
                   <template v-for="(row, index) in records" :key="itemKey(row)">
                     <div v-show="!index || expanded.has(date)" class="catalog-line">
                       <RouterLink :to="bookPage(row, date, $route.fullPath, true)" :data-key="itemKey(row)"
-                        :aria-current="current === itemKey(row) ? 'true' : undefined" @click="$emit('select', row)">
+                        @click="$emit('select', row)">
                         <RecordKind :type="row.type" icon-only />
                         <span class="entry-title" :title="row.title || undefined">{{ row.title || ENTRY_LABELS[row.type] }}</span>
                         <svg v-if="row.coverMediaId || row.illustrationId" class="picture" viewBox="0 0 20 20" role="img" aria-label="有照片">
@@ -145,8 +145,12 @@ h2 { font:600 20px/1.5 var(--font-serif); color:var(--warm); padding-block:8px; 
 .chapter small { margin-left:auto; font:var(--type-meta); color:var(--muted); }
 .months { display:grid; grid-template-columns:repeat(3,1fr); padding-bottom:10px; gap:3px; }
 .months button { justify-content:center; min-height:32px; border-radius:8px; font:var(--type-meta); }
-.chapters button:is(:hover,[aria-current]) { color:var(--warm); }
-.months button:is(:hover,[aria-current]) { background:var(--accent-soft); color:var(--accent-deep); }
+.chapter[aria-current] { color:var(--warm); }
+.months button[aria-current] {
+  color:var(--accent-deep);
+  background:color-mix(in srgb,var(--accent) 13%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 28%,transparent);
+}
 @media(min-width:721px) {
   .chapters {
     position:sticky; top:10px; max-height:calc(100cqh - 10px); overflow-y:auto;
@@ -169,7 +173,17 @@ h2 { font:600 20px/1.5 var(--font-serif); color:var(--warm); padding-block:8px; 
 time { padding:9px 0 0; font:500 clamp(21px,1.9vw,26px)/1.2 var(--font-numeral); color:var(--muted); }
 .catalog-line { position:relative; min-height:44px; display:flex; align-items:center; gap:var(--row-gap); }
 .catalog-line a { color:var(--ink); display:flex; min-width:0; align-items:center; gap:7px; flex:1; min-height:41px; padding:5px 7px; border-radius:7px; }
-a:is(:hover,:focus-visible,[aria-current]) { background:color-mix(in srgb,var(--accent-soft) 45%,transparent); color:var(--accent-deep); }
+@media (hover:hover) {
+  .chapter:hover { color:var(--warm); }
+  .months button:not([aria-current]):hover, .catalog-line a:hover {
+    background:color-mix(in srgb,var(--accent) 7%,transparent);
+  }
+}
+.catalog-line a:focus-visible {
+  outline:2px solid color-mix(in srgb,var(--accent) 80%,transparent);
+  outline-offset:-2px;
+}
+.catalog-line a:active { background:color-mix(in srgb,var(--accent) 16%,transparent); }
 .catalog-line a::after { content:''; position:absolute; inset:0; }
 .catalog-line > :last-child { position:relative; }
 .entry-title { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:500 clamp(16px,1.4vw,19px)/1.55 var(--font-serif); overflow-wrap:anywhere; }

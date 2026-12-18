@@ -13,6 +13,7 @@ import DayContents from '@/modules/yearbook/components/DayContents.vue'
 import ReadingMode from '@/modules/yearbook/components/ReadingMode.vue'
 import { useSearchMode } from '../composables/useSearchMode'
 import IndexPhoto from '../components/IndexPhoto.vue'
+import { readScope } from '../scope'
 import SearchDateRange from '../components/SearchDateRange.vue'
 import LifeStageSelect from '@/modules/life-stage/components/LifeStageSelect.vue'
 import { findSearchPage } from '../composables/findSearchPage'
@@ -104,20 +105,12 @@ const folios = computed(() => {
   })
 })
 const notice = ref('')
-const selectedHit = ref('')
 const total = ref(0)
 const loading = ref(false)
 const error = ref(false)
 const appliedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 200) : '')
 const appliedType = computed(() => typeOptions.find(option => option.value === route.query.types)?.value || '')
-const appliedScope = computed(() => {
-  const { from, to, stageId } = route.query
-  return {
-    from: typeof from === 'string' && validDateKey(from) ? from : undefined,
-    to: typeof to === 'string' && validDateKey(to) ? to : undefined,
-    stageId: typeof stageId === 'string' && /^[1-9]\d{0,18}$/.test(stageId) ? stageId : undefined,
-  }
-})
+const appliedScope = computed(() => readScope(route.query))
 const hasQuery = computed(() => !!(appliedKeyword.value || appliedType.value || Object.values(appliedScope.value).some(Boolean)))
 let requestVersion = 0
 onScopeDispose(() => { requestVersion++ })
@@ -163,7 +156,7 @@ const startEntry = computed(() => {
   if (appliedKeyword.value || Object.values(appliedScope.value).some(Boolean)) return
   const createDate = { createDate: todayKey() }
   switch (appliedType.value) {
-    case 'diary': return { label: '写日记', to: PATHS.diaryNew }
+    case 'diary': return { label: '写日记', to: { name: 'library-new', query: { back: route.fullPath } } }
     case 'note': return { label: '写笔记', to: PATHS.noteNew }
     case 'study': return { label: '记下学习', to: { path: PATHS.studyRecords, query: createDate } }
     case 'event': return { label: '记录事件', to: { path: PATHS.events, query: createDate } }
@@ -177,7 +170,7 @@ async function runSearch(p: number) {
   const keyword = appliedKeyword.value
   loading.value = true
   error.value = false
-  selectedHit.value = notice.value = ''
+  notice.value = ''
   try {
     const res = await search({ q: keyword, types: appliedType.value || undefined, ...appliedScope.value, page: p, pageSize: pageSize.value })
     if (version !== requestVersion) return
@@ -229,7 +222,6 @@ async function runSearch(p: number) {
     const hits = list.value?.querySelectorAll<HTMLButtonElement>('.result-hit')
     const row = Array.from(hits || []).find(hit => hit.dataset.hit === saved.hit)
     if (row) {
-      selectedHit.value = saved.hit
       row.focus({ preventScroll: true })
       if (saved.relocated || records.value.find(item => item.type === kind && item.id === id)?.date !== saved.date) {
         row.scrollIntoView({ block: 'nearest' })
@@ -325,10 +317,9 @@ function readPage(entry: Pick<SearchItem, 'type' | 'id' | 'date'>) {
 }
 
 function openSearchResult(item: SearchItem, album = false) {
-  selectedHit.value = item.type + '-' + item.id
   try {
     sessionStorage.setItem(scrollKey.value, JSON.stringify({
-      path: router.resolve({ path: route.path, query: route.query }).fullPath, hit: selectedHit.value, date: item.date, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
+      path: router.resolve({ path: route.path, query: route.query }).fullPath, hit: item.type + '-' + item.id, date: item.date, listTop: list.value?.scrollTop ?? 0, pageTop: window.scrollY,
     }))
   } catch { /* The query still restores the search results. */ }
   const fromSearch = route.fullPath
@@ -415,14 +406,14 @@ function openSearchResult(item: SearchItem, album = false) {
       description="换个关键词，或清除筛选查看全部内容。" action="清除筛选"
       @action="navigateSearch('', '', 1, pageSize, { from: undefined, to: undefined, stageId: undefined })" />
     <CollectionEmpty v-else-if="!records.length" compact title="年鉴里还没有记录"
-      description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new' })" />
+      description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new', query: { back: route.fullPath } })" />
     <ul v-else ref="list" :class="{ indexed: asIndex, querying: appliedKeyword }" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
       <li v-for="(item, position) in records" v-show="dayRows(item)[0] === item || expanded.has(item.date)" :key="`${item.type}-${item.id}`">
         <h3 v-if="asIndex && item.date.slice(0, 7) !== records[position - 1]?.date.slice(0, 7)" class="month-heading">
           {{ item.date.slice(0, 4) }} 年 {{ Number(item.date.slice(5, 7)) }} 月
         </h3>
         <div class="hit-row">
-          <button type="button" class="result-hit reading-row" :aria-current="selectedHit === item.type + '-' + item.id || undefined" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
+          <button type="button" class="result-hit reading-row" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
             <time :datetime="item.date" :class="{ compact: !asIndex }" class="day-number" :aria-label="item.date">
               <strong>{{ asIndex ? item.date.slice(8) : item.date.slice(5) }}</strong><span>{{ !asIndex ? item.date.slice(0,4) : item.type === 'note' ? '创建' : '日' }}</span>
             </time>
@@ -526,7 +517,6 @@ function openSearchResult(item: SearchItem, album = false) {
   min-width:0; flex:1; padding:6px; gap:0 10px; border:0; min-height:64px;
 }
 .result-hit::after { content:''; position:absolute; inset:0; }
-.result-hit[aria-current="true"] { box-shadow:inset 2px 0 var(--warm); }
 .day-number { grid-area:1 / 1 / 3; text-align:center; color:var(--muted); font:var(--type-meta); }
 .day-number strong { display:block; font:500 15px/1.5 var(--font-numeral); color:var(--ink-2); }
 .result-line { display:flex; align-items:center; gap:10px; grid-column:2; min-width:0; }

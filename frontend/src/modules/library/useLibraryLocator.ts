@@ -1,15 +1,17 @@
+import { findSearchPage } from '@/modules/search/composables/findSearchPage'
+import type { SearchScope } from '@/modules/search/scope'
 import { watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ApiError } from '@/shared/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { fetchEntry } from '@/modules/timeline/api/timeline.api'
-import { itemKey, readLibraryTarget, libraryPageSize, readLibraryPosition, readLibrary, type LibraryItem } from './library'
+import { scopedParams, itemKey, readLibraryTarget, libraryPageSize, readLibraryPosition, readLibrary, type LibraryItem } from './library'
 
 // 折页深链、改期或返回时页码可能已经改变。仅在标识不在本页时定位；
 // 日期只用来缩小候选范围，同日跨批也须核对类型和原始 ID。
 export function useLibraryLocator(rows: Ref<LibraryItem[]>, restored: Ref<string | undefined>,
-  ready: () => boolean, filters: () => [string, string]) {
+  ready: () => boolean, filters: () => [string, string], scope: () => SearchScope | undefined) {
   const route = useRoute(), router = useRouter(), auth = useAuthStore()
   watch([rows, restored, () => route.fullPath, ready, () => auth.generation], async (_, __, onCleanup) => {
     if (!ready() || route.name !== 'library' || route.query.edge || route.query.locate) return
@@ -18,6 +20,24 @@ export function useLibraryLocator(rows: Ref<LibraryItem[]>, restored: Ref<string
     let active = true
     onCleanup(() => { active = false })
     try {
+      const range = scope()
+      if (range) {
+        const params = scopedParams(...filters(), range)
+        const page = await findSearchPage(target.type, target.id, '', params, () => active)
+        if (!active) return
+        if (!page) {
+          ElMessage.info('这篇记录已不在当前结果中，原筛选仍保留。')
+          restored.value = undefined
+          await router.replace({ name: 'library', query: {
+            ...route.query, cursor: undefined, item: undefined, focusDate: undefined,
+          } })
+        } else if (page !== Number(route.query.page || 1)) {
+          await router.replace({ name: 'library', query: {
+            ...route.query, item: itemKey(target), cursor: undefined, page,
+          } })
+        }
+        return
+      }
       const entry = await fetchEntry(target.type, target.id)
       if (!active) return
       const args = filters()

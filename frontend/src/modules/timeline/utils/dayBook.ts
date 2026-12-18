@@ -16,7 +16,7 @@ export function dayOrigin(source: unknown, back: unknown) {
   if (path === '/manage/years' && source === 'review') return { path: back, label: '返回年度回顾' }
   if (path === '/manage/months' && source === 'review') return { path: back, label: '返回月度回顾' }
   if (path === '/search' && source === 'search') return { path: back, label: '返回搜索结果' }
-  if (path === '/manage/library' && (source === 'library' || source === 'catalog')) {
+  if (path === '/manage/library' && (source === 'diaries' || source === 'library' || source === 'catalog')) {
     return { path: back, label: source === 'catalog' ? '返回目录' : '返回记录库' }
   }
 }

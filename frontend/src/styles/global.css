@@ -424,13 +424,10 @@ details[open] > .disclosure-row::after { transform:rotate(45deg); }
 .el-dialog.app-scroll-dialog:is(.day-record-dialog, :has(.editor-fields, .month-editor, .stage-editor, .cover-editor)) {
   --binding: clamp(9px, 1.5vw, 19px);
   --paper-background:
-    linear-gradient(90deg, rgb(22 13 30 / 12%), transparent calc(var(--binding) * .42),
-      rgb(29 18 29 / 10%) var(--binding), rgb(255 245 212 / 10%) calc(var(--binding) + 2px),
-      transparent calc(var(--binding) + 15px)),
+    var(--paper-edge),
     radial-gradient(ellipse at 55% 38%, color-mix(in srgb, var(--surface-raised) 42%, transparent), transparent 78%),
     var(--texture), var(--surface);
-  --paper-shadow: inset -2px 0 var(--line), inset -3px 0 var(--surface),
-    inset -4px 0 var(--line), inset 0 0 30px rgb(34 20 12 / 5%);
+  --paper-shadow: inset 0 0 30px rgb(34 20 12 / 5%);
 }
 .el-dialog.app-scroll-dialog:is(.day-record-dialog, :has(.editor-fields, .month-editor, .stage-editor, .cover-editor)) {
   background:var(--paper-background);

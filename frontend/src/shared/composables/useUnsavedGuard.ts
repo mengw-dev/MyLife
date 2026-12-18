@@ -21,7 +21,7 @@ export function changesEditor(to: EditorRoute, from: EditorRoute) {
   if (['timeline', 'timeline-year', 'timeline-month'].includes(name)) {
     return to.query.stageId !== from.query.stageId || to.query.types !== from.query.types
   }
-  return ['library-new', 'manage-diary-new', 'manage-note-new'].includes(name)
+  return ['library-new', 'manage-note-new'].includes(name)
     && to.query.draft !== from.query.draft
 }
 

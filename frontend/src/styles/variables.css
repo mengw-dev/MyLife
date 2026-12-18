@@ -1,4 +1,19 @@
 :root {
+  /* 单页从装订侧自然变浅。跨页的阴影只落在中缝附近，宽度不随大屏拉伸。 */
+  --paper-umbra: 65 39 23;
+  --paper-edge: linear-gradient(to right,
+    rgb(var(--paper-umbra) / 9%), rgb(var(--paper-umbra) / 4%) 8px,
+    rgb(var(--paper-umbra) / 1.4%) 21px, transparent 40px);
+  --paper-fold: linear-gradient(to right,
+    transparent calc(50% - 42px),
+    rgb(var(--paper-umbra) / 2%) calc(50% - 22px),
+    rgb(var(--paper-umbra) / 7%) calc(50% - 9px),
+    rgb(var(--paper-umbra) / 15%) calc(50% - 3px),
+    rgb(var(--paper-umbra) / 23%) 50%,
+    rgb(var(--paper-umbra) / 12%) calc(50% + 3px),
+    rgb(var(--paper-umbra) / 5%) calc(50% + 9px),
+    rgb(var(--paper-umbra) / 1.5%) calc(50% + 20px),
+    transparent calc(50% + 36px));
   --journey-width: 1480px;
   --journey-gutter: clamp(16px, 4vw, 64px);
   color-scheme: light;
@@ -56,6 +71,7 @@
    暖炭棕与中性灰同步调整环境光和交互强调色，记录类型仍使用统一标记色。 */
 :root.dark {
   color-scheme: dark;
+  --paper-umbra: 9 6 14;
   --bg: #2d283b;
   --bg-soft: #453d55;
   --surface: #453d55;

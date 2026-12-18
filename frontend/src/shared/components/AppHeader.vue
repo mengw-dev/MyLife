@@ -19,9 +19,9 @@ const home = computed(() => auth.isLoggedIn ? PATHS.timeline : PATHS.login)
 const localBackRoutes = new Set([
   'timeline', 'library',
   'timeline-day', 'timeline-entry', 'manage-note-read',
-  'library-new', 'library-edit', 'manage-diary-new', 'manage-diary-edit',
+  'library-new', 'library-edit',
 ])
-const catalogToolRoutes = new Set(['search', 'manage-diaries', 'manage-events', 'manage-study', 'manage-trash'])
+const catalogToolRoutes = new Set(['search', 'manage-events', 'manage-study', 'manage-trash'])
 const catalogReturnPath = computed(() => {
   const from = route.query.fromCatalog ?? (route.name === 'search' && typeof window !== 'undefined'
     ? window.history.state?.libraryOrigin : undefined)

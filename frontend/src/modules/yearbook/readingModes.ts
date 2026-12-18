@@ -59,7 +59,7 @@ export const useReadingModes = defineStore('readingModes', () => {
   }
 
   function bookFor(source: unknown) {
-    if (source === 'review') return modes.value.library
+    if (source === 'review' || source === 'diaries') return modes.value.library
     if (source === 'catalog') return true
     if (source === 'library') return false
     return source === 'search' ? modes.value.search : modes.value.journey

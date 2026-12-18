@@ -18,6 +18,8 @@ import YearbookCatalog from './YearbookCatalog.vue'
 import { useScrollActivity } from './useScrollActivity'
 import { todayKey, validDateKey } from '@/shared/utils/date'
 import { readPageNumber } from '@/shared/utils/pagination'
+import { readScope, type SearchScope } from '@/modules/search/scope'
+import LibraryScope from './LibraryScope.vue'
 import { chapterRange, itemKey, readLibrary, readLibraryTarget, type LibraryItem } from './library'
 import { ENTRY_LABELS, ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
@@ -32,9 +34,17 @@ const reading = useReadingModes()
 // 旧的单篇深链沿用经典手稿。目录只为改期或跨页定位读取单篇。
 const catalog = computed(() => route.query.view === 'catalog' || (
   route.query.view !== 'split' && !route.query.item && reading.modes.library))
+const newDiary = computed(() => ({
+  name: 'library-new',
+  query: { ...route.query, view: catalog.value ? 'catalog' : 'split' },
+}))
 const keyword = computed(() => String(route.query.q || ''))
 const type = computed(() => String(route.query.types || ''))
-const chapter = computed(() => !keyword.value ? chapterRange(route.query.chapter) : undefined)
+const scope = computed(() => {
+  const range = readScope(route.query)
+  return Object.values(range).some(Boolean) ? range : undefined
+})
+const chapter = computed(() => !keyword.value && !scope.value ? chapterRange(route.query.chapter) : undefined)
 const page = computed(() => readPageNumber(route.query.page))
 const term = ref(keyword.value)
 const globalSearch = computed(() => searchAll(keyword.value, route.fullPath))
@@ -44,7 +54,6 @@ const calendarButton = ref<HTMLButtonElement>()
 const organizeOpen = ref(false)
 const organizeLinks = [
   { name: 'search', label: '搜索全部内容' },
-  { name: 'manage-diaries', label: '查找日记', kind:'diary' },
   { name: 'manage-study', label: '整理学习记录', kind:'study' },
   { name: 'manage-events', label: '整理重要事件', kind:'event' },
   { name: 'manage-notes', label: '知识笔记', paths: ['M5 3.5h7L16.5 8V16.5H5z', 'M11.5 3.5V8H16.5'] },
@@ -70,11 +79,11 @@ async function returnToCatalog() {
   const cursor = route.query.item
   await navigateToCatalog({ ...route.query, cursor, item: undefined, focusDate: undefined })
 }
-const filterActive = computed(() => !!keyword.value || !!type.value || !!chapter.value)
+const filterActive = computed(() => !!keyword.value || !!type.value || !!chapter.value || !!scope.value)
 const { data, loading, error, retry } = useResource(() => {
   void auth.generation
   void timeline.revision
-  return readLibrary(keyword.value, type.value, page.value, chapter.value)
+  return readLibrary(keyword.value, type.value, page.value, chapter.value, scope.value)
 })
 const rows = computed(() => data.value?.records || [])
 watch(data, result => {
@@ -99,7 +108,7 @@ function toggleMonthGroup(key: string) {
   if (closedMonths.value.has(key)) closedMonths.value.delete(key)
   else closedMonths.value.add(key)
 }
-watch([keyword, type], () => closedMonths.value.clear())
+watch([keyword, type, scope], () => closedMonths.value.clear())
 const bookmarksOpen = ref(false)
 const requested = computed(() => readLibraryTarget(route.query.item)
   ?? readLibraryTarget(highlighted.value || route.query.cursor))
@@ -125,7 +134,7 @@ const { remember, restore, highlighted, manuscript, prepareSwitch, restoreSwitch
   catalogRecords, closedMonths, collapsed, term, () => selected.value && itemKey(selected.value),
 )
 const { editing, edit, saved, removing, remove } = useLibraryActions(remember, catalog)
-useLibraryLocator(rows, highlighted, () => !!data.value && !loading.value, () => [keyword.value, type.value])
+useLibraryLocator(rows, highlighted, () => !!data.value && !loading.value, () => [keyword.value, type.value], () => scope.value)
 const empty = computed(() => !editor.value && !loading.value && data.value && !rows.value.length
   && !filterActive.value && page.value === 1 && !requested.value)
 const showCatalog = computed(() => !editor.value && catalog.value && !empty.value)
@@ -161,12 +170,12 @@ function submitKeyword() {
   term.value = term.value.trim()
   applyCatalogFilters(term.value, type.value)
 }
-function applyCatalogFilters(q: string, types: string) {
-  void navigateToCatalog({ q: q.trim() || undefined, types: types || undefined })
+function applyCatalogFilters(q: string, types: string, range: SearchScope = scope.value ?? {}) {
+  void navigateToCatalog({ ...range, q: q.trim() || undefined, types: types || undefined })
 }
 function resetFilters() {
   term.value = ''
-  applyCatalogFilters('', '')
+  applyCatalogFilters('', '', {})
 }
 async function selectRecord(item: LibraryItem) {
   const failure = await navigateToCatalog({...route.query,focusDate:undefined,item:itemKey(item)})
@@ -219,7 +228,8 @@ watch([catalogRecords, () => route.fullPath, loading, editor], async () => {
       window.scrollTo({ top: 0 })
       return
     }
-    const row = catalogRecords.value?.querySelector<HTMLElement>('[data-key][aria-pressed="true"], [data-key][aria-current="true"]')
+    const row = [...catalogRecords.value.querySelectorAll<HTMLElement>('[data-key]')]
+      .find(element => element.dataset.key === current.value)
     if (!row) return
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches && !!route.query.focusDate
       && !document.documentElement.classList.contains('reduce-motion')
@@ -229,7 +239,7 @@ watch([catalogRecords, () => route.fullPath, loading, editor], async () => {
       scroll.scrollTo({ top: scroll.scrollTop + offset - 46, behavior: smooth ? 'smooth' : 'auto' })
     } else row.scrollIntoView({ block: mobile || route.query.focusDate ? 'center' : 'nearest', behavior: smooth ? 'smooth' : 'auto' })
     if (smooth) row.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 24%, var(--surface))' },
-      { backgroundColor: 'color-mix(in srgb, var(--accent) 10%, var(--surface))' }], { duration: 850 })
+      { backgroundColor: 'transparent' }], { duration: 850 })
   })
 }, { flush: 'post' })
 watch(() => [route.name,route.fullPath], () => {
@@ -249,26 +259,27 @@ onMounted(() => {
     detail:(!showCatalog && !!route.query.item) || editor,editing:editor,
     unmatched:!showCatalog && filterActive && !rows.length && !loading && !error}">
     <Teleport defer v-if="!editor" to="#catalog-actions">
+      <RouterLink class="primary-link" :to="newDiary">＋ 写日记</RouterLink>
       <ReadingMode :model-value="catalog" label="记录库" @update:model-value="changeView" />
     </Teleport>
-    <RecordDialog v-if="editing" :type="editing.type" :date="editing.date" :day-label="editing.date" :record-id="editing.id"
+    <RecordDialog v-if="editing && editing.type !== 'diary'" :type="editing.type" :date="editing.date" :day-label="editing.date" :record-id="editing.id"
       @close="editing = undefined" @saved="saved" @recheck="timeline.invalidateTimelineData()" />
     <LibraryDateDialog v-if="calendarOpen" :keyword="keyword" :types="type" :selected="readingDate"
       @close="closeCalendar" @locate="locateDate" />
-    <BookmarkList v-if="bookmarksOpen" @close="bookmarksOpen = false" />
+    <BookmarkList v-if="bookmarksOpen" :catalog="showCatalog" @close="bookmarksOpen = false" />
     <aside class="catalog" id="record-catalog" aria-label="记录库目录">
       <div class="catalog-heading">
         <h1>{{ showCatalog ? '年鉴目录' : '我的记录' }}</h1>
         <ReadingMode v-if="!editor" class="mobile-mode" :model-value="catalog" label="记录库" @update:model-value="changeView" />
         <button v-if="!editor && chapter" type="button" class="all-months quiet-button" @click="openChapter()">全部月份</button>
-        <button v-if="!editor && (rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
+        <button v-if="!editor && !scope && (rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
           type="button" aria-label="按日期定位" aria-haspopup="dialog" title="按日期定位" @click="calendarOpen = true">
           <Calendar aria-hidden="true" width="17" height="17" />
           <span v-if="showCatalog" class="calendar-label">按日期定位</span>
         </button>
         <button v-if="!showCatalog" ref="hideCatalogButton" type="button" class="catalog-fold" aria-label="收起目录" title="收起目录" aria-controls="record-catalog" :aria-expanded="true" @click="toggleCatalog">
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14m6-10-3 3 3 3"/></svg>
-        </button><RouterLink v-if="!editor" class="primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink></div>
+        </button><RouterLink v-if="!editor" class="primary-link" :to="newDiary">写日记</RouterLink></div>
       <form class="lookup" @submit.prevent="submitKeyword()">
         <input aria-label="搜索记录" v-model="term" type="search" maxlength="200" placeholder="搜索记录标题或正文" @search="submitKeyword()"><button>搜索</button>
       </form>
@@ -278,8 +289,9 @@ onMounted(() => {
           <ElOption label="全部" value="" />
           <ElOption v-for="kind in ENTRY_TYPES" :key="kind" :value="kind" :label="ENTRY_LABELS[kind]"><RecordKind :type="kind" /></ElOption>
         </ElSelect></div>
+        <LibraryScope v-if="!empty" :scope="scope" @apply="applyCatalogFilters(term, type, $event)" />
         <AppPopover v-model="organizeOpen" class="organize" title="整理选项" :width="398" compact>
-          <template #trigger>整理选项 <span aria-hidden="true" class="menu-caret">⌄</span></template>
+          <template #trigger><span>整理<span class="tool-suffix">选项</span></span> <span aria-hidden="true" class="menu-caret">⌄</span></template>
           <nav aria-label="整理记录">
             <section v-for="(group, index) in organizeGroups" :key="group.title">
               <h3>{{ group.title }}</h3>
@@ -309,8 +321,8 @@ onMounted(() => {
         <div ref="catalogRecords" class="catalog-records library-scroll" :class="{ scrolling }" @scroll.passive="onScroll"
           role="region" aria-label="按月浏览记录" tabindex="0">
           <YearbookCatalog v-if="showCatalog && rows.length" :rows="rows" :page-of="pageOf"
-            :dates="keyword ? [] : matchingDates" :active-date="readingDate || rows[0].date"
-            :current="current" :busy="removing" :index-loading="indexLoading" :index-error="!!indexError"
+            :dates="keyword || scope ? [] : matchingDates" :active-date="readingDate || rows[0].date"
+            :current="highlighted || (route.query.item || route.query.cursor ? current : undefined)" :busy="removing" :index-loading="indexLoading" :index-error="!!indexError"
             @locate="openChapter" @edit="edit" @remove="remove" @retry-index="retryIndex"
             @select="highlighted = itemKey($event)" />
           <template v-if="!showCatalog">
@@ -329,7 +341,7 @@ onMounted(() => {
           </template>
           <div v-if="!rows.length" class="empty"><CollectionEmpty compact :filtered="!!filterActive" :title="filterActive ? (keyword ? '没有找到“' + keyword + '”' : '没有符合条件的记录') : page > 1 ? '这一页已没有记录' : '还没有记录'" />
             <button v-if="filterActive || page>1" class="quiet-button catalog-reset" @click="resetFilters()">{{ filterActive ? '清除筛选' : '回到首页' }}</button>
-            <RouterLink v-else :to="{name:'library-new'}">写下第一篇日记</RouterLink>
+            <RouterLink v-else :to="newDiary">写下第一篇日记</RouterLink>
             <RouterLink v-if="keyword" class="search-all" :to="globalSearch">搜索全部内容 ↗</RouterLink>
           </div>
         </div>
@@ -344,7 +356,7 @@ onMounted(() => {
       <div v-if="!editor" class="sheet-nav" :class="{ 'catalog-open': !collapsed }"><button v-if="collapsed" ref="showCatalogButton" class="desktop-only" aria-controls="record-catalog" :aria-expanded="!collapsed" @click="toggleCatalog">› 展开目录</button>
         <button class="mobile-back" @click="returnToCatalog">← 目录</button>
         <ReadingMode class="mobile-mode" :model-value="catalog" label="记录库" @update:model-value="changeView" />
-        <RouterLink v-if="collapsed" class="desktop-only primary-link" :to="{name:'library-new',query:route.query}">写日记</RouterLink>
+        <RouterLink v-if="collapsed" class="desktop-only primary-link" :to="newDiary">写日记</RouterLink>
       </div>
       <p v-if="!editor && !error && (route.query.locate || route.query.edge)" role="status">正在定位…</p>
       <section v-else-if="!editor && !loading && data && !selected && filterActive" class="library-welcome no-match">
@@ -359,7 +371,7 @@ onMounted(() => {
         <img class="first-scene" src="@/assets/reading-sample.webp" alt="">
         <h2>从今天写起</h2>
         <p>不必是盛大的时刻。一顿晚餐、一段路、一个新的想法，都值得留下。</p>
-        <RouterLink class="primary-link" :to="{name:'library-new'}">写下第一篇日记</RouterLink>
+        <RouterLink class="primary-link" :to="newDiary">写下第一篇日记</RouterLink>
       </section>
       <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path + ':' + (route.name === 'library-new' ? route.query.draft : '') : 'reader'" v-bind="editor ? {} : { item:selected, pageOf, manuscript, onEdit:edit, onRemove:remove, busy:removing, prev:prevItem, next:nextItem,
         previousPage:currentIndex === 0 && page > 1, nextPage:currentIndex >= 0 && currentIndex === rows.length - 1 && page < (data?.pages || 1),
@@ -395,7 +407,7 @@ h1 { font:600 24px/1.25 var(--font-serif); letter-spacing:-.04em; }
 .lookup button:is(:hover,:focus-visible) { background:var(--accent-soft); }
 button,summary { border:0; background:transparent; font:inherit; color:var(--accent-deep); cursor:pointer; padding:6px; }
 button:disabled { opacity:.5; }
-.tools { flex-wrap:wrap; font-size:13px; color:var(--muted); margin:10px 0; }
+.tools { container-type:inline-size; flex-wrap:wrap; font-size:13px; color:var(--muted); margin:10px 0; }
 .pages {
   display: grid;
   grid-template-columns: minmax(max-content,1fr) auto minmax(max-content,1fr);
@@ -413,7 +425,22 @@ button:disabled { opacity:.5; }
 .batch-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .batch-number b { color: var(--ink); }
 .type-field { display:flex; align-items:center; gap:8px; }
-.type-field .el-select { width:108px; }
+.type-field .el-select { width:112px; }
+@container (max-width:355px) {
+  .type-field label { display:none; }
+  .type-field .el-select { width:104px; }
+  .organize :deep(.popover-trigger) { padding-inline:4px; }
+}
+@container (max-width:289px) {
+  .tool-suffix { display:none; }
+}
+@media (min-width:721px) {
+  .book .tools { container-type:normal; }
+}
+@media (max-width:720px) {
+  .tools { gap:4px; }
+}
+.library:not(.book) .tools { gap:4px; }
 .organize :deep(.popover-trigger) { border:0; background:transparent; color:var(--accent-deep); }
 .organize :deep(.popover-trigger:is(:hover,[aria-expanded=true])) { background:var(--accent-soft); }
 .menu-caret { display:inline-block; margin-inline-start:3px; }
@@ -634,7 +661,7 @@ button:disabled { opacity:.5; }
 .library.book { grid-template-columns:minmax(0,1fr); }
 .book .catalog {
   width:100%; max-width:1060px; margin-inline:auto;
-  background:linear-gradient(90deg,rgb(36 22 14 / 4%),transparent 4%),var(--texture),var(--surface);
+  background:var(--paper-edge),var(--texture),var(--surface);
 }
 .book .catalog-heading { align-items:center; }
 .all-months { color:var(--accent-deep); font:var(--type-meta); padding-inline:6px; }
@@ -657,6 +684,7 @@ button:disabled { opacity:.5; }
   .book .catalog-heading, .book .catalog-records, .book .pages, .book .catalog > :deep(.resource-state) { grid-column:1 / -1; }
   .book .lookup { align-self:center; width:100%; }
   .book .tools { gap:12px; }
+
   .book .catalog-heading { margin:0; }
 }
 @media(max-width:720px) {

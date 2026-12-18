@@ -15,7 +15,7 @@ import { usePreviewStore } from '@/stores/preview'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { fetchDayDetail } from '@/modules/timeline/api/timeline.api'
 import { todayKey, validDateKey } from '@/shared/utils/date'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { draftKey, forgetDraft, keepDraft, readDraft, type WrittenFields } from '../draft'
 import { useDiaryCreation } from '../useDiaryCreation'
 import DiarySavedMark from '../components/DiarySavedMark.vue'
@@ -38,7 +38,19 @@ const timeline = useTimelineStore()
 const isEdit = !!props.inlineId || route.params.id != null
 const id = String(props.inlineId ?? route.params.id ?? '')
 const cloudKey = isEdit ? 'edit.' + id : 'new.' + route.query.draft
-const key = draftKey(String(auth.user?.id), cloudKey)
+function localDraftKey() {
+  const user = String(auth.user?.id)
+  const date = route.query.recordDate
+  // 旧版当天弹窗以日期标识未发布的草稿，重试时保留原创建凭证。
+  if (!isEdit && typeof date === 'string' && validDateKey(date)) {
+    const legacy = draftKey(user, 'new.' + date)
+    try {
+      if (sessionStorage.getItem(legacy) || sessionStorage.getItem(legacy + ':pending-create')) return legacy
+    } catch { /* 浏览器存储不可用，沿用本次编辑标识。 */ }
+  }
+  return draftKey(user, cloudKey)
+}
+const key = localDraftKey()
 const cloud = useCloudDiaryDraft(cloudKey, key)
 const creation = useDiaryCreation(key, () => cloud.publishRevision.value,
   !isEdit && cloud.enabled ? cloudKey.slice(4) : undefined)
@@ -49,23 +61,39 @@ const editorVersion = ref(0)
 const restoredCloud = ref<WrittenFields>()
 const cloudAction = ref(false)
 const cloudMessage = ref('')
-const back = typeof route.query.back === 'string' && /^\/timeline\/day\//.test(route.query.back) ? route.query.back : ''
+const back = typeof route.query.back === 'string' && /^\/(?:timeline\/day\/\d{4}-\d{2}-\d{2}(?:\/diary\/\d+)?|search|manage\/diary-drafts)(?:\?|$)/.test(route.query.back) ? route.query.back : ''
 function backToReading(date: string) {
   const path = PATHS.timelineDay(date)
-  if (!back) return fromList
-    ? { path: path + '/diary/' + savedId.value, query: { fromList: route.query.fromList } }
-    : returnToCatalog()
+  if (!back) return fromList || returnToCatalog()
   const target = router.resolve(back)
+  if (target.name === 'search' || target.name === 'diary-drafts') return back
   const query = target.query
-  if (target.name !== 'timeline-day') return { path: path + '/diary/' + savedId.value, query }
   const outside = (typeof query.types === 'string' && !query.types.split(',').includes('diary'))
     || (query.stageId && query.stageId !== submitted.value?.stageId)
   return { path, query: { ...query, focusType: 'diary', focusId: savedId.value,
     temporary: outside ? '1' : query.temporary, resumeDate: outside ? target.params.date : query.resumeDate } }
 }
 const fromList = !back && isEdit ? listOrigin(route.query.fromList, PATHS.diaries) : undefined
-const returnToCatalog = () => ({name:'library',query:{...route.query, draft:undefined, back:undefined, fromList:undefined,
-  focusDate:submitted.value?.recordDate, item:savedId.value ? 'diary-'+savedId.value : undefined}})
+function returnToCatalog() {
+  const query = { ...route.query, draft: undefined, back: undefined, fromList: undefined, recordDate: undefined }
+  if (state.value !== 'saved' && state.value !== 'saved-stale') return { name: 'library', query }
+  return { name: 'library', query: {
+    ...query, focusDate: submitted.value?.recordDate, cursor: undefined, item: 'diary-' + savedId.value,
+  } }
+}
+function leaveEditor() {
+  const target = back || fromList || returnToCatalog()
+  const previous = window.history.state?.back
+  if (previous === router.resolve(target).fullPath) return router.back()
+  // 从目录进入时编辑器会补上当前条目和视图，取消要回到点击前的原始列表。
+  if (!back && !fromList && typeof previous === 'string' && /^\/manage\/library(?:\?|$)/.test(previous)) {
+    const origin = router.resolve(previous)
+    if (['types', 'q', 'from', 'to', 'stageId', 'chapter', 'page'].every(k => origin.query[k] === route.query[k])) {
+      return router.back()
+    }
+  }
+  return router.replace(target)
+}
 const cancelling = ref(false)
 const uploading = ref(false)
 const editorBusy = computed(() => cancelling.value || cloudAction.value || state.value === 'saving')
@@ -73,7 +101,7 @@ async function cancel() {
   if (editorBusy.value || uploading.value) return
   if (loading.value || error.value || state.value === 'saved' || state.value === 'saved-stale') {
     if (props.inlineId) return emit('close')
-    await router.push(back || fromList || returnToCatalog())
+    await leaveEditor()
     return
   }
   if (preview.hasDraft || creation.pending.value) {
@@ -94,7 +122,7 @@ async function cancel() {
     forgetDraft(key)
     preview.discard()
     if (props.inlineId) return emit('close')
-    const failure = await router.push(back || fromList || returnToCatalog())
+    const failure = await leaveEditor()
     if (failure) cloud.resume()
   } catch (cause) {
     message.value = cause instanceof Error ? cause.message : '暂时无法删除云草稿，请重试。'
@@ -142,7 +170,7 @@ const { data: initial, loading, error, retry } = useResource<DiaryFormInitialVal
   const from = route.query.recordDate
   const stage = route.query.stageId
   return { title: '', content: '', recordDate: typeof from === 'string' && validDateKey(from) ? from : todayKey(),
-    stageId: back && typeof stage === 'string' && /^[1-9]\d{0,18}$/.test(stage) ? stage : '', mediaIds: [] }
+    stageId: typeof stage === 'string' && /^[1-9]\d{0,18}$/.test(stage) ? stage : '', mediaIds: [] }
 })
 
 // 读取草稿和原文时保留书页，避免正文先缩成一行加载提示。
@@ -164,6 +192,7 @@ async function refreshSavedDiaryDay() {
     await fetchDayDetail(submitted.value.recordDate, { types: 'diary', pageSize: 1 })
     state.value = 'saved'
     message.value = '日记已保存，可以在时间线中翻到这一天。'
+    return true
   } catch {
     state.value = 'saved-stale'
     message.value = '日记已保存，时间线暂时未能刷新。可以单独重试读取。'
@@ -218,7 +247,10 @@ async function saveDiary(submission: DiaryFormSubmission) {
     return
   }
   timeline.invalidateTimelineData()
-  await refreshSavedDiaryDay()
+  if (await refreshSavedDiaryDay() && isCurrent()) {
+    ElMessage.success('日记已保存')
+    await router.replace(backToReading(request.recordDate))
+  }
 }
 
 async function resolveCloudDraft(choice: 'copy' | 'remote') {
@@ -275,7 +307,7 @@ function retryCreation() {
   <section :data-opening="(inlineId && loading) || undefined" :class="inlineId ? 'inline-editor' : 'editor-page scroll-page'">
     <div v-if="!inlineId || error || loading" class="editor-nav">
       <button type="button" class="back-link quiet-button" :disabled="editorBusy || uploading" @click="cancel">
-        {{ inlineId ? '← 返回当天' : fromList ? '← 返回查找日记' : back && router.resolve(back).name === 'timeline-day' ? '← 返回当天' : back || savedId ? '← 返回阅读' : '← 返回记录库' }}
+        {{ inlineId ? '← 返回当天' : back.startsWith('/search') ? '← 返回搜索结果' : back === '/manage/diary-drafts' ? '← 返回云草稿' : back ? '← 返回当天' : savedId && !fromList && route.query.view === 'split' ? '← 返回阅读' : '← 返回记录库' }}
       </button>
       <slot name="tools" />
       <button v-if="initial && state !== 'saved' && openPreview" type="button" class="preview-link quiet-button" @click="openPreview()">年鉴预览</button>

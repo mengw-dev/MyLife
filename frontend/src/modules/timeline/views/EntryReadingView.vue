@@ -3,7 +3,6 @@ import { PATHS } from '@/shared/constants/paths'
 import { listOrigin } from '@/shared/composables/useListVisit'
 import PageCorner from '@/modules/yearbook/components/PageCorner.vue'
 import PhotoFlip from '@/modules/yearbook/components/PhotoFlip.vue'
-import DiaryAfterthoughts from '@/modules/yearbook/components/DiaryAfterthoughts.vue'
 import { elapsedDays } from '@/modules/yearbook/reading'
 import { Picture } from '@element-plus/icons-vue'
 import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
@@ -20,21 +19,17 @@ import RecordKind from '@/shared/components/RecordKind.vue'
 import { ENTRY_LABELS, ENTRY_TYPES, type EntryType } from '../types/timeline'
 import { useSearchReturn } from '@/modules/search/composables/useSearchReturn'
 import { useTimelineStore } from '../stores/timeline'
-import { useAuthStore } from '@/stores/auth'
-import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
 
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
 const timeline = useTimeline()
 const store = useTimelineStore()
 const searchReturn = useSearchReturn()
 const DayRecordDialog = defineAsyncComponent(() => import('../components/DayRecordDialog.vue'))
 const editing = ref(false)
-const afterthoughts = ref<InstanceType<typeof DiaryAfterthoughts>>()
 const saved = ref(false)
 let restoreScroll: number | undefined
-const type = String(route.params.type) as EntryType
+const type = String(route.params.type) as Exclude<EntryType, 'diary'>
 const date = String(route.params.date)
 const id = String(route.params.id)
 const { data, error, loading, retry } = timeline.load(async () => {
@@ -46,7 +41,6 @@ const illustration = computed(() => trialIllustrationUrl(data.value?.illustratio
 const displayedDate = computed(() => data.value?.date ?? date)
 const dayLabel = computed(() => `${Number(displayedDate.value.slice(5,7))}月${Number(displayedDate.value.slice(8))}日`)
 const sources = {
-  diary: [PATHS.diaries, '查找日记'],
   study: [PATHS.studyRecords, '学习记录'],
   event: [PATHS.events, '重要事件'],
 } as const
@@ -62,10 +56,6 @@ function showPhoto(src: string, id?: string) {
 }
 
 function editEntry() {
-  if (type === 'diary' && cloudDiaryAvailable && auth.user && !auth.user.trial) {
-    void router.push({ name: 'manage-diary-edit', params: { id }, query: { back: route.fullPath } })
-    return
-  }
   editing.value = true
 }
 
@@ -104,8 +94,8 @@ watch(loading, async busy => {
       <article v-if="data" class="reading-sheet">
         <PageCorner :type="type" :id="id" />
         <div class="reading-meta"><p class="entry-kind"><RecordKind :type="type" /><time :datetime="data.date">{{ data.date }}</time><span v-if="elapsedDays(data.date)">距今 {{ elapsedDays(data.date) }} 天</span><WeatherLabel v-if="data.weatherCode" :code="data.weatherCode" /></p>
-        <button type="button" class="quiet-button" :disabled="afterthoughts?.editing || afterthoughts?.busy" @click="editEntry">
-            编辑{{ type === 'diary' ? '日记' : ENTRY_LABELS[type] }}
+        <button type="button" class="quiet-button" @click="editEntry">
+            编辑{{ ENTRY_LABELS[type] }}
           </button>
         </div>
         <h1 class="folio-title">{{ data.title }}</h1>
@@ -127,7 +117,6 @@ watch(loading, async busy => {
           </template>
         </div>
 
-      <DiaryAfterthoughts v-if="type === 'diary'" ref="afterthoughts" :id="id" :date="data.date" />
       </article>
     </ResourceState>
     <DayRecordDialog v-if="editing" :type="type" :date="displayedDate" :record-id="id" :day-label="dayLabel"

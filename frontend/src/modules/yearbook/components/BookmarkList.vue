@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { bookPage } from '@/modules/library/catalog'
 import { useRouter } from 'vue-router'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
@@ -6,11 +7,17 @@ import ResourceState from '@/shared/components/ResourceState.vue'
 import { useBookmarks } from '../reading'
 import type { Bookmark } from '../api/yearbook.api'
 
+const props = defineProps<{ catalog: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
 const { data, loading, error, retry } = useBookmarks()
 async function read(row: Bookmark) {
-  const query = { item: row.type + '-' + row.id, focusDate: row.date }
+  if (props.catalog) {
+    const target = bookPage(row, row.date, router.currentRoute.value.fullPath, true)
+    if (!await router.push(target)) emit('close')
+    return
+  }
+  const query = { view: 'split', item: row.type + '-' + row.id, focusDate: row.date }
   if (router.currentRoute.value.query.item === query.item && router.currentRoute.value.name === 'library') {
     emit('close')
     return

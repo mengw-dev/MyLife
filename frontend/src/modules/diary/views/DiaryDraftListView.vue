@@ -19,7 +19,8 @@ const { data: drafts, loading, error, retry } = useResource(async () => {
 })
 
 function draftLocation(key: string) {
-  return cloudDraftLocation(key, { edit: 'library-edit', create: 'library-new' })
+  const target = cloudDraftLocation(key, { edit: 'library-edit', create: 'library-new' })
+  return { ...target, query: { ...target.query, back: '/manage/diary-drafts' } }
 }
 
 async function discard(draft: DiaryDraftSummary) {

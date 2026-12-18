@@ -287,12 +287,15 @@ strong.extended { font-size:min(4.8cqmin,2.65cqw) }
 small { font:600 clamp(11px,2.35cqmin,18px) var(--font-numeral); letter-spacing:.2em }
 .emblem { display:block; width:80%; height:33cqh; min-height:0 }
 .cover span { font-size:3.5cqmin }
+.inside { --leaf-shade:var(--paper-fold) left center / 200% 100% no-repeat; }
+.paper { --leaf-shade:var(--paper-fold) right center / 200% 100% no-repeat; }
+.single :is(.inside,.paper) { --leaf-shade:var(--paper-edge); }
 .inside {
   transform:rotateY(180deg); border-radius:var(--round) 2px 2px var(--round); color:#ac763f;
-  background:linear-gradient(90deg,#ede3cf,#f9f2e2 55%,#efe5d2 93%,#c7b79f); box-shadow:-2px 4px 4px #1d16282b,-6px 15px 30px #25192e21;
+  background:var(--leaf-shade),linear-gradient(90deg,#ede3cf,#f9f2e2 55%,#efe5d2); box-shadow:-2px 4px 4px #1d16282b,-6px 15px 30px #25192e21;
 }
 .paper {
-  background:linear-gradient(90deg,#d2c6b3,#f3eddf 6%,#fffcf4 65%,#f8f2e5);
+  background:var(--leaf-shade),linear-gradient(90deg,#f3eddf,#fffcf4 65%,#f8f2e5);
   padding:8cqh 12% 11cqh 14%; color:#493b4a; box-shadow:2px 4px 4px #1d16282b,6px 15px 30px #25192e21;
 }
 .page-seal { position: absolute; bottom: 3%; right: 9%; width: 28px; color: #b37740; fill: currentColor; }
@@ -317,9 +320,9 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
 .waiting .volume, .closing .cover-preference, .closing .notice { visibility:hidden; }
 .closing .paper { pointer-events:none; }
 .sealing .inside, .sealing .paper {
-  background:var(--paper-impression, var(--surface)) left center / 200% 100% no-repeat;
+  background:var(--leaf-shade),var(--paper-impression, var(--surface)) left center / 200% 100% no-repeat;
 }
-.sealing .paper { background-position:right center; }
+.sealing .paper { background-position:right center,right center; }
 .single.sealing .paper { background-size:100% 100%; }
 .sealing :is(.inside,.paper) > *, .sealing .paper::before { visibility:hidden; }
 .sealing .leaf { translate:0 0 4px; }
@@ -387,7 +390,7 @@ footer, .cover-preference { transition: opacity .19s ease; }
 .single strong.long { font-size: min(7cqw, 6cqh) }
 .single strong.extended { font-size: min(5.4cqw, 4.8cqh) }
 :root.dark .yearbook-opening:not(.sealing) :is(.inside,.paper) {
-  color:var(--ink); background:linear-gradient(90deg,#160f2326,transparent 16%,#fff1 68%,transparent),var(--texture),var(--surface);
+  color:var(--ink); background:var(--leaf-shade),var(--texture),var(--surface);
 }
 :root.dark .yearbook-opening h2 { color:var(--ink); }
 :root.dark .yearbook-opening :is(.inside,em,.page-seal,.paper span) { color:var(--warm); }

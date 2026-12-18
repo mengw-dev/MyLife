@@ -196,6 +196,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 }
 .diary-heading { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 input, textarea { max-width:100%; border:0; padding:0; background:none; color:var(--ink); }
+.inline :deep(.add-photo button) { white-space:nowrap; padding-inline:10px; }
 .writing-title { width:100%; padding:10px 0 16px; border-bottom:1px solid var(--line); font:600 clamp(23px,2.4vw,30px)/1.45 var(--font-serif); }
 .writing-title:focus { border-color:var(--accent); outline:0; }
 textarea { display:block; width:100%; min-height:clamp(155px,25dvh,360px); margin:16px 0; resize:none; field-sizing:content; overflow-y:hidden; scroll-margin-block:96px; font:var(--type-reading); caret-color:var(--accent); }

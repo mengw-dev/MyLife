@@ -1,3 +1,4 @@
+import { diaryOrigin } from '@/modules/library/diaryLinks'
 import type { Router } from 'vue-router'
 import { readJourneyCamera, readJourneyStartPreference } from '@/modules/timeline/composables/journeyStartPreference'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
@@ -20,14 +21,19 @@ export function setupGuards(router: Router) {
         (!ENTRY_TYPES.some(entryType => entryType === type) || typeof id !== 'string' || !/^[1-9]\d*$/.test(id))) {
       return { path: '/timeline/day/' + date, query: to.query, replace: true }
     }
+    if (to.name === 'timeline-entry' && type === 'diary' && typeof date === 'string') {
+      return { name: 'timeline-day', params: { date }, query: {
+        ...diaryOrigin(to.query, date, router), focusType: type, focusId: String(id),
+      } }
+    }
     if (to.meta.public) return true
     const auth = useAuthStore()
     await auth.init()
     if (auth.restoreFailed) return true
     const isAuthPage = to.name === 'login' || to.name === 'register' || to.name === 'recover-password'
-    if (auth.isLoggedIn && ['manage-diary-new', 'library-new', 'manage-note-new'].includes(String(to.name))
+    if (auth.isLoggedIn && ['library-new', 'manage-note-new'].includes(String(to.name))
       && (typeof to.query.draft !== 'string' || !cloudDraftKeyPattern.test('new.' + to.query.draft))) {
-      return { path: to.path, query: { ...to.query, draft: crypto.randomUUID() }, replace: true }
+      return { path: to.path, query: { ...to.query, draft: crypto.randomUUID() }, replace: to.name === 'manage-note-new' }
     }
     const timeline = useTimelineStore()
     if (auth.user && journeyRoutes.has(String(to.name))) {

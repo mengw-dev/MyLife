@@ -112,7 +112,7 @@ function openRecordEditor() {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background:
-    linear-gradient(90deg, rgb(40 26 18 / 9%), transparent 2.4%, rgb(255 246 214 / 4%) 3.4%, transparent 7%),
+    var(--paper-edge),
     radial-gradient(ellipse at 51% 42%, color-mix(in srgb, var(--surface-raised) 42%, transparent), transparent 76%),
     linear-gradient(var(--paper-wash), var(--paper-wash)),
     var(--texture), var(--surface);

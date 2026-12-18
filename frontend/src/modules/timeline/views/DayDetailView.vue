@@ -2,7 +2,6 @@
 import { computed, defineAsyncComponent, nextTick, onScopeDispose, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useAuthStore } from '@/stores/auth'
 import { parseDateKey, todayKey } from '@/shared/utils/date'
 import { hasUnsavedChanges } from '@/shared/composables/useUnsavedGuard'
 import AppPopover from '@/shared/components/AppPopover.vue'
@@ -11,8 +10,6 @@ import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import DateField from '@/shared/components/DateField.vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
-import { cloudDiaryAvailable } from '@/modules/diary/api/diaryDraft.api'
-import { draftKey } from '@/modules/diary/draft'
 import { useBookmarks } from '@/modules/yearbook/reading'
 import { useReadingModes } from '@/modules/yearbook/readingModes'
 import { useDayTurns } from '@/modules/yearbook/useDayTurns'
@@ -26,7 +23,6 @@ import DayLeaf from '../components/DayLeaf.vue'
 
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
 const store = useTimelineStore()
 const reading = useReadingModes()
 const book = computed(() => reading.bookFor(route.query.source))
@@ -77,16 +73,11 @@ function openEditor(type: EntryType, id?: string) {
     ElMessage.info('请先保存或取消正在写的「后来」。')
     return
   }
-  if (type === 'diary' && !id && cloudDiaryAvailable && auth.user && !auth.user.trial) {
-    const localKey = draftKey(auth.user.id, 'new.' + date)
-    let legacy = false
-    try {
-      legacy = !!(sessionStorage.getItem(localKey) || sessionStorage.getItem(localKey + ':pending-create'))
-    } catch { /* Browser storage is optional. */ }
-    if (!legacy) {
-      void router.push({ name: 'manage-diary-new', query: { back: route.fullPath, recordDate: date, stageId: timeline.stageId.value } })
-      return
-    }
+  if (type === 'diary' && !id) {
+    void router.push({ name: 'library-new', query: {
+      back: route.fullPath, recordDate: date, stageId: timeline.stageId.value,
+    } })
+    return
   }
   editingId.value = id
   composing.value = type
@@ -213,7 +204,7 @@ function jumpToPage() {
         <button type="submit" class="primary-link" :disabled="!requested">{{ outside ? '临时查看' : '翻到这一页' }}</button>
       </form>
     </AppDialog>
-    <DayRecordDialog v-if="composing && !inlineId" :type="composing" :date="date" :day-label="monthDay"
+    <DayRecordDialog v-if="composing && composing !== 'diary'" :type="composing" :date="date" :day-label="monthDay"
       :record-id="editingId" :stage-id="timeline.stageId.value" @close="closeEditor" @saved="onSaved" @recheck="store.invalidateTimelineData()" />
   </div>
 </template>
@@ -302,8 +293,7 @@ button:disabled { opacity:.45; }
   .day-scroll { scrollbar-gutter:stable both-edges; }
   /* 书脊画在整张跨页上，正文滚动和页码栏都不截断它。 */
   .day-page:not(.simple) .day-spread {
-    background:linear-gradient(90deg,transparent 46%,#160c2510 48.7%,#160c252b 49.85%,
-      #160c2536 50%,#fffbef10 50.24%,#160c250b 51%,transparent 54%),var(--texture),var(--leaf-color);
+    background:var(--paper-fold),var(--texture),var(--leaf-color);
   }
   .page-nav { background:none; }
   .folio-number:has(.folio-label) { display:grid; grid-template-columns:repeat(2,minmax(144px,auto)); gap:30px; }

@@ -28,8 +28,8 @@ onScopeDispose(() => railQuery.removeEventListener('change', resizePreview))
 const previewOpen = ref(false)
 provide(openDiaryPreviewKey, () => { if (!wide.value && edit.value) previewOpen.value = true })
 const library = computed(() => route.path.startsWith('/manage/library'))
-const diaryEditor = computed(() => ['manage-diary-new','manage-diary-edit','library-new','library-edit'].includes(String(route.name)))
-const organizeList = computed(() => ['manage-diaries','manage-events','manage-study'].includes(String(route.name)))
+const diaryEditor = computed(() => ['library-new','library-edit'].includes(String(route.name)))
+const organizeList = computed(() => ['manage-events','manage-study'].includes(String(route.name)))
 const destinations = computed(() => [
   { name: 'library', label: '记录库' },
   { name: 'manage-years', label: '回顾' },
@@ -64,9 +64,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
       <nav v-show="route.name === 'library' || route.name === 'diary-drafts' || reviewing" class="workspace-nav" aria-label="记录库工作区">
         <RouterLink v-for="item in destinations" :key="item.name" :to="workspaceDestination(item.name)"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.name === 'library' && reviewing ? '返回记录库' : item.label }}</RouterLink>
-        <div v-if="route.name === 'library'" id="catalog-actions">
-          <RouterLink class="primary-link" :to="{name:'library-new',query:route.query}">＋ 写日记</RouterLink>
-        </div>
+        <div v-if="route.name === 'library'" id="catalog-actions"></div>
       </nav>
       <div class="manage-columns" :class="{ 'review-editing': edit && wide && edit.level !== 'day' }">
       <main id="main-content" class="manage-main" :class="{ secondary: !library, 'organize-list': organizeList, 'editor-scroll': diaryEditor }">
@@ -76,7 +74,7 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
           </button>
         </div>
         <RouterView v-slot="{ Component, route: current }">
-          <component v-if="current.name === 'manage-note-new' || current.name === 'manage-diary-new'"
+          <component v-if="current.name === 'manage-note-new'"
             :is="Component" :key="current.path + ':' + current.query.draft" />
           <component v-else :is="Component" :key="current.path.startsWith('/manage/library') ? 'library' : current.path" />
         </RouterView>

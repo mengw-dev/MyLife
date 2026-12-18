@@ -752,7 +752,7 @@ onBeforeUnmount(() => {
 .journey-viewport.printed :deep(.journey-scenery) { visibility: hidden; }
 .journey-viewport:is(.printed,.awakening,.drying)::after {
   z-index:4;
-  background:linear-gradient(90deg,transparent 45%,#65411f22 49.4%,#44281542 50%,#fff7 50.3%,#91592019 51%,transparent 55%);
+  background:var(--paper-fold);
 }
 .journey-viewport.single::after { background:none }
 .journey-viewport:is(.marking,.drying) .node-star { visibility:hidden }

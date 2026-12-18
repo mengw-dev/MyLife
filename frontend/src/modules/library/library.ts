@@ -1,3 +1,4 @@
+import type { SearchScope } from '@/modules/search/scope'
 import { parseDateKey, toDateKey, validDateKey } from '@/shared/utils/date'
 import { get } from '@/shared/api/http'
 import type { PageResponse } from '@/shared/types/http'
@@ -40,13 +41,18 @@ export function chapterRange(month: unknown) {
   return { from, to: toDateKey(last) }
 }
 
-export function readLibrary(q: string, types: string, page: number, range?: ReturnType<typeof chapterRange>) {
-  // 只有搜索接口支持日期区间。显式限定目录的三种记录，保证不混入照片或知识笔记。
+export function scopedParams(q: string, types: string, scope: SearchScope, pageSize = libraryPageSize) {
+  const selected = ENTRY_TYPES.filter(kind => !types || types.split(',').includes(kind))
+  if (!selected.length) throw new Error('请选择有效的记录类型')
+  return { q, types: selected.join(','), ...scope, pageSize }
+}
+
+export async function readLibrary(q: string, types: string, page: number, chapter?: ReturnType<typeof chapterRange>, scope?: SearchScope) {
+  // 搜索接口支持日期区间和人生阶段。限定目录的三种记录，保证不混入照片和知识笔记。
+  const range = scope || chapter
   if (range) {
-    const selected = ENTRY_TYPES.filter(kind => !types || types.split(',').includes(kind))
-    if (!selected.length) return Promise.reject(new Error('请选择有效的记录类型'))
-    return get<PageResponse<LibraryItem>>('/search',
-      { q, types: selected.join(','), ...range, page, pageSize: 50 }, { quiet: true })
+    const params = scopedParams(q, types, range, scope ? libraryPageSize : 50)
+    return get<PageResponse<LibraryItem>>('/search', { ...params, page }, { quiet: true })
   }
   return get<PageResponse<LibraryItem>>(
     '/timeline/records',

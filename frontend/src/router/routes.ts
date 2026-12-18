@@ -1,3 +1,4 @@
+import { diaryCatalog } from '@/modules/library/diaryLinks'
 import type { RouteRecordRaw } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
 import ManageLayout from '@/layouts/ManageLayout.vue'
@@ -69,14 +70,14 @@ export const routes: RouteRecordRaw[] = [
     children: [
       { path: 'library', component: () => import('@/modules/library/RecordLibrary.vue'), children: [
         { path: '', name:'library', component: () => import('@/modules/library/LibraryReader.vue') },
-        { path: 'diary/new', name:'library-new', component: () => import('@/modules/diary/views/DiaryEditorView.vue') },
-        { path: 'diary/:id/edit', name:'library-edit', component: () => import('@/modules/diary/views/DiaryEditorView.vue') },
+        { path: 'diary/new', name:'library-new', meta: { title: '新建日记' }, component: () => import('@/modules/diary/views/DiaryEditorView.vue') },
+        { path: 'diary/:id/edit', name:'library-edit', meta: { title: '编辑日记' }, component: () => import('@/modules/diary/views/DiaryEditorView.vue') },
       ], meta: {title:'记录库'} },
       { path: 'deleted-records', name: 'manage-trash', component: () => import('@/modules/trash/views/DeletedRecordsView.vue'), meta: { title: '最近删除' } },
-      { path: 'diaries', name: 'manage-diaries', component: () => import('@/modules/diary/views/DiaryListView.vue'), meta: { title: '查找日记' } },
+      { path: 'diaries', name: 'manage-diaries', redirect: to => diaryCatalog(to.query) },
       { path: 'diary-drafts', name: 'diary-drafts', component: () => import('@/modules/diary/views/DiaryDraftListView.vue'), meta: { title: '日记云草稿' } },
-      { path: 'diaries/new', name: 'manage-diary-new', component: () => import('@/modules/diary/views/DiaryEditorView.vue'), meta: { title: '新建日记' } },
-      { path: 'diaries/:id/edit', name: 'manage-diary-edit', component: () => import('@/modules/diary/views/DiaryEditorView.vue'), meta: { title: '编辑日记' } },
+      { path: 'diaries/new', name: 'manage-diary-new', redirect: { name: 'library-new' } },
+      { path: 'diaries/:id/edit', name: 'manage-diary-edit', redirect: { name: 'library-edit' } },
       { path: 'knowledge', redirect: '/manage/knowledge/notes', meta: { title: '知识库' } },
       { path: 'knowledge/categories', name: 'manage-categories', component: () => import('@/modules/knowledge/views/KnowledgeCategoriesView.vue'), meta: { title: '知识分类' } },
       { path: 'knowledge/notes', name: 'manage-notes', component: () => import('@/modules/knowledge/views/KnowledgeNotesView.vue'), meta: { title: '知识笔记' } },
