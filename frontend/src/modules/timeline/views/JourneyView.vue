@@ -24,7 +24,7 @@ import { useBookArrival } from '../composables/useBookArrival'
 import { useJourneyCamera } from '../composables/useJourneyCamera'
 import { useJourneyData } from '../composables/useJourneyData'
 import { useJourneyLocation } from '../composables/useJourneyLocation'
-import { journeyReduced, takeSceneMotionHint } from '../composables/useJourneyPreferences'
+import { journeyReduced, printableScene, takeSceneMotionHint } from '../composables/useJourneyPreferences'
 import { useTimeline } from '../composables/useTimeline'
 import { useTimelineStore } from '../stores/timeline'
 import { calendar, cameraForDate, dateKey, dayNumber, detailLevel, insidePeriod, overviewCamera, period, type CameraPosition, type TimeTick } from '../utils/journeyTime'
@@ -41,7 +41,8 @@ const index = usePageIndex()
 bindBookPages(() => index.dates.value)
 const coverOpen = ref(takeCover(route.fullPath, auth.generation) || (reading.modes.journey && ['/', '/timeline', '/login'].includes(entry.path) &&
   !Object.keys(entry.query).length && !entry.hash && takeFirstOpening()))
-const arrival = useBookArrival(coverOpen, computed(() => journeyReduced.value || !reading.animate))
+const skipBookMotion = computed(() => journeyReduced.value || !reading.animate || !reading.modes.journey || !printableScene.value)
+const arrival = useBookArrival(coverOpen, skipBookMotion)
 function openTimeline(skip = false) {
   // 导航栏和账号菜单始终可操作，翻页结束不能把用户从这些位置拉回画布。
   const restoreFocus = page.value?.contains(document.activeElement)
@@ -271,12 +272,12 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
   <div ref="page" class="journey-page" :data-arrival="arrival.phase.value"
     @pointerdown="markGestureSeen" @wheel.passive="markGestureSeen">
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :arrival="arrival.phase.value" :star-source="arrival.source.value" @marked="arrival.dry" @landed="arrival.land" @dried="arrival.seal"
+    <CurvedJourney :print-scenery="!skipBookMotion" :arrival="arrival.phase.value" :star-source="arrival.source.value" @marked="arrival.dry" @landed="arrival.land" @dried="arrival.seal"
       @finish="finishArrival"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @read-day="openDay(dateKey($event))" @inspect="showPeriodPreview">
       <template #book="{ viewport, paperReady }">
         <BookOpening v-if="coverOpen" ref="book" :total="index.dates.value.length"
-          :viewport="viewport" :paper-ready="paperReady" :closing="arrival.closing.value"
+          :viewport="viewport" :reduced-motion="skipBookMotion" :paper-ready="paperReady" :closing="arrival.closing.value"
           @mark="arrival.mark" @settle="arrival.reset"
           @print="arrival.print" @opened="openTimeline()" @close="openTimeline(true)" />
       </template>

@@ -4,17 +4,16 @@ import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { useAuthStore } from '@/stores/auth'
 import { bookInMotion, bookPage, isCoverRequested } from './turnState'
 import { captureSpread } from './stackTurn'
-import { landscape, prepareCanvas, wash } from './turnCanvas'
+import { printableScene } from '@/modules/timeline/composables/useJourneyPreferences'
 import { useReadingModes } from './readingModes'
 import { turnPlan } from './turnGeometry'
 import { prepareSeal, type Seal } from './bookSeal'
 
 const scroll = new Set(['timeline', 'timeline-year', 'timeline-month'])
 
-// 用长驻布局承接两个路由。只保留风景纸样和页码差，不复制或请求中间各日的内容。
+// 用长驻布局承接两个路由。只保留当前画面和页码差，不复制或请求中间各日的内容。
 export function useBookPassage() {
   const reading = useReadingModes()
-  let returnDate = ''
   const router = useRouter()
   const auth = useAuthStore()
   const busy = ref(false)
@@ -23,8 +22,6 @@ export function useBookPassage() {
   const sealing = ref(false)
   let returning = false, departing = false
   let frame = 0
-  let layer: ReturnType<typeof prepareCanvas>
-  let scene: ReturnType<typeof landscape>
   let release: (() => void) | undefined
   let fallback = 0
   let spread: ReturnType<typeof captureSpread>
@@ -44,8 +41,6 @@ export function useBookPassage() {
     arriving?.removeAttribute('data-sealing')
     arriving = undefined
     if (focus) cover?.focus({ preventScroll: true })
-    layer?.canvas.remove()
-    layer = scene = undefined
     if (busy.value) bookInMotion.value = false
     busy.value = false
     const done = release
@@ -75,47 +70,27 @@ export function useBookPassage() {
     swapping.value = departing || returning || (fromDay && toDay)
     if (!swapping.value || document.hidden || reducedMotion.value) return
     if (!reading.animate || (fromDay && !reading.bookFor(from.query.source)) ||
-        (toDay && !reading.bookFor(to.query.source)) || ((departing || returning) && !reading.modes.journey)) return
-    returnDate = String(from.params.date)
+        (toDay && !reading.bookFor(to.query.source)) || ((departing || returning) && (!reading.modes.journey || !printableScene.value))) return
     const start = fromDay ? bookPage(from.params.date) : 0
     const end = toDay ? bookPage(to.params.date) : 0
     if (!sealing.value && ((fromDay && !start) || (toDay && !end))) return
-    plan = turnPlan(end - start)
+    const discovery = departing ? to.query.temporary : from.query.temporary
+    const passage = departing || returning
+    plan = turnPlan(end - start, passage ? (discovery ? 'discovery' : 'journey') : 'page')
     if (!sealing.value && !plan.count) return
     if (sealing.value) {
       const current = document.querySelector<HTMLElement>('[data-yearbook-page]')
       if (!current || !(seal = prepareSeal(current))) return
     }
-    if (departing) {
-      const viewport = document.querySelector<HTMLElement>('.journey-page .journey-viewport')
-      if (viewport) scene = landscape(viewport, String(to.params.date))
-    }
-    if (fromDay && !sealing.value) {
-      const current = document.querySelector<HTMLElement>('[data-yearbook-page]')
-      if (current) spread = captureSpread(current, plan)
+    if (!sealing.value) {
+      // 在路由卸载前保留原色画面，进出正文都只翻一次。
+      const current = document.querySelector<HTMLElement>(departing
+        ? '.journey-page .journey-viewport' : '[data-yearbook-page]')
+      if (!current || !(spread = captureSpread(current, plan))) return
     }
     busy.value = bookInMotion.value = true
     fallback = window.setTimeout(finish, plan.duration + 2200)
   })
-
-  function leave(el: Element, done: () => void) {
-    if (!busy.value) return done()
-    if (sealing.value) return done()
-    const view = el.querySelector<HTMLElement>(departing ? '.journey-viewport' : '[data-yearbook-page]')
-    if (!view) return done()
-    el.setAttribute('inert', '')
-    release = done
-    if (departing && scene && (layer = prepareCanvas(view))) {
-      run(530, t => wash(layer!, scene!, t), () => {
-        spread = captureSpread(layer!.canvas, plan)
-        release = undefined
-        done()
-      })
-    } else {
-      release = undefined
-      done()
-    }
-  }
 
   function enter(el: Element, done: () => void) {
     if (!busy.value) return done()
@@ -150,28 +125,15 @@ export function useBookPassage() {
         frame = requestAnimationFrame(seekPage)
         return
       }
-      layer?.canvas.remove()
-      layer = undefined
       if (!view || !spread || !ready) return finish()
-      if (returning) {
-        scene = landscape(view, returnDate)
-        if (!scene || !(layer = prepareCanvas(view))) return finish()
-        wash(layer, scene, 1, false)
-      }
-      const paint = spread.turn(layer?.canvas ?? view)
-      run(plan.duration, paint, () => {
-        spread?.remove()
-        spread = undefined
-        if (!returning || !scene) return finish()
-        run(570, t => wash(layer!, scene!, 1 - t, false))
-      })
+      run(plan.duration, spread.turn(view))
     }
     frame = requestAnimationFrame(seekPage)
   }
 
   const props = computed(() => swapping.value
     ? { css: false, mode: sealing.value ? 'default' as const : 'out-in' as const,
-      onLeave: leave, onEnter: enter, onEnterCancelled: finish, onLeaveCancelled: finish }
+      onEnter: enter, onEnterCancelled: finish }
     : { mode: 'out-in' as const })
   function escape(event: KeyboardEvent) {
     if (busy.value && event.key === 'Escape') finish()

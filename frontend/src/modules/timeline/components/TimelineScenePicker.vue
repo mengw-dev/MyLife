@@ -19,11 +19,12 @@ const group = useId()
         <span class="sample-route" aria-hidden="true" />
       </span>
       <span class="scene-caption">
-        <span><strong>{{ scene.label }}</strong><small>{{ scene.description }}</small></span>
+        <span><strong>{{ scene.label }} <span class="print-mode" :class="{ printable: scene.printable }">{{ scene.printable ? '风景入纸' : '直接切换' }}</span></strong><small>{{ scene.description }}</small></span>
         <i aria-hidden="true" />
       </span>
     </label>
   </fieldset>
+  <p class="intensity-hint">开启翻页动效后，「风景入纸」仅在开合年鉴时将风景印上纸面。「直接切换」跳过开合年鉴和进出长卷的动画。两种背景下，正文之间都可翻页。</p>
   <div v-if="timelineScene === 'lake'" class="motion-option">
     <input :id="group + '-seasons'" type="checkbox" :checked="seasonalLake" @change="setSeasonalLake(!seasonalLake)">
     <label :for="group + '-seasons'">湖畔随年鉴月份换季，年份总览保留原景</label>
@@ -49,7 +50,7 @@ const group = useId()
 
 <style scoped>
 .scene-picker { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; padding:0; border:0; min-width:0; }
-.scene-picker label { position:relative; cursor:pointer; display:grid; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--surface); transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease); }
+.scene-picker label { position:relative; cursor:pointer; display:grid; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--sheet); transition:border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease); }
 .scene-picker .panorama { grid-column: 1 / -1; }
 .panorama .sample { height: clamp(94px, 14vh, 158px); }
 .scene-picker label:hover { border-color:var(--line-strong); transform:translateY(-2px); box-shadow:var(--shadow-panel); }
@@ -61,6 +62,8 @@ label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:3px;
 .sample-route::before { left:29%; }.sample-route::after { right:25%; }
 .scene-caption { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:58px; padding:9px 12px; color:var(--ink-2); }
 .scene-caption > span { display:grid; gap:2px; }
+.print-mode { font:500 11px/1.5 var(--font-sans); color:var(--muted); margin-left:4px; white-space:nowrap; }
+.print-mode.printable { color:var(--warm); }
 .scene-caption strong { color:var(--ink); font:600 13px/1.4 var(--font-sans); }
 .scene-caption small { color:var(--muted); font:400 10px/1.4 var(--font-sans); }
 input:checked ~ .scene-caption { color:var(--accent-deep); background:var(--accent-soft); }

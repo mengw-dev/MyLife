@@ -4,10 +4,11 @@ export function paperDepth(pages: number) {
 }
 
 // 距离只影响书口厚度和过脊的节奏，整叠纸始终只翻一次。
-export function turnPlan(delta: number) {
+export function turnPlan(delta: number, passage: 'page' | 'journey' | 'discovery' = 'page') {
   const count = Math.abs(delta)
   if (!Number.isSafeInteger(count) || !count) return { count: 0, duration: 0, forward: true }
-  const duration = Math.round(540 + Math.min(620, 90 * Math.log(count)))
+  const duration = passage === 'discovery' ? 680 : passage === 'journey' ? 510
+    : Math.round(410 + Math.min(310, 64 * Math.log(count)))
   return { count, duration, forward: delta > 0 }
 }
 

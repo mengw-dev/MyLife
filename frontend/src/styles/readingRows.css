@@ -1,5 +1,5 @@
 .list-page { max-width:1080px; margin-inline:auto; }
-.record-list, .event-list { margin:18px 0; padding:0 clamp(14px,2.5vw,32px); background:var(--surface); border-radius:var(--radius-card); }
+.record-list, .event-list { margin:18px 0; padding:0 clamp(14px,2.5vw,32px); background:var(--sheet); border-radius:var(--radius-card); }
 .period { display:flex; align-items:center; gap:16px; color:var(--warm); font:600 19px/1.5 var(--font-serif); padding:18px 0 2px; }
 .period::after { content:''; flex:1; height:1px; background:var(--line); }
 .reading-row { display:flex; align-items:start; gap:16px; padding-block:18px; }

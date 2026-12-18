@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useResource } from '@/shared/composables/useResource'
-import { useReadingModes } from '../readingModes'
-import { reducedMotion as systemReduced } from '@/shared/composables/useMotionPreference'
 import { yearbookApi } from '../api/yearbook.api'
 import { paperDepth } from '../turnGeometry'
 import CoverSwitch from './CoverSwitch.vue'
@@ -10,9 +8,7 @@ import BookEmblem from './BookEmblem.vue'
 import TurningPage from './TurningPage.vue'
 import { starShape, type StarSource } from './opening/yearbookStar'
 
-const reading = useReadingModes()
-const reducedMotion = computed(() => systemReduced.value || !reading.animate)
-const props = defineProps<{ viewport: HTMLElement; total?: number; paperReady?: boolean; closing?: boolean }>()
+const props = defineProps<{ reducedMotion: boolean; viewport: HTMLElement; total?: number; paperReady?: boolean; closing?: boolean }>()
 const emit = defineEmits<{ mark: []; settle: []; close: []; print: [source: StarSource]; opened: [] }>()
 const book = ref<HTMLElement>()
 const step = ref<'closed' | 'spread' | 'revealing'>(props.closing ? 'spread' : 'closed')
@@ -56,7 +52,7 @@ watch([data, error, () => props.paperReady], () => {
 watch(() => props.closing, closing => {
   if (closing) return
   clearTimeout(timer)
-  const animate = !fastClose.value && !reducedMotion.value && !document.hidden
+  const animate = !fastClose.value && !props.reducedMotion && !document.hidden
   sealing.value = turning.value = animate
   fastClose.value = !animate
   step.value = 'closed'
@@ -93,7 +89,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(startFrame)
   clearTimeout(timer)
 })
-watch(reducedMotion, reduced => {
+watch(() => props.reducedMotion, reduced => {
   if (!reduced) return
   clearTimeout(timer)
   turning.value = false
@@ -103,7 +99,7 @@ watch(reducedMotion, reduced => {
 // 首次绘制纸背时，显卡可能要先准备材质。只在掀页的短段内按实际出帧推进，
 // 避免首帧耗时吞掉整段翻页；随后将切片和纸面明暗一起还给浏览器。
 function startPageTurn() {
-  if (!book.value || reducedMotion.value) return
+  if (!book.value || props.reducedMotion) return
   const animations = book.value.getAnimations({ subtree: true })
   animations.forEach(animation => {
     animation.pause()
@@ -135,7 +131,7 @@ function readSource(): StarSource | undefined {
 }
 function turn(next: typeof step.value) {
   if (!data.value || turning.value) return
-  if (next === 'revealing' && reducedMotion.value) return emit('close')
+  if (next === 'revealing' && props.reducedMotion) return emit('close')
   const source = next === 'revealing' ? readSource() : undefined
   if (next === 'revealing' && !source) return emit('close')
   // 封面或“上一页”按钮将离开焦点序列；不干预导航栏和其他页面控件。
@@ -144,7 +140,7 @@ function turn(next: typeof step.value) {
     book.value.focus({ preventScroll: true })
   }
   step.value = next
-  if (reducedMotion.value) return
+  if (props.reducedMotion) return
   turning.value = true
   if (source) {
     emit('print', source)
@@ -292,10 +288,10 @@ small { font:600 clamp(11px,2.35cqmin,18px) var(--font-numeral); letter-spacing:
 .single :is(.inside,.paper) { --leaf-shade:var(--paper-edge); }
 .inside {
   transform:rotateY(180deg); border-radius:var(--round) 2px 2px var(--round); color:#ac763f;
-  background:var(--leaf-shade),linear-gradient(90deg,#ede3cf,#f9f2e2 55%,#efe5d2); box-shadow:-2px 4px 4px #1d16282b,-6px 15px 30px #25192e21;
+  background:var(--leaf-shade),var(--sheet); box-shadow:-2px 4px 4px #1d16282b,-6px 15px 30px #25192e21;
 }
 .paper {
-  background:var(--leaf-shade),linear-gradient(90deg,#f3eddf,#fffcf4 65%,#f8f2e5);
+  background:var(--leaf-shade),var(--sheet);
   padding:8cqh 12% 11cqh 14%; color:#493b4a; box-shadow:2px 4px 4px #1d16282b,6px 15px 30px #25192e21;
 }
 .page-seal { position: absolute; bottom: 3%; right: 9%; width: 28px; color: #b37740; fill: currentColor; }
@@ -304,7 +300,7 @@ em,.paper span { color:#965c32; font:italic 500 clamp(12px,3cqmin,21px) var(--fo
 h2 { color:#423449; margin:4cqh 0; font:600 clamp(18px,5cqmin,34px) var(--font-serif); letter-spacing:.07em }
 p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,22px)/1.95 var(--font-serif) }
 .paper span { position:absolute; bottom:4cqh; font-size:14px }
-.closed .flyleaf { visibility:hidden; transition:visibility 0s var(--turn-time) }
+.closed:not(.turning) .flyleaf { visibility:hidden; }
 .spread .leaf,.revealing .leaf { transform:translateZ(1px) rotateY(-180deg) }
 .revealing .flyleaf {
   transform:translateZ(2px);
@@ -319,11 +315,14 @@ p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,2
 }
 .waiting .volume, .closing .cover-preference, .closing .notice { visibility:hidden; }
 .closing .paper { pointer-events:none; }
+/* 合书前 volume 隐藏，不能依赖继承的 visibility 延迟消失。 */
 .sealing .inside, .sealing .paper {
-  background:var(--leaf-shade),var(--paper-impression, var(--surface)) left center / 200% 100% no-repeat;
+  background:var(--leaf-shade),var(--texture),
+    var(--paper-impression,none) var(--print-side,left) center / var(--print-width,200%) 100% no-repeat,
+    var(--paper-stock);
 }
-.sealing .paper { background-position:right center,right center; }
-.single.sealing .paper { background-size:100% 100%; }
+.sealing .paper { --print-side:right; }
+.single.sealing .paper { --print-width:100%; }
 .sealing :is(.inside,.paper) > *, .sealing .paper::before { visibility:hidden; }
 .sealing .leaf { translate:0 0 4px; }
 .sealing .cover :deep(.emblem-star) { animation:seal-light .5s ease-out .58s both; }
@@ -390,7 +389,7 @@ footer, .cover-preference { transition: opacity .19s ease; }
 .single strong.long { font-size: min(7cqw, 6cqh) }
 .single strong.extended { font-size: min(5.4cqw, 4.8cqh) }
 :root.dark .yearbook-opening:not(.sealing) :is(.inside,.paper) {
-  color:var(--ink); background:var(--leaf-shade),var(--texture),var(--surface);
+  color:var(--ink);
 }
 :root.dark .yearbook-opening h2 { color:var(--ink); }
 :root.dark .yearbook-opening :is(.inside,em,.page-seal,.paper span) { color:var(--warm); }

@@ -57,7 +57,6 @@ onMounted(() => {
   const print = preparePrint(props.viewport)
   const scrollTop = props.source.querySelector('.letter')?.scrollTop
   const frames = turnFrames(width)
-  root.style.setProperty('--page-width', width + 'px')
   root.style.perspective = Math.max(width * 7, 1800) + 'px'
 
   // 仅在翻页期间复制当前排版，保留长序言的阅读位置。切片略有重叠，避免亚像素缝隙。
@@ -70,7 +69,6 @@ onMounted(() => {
     const span = width / strips + (i === strips - 1 ? 0 : 3)
     blade.style.width = span + 'px'
     print(blade.querySelector('.back')!, width - width * i / strips - span, span)
-    blade.style.setProperty('--offset', width * i / strips + 'px')
     blade.animate(frames[i], {
       duration: props.duration, fill: 'both',
     })
@@ -95,12 +93,7 @@ onMounted(() => {
 .front,.back { overflow:hidden; backface-visibility:hidden }
 .back {
   transform:rotateY(180deg);
-  background:linear-gradient(90deg,#f3e9d5,#fffbf1 22%,#f6efde 50%,#eee4cd 93%,#c5b49a);
-  background-size:var(--page-width) 100%;
-  background-position:right calc(-1 * var(--offset)) top;
-}
-:root.dark .back {
-  background-image:linear-gradient(90deg, var(--surface),var(--surface-raised) 30%,var(--surface) 88%,var(--bg));
+  background:var(--paper-stock);
 }
 .blade:last-child .back {
   border-radius:var(--round) 0 0 var(--round);

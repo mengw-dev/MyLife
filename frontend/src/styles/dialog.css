@@ -1,6 +1,7 @@
 .el-dialog.app-scroll-dialog {
   --el-dialog-border-radius: 24px;
-  --el-dialog-bg-color:var(--surface);
+  --el-dialog-bg-color:var(--paper-stock);
+  background:var(--sheet);
   --el-dialog-padding-primary: clamp(16px, 2.3vw, 26px);
   border:1px solid var(--line);
   display:flex;

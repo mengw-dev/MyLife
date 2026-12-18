@@ -13,9 +13,16 @@ function div(parent: HTMLElement, style: Partial<CSSStyleDeclaration> = {}) {
 // 两半仍是用户眼前的正文。只留在内存中的离场图层，既不生成截图，也不写出记录。
 export function copyPage(view: HTMLElement, parent: HTMLElement, width: number, height: number, left = 0) {
   const clone = view.cloneNode(true) as HTMLElement
+  // cloneNode 只复制画布尺寸，保留风景和天气在离开瞬间的画面。
+  const canvases = view.querySelectorAll('canvas')
+  clone.querySelectorAll('canvas').forEach((canvas, index) => {
+    const original = canvases[index]
+    if (original?.width && original.height) canvas.getContext('2d')?.drawImage(original, 0, 0)
+  })
   const images = view.querySelectorAll('img')
   clone.querySelectorAll('img').forEach((img, i) => {
     if (!images[i]?.complete || !images[i]?.naturalWidth) img.remove()
+    else img.loading = 'eager'
   })
   clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'))
   clone.removeAttribute('id')
@@ -91,7 +98,7 @@ export function prepareSeal(view: HTMLElement) {
     front.append(face)
     bed.append(front)
     if (single) inside = div(leaf, { position: 'absolute', inset: '0', borderRadius: '14px 2px 2px 14px',
-      background: 'linear-gradient(90deg,var(--surface),var(--surface-raised) 56%,var(--surface))', backfaceVisibility: 'hidden', opacity: '0' })
+      background: 'var(--sheet)', backfaceVisibility: 'hidden', opacity: '0' })
     return true
   }
 

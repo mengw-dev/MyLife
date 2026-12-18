@@ -6,14 +6,15 @@ export function usePaperScenery(viewport: Ref<HTMLElement | undefined>, preparin
   const paper = shallowRef<PaperImpression>()
   watch([viewport, preparing, width, height], ([element, ready, w, h], _, cleanup) => {
     if (!element || !ready) return
-    paper.value = undefined
+    // 合书时继续使用刚印好的底页，下一张图准备好之前不要清空。
     const scene = element.querySelector<HTMLElement>('.journey-scenery') ?? element
     let timer = 0
     const prepare = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
-        const stock = getComputedStyle(element).getPropertyValue('--surface').trim()
-        paper.value = makePaperImpression(element, { width: w, height: h }, stock)
+        const stock = getComputedStyle(element).getPropertyValue('--paper-stock').trim()
+        const next = makePaperImpression(element, { width: w, height: h }, stock)
+        if (next) paper.value = next
       }, 65)
     }
     const observer = new MutationObserver(prepare)

@@ -349,7 +349,7 @@ async function deleteAccount() {
 .preview-meta { margin:10px 0 0; color:var(--muted); font:400 12px/1.5 var(--font-sans); }
 .preview-hint { margin:0; color:var(--muted); font:400 12px/1.6 var(--font-sans); }
 .settings-chapters { display:flex; flex-direction:column; gap:14px; min-width:0; }
-.settings-panel { padding:clamp(16px,2vw,24px); border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.settings-panel { padding:clamp(16px,2vw,24px); border:1px solid var(--line); border-radius:16px; background:var(--sheet); }
 .background-motion { margin-bottom: 10px; }
 .panel-hint { margin:0 0 16px; color:var(--muted); font:400 13px/1.6 var(--font-sans); }
 @media (max-width: 900px) {

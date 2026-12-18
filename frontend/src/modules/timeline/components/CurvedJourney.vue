@@ -31,6 +31,7 @@ const props = defineProps<{
   stageChapter?: LifeStage
   previewLevel?: TimeTick['level']
   arrival?: BookArrival
+  printScenery?: boolean
   starSource?: StarSource
   memory: (day: number, level: TimeTick['level']) => JourneyMemory
 }>()
@@ -133,7 +134,7 @@ const printed = computed(() => props.arrival === 'printed' || props.arrival === 
 const awakening = computed(() => props.arrival === 'awakening')
 const travelling = computed(() => props.arrival === 'printed' || props.arrival === 'flight')
 const paperSize = computed(() => ({ width: width.value, height: height.value }))
-const makePaper = computed(() => (covered.value || props.arrival === 'preparing') && !journeyReduced.value)
+const makePaper = computed(() => !!props.printScenery && (covered.value || props.arrival === 'preparing'))
 const paper = usePaperScenery(viewport, makePaper, width, height)
 const paperStyle = computed(() => paper.value ? { '--paper-impression': `url(${paper.value.url})` } : undefined)
 const starTarget = ref<Point>()
@@ -746,7 +747,7 @@ onBeforeUnmount(() => {
 }
 .printed::before {
   z-index:0;
-  background: var(--paper-impression, repeating-linear-gradient(13deg,#f4ebd5 0 1px,#faf4e5 1px 4px)) center / 100% 100% no-repeat;
+  background: var(--texture), var(--paper-impression,none) center / 100% 100% no-repeat, var(--paper-stock);
 }
 .journey-viewport.printed::before { z-index: 1; }
 .journey-viewport.printed :deep(.journey-scenery) { visibility: hidden; }

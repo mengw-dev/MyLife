@@ -223,16 +223,15 @@ button:disabled { opacity:.45; }
 .day-spread {
   --gutter:clamp(58px,7vw,94px);
   --margin:clamp(24px,4.6vw,68px);
-  --leaf-color:color-mix(in srgb,var(--surface) 97%,var(--warm));
   position:relative; isolation:isolate; border:1px solid var(--line); border-radius:10px 14px 14px 10px;
-  background:var(--texture),var(--leaf-color);
+  background:var(--sheet);
   box-shadow:0 14px 38px #180e231a, inset 0 1px 0 var(--line);
 }
 .day-spread::before,.day-spread::after {
   content:''; position:absolute; top:4px; bottom:3px; z-index:-1; pointer-events:none;
   background:linear-gradient(90deg,#180e2621,transparent 40%,#16082325),
     repeating-linear-gradient(90deg,transparent 0 3px,color-mix(in srgb,var(--ink) 12%,transparent) 3px 4px),
-    var(--leaf-color);
+    var(--paper-stock);
   border-radius:6px; box-shadow:0 5px 9px #1d132336;
 }
 .day-spread::before { width:var(--stack-left); right:100%; transform:skewY(-10deg); }
@@ -252,7 +251,7 @@ button:disabled { opacity:.45; }
 .page-nav {
   display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center;
   gap:clamp(4px,1.5vw,20px); min-height:64px; padding:6px var(--margin);
-  border-top:1px solid var(--line); color:var(--muted); background:var(--leaf-color);
+  border-top:1px solid var(--line); color:var(--muted); background:var(--paper-stock);
   border-radius:0 0 10px 10px; font:var(--type-meta);
 }
 .page-nav button { min-height:44px; border:0; padding:4px 8px; background:none; color:var(--ink-2); border-radius:8px; }
@@ -292,8 +291,8 @@ button:disabled { opacity:.45; }
   .paired { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
   .day-scroll { scrollbar-gutter:stable both-edges; }
   /* 书脊画在整张跨页上，正文滚动和页码栏都不截断它。 */
-  .day-page:not(.simple) .day-spread {
-    background:var(--paper-fold),var(--texture),var(--leaf-color);
+  .day-spread {
+    background:var(--paper-fold),var(--sheet);
   }
   .page-nav { background:none; }
   .folio-number:has(.folio-label) { display:grid; grid-template-columns:repeat(2,minmax(144px,auto)); gap:30px; }
@@ -332,7 +331,7 @@ button:disabled { opacity:.45; }
   .day-scroll { padding-bottom:30px; }
 }
 .day-page.simple { max-width:940px; }
-.day-page.simple .day-spread { background:var(--surface); border-radius:var(--radius); }
+.day-page.simple .day-spread { background:var(--sheet); border-radius:var(--radius); }
 .simple .day-spread::before,.simple .day-spread::after { display:none; }
 .simple .day-scroll { background:none; }
 .simple .day-scroll > :deep(.resource-state) { max-width:none; }

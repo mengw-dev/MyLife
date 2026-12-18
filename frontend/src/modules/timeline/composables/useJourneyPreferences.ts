@@ -4,15 +4,15 @@ import { reducedMotion as journeyReduced } from '@/shared/composables/useMotionP
 export { journeyReduced }
 
 export const timelineScenes = [
-  { value: 'steps', label: '花下石阶', description: '随月份换季，滑动时风过枝头' },
-  { value: 'plain', label: '纸间', description: '温暖纸色与安静星光' },
-  { value: 'lake', label: '湖畔', description: '远山、湖面与柔软水纹' },
-  { value: 'stars', label: '星野', description: '群山之上，偶有流星划过' },
-  { value: 'city', label: '灯火', description: '江畔暮色、车流与万家灯火' },
-  { value: 'ribbon', label: '流光', description: '随岁月缓缓流动的极光' },
-  { value: 'rain', label: '窗雨', description: '微风里，细雨斜落窗前' },
-  { value: 'snow', label: '初雪', description: '远近不同的轻盈雪片' },
-  { value: 'fireflies', label: '浮萤', description: '散落在日常里的微光' },
+  { value: 'steps', printable: true, label: '花下石阶', description: '随月份换季，滑动时风过枝头' },
+  { value: 'plain', printable: false, label: '纸间', description: '温暖纸色与安静星光' },
+  { value: 'lake', printable: true, label: '湖畔', description: '远山、湖面与柔软水纹' },
+  { value: 'stars', printable: false, label: '星野', description: '群山之上，偶有流星划过' },
+  { value: 'city', printable: false, label: '灯火', description: '江畔暮色、车流与万家灯火' },
+  { value: 'ribbon', printable: false, label: '流光', description: '随岁月缓缓流动的极光' },
+  { value: 'rain', printable: true, label: '窗雨', description: '微风里，细雨斜落窗前' },
+  { value: 'snow', printable: true, label: '初雪', description: '远近不同的轻盈雪片' },
+  { value: 'fireflies', printable: false, label: '浮萤', description: '散落在日常里的微光' },
 ] as const
 
 export type TimelineScene = typeof timelineScenes[number]['value']
@@ -24,6 +24,8 @@ try {
 } catch { /* Storage may be unavailable in private browsing. */ }
 
 export const timelineScene = readonly(scene)
+// 只有石阶插画和共用湖景的背景提供了可印制的图层。背景自身的动态开关独立生效。
+export const printableScene = computed(() => timelineScenes.some(item => item.value === scene.value && item.printable))
 export function setTimelineScene(value: TimelineScene) {
   scene.value = value
   try { localStorage.setItem(storageKey, value) } catch { /* Keep the selection for this visit. */ }

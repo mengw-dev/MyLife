@@ -60,3 +60,14 @@ test('收书跨路由连续对准实际封面，宽窄屏均不换书脊', () =>
     assert.ok(sealPlacement(source, cover, .5).angle > 80)
   }
 })
+
+test('进出长卷只翻一叠，时长不随记录页数变化', () => {
+  for (const passage of ['journey', 'discovery']) {
+    const first = turnPlan(1, passage)
+    const last = turnPlan(-1390, passage)
+    assert.equal(last.duration, first.duration)
+    assert.equal(last.forward, false)
+    assert.ok(first.duration > 0 && first.duration < 750)
+    assert.equal(turnPlan(0, passage).duration, 0)
+  }
+})

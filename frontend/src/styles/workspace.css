@@ -21,7 +21,7 @@
 .workspace-panel {
   min-width: 0;
   padding: clamp(18px, 2.2vw, 28px);
-  background: var(--surface);
+  background: var(--sheet);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
 }

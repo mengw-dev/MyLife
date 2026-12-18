@@ -115,7 +115,7 @@ function openRecordEditor() {
     var(--paper-edge),
     radial-gradient(ellipse at 51% 42%, color-mix(in srgb, var(--surface-raised) 42%, transparent), transparent 76%),
     linear-gradient(var(--paper-wash), var(--paper-wash)),
-    var(--texture), var(--surface);
+    var(--sheet);
   box-shadow: inset 0 0 38px rgb(34 20 12 / 5%), var(--shadow-card);
 }
 .library-reading > * { flex-shrink: 0; min-width: 0; }
