@@ -50,6 +50,42 @@ class YearbookFlowTest extends BaseIntegrationTest {
     }
 
     @Test
+    void dedicationTitleIsPrivateAndSurvivesUpdatesFromOlderClients() throws Exception {
+        var owner = registerAndLogin(randomUsername(), PASSWORD);
+        var other = registerAndLogin(randomUsername(), PASSWORD);
+        mockMvc.perform(withCsrf(put(BOOK + "cover"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"旧时光","dedicationTitle":" 给明天 ","dedication":"第一行\\n第二行","expectedVersion":0}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.dedicationTitle").value("给明天"))
+            .andExpect(jsonPath("$.data.dedication").value("第一行\n第二行"));
+        mockMvc.perform(get(BOOK + "cover").session(other))
+            .andExpect(jsonPath("$.data.cover.dedicationTitle").value(""));
+        mockMvc.perform(withCsrf(put(BOOK + "cover"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"旧时光","dedication":"新寄语","expectedVersion":1}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.dedicationTitle").value("给明天"));
+        mockMvc.perform(withCsrf(put(BOOK + "cover"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"旧时光","dedicationTitle":"%s","dedication":"","expectedVersion":2}
+                    """.formatted("字".repeat(49))))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(withCsrf(put(BOOK + "cover"), fetchCsrfToken()).session(owner)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"title":"旧时光","dedicationTitle":"","dedication":"","expectedVersion":2}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.dedicationTitle").value(""));
+    }
+
+    @Test
     void afterthoughtsKeepSubmissionOrderBeyondNineEntries() throws Exception {
         var owner = registerAndLogin(randomUsername(), PASSWORD);
         long diary = createDiary(owner, "2021-05-06", List.of());

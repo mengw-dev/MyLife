@@ -28,6 +28,7 @@ const props = defineProps<{
   range?: JourneyRange
   position: CameraPosition
   foldedDays?: Set<string>
+  bookTitle?: string
   stageChapter?: LifeStage
   previewLevel?: TimeTick['level']
   arrival?: BookArrival
@@ -110,7 +111,7 @@ const chapter = computed(() => {
   const date = calendar(props.position.center)
   if (activeLevel.value === 'year') return {
     eyebrow: '我的年鉴',
-    title: '岁月有迹',
+    title: props.bookTitle || '岁月有迹',
     description: '把平凡的日子，走成自己的年鉴。',
   }
   if (activeLevel.value === 'month') return {
@@ -401,7 +402,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="journey-shell">
+  <div class="journey-shell" :class="{ 'book-layout': !previewLevel }">
     <header v-if="!previewLevel" class="journey-intro" :inert="!live">
       <div :key="stageChapter?.id" class="chapter-title">
         <span>{{ chapter.eyebrow }}</span>
@@ -542,7 +543,7 @@ onBeforeUnmount(() => {
   cursor:grab;
   user-select:none;
   border:1px solid color-mix(in srgb, var(--line) 74%, transparent);
-  border-radius:28px;
+  border-radius:var(--book-radius);
   background:
     radial-gradient(ellipse 68% 60% at 50% 46%, color-mix(in srgb, var(--surface) 78%, transparent), transparent 78%),
     linear-gradient(145deg, color-mix(in srgb, var(--accent-soft) 26%, transparent), transparent 48%);
@@ -550,6 +551,8 @@ onBeforeUnmount(() => {
 }
 /* 标题区移出画布改为流式头部：曲线与封面不再可能压住标题 */
 .journey-shell { position:relative; display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; }
+.journey-shell.book-layout { display:grid; grid-row:1 / 3; grid-template-rows:subgrid; grid-template-columns:minmax(0,1fr); gap:0; }
+.book-layout .journey-intro { padding-bottom:var(--book-gap); }
 .journey-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding-inline:6px; }
 .chapter-title { min-width: 0; }
 .chapter-title > :is(span, h1) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -663,7 +666,6 @@ onBeforeUnmount(() => {
 .node-star { width: 14px; height: 14px; fill: #a36b24; }
 :root.dark .node-star { fill: #ffdda1; }
 @media (max-width:680px), (max-height:700px) {
-  .journey-viewport { border-radius:20px; }
   .journey-intro { top:24px; left:22px; }
   .journey-intro h1 { font-size:30px; }
   .journey-intro p { display:none; }
@@ -681,8 +683,8 @@ onBeforeUnmount(() => {
 .miniature:is([data-level="month"], [data-level="year"]) .node-cover { max-width:124px; }
 .journey-viewport.miniature { min-height:350px; flex:none; cursor:default; }
 @media (max-width:420px) {
-  .journey-intro > span { font-size:8px; }
-  .journey-intro h1 { font-size:26px; }
+  .journey-intro { gap:6px; padding-inline:2px; }
+  .journey-intro h1 { font-size:clamp(21px,6.4vw,26px); }
 }
 .year-excerpt {
   border: 0;

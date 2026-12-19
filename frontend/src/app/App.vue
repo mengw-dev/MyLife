@@ -35,9 +35,10 @@ async function retrySession() {
       :retry-failed="retryFailed"
       @retry="retrySession"
     />
+    <!-- 等待长卷数据和路由组件期间保留体验面板。私人页面仍按会话隔离。 -->
     <RouterView
       v-else-if="route.meta.public || auth.isLoggedIn || ['login', 'register', 'recover-password'].includes(String(route.name))"
-      :key="auth.generation"
+      :key="route.name === 'login' ? 'login' : auth.generation"
     />
   </ElConfigProvider>
 </template>

@@ -78,6 +78,29 @@ test('模拟账号各自持有记录，注销账号后凭据失效', async () =>
   assert.deepEqual(restoredPage.data.data, ownerPage.data.data)
 })
 
+test('扉页标题与寄语独立保存，旧客户端更新不清空标题，年份只看有记录的日期', async () => {
+  const account = { username: 'yearbook_author', password: 'archive-test-password' }
+  await mockClient.post('/auth/register', account)
+  await mockClient.post('/auth/login', account)
+  const path = '/yearbook/cover'
+  const read = async () => (await mockClient.get(path)).data.data
+  const initial = await read()
+  assert.equal(initial.firstYear, null)
+  assert.equal(initial.cover.dedicationTitle, '')
+  const content = { title: '我的四年', dedication: '第一行\n第二行', expectedVersion: 0 }
+  await assert.rejects(mockClient.put(path, { ...content, dedicationTitle: '长'.repeat(49) }), { status: 400 })
+  await mockClient.put(path, { ...content, dedicationTitle: ' 给明天 ' })
+  await assert.rejects(mockClient.put(path, content), { status: 409 })
+  await mockClient.put(path, { ...content, expectedVersion: 1 })
+  await mockClient.post('/diaries', { title: '旧日', content: '晴', recordDate: '2022-09-01' })
+  const result = await read()
+  assert.equal(result.cover.dedicationTitle, '给明天')
+  assert.equal(result.cover.dedication, content.dedication)
+  assert.equal(result.firstYear, 2022)
+  assert.equal(result.lastYear, 2022)
+  await mockClient.post('/auth/logout')
+})
+
 test('开发 Mock 年度回顾返回保存结果，删除后列表同步', async () => {
   const account = { username: 'year_profile_reader', password: 'archive-test-password' }
   await mockClient.post('/auth/register', account)

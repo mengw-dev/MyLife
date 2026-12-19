@@ -104,7 +104,7 @@ function jumpToPage() {
 </script>
 
 <template>
-  <div class="app-page day-page" :class="{ simple: !book }">
+  <div class="day-page" :class="book ? 'yearbook-frame' : 'app-page simple'">
     <nav :inert="!!inlineId" class="book-nav" aria-label="阅读导航">
       <button type="button" @click="goBack">← {{ origin?.label || '返回长卷' }}</button>
       <div class="calendar-nav">
@@ -162,40 +162,40 @@ function jumpToPage() {
           </template>
         </ResourceState>
       </div>
-      <footer :inert="!!inlineId" class="page-nav" aria-label="翻阅有记录的日期">
-        <button class="page-turn previous" type="button" :disabled="!adjacent.prev"
-          title="翻到前一个有记录的日期" @click="select(adjacent.prev)">
-          <span class="page-chevron" aria-hidden="true">‹</span>
-          <span>{{ book ? '上一页' : '上个记录日' }}<time v-if="adjacent.prev" :datetime="adjacent.prev" :title="adjacent.prev">{{ previewDate(adjacent.prev) }}</time></span>
-        </button>
-        <div class="folio-number">
-          <span v-if="!book && !index.error.value">{{ monthDay }}</span>
-          <template v-else-if="index.error.value">
-            <span role="status">页码暂不可用</span>
-            <button class="folio-action" type="button" @click="index.retry">重试</button>
-          </template>
-          <span v-else-if="index.loading.value" role="status">正在读取页码</span>
-          <template v-else-if="total">
-            <div class="folio-label">
-              <span v-if="page">第 <strong>{{ page }}</strong> 页</span>
-              <span v-else>空白日</span>
-            </div>
-            <div class="folio-tools">
-              <small v-if="page === total">末页</small>
-              <small v-else>共 {{ total }} 页</small>
-              <button v-if="total > 1 || !page" class="folio-action folio-entry" type="button" aria-haspopup="dialog"
-                aria-label="跳至年鉴页码" :aria-expanded="pageNumberOpen" @click="showPageNumber">跳页</button>
-            </div>
-          </template>
-          <span v-else>年鉴还没有正文</span>
-        </div>
-        <button class="page-turn next" type="button" :disabled="!adjacent.next"
-          title="翻到下一个有记录的日期" @click="select(adjacent.next)">
-          <span>{{ book ? '下一页' : '下个记录日' }}<time v-if="adjacent.next" :datetime="adjacent.next" :title="adjacent.next">{{ previewDate(adjacent.next) }}</time></span>
-          <span class="page-chevron" aria-hidden="true">›</span>
-        </button>
-      </footer>
     </section>
+    <footer :inert="!!inlineId" class="page-nav" aria-label="翻阅有记录的日期">
+      <button class="page-turn previous" type="button" :disabled="!adjacent.prev"
+        title="翻到前一个有记录的日期" @click="select(adjacent.prev)">
+        <span class="page-chevron" aria-hidden="true">‹</span>
+        <span>{{ book ? '上一页' : '上个记录日' }}<time v-if="adjacent.prev" :datetime="adjacent.prev" :title="adjacent.prev">{{ previewDate(adjacent.prev) }}</time></span>
+      </button>
+      <div class="folio-number">
+        <span v-if="!book && !index.error.value">{{ monthDay }}</span>
+        <template v-else-if="index.error.value">
+          <span role="status">页码暂不可用</span>
+          <button class="folio-action" type="button" @click="index.retry">重试</button>
+        </template>
+        <span v-else-if="index.loading.value" role="status">正在读取页码</span>
+        <template v-else-if="total">
+          <div class="folio-label">
+            <span v-if="page">第 <strong>{{ page }}</strong> 页</span>
+            <span v-else>空白日</span>
+          </div>
+          <div class="folio-tools">
+            <small v-if="page === total">末页</small>
+            <small v-else>共 {{ total }} 页</small>
+            <button v-if="total > 1 || !page" class="folio-action folio-entry" type="button" aria-haspopup="dialog"
+              aria-label="跳至年鉴页码" :aria-expanded="pageNumberOpen" @click="showPageNumber">跳页</button>
+          </div>
+        </template>
+        <span v-else>年鉴还没有正文</span>
+      </div>
+      <button class="page-turn next" type="button" :disabled="!adjacent.next"
+        title="翻到下一个有记录的日期" @click="select(adjacent.next)">
+        <span>{{ book ? '下一页' : '下个记录日' }}<time v-if="adjacent.next" :datetime="adjacent.next" :title="adjacent.next">{{ previewDate(adjacent.next) }}</time></span>
+        <span class="page-chevron" aria-hidden="true">›</span>
+      </button>
+    </footer>
     <AppDialog :visible="pageNumberOpen" title="跳至年鉴页码" width="350px" @close="pageNumberOpen = false">
       <form class="jump-form" @submit.prevent="jumpToPage">
         <label>页码 <input v-model="jump" placeholder="输入页码" inputmode="numeric"
@@ -212,7 +212,10 @@ function jumpToPage() {
 </template>
 
 <style scoped>
-.day-page { width:100%; min-width:0; max-width:1280px; padding-block:10px 24px; }
+.day-page.simple { width:100%; min-width:0; max-width:940px; padding-block:10px 24px; }
+.yearbook-frame .book-nav { margin-bottom:var(--book-gap); }
+.yearbook-frame .page-nav { border:0; background:none; padding-inline:2px; }
+.day-page .folio-tools { margin:0; }
 .book-nav,.calendar-nav,.day-heading,.scope { display:flex; align-items:center; flex-wrap:wrap; gap:6px; justify-content:space-between; }
 .book-nav { margin-bottom:12px; }
 .book-nav button,.calendar-nav button,.create-kinds button {
@@ -225,19 +228,19 @@ button:disabled { opacity:.45; }
 .day-spread {
   --gutter:clamp(58px,7vw,94px);
   --margin:clamp(24px,4.6vw,68px);
-  position:relative; isolation:isolate; border:1px solid var(--line); border-radius:10px 14px 14px 10px;
+  position:relative; isolation:isolate; border:1px solid var(--line); border-radius:var(--book-radius);
   background:var(--sheet);
   box-shadow:0 14px 38px #180e231a, inset 0 1px 0 var(--line);
 }
 .day-spread::before,.day-spread::after {
-  content:''; position:absolute; top:4px; bottom:3px; z-index:-1; pointer-events:none;
+  content:''; position:absolute; top:var(--book-radius); bottom:var(--book-radius); z-index:-1; pointer-events:none;
   background:linear-gradient(90deg,#180e2621,transparent 40%,#16082325),
     repeating-linear-gradient(90deg,transparent 0 3px,color-mix(in srgb,var(--ink) 12%,transparent) 3px 4px),
     var(--paper-stock);
-  border-radius:6px; box-shadow:0 5px 9px #1d132336;
+  border-radius:4px; opacity:.72;
 }
-.day-spread::before { width:var(--stack-left); right:100%; transform:skewY(-10deg); }
-.day-spread::after { width:var(--stack-right); left:100%; transform:skewY(10deg); }
+.day-spread::before { width:var(--stack-left); left:0; transform:skewY(-10deg); }
+.day-spread::after { width:var(--stack-right); right:0; transform:skewY(10deg); }
 .day-scroll { padding:clamp(12px,2vh,24px) var(--margin) 16px; min-width:0; scrollbar-width:thin; scrollbar-color:var(--line-strong) transparent; }
 .day-heading h1 { display:flex; gap:14px; align-items:center; font:600 16px/1.5 var(--font-serif); }
 .day-heading time { font:500 clamp(54px,6vw,86px)/1.05 var(--font-numeral); letter-spacing:-.05em; }
@@ -252,7 +255,7 @@ button:disabled { opacity:.45; }
 .scope { color:var(--muted); padding-block:10px; font:var(--type-meta); }
 .page-nav {
   display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center;
-  gap:clamp(4px,1.5vw,20px); min-height:64px; padding:6px var(--margin);
+  gap:clamp(4px,1.5vw,20px); min-height:64px; padding:6px 18px;
   border-top:1px solid var(--line); color:var(--muted); background:var(--paper-stock);
   border-radius:0 0 10px 10px; font:var(--type-meta);
 }
@@ -292,7 +295,7 @@ button:disabled { opacity:.45; }
 @media(min-width:900px) {
   .paired { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
   .day-scroll { scrollbar-gutter:stable both-edges; }
-  /* 书脊画在整张跨页上，正文滚动和页码栏都不截断它。 */
+  /* 书脊画在整张跨页上，不跟随正文滚动。 */
   .day-spread {
     background:var(--paper-fold),var(--sheet);
   }
@@ -304,7 +307,7 @@ button:disabled { opacity:.45; }
   .scope :deep(.timeline-filter) { max-width:calc(50% - var(--gutter) / 2); }
 }
 @media(min-width:681px) and (min-height:620px) {
-  .day-page { display:flex; flex-direction:column; min-height:0; }
+  .day-page.simple { display:flex; flex-direction:column; min-height:0; }
   .day-spread { display:flex; flex-direction:column; flex:1; min-height:0; }
   .day-scroll { display:flex; flex-direction:column; container-type:size; overflow-y:auto; min-height:0; flex:1; overscroll-behavior-y:contain; }
   .day-scroll > * { flex:none; }
@@ -320,22 +323,37 @@ button:disabled { opacity:.45; }
   }
 }
 @media(max-width:680px) {
-  .day-page { padding-inline:12px; }
+  .day-page.simple { padding-inline:12px; }
   .day-spread { --margin:16px; }
   .day-spread::before,.day-spread::after { max-width:8px; }
-  .calendar-nav { order:3; width:100%; justify-content:center; }
+  .simple .calendar-nav { order:3; width:100%; justify-content:center; }
+  .yearbook-frame .book-nav { flex-wrap:nowrap; }
+  .book-nav button { font-size:13px; padding-inline:3px; }
+  .calendar-nav :deep(.date-trigger.inline) { font-size:13px; gap:4px; }
+  .yearbook-frame .page-nav { align-self:start; min-height:66px; margin-top:6px; background:var(--bg); border-radius:14px; }
   .book-nav { gap:0; margin-bottom:5px; }
   .page-nav { position:sticky; bottom:0; padding:4px 7px max(4px,env(safe-area-inset-bottom)); gap:3px; z-index:2; }
-  .day-spread:has(.inline-editor) .page-nav { position:static; }
+  .day-spread:has(.inline-editor) + .page-nav { position:static; }
   .page-nav button,.calendar-nav button { font-size:13px; padding-inline:5px; }
   .day-heading h1 { font-size:14px; gap:6px; }
   .day-heading :deep(.popover-trigger) { padding-inline:8px; font-size:13px; }
-  .day-scroll { padding-bottom:30px; }
+  .day-scroll { padding-bottom:12px; }
+  .day-scroll :deep(.day-leaf:last-child) { padding-bottom:12px; }
 }
-.day-page.simple { max-width:940px; }
+@media (max-width:680px), (max-height:619px) {
+  .day-page.yearbook-frame { --book-min-height:auto; }
+  .day-spread { min-width:0; }
+}
+@media (max-width:352px) {
+  .calendar-nav :deep(svg) { display:none; }
+  .day-heading time { font-size:44px; }
+  .day-scroll :deep(.day-leaf) { padding-top:8px; }
+  .day-scroll :deep(.day-leaf h2) { margin-block:2px 8px; }
+  .day-scroll :deep(.afterthoughts:not(:has(article))) { margin-top:6px; padding-top:0; }
+}
 .day-page.simple .day-spread { background:var(--sheet); border-radius:var(--radius); }
 .simple .day-spread::before,.simple .day-spread::after { display:none; }
 .simple .day-scroll { background:none; }
 .simple .day-scroll > :deep(.resource-state) { max-width:none; }
-.day-spread:has(.inline-editor) .page-turn { opacity:.55; }
+.day-spread:has(.inline-editor) + .page-nav .page-turn { opacity:.55; }
 </style>

@@ -50,17 +50,21 @@ public class YearbookService {
 
     private CoverVO readCover(long userId) {
         CoverVO saved = mapper.selectCover(userId);
-        return saved == null ? new CoverVO("岁月有迹", "", 0) : saved;
+        return saved == null ? new CoverVO("岁月有迹", "", "", 0) : saved;
     }
 
     @Transactional
     public CoverVO saveCover(CoverSaveRequest request) {
         long userId = accountLock.lockCurrentUser();
-        if (readCover(userId).version() != request.expectedVersion()) {
+        CoverVO current = readCover(userId);
+        if (current.version() != request.expectedVersion()) {
             throw new BusinessException(ApiResponse.CONFLICT, "封面已在其他页面更新，请重新读取后核对");
         }
         mapper.saveCover(userId, new CoverSaveRequest(
-            request.title().strip(), request.dedication().strip(), request.expectedVersion()
+            request.title().strip(),
+            request.dedicationTitle() == null ? current.dedicationTitle() : request.dedicationTitle().strip(),
+            request.dedication().strip(),
+            request.expectedVersion()
         ));
         return readCover(userId);
     }

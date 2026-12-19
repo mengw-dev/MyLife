@@ -751,8 +751,8 @@ firstRecordDate/lastRecordDate 只取筛选后日记、学习记录、重要事�
 
 | 方法和路径 | 输入及返回的 data |
 | --- | --- |
-| GET /cover | cover 包含 title、dedication、version。外层 firstYear 和 lastYear 是全部可见记录的年份边界，空年鉴均为 null。 |
-| PUT /cover | title 非空最多 24 字符，dedication 可空串最多 500 字符，expectedVersion 首次为 0。返回新版封面，版本过期返回 409。 |
+| GET /cover | cover 包含 title（书名）、dedicationTitle（扉页标题）、dedication（寄语）、version。外层 firstYear 和 lastYear 取截至今天全部可见日记、学习和事件的年份边界，无记录均为 null。空刻度与独立回顾不计入。 |
+| PUT /cover | title 非空最多 24 字符，dedicationTitle 最多 48 字符，旧客户端省略或传 null 时保留原标题。dedication 最多 500 字符。扉页标题与寄语可分别传空串恢复默认显示。expectedVersion 首次为 0。返回新版封面，版本过期返回 409。 |
 | GET /memories | 默认返回往年同月同日的日期数组，按日期倒序。random=true 时在今天之前按有记录的日期等概率抽一天，previous 可传上次日期。没有候选时返回空数组。 |
 | GET /bookmarks | 返回折页列表，每项包括 type、id、date、title。按日期降序、类型升序、数值 ID 升序排列。 |
 | PUT /bookmarks/{type}/{id}?folded=true | type 为 diary、study、event。true 折起，false 取消，重复设置效果相同。 |

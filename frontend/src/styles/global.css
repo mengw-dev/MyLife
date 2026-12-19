@@ -178,6 +178,49 @@ button.reading-row:active {
   padding: 24px clamp(16px, 4vw, 40px) 56px;
 }
 
+/* 翻页副本挂在 body 下，也要继承相同的圆角。 */
+:root { --book-radius: 28px; }
+@media (max-width:680px), (max-height:700px) {
+  :root { --book-radius: 20px; }
+}
+/* 长卷、扉页和正文按相同的三行排版。长文在窄屏自然撑高正文行。 */
+.yearbook-frame {
+  --book-heading: clamp(56px, calc(23px + 3.6vw), 71px);
+  --book-footer: 66px;
+  --book-gap: 12px;
+  --book-min-height: 220px;
+  width: 100%;
+  max-width: var(--journey-width);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 18px var(--journey-gutter) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(calc(var(--book-heading) + var(--book-gap)), auto)
+    minmax(var(--book-min-height), 1fr) minmax(var(--book-footer), auto);
+}
+@media (max-width:680px), (max-height:700px) {
+  .yearbook-frame { --book-heading: 59px; }
+}
+@media (max-height:615px) {
+  .yearbook-frame { --book-heading: 44px; --book-gap: 10px; --book-min-height: 166px; padding-top: 8px; }
+}
+@media (max-width:900px) {
+  .yearbook-frame { --book-footer: 118px; }
+}
+@media (max-width:600px) {
+  .yearbook-frame { --book-footer: 109px; }
+}
+@media (pointer:coarse) {
+  .yearbook-frame { --book-footer: 70px; }
+}
+@media (pointer:coarse) and (max-width:900px) {
+  .yearbook-frame { --book-footer: 126px; }
+}
+@media (pointer:coarse) and (max-height:615px) {
+  .yearbook-frame { --book-heading: 52px; }
+}
+
 .app-page--wide {
   max-width: 1240px;
 }

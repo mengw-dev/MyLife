@@ -17,7 +17,7 @@ type Config = Parameters<typeof requireMockUser>[0]
 function book(cfg: Config) {
   const user = requireMockUser(cfg)
   if (!books.has(user)) books.set(user, {
-    cover: { title: '岁月有迹', dedication: '', version: 0 }, folded: new Set(), notes: new Map(),
+    cover: { title: '岁月有迹', dedicationTitle: '', dedication: '', version: 0 }, folded: new Set(), notes: new Map(),
     nextNoteId: 1, attempts: new Map(),
   })
   return books.get(user)!
@@ -32,19 +32,25 @@ function find(cfg: Config, type: string, id: string) {
 }
 export function registerYearbookMock() {
   registerMock('GET', '/yearbook/cover', (_, _b, _q, cfg) => {
-    const rows = entries()
+    const today = todayKey()
+    const rows = entries().filter(row => row.date <= today)
     return ok({ cover: book(cfg).cover, firstYear: Number(rows.at(-1)?.date.slice(0, 4)) || null,
       lastYear: Number(rows[0]?.date.slice(0, 4)) || null })
   })
   registerMock('PUT', '/yearbook/cover', (_, data, _q, cfg) => {
     const state = book(cfg)
-    const { title, dedication, expectedVersion } = (data ?? {}) as Partial<CoverSaveRequest>
+    const request = (data ?? {}) as Partial<CoverSaveRequest>
+    const { title, dedication, expectedVersion } = request
+    const dedicationTitle = request.dedicationTitle ?? state.cover.dedicationTitle
+    if (typeof dedicationTitle !== 'string' || dedicationTitle.length > 48 || /[\x00-\x1f\x7f]/.test(dedicationTitle)) {
+      throw mockFail(cfg, 400, 40001, '请检查扉页标题')
+    }
     if (typeof title !== 'string' || typeof dedication !== 'string' || !Number.isSafeInteger(expectedVersion)) {
       throw mockFail(cfg, 400, 40001, '请检查封面内容')
     }
     if (expectedVersion !== state.cover.version) throw mockFail(cfg, 409, 40901, '封面已更新，请重新读取')
     if (!title.trim() || title.length > 24 || dedication.length > 500) throw mockFail(cfg, 400, 40001, '请检查封面内容')
-    state.cover = { title: title.trim(), dedication: dedication.trim(), version: expectedVersion + 1 }
+    state.cover = { title: title.trim(), dedicationTitle: dedicationTitle.trim(), dedication: dedication.trim(), version: expectedVersion + 1 }
     return ok(state.cover)
   })
   registerMock('GET', '/yearbook/memories', (_, _b, q, cfg) => {

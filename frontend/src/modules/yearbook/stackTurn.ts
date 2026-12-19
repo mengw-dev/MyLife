@@ -22,14 +22,14 @@ export function captureSpread(source: HTMLElement, plan: ReturnType<typeof turnP
   stage.inert = true
   stage.className = 'turning-spread'
   stage.setAttribute('aria-hidden', 'true')
-  // 长卷和正文尺寸不同。按原布局截取左右半页，再整体适配目标，避免中缝错位。
-  const faces: { frame: HTMLElement; width: number; height: number }[] = []
+  // 按原布局截取左右半页。窄屏长文可能超出一屏，保持字号和照片比例，超出部分由真实页面承接。
+  const faces: { frame: HTMLElement; width: number }[] = []
   function printFace(page: HTMLElement, container: HTMLElement, right = false) {
     const { width, height } = page.getBoundingClientRect()
     if (!width || !height) return
     const frame = panel(container, { transformOrigin: 'top left', width: width + 'px', height: height + 'px' })
     copyPage(page, frame, width, height, right ? -width / 2 : 0)
-    faces.push({ frame, width, height })
+    faces.push({ frame, width })
   }
   const still = panel(stage, { overflow: 'hidden' })
   printFace(source, still)
@@ -64,8 +64,8 @@ export function captureSpread(source: HTMLElement, plan: ReturnType<typeof turnP
     if (!single) still.style.clipPath = forward ? 'inset(0 50% 0 0)' : 'inset(0 0 0 50%)'
     const align = () => {
       const bounds = target.getBoundingClientRect()
-      for (const { frame, width, height } of faces) {
-        frame.style.transform = `scale(${bounds.width / width}, ${bounds.height / height})`
+      for (const { frame, width } of faces) {
+        frame.style.transform = bounds.width === width ? 'none' : 'scale(' + bounds.width / width + ')'
       }
       Object.assign(stage.style, { top: bounds.top + 'px', left: bounds.left + 'px',
         width: bounds.width + 'px', height: bounds.height + 'px' })

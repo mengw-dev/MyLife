@@ -1,21 +1,37 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useResource } from '@/shared/composables/useResource'
-import { yearbookApi } from '../api/yearbook.api'
+import type { Cover, CoverDetail } from '../api/yearbook.api'
+import { defaultDedication, defaultDedicationTitle } from '../dedication'
+import CoverSettings from './CoverSettings.vue'
 import { paperDepth } from '../turnGeometry'
 import CoverSwitch from './CoverSwitch.vue'
 import BookEmblem from './BookEmblem.vue'
 import TurningPage from './TurningPage.vue'
 import { starShape, type StarSource } from './opening/yearbookStar'
 
-const props = defineProps<{ reducedMotion: boolean; viewport: HTMLElement; total?: number; paperReady?: boolean; closing?: boolean }>()
-const emit = defineEmits<{ mark: []; settle: []; close: []; print: [source: StarSource]; opened: [] }>()
+const props = defineProps<{
+  data?: CoverDetail
+  error: string
+  reducedMotion: boolean
+  viewport: HTMLElement
+  total?: number
+  paperReady?: boolean
+  closing?: boolean
+}>()
+const emit = defineEmits<{
+  saved: [cover: Cover]
+  retry: []
+  mark: []
+  settle: []
+  close: []
+  print: [source: StarSource]
+  opened: []
+}>()
 const book = ref<HTMLElement>()
 const step = ref<'closed' | 'spread' | 'revealing'>(props.closing ? 'spread' : 'closed')
-const { data, error, retry } = useResource(yearbookApi.cover)
 const years = computed(() => {
-  if (!data.value?.firstYear) return '私人年鉴'
-  const { firstYear, lastYear } = data.value
+  if (!props.data?.firstYear) return '私人年鉴'
+  const { firstYear, lastYear } = props.data
   return firstYear === lastYear ? String(firstYear) : firstYear + ' — ' + lastYear
 })
 const turning = ref(!!props.closing)
@@ -42,10 +58,10 @@ function skip() {
   } else emit('close')
 }
 
-watch([data, error, () => props.paperReady], () => {
+watch([() => props.data, () => props.error, () => props.paperReady], () => {
   if (!props.closing) return
-  if (error.value) return skip()
-  if (data.value && props.paperReady) emit('mark')
+  if (props.error) return skip()
+  if (props.data && props.paperReady) emit('mark')
 }, { flush: 'post' })
 
 // 纸面干透后由封面直接合拢。封面内侧沿用风景，两页不再回到寄语。
@@ -130,7 +146,7 @@ function readSource(): StarSource | undefined {
   }
 }
 function turn(next: typeof step.value) {
-  if (!data.value || turning.value) return
+  if (!props.data || turning.value) return
   if (next === 'revealing' && props.reducedMotion) return emit('close')
   const source = next === 'revealing' ? readSource() : undefined
   if (next === 'revealing' && !source) return emit('close')
@@ -175,7 +191,7 @@ defineExpose({ advance, step, turning })
       </button>
     </header>
     <div v-if="!data" class="notice" role="status">
-      <button v-if="error" type="button" @click="retry">封面读取失败，点击重试</button>
+      <button v-if="error" type="button" @click="emit('retry')">封面读取失败，点击重试</button>
       <span v-else>正在取出年鉴…</span>
     </div>
     <template v-else>
@@ -184,9 +200,12 @@ defineExpose({ advance, step, turning })
         <div class="flyleaf" @animationend.self="pageSettled">
           <section ref="paper" class="paper" :inert="closing || step !== 'spread'">
             <div class="letter" tabindex="0">
-              <em>MyLife　 /　 序</em>
-              <h2>写给未来的自己</h2>
-              <p>{{ data.cover.dedication || '愿你翻开这本年鉴时，依然记得那些平凡日子里的小事。' }}</p>
+              <div class="letter-heading">
+                <em>MyLife　 /　 序</em>
+                <CoverSettings v-if="step === 'spread' && !closing" on-page @saved="emit('saved', $event)" />
+              </div>
+              <h2>{{ data.cover.dedicationTitle || defaultDedicationTitle }}</h2>
+              <p>{{ data.cover.dedication || defaultDedication }}</p>
             </div>
             <svg v-if="single && !reducedMotion" class="page-seal" aria-hidden="true" viewBox="-16 -16 32 32">
               <path :d="starShape" />
@@ -221,7 +240,7 @@ defineExpose({ advance, step, turning })
 <style scoped>
 .yearbook-opening {
   --turn: var(--turn-time) cubic-bezier(.37,.03,.42,1);
-  --round: clamp(14px,2vw,28px);
+  --round: var(--book-radius);
   position: absolute;
   inset: 0;
   z-index: 6;
@@ -298,8 +317,10 @@ small { font:600 clamp(11px,2.35cqmin,18px) var(--font-numeral); letter-spacing:
 }
 .page-seal { position: absolute; bottom: 3%; right: 9%; width: 28px; color: #b37740; fill: currentColor; }
 .letter { width:100%; height:100%; overflow:auto; overscroll-behavior:contain; padding:4px; text-align:left }
+.letter-heading { display:flex; justify-content:space-between; align-items:center; min-height:36px; gap:6px; }
+@media(pointer:coarse) { .letter-heading { min-height:44px; } }
 em,.paper span { color:#965c32; font:italic 500 clamp(12px,3cqmin,21px) var(--font-numeral) }
-h2 { color:#423449; margin:4cqh 0; font:600 clamp(18px,5cqmin,34px) var(--font-serif); letter-spacing:.07em }
+h2 { overflow-wrap:anywhere; color:#423449; margin:4cqh 0; font:600 clamp(18px,5cqmin,34px) var(--font-serif); letter-spacing:.07em }
 p { white-space:pre-wrap; overflow-wrap:anywhere; font:500 clamp(15px,3.2cqmin,22px)/1.95 var(--font-serif) }
 .paper span { position:absolute; bottom:4cqh; font-size:14px }
 .closed:not(.turning) .flyleaf { visibility:hidden; }
@@ -385,7 +406,7 @@ footer, .cover-preference { transition: opacity .19s ease; }
 .single .inside { display:none }
 .single.revealing:not(.closing) .flyleaf { animation-duration:calc(var(--reveal-time) * .78) }
 
-.single .paper,.single .cover { border-radius:18px }
+.single .paper,.single .cover { border-radius:var(--round) }
 .single .paper { padding-inline:9%; padding-bottom: max(38px, 11cqh); }
 .single strong { font-size: min(10cqw, 9cqh) }
 .single strong.long { font-size: min(7cqw, 6cqh) }

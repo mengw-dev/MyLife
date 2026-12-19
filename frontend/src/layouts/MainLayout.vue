@@ -40,8 +40,8 @@ watch(() => Number(route.meta.depth ?? 1), (to, from) => {
 }
 .main-shell { isolation: isolate; }
 .main-body { min-height: calc(100dvh - var(--header-height)); }
-.main-shell.immersive { display:grid; grid-template-rows:auto minmax(0,1fr); min-height:100dvh; }
-.immersive .main-body { display:flex; min-height:0; }
+.main-shell.immersive, .main-shell:has(.day-page.yearbook-frame) { display:grid; grid-template-rows:auto minmax(0,1fr); min-height:100dvh; }
+.immersive .main-body, .main-body:has(.day-page.yearbook-frame) { display:flex; min-height:0; }
 @media (min-width:681px) and (min-height:620px) {
   .content-shell {
     display:grid;

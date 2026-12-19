@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useResource } from '@/shared/composables/useResource'
+import { yearbookApi, type Cover } from '@/modules/yearbook/api/yearbook.api'
 import BookOpening from '@/modules/yearbook/components/BookOpening.vue'
 import ReadingMode from '@/modules/yearbook/components/ReadingMode.vue'
 import { useReadingModes } from '@/modules/yearbook/readingModes'
@@ -36,6 +38,10 @@ const page = ref<HTMLElement>()
 const reading = useReadingModes()
 const { takeFirstOpening } = useCoverPreference()
 const entry = route.redirectedFrom ?? route
+const { data: coverDetail, error: coverError, retry: reloadCover } = useResource(yearbookApi.cover)
+function updateCover(cover: Cover) {
+  if (coverDetail.value) coverDetail.value = { ...coverDetail.value, cover }
+}
 const book = ref<InstanceType<typeof BookOpening>>()
 const index = usePageIndex()
 bindBookPages(() => index.dates.value)
@@ -63,6 +69,7 @@ function closeBook() {
   options.value = false
   camera.cancelCameraInteraction()
   void location.saveCameraLocation(camera.position.value)
+  reloadCover()
   arrival.returnToCover()
 }
 const discovery = ref<'random' | 'today'>()
@@ -270,14 +277,16 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 </script>
 
 <template>
-  <div ref="page" class="journey-page" :data-arrival="arrival.phase.value"
+  <div ref="page" class="journey-page yearbook-frame" :data-arrival="arrival.phase.value"
     @pointerdown="markGestureSeen" @wheel.passive="markGestureSeen">
     <MemoryPicker v-if="discovery" :key="discovery" :mode="discovery" @read="readMemory" @close="discovery = undefined" />
-    <CurvedJourney :print-scenery="animateJourney" :arrival="arrival.phase.value" :star-source="arrival.source.value" @marked="arrival.dry" @landed="arrival.land" @dried="arrival.seal"
-      @finish="finishArrival"
+    <CurvedJourney :book-title="coverDetail?.cover.title" :print-scenery="animateJourney"
+      :arrival="arrival.phase.value" :star-source="arrival.source.value"
+      @marked="arrival.dry" @landed="arrival.land" @dried="arrival.seal" @finish="finishArrival"
       :folded-days="foldedDays" :stage-chapter="stageChapter" :camera="camera" :range="range" :position="camera.position.value" :memory="data.getPeriodPreview" @resize="width = $event" @focus="enterTimelinePeriod" @read-day="openDay(dateKey($event))" @inspect="showPeriodPreview">
       <template #book="{ viewport, paperReady }">
         <BookOpening v-if="coverOpen" ref="book" :total="index.dates.value.length"
+          :data="coverDetail" :error="coverError" @retry="reloadCover" @saved="updateCover"
           :viewport="viewport" :reduced-motion="skipBookMotion" :paper-ready="paperReady" :closing="arrival.closing.value"
           @mark="arrival.mark" @settle="arrival.reset"
           @print="arrival.print" @opened="openTimeline()" @close="openTimeline(true)" />
@@ -364,18 +373,6 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 @media(max-width:352px) {
   .memory-actions button,.memory-actions .random-page { gap:3px; padding-inline:4px; font-size:12px; }
 }
-.journey-page {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: var(--journey-width);
-  margin: 0 auto;
-  /* 与导航栏留出呼吸距离，避免画布贴顶显得局促 */
-  padding: 18px var(--journey-gutter) 0;
-  flex: 1;
-  display: grid;
-  grid-template-rows: minmax(320px, 1fr) auto;
-  min-width: 0;
-}
 /* 隐藏时仍按正常内容占位，标题和页脚的淡入不改变书本或画布的高度。 */
 .journey-footer[inert], .journey-page :deep(.journey-intro[inert]) { visibility:hidden; }
 .journey-page:is([data-arrival="preparing"],[data-arrival="marking"]) .journey-footer,
@@ -391,7 +388,7 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 }
 @keyframes reveal-tools { from { opacity:0; } }
 .journey-footer, .journey-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-.journey-footer { justify-content:space-between; padding:10px 2px 16px; color:var(--muted); font-size:12px; }
+.journey-footer { grid-row:3; justify-content:space-between; padding:10px 2px 16px; color:var(--muted); font-size:12px; }
 .parent-view, .memory-actions button {
   min-height:40px; padding:6px 11px; border:0; border-radius:10px; background:none;
   color:var(--ink-2); font:550 14px/1.45 var(--font-sans); white-space:nowrap;
@@ -433,8 +430,11 @@ onBeforeUnmount(() => { clearTimeout(loadTimer); destinationSequence++; camera.c
 .journey-actions :deep(.popover-trigger) { min-height:40px; padding:7px 12px; border:1px solid var(--line); border-radius:999px; color:var(--ink-2); background:var(--surface); font:550 12px/1.4 var(--font-sans); }
 .journey-actions :deep(.popover-trigger:hover) { color:var(--accent-deep); background:var(--accent-soft); }
 @media (max-width:600px) { .journey-footer,.journey-actions { gap:5px; } .journey-gesture { display:none; } .journey-footer { padding-bottom:14px; } }
+@media (max-width:420px) {
+  .journey-actions:not(:has([role="status"])) { flex-wrap:nowrap; flex-shrink:0; }
+  .journey-actions :deep(.popover-trigger) { padding-inline:8px; }
+}
 @media (max-height:615px) {
-  .journey-page { padding-top:8px; grid-template-rows:minmax(217px,1fr) auto; }
   .journey-footer { padding-block:10px 14px; }
   .journey-gesture { display:none; }
 }

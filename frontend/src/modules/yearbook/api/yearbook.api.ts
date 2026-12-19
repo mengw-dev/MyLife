@@ -3,6 +3,7 @@ import type { EntryType } from '@/modules/timeline/types/timeline'
 
 export interface Cover {
   title: string
+  dedicationTitle: string
   dedication: string
   version: number
 }
@@ -24,6 +25,7 @@ export interface Afterthought {
 }
 export interface CoverSaveRequest {
   title: string
+  dedicationTitle: string
   dedication: string
   expectedVersion: number
 }

@@ -2,13 +2,17 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="cn.mengw21.mylife.module.yearbook.YearbookMapper">
     <select id="selectCover" resultType="cn.mengw21.mylife.module.yearbook.CoverVO">
-        SELECT title, dedication, version FROM yearbook_cover WHERE user_id = #{userId}
+        SELECT title, dedication_title AS dedicationTitle, dedication, version FROM yearbook_cover WHERE user_id = #{userId}
     </select>
 
     <insert id="saveCover">
-        INSERT INTO yearbook_cover (user_id, title, dedication, version)
-        VALUES (#{userId}, #{cover.title}, #{cover.dedication}, 1)
-        ON DUPLICATE KEY UPDATE title = #{cover.title}, dedication = #{cover.dedication}, version = version + 1
+        INSERT INTO yearbook_cover (user_id, title, dedication_title, dedication, version)
+        VALUES (#{userId}, #{cover.title}, #{cover.dedicationTitle}, #{cover.dedication}, 1)
+        ON DUPLICATE KEY UPDATE
+            title = #{cover.title},
+            dedication_title = #{cover.dedicationTitle},
+            dedication = #{cover.dedication},
+            version = version + 1
     </insert>
 
     <!-- 普通账号按日汇总去重。体验账号合并模板和私有副本，沿用时间线的可见性规则。 -->

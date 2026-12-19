@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 
 public record CoverSaveRequest(
     @NotBlank @Size(max = 24) @Pattern(regexp = "[^\\p{Cntrl}]+") String title,
+    @Size(max = 48) @Pattern(regexp = "[^\\p{Cntrl}]*") String dedicationTitle,
     @NotNull @Size(max = 500) String dedication,
     @NotNull @PositiveOrZero Long expectedVersion
 ) {
