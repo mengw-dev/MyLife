@@ -1,0 +1,23 @@
+# 只用于本机体验。Web 目录独立于数据库、日志和上传目录。
+spring:
+  web:
+    resources:
+      static-locations: file:./web/
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/mylife?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: mylife_app
+    password: ${DB_PASSWORD}
+
+server:
+  address: 127.0.0.1
+  shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        name: MYLIFE_LOCAL_SESSION
+
+mylife:
+  trial:
+    enabled: true
+    college-life-seed-enabled: true
+  registration-enabled: false

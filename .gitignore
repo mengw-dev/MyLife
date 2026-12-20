@@ -23,6 +23,7 @@ logs/
 .env.local
 .env.*.local
 /deploy/__pycache__/
+/deploy/windows/__pycache__/
 uploads/
 *.pid
 

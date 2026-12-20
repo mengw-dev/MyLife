@@ -11,6 +11,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -69,12 +71,19 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(
         HttpSecurity http,
+        Environment environment,
         SecurityContextRepository securityContextRepository,
         SessionRegistry sessionRegistry,
         CookieCsrfTokenRepository csrfTokens,
         TrialLifecycleService trialLifecycleService,
         LoginSessionService loginSessionService
     ) throws Exception {
+        if (environment.acceptsProfiles(Profiles.of(QuickStartWebConfig.PROFILE))) {
+            http.authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, QuickStartWebConfig.PAGES).permitAll()
+                .requestMatchers(HttpMethod.GET, "/index.html", "/assets/**", "/mylife.svg",
+                    "/noto-sans-sc-LICENSE.txt").permitAll());
+        }
         http
             // 本地开发使用 CorsConfig；生产没有任何跨域白名单。
             .cors(Customizer.withDefaults())

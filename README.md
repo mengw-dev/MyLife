@@ -6,6 +6,17 @@ MyLife 把生活日记、学习记录和重要事件串成一条可以缩放的�
 
 前端使用 Vue 3 和 TypeScript，后端使用 Java 21 和 Spring Boot 3。Flyway 管理 MySQL 数据库变更，GitHub Actions 自动构建前后端并运行测试。
 
+## Windows 一键启动
+
+拉取源码或完整解压后，双击根目录的 **[启动MyLife.bat](启动MyLife.bat)**。首次启动需要联网，准备好后会自动打开浏览器。两种方式都无需手动配置数据库或导入 SQL。
+
+- **已安装 Docker Desktop**　默认用当前源码构建并运行。请使用 Linux 容器模式。
+- **没有 Docker**　按 `1` 安装 Docker Desktop 并启动，或按 `2` 下载 Windows x64 免安装版。免安装版运行已发布的版本，包含 Java 和 MySQL，不包含本地源码改动。
+
+也可以直接从 [GitHub Releases](https://github.com/mengw-dev/MyLife/releases) 下载 `MyLife-Windows-x64.zip`，完整解压后双击启动。若尚无该附件，请先用 Docker 或按下方指南手动启动。
+
+用完双击 **[停止MyLife.bat](停止MyLife.bat)**。源码目录会记住上次成功的选择，双击 **[选择启动方式.bat](选择启动方式.bat)** 可切换。两种方式的数据分开保存。
+
 **快速体验** · 在登录页展开「先翻翻示例年鉴」，点击「开始体验」。
 
 示例年鉴采用**写时复制（Copy-on-Write）**。访客共享同一份模板，首次修改某条记录时才创建该记录的私人副本，改动只对本次体验可见。

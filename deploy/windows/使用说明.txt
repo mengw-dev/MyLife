@@ -1,0 +1,21 @@
+MyLife · 私人年鉴  /  Windows x64 免安装版
+
+完整解压到本机短路径，例如 D:\MyLife。双击「启动MyLife.bat」，等浏览器自动打开。
+在登录页展开「先翻翻示例年鉴」，点击「开始体验」。体验内容仅对临时会话可见。
+用完请双击「停止MyLife.bat」。关闭浏览器不会停止后台服务。
+
+无需安装 Docker、Java、Node.js 或 MySQL。仅在本机提供网页，不会连接项目的线上数据库。
+程序使用独立的数据库和照片目录，位于 %LOCALAPPDATA%\MyLife\QuickStart\portable。
+此目录还包含随机数据库密码和日志。请勿分享，移动或备份前务必先正常停止。
+如启动失败，请检查该目录中的 app.log 和 mysql.log，以及系统的 Microsoft VC++ x64 运行库。
+请勿用旧版本直接打开新版的数据目录。版本标识见 version.txt。
+
+MyLife 源码及帮助 https://github.com/mengw-dev/MyLife
+项目许可见 LICENSE。第三方运行环境保留各自的许可及声明。
+Eclipse Temurin 21.0.13.1+2 JRE 见 java\NOTICE 和 java\legal。
+MySQL Community Server 8.4.13.1 见 mysql\LICENSE 和 mysql\README。
+本包选用所需运行文件，省略调试符号、开发库、MeCab 词典及部分命令行工具。
+字体许可见 app\web\noto-sans-sc-LICENSE.txt。
+运行环境对应源码在同版本发布页另行提供，也可从下列原始来源获取。
+https://github.com/adoptium/temurin21-binaries/releases/tag/jdk-21.0.13.1%2B2
+https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1.tar.gz
