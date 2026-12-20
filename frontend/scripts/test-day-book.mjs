@@ -120,3 +120,27 @@ test('记录库的区间筛选排除知识笔记和独立照片，保留阶段�
   assert.deepEqual(scopedParams('', '', scope).types.split(',').sort(), ['diary', 'event', 'study'])
   assert.throws(() => scopedParams('', 'note', scope))
 })
+
+test('目录先排满左页，同月的右页仍保留月份，末尾不足一页不拆栏', async () => {
+  const { indexLeaves } = await server.ssrLoadModule('/src/modules/yearbook/indexLeaves.ts')
+  const rows = ['06-24', '06-23', '06-22', '06-21', '06-20', '06-19', '06-18']
+    .map(date => ({ date: '2026-' + date }))
+  const layout = items => indexLeaves(items, 150, 40, 30, () => true)
+  const leaves = layout(rows)
+  assert.deepEqual(leaves.map(leaf => leaf.start), [0, 3, 6])
+  assert.deepEqual(leaves.flatMap(leaf => leaf.rows), rows)
+  assert.equal(layout(rows.slice(0, 2)).length, 1)
+  assert.deepEqual(layout([]), [])
+})
+
+test('跨月和同日展开按剩余高度分页，单日超长仍逐条可达', async () => {
+  const { indexLeaves } = await server.ssrLoadModule('/src/modules/yearbook/indexLeaves.ts')
+  const rows = ['06-01', '05-23', '05-23', '05-22', '05-21'].map(date => ({ date: '2026-' + date }))
+  const layout = visible => indexLeaves(rows, 150, 40, 30, visible)
+  assert.deepEqual(layout(() => true).map(leaf => leaf.start), [0, 1, 4])
+  assert.deepEqual(layout(row => row !== rows[2]).map(leaf => leaf.start), [0, 3])
+  const day = Array.from({ length: 8 }, (_, id) => ({ id, date: '2026-06-01' }))
+  const leaves = indexLeaves(day, 150, 40, 30, () => true)
+  assert.deepEqual(leaves.map(leaf => leaf.start), [0, 3, 6])
+  assert.deepEqual(leaves.flatMap(leaf => leaf.rows), day)
+})

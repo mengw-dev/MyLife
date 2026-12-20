@@ -1,7 +1,13 @@
+import type { LocationQuery } from 'vue-router'
 import type { User } from '@/shared/types/entities'
 import type { LibraryItem, LibraryTarget } from './library'
 
 type Owner = Pick<User, 'id' | 'trial' | 'createdAt'>
+
+// 目录链接可以显式选模式，旧单篇深链仍用手稿视图。
+export function isCatalogView(query: LocationQuery, preference: boolean) {
+  return query.view === 'catalog' || (query.view !== 'split' && !query.item && preference)
+}
 
 export function defaultCatalog(owner: Owner | null) {
   return !!owner && (owner.trial === true || Date.parse(owner.createdAt) >= Date.parse('2026-12-17T00:00:00+08:00'))

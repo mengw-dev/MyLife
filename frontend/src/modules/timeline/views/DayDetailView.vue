@@ -112,7 +112,7 @@ function jumpToPage() {
       </div>
       <button v-if="book" type="button" class="close-yearbook" @click="closeBook">{{ animateJourney ? '合上年鉴' : '查看封面' }}</button>
     </nav>
-    <section ref="surface" class="day-spread" :style="thickness" :data-page="page" :data-total="total"
+    <section ref="surface" class="day-spread" :class="{ 'yearbook-spread': book }" :style="thickness" :data-page="page" :data-total="total"
       aria-label="正文书页" data-yearbook-page :data-printing="loading || undefined" @touchstart.passive="!composing && swipeStart($event)" @touchend.passive="!composing && swipeEnd($event)"
       @touchcancel.passive="swipeEnd">
       <div data-reading-list class="day-scroll" role="region" aria-label="当日记录" tabindex="0">
@@ -153,7 +153,7 @@ function jumpToPage() {
                   :inline-id="inlineId" :spread="spread && data.entries.length !== 2"
                   @ready="editorReady = true" @close="closeEditor" @saved="onSaved" />
                 <DayLeaf v-show="!editorReady || entry.type !== 'diary' || inlineId !== entry.id"
-                  :inert="!!inlineId" :row="entry" :simple="!spread" :focused="focused === focusKey(entry)"
+                  :inert="!!inlineId" :row="entry" :book="book" :simple="!spread" :focused="focused === focusKey(entry)"
                   :bookmarks="bookmarks" :single-link="singleLink(entry)" @remember="visit.remember(focusKey(entry))"
                   @edit="openEditor(entry.type, entry.id)" @reload="retry" />
               </template>
@@ -228,20 +228,15 @@ button:disabled { opacity:.45; }
 .day-spread {
   --gutter:clamp(58px,7vw,94px);
   --margin:clamp(24px,4.6vw,68px);
-  position:relative; isolation:isolate; border:1px solid var(--line); border-radius:var(--book-radius);
-  background:var(--sheet);
-  box-shadow:0 14px 38px #180e231a, inset 0 1px 0 var(--line);
 }
-.day-spread::before,.day-spread::after {
-  content:''; position:absolute; top:var(--book-radius); bottom:var(--book-radius); z-index:-1; pointer-events:none;
-  background:linear-gradient(90deg,#180e2621,transparent 40%,#16082325),
-    repeating-linear-gradient(90deg,transparent 0 3px,color-mix(in srgb,var(--ink) 12%,transparent) 3px 4px),
-    var(--paper-stock);
-  border-radius:4px; opacity:.72;
-}
-.day-spread::before { width:var(--stack-left); left:0; transform:skewY(-10deg); }
-.day-spread::after { width:var(--stack-right); right:0; transform:skewY(10deg); }
 .day-scroll { padding:clamp(12px,2vh,24px) var(--margin) 16px; min-width:0; scrollbar-width:thin; scrollbar-color:var(--line-strong) transparent; }
+/* 书页内的吸底操作栏在按钮四周保留等量底色。 */
+.yearbook-spread :deep(.diary-form.inline .form-actions) {
+  padding:8px;
+  padding-bottom:max(8px,env(safe-area-inset-bottom));
+  border:1px solid var(--line);
+  border-radius:12px;
+}
 .day-heading h1 { display:flex; gap:14px; align-items:center; font:600 16px/1.5 var(--font-serif); }
 .day-heading time { font:500 clamp(54px,6vw,86px)/1.05 var(--font-numeral); letter-spacing:-.05em; }
 .day-heading :deep(.timeline-filter) { padding:4px 0; }
@@ -295,10 +290,6 @@ button:disabled { opacity:.45; }
 @media(min-width:900px) {
   .paired { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
   .day-scroll { scrollbar-gutter:stable both-edges; }
-  /* 书脊画在整张跨页上，不跟随正文滚动。 */
-  .day-spread {
-    background:var(--paper-fold),var(--sheet);
-  }
   .page-nav { background:none; }
   .folio-number:has(.folio-label) { display:grid; grid-template-columns:repeat(2,minmax(144px,auto)); gap:30px; }
   .folio-label { justify-self:end; }
@@ -325,7 +316,6 @@ button:disabled { opacity:.45; }
 @media(max-width:680px) {
   .day-page.simple { padding-inline:12px; }
   .day-spread { --margin:16px; }
-  .day-spread::before,.day-spread::after { max-width:8px; }
   .simple .calendar-nav { order:3; width:100%; justify-content:center; }
   .yearbook-frame .book-nav { flex-wrap:nowrap; }
   .book-nav button { font-size:13px; padding-inline:3px; }
@@ -351,8 +341,7 @@ button:disabled { opacity:.45; }
   .day-scroll :deep(.day-leaf h2) { margin-block:2px 8px; }
   .day-scroll :deep(.afterthoughts:not(:has(article))) { margin-top:6px; padding-top:0; }
 }
-.day-page.simple .day-spread { background:var(--sheet); border-radius:var(--radius); }
-.simple .day-spread::before,.simple .day-spread::after { display:none; }
+.day-page.simple .day-spread { position:relative; isolation:isolate; border:1px solid var(--line); box-shadow:0 14px 38px #180e231a, inset 0 1px 0 var(--line); background:var(--sheet); border-radius:var(--radius); }
 .simple .day-scroll { background:none; }
 .simple .day-scroll > :deep(.resource-state) { max-width:none; }
 .day-spread:has(.inline-editor) + .page-nav .page-turn { opacity:.55; }

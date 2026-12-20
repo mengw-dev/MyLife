@@ -7,7 +7,7 @@ const source = await readFile(new URL('../src/modules/library/catalog.ts', impor
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
 })
-const { groupCatalog, bookPage, searchAll, defaultCatalog, catalogPreference } =
+const { isCatalogView, groupCatalog, bookPage, searchAll, defaultCatalog, catalogPreference } =
   await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'))
 
 test('同一日共用日号，保持本页的年月顺序和同日各篇的顺序', () => {
@@ -57,4 +57,11 @@ test('新旧账号与体验会话独立记住视图，无持久化时仍保留�
   assert.equal(catalogPreference(trial), false)
   Object.defineProperty(globalThis, 'localStorage', { get() { throw Error() } })
   assert.equal(catalogPreference(old), false)
+})
+
+test('书页布局与目录内容使用同一个模式判断，旧单条链接优先简洁模式', () => {
+  assert.equal(isCatalogView({}, true), true)
+  assert.equal(isCatalogView({ item: 'diary-2' }, true), false)
+  assert.equal(isCatalogView({ view: 'catalog', item: 'diary-2' }, false), true)
+  assert.equal(isCatalogView({ view: 'split' }, true), false)
 })

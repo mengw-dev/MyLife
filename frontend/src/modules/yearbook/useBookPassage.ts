@@ -1,17 +1,21 @@
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, provide, onScopeDispose, ref, watch, type InjectionKey } from 'vue'
 import { useRouter } from 'vue-router'
 import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { useAuthStore } from '@/stores/auth'
 import { bookInMotion, bookPage, isCoverRequested } from './turnState'
 import { captureSpread } from './stackTurn'
 import { useJourneyMotion } from '@/modules/timeline/composables/useJourneyPreferences'
+import { indexTurnKey } from './indexLeaves'
+import { isCatalogView } from '@/modules/library/catalog'
 import { useReadingModes } from './readingModes'
 import { turnPlan } from './turnGeometry'
 import { prepareSeal, type Seal } from './bookSeal'
 
 const scroll = new Set(['timeline', 'timeline-year', 'timeline-month'])
 
-// 用长驻布局承接两个路由。只保留当前画面和页码差，不复制或请求中间各日的内容。
+export const bookPassageKey: InjectionKey<ReturnType<typeof useBookPassage>['props']> = Symbol('book-passage')
+
+// 目录与正文分属两个布局，由应用根组件承接翻页。只保留当前画面和页码差，不复制或请求中间各日的内容。
 export function useBookPassage() {
   const reading = useReadingModes()
   const animateJourney = useJourneyMotion(reading)
@@ -19,6 +23,8 @@ export function useBookPassage() {
   const auth = useAuthStore()
   const busy = ref(false)
   const swapping = ref(false)
+  const indexTurn = ref(false)
+  let toIndex = false
   let plan = turnPlan(0)
   const sealing = ref(false)
   let returning = false, departing = false
@@ -61,23 +67,54 @@ export function useBookPassage() {
     frame = requestAnimationFrame(draw)
   }
 
+  function turnIndex(delta: number) {
+    finish()
+    if (!reading.animate || document.hidden || reducedMotion.value) return
+    const current = document.querySelector<HTMLElement>('[data-book-index]')
+    if (!current || current.hasAttribute('data-printing')) return
+    plan = turnPlan(delta)
+    spread = captureSpread(current, plan)
+    if (!spread) return
+    returning = sealing.value = false
+    toIndex = true
+    begin(true)
+  }
+  provide(indexTurnKey, turnIndex)
+
   const off = router.afterEach((to, from, failure) => {
-    if (failure || to.path === from.path) return
+    if (failure) return
+    if (to.path === from.path) {
+      const delta = Number(to.query.page || 1) - Number(from.query.page || 1)
+      if (delta && (to.name === 'library' || to.name === 'search') &&
+          ['q', 'types', 'chapter', 'from', 'to', 'stageId'].every(key => from.query[key] === to.query[key])) {
+        turnIndex(delta)
+      }
+      return
+    }
     finish()
     const fromDay = from.name === 'timeline-day', toDay = to.name === 'timeline-day'
     departing = scroll.has(String(from.name)) && toDay
     returning = fromDay && scroll.has(String(to.name))
+    const fromIndex = toDay && ((from.name === 'library' && to.query.source === 'catalog' && isCatalogView(from.query, reading.modes.library)) ||
+      (from.name === 'search' && to.query.source === 'search' && reading.modes.search))
+    toIndex = fromDay && ((to.name === 'library' && from.query.source === 'catalog' && isCatalogView(to.query, reading.modes.library)) ||
+      (to.name === 'search' && from.query.source === 'search' && reading.modes.search))
+    indexTurn.value = fromIndex || toIndex
     sealing.value = returning && isCoverRequested(to.fullPath, auth.generation)
-    swapping.value = departing || returning || (fromDay && toDay)
+    swapping.value = indexTurn.value || departing || returning || (fromDay && toDay)
     if (!swapping.value || document.hidden || reducedMotion.value) return
     if (!reading.animate || (fromDay && !reading.bookFor(from.query.source)) ||
         (toDay && !reading.bookFor(to.query.source)) || ((departing || returning) && !animateJourney.value)) return
-    const start = fromDay ? bookPage(from.params.date) : 0
-    const end = toDay ? bookPage(to.params.date) : 0
-    if (!sealing.value && ((fromDay && !start) || (toDay && !end))) return
-    const discovery = departing ? to.query.temporary : from.query.temporary
-    const passage = departing || returning
-    plan = turnPlan(end - start, passage ? (discovery ? 'discovery' : 'journey') : 'page')
+    if (indexTurn.value) {
+      plan = turnPlan(fromIndex ? 1 : -1, 'journey')
+    } else {
+      const start = fromDay ? bookPage(from.params.date) : 0
+      const end = toDay ? bookPage(to.params.date) : 0
+      if (!sealing.value && ((fromDay && !start) || (toDay && !end))) return
+      const discovery = departing ? to.query.temporary : from.query.temporary
+      const passage = departing || returning
+      plan = turnPlan(end - start, passage ? (discovery ? 'discovery' : 'journey') : 'page')
+    }
     if (!sealing.value && !plan.count) return
     if (sealing.value) {
       const current = document.querySelector<HTMLElement>('[data-yearbook-page]')
@@ -86,15 +123,29 @@ export function useBookPassage() {
     if (!sealing.value) {
       // 在路由卸载前保留原色画面，进出正文都只翻一次。
       const current = document.querySelector<HTMLElement>(departing
-        ? '.journey-page .journey-viewport' : '[data-yearbook-page]')
+        ? '.journey-page .journey-viewport' : fromIndex ? '[data-book-index]' : '[data-yearbook-page]')
       if (!current || !(spread = captureSpread(current, plan))) return
     }
-    busy.value = bookInMotion.value = true
-    fallback = window.setTimeout(finish, plan.duration + 2200)
+    begin(indexTurn.value)
   })
 
-  function enter(el: Element, done: () => void) {
-    if (!busy.value) return done()
+  function begin(manual: boolean) {
+    busy.value = bookInMotion.value = true
+    fallback = window.setTimeout(finish, plan.duration + 2200)
+    // 跨布局时没有共同的 Transition，等待目标布局挂载，再沿用正文翻页。
+    if (manual) {
+      const snapshot = spread
+      void nextTick(() => {
+        if (!busy.value || snapshot !== spread) return
+        const target = document.getElementById('main-content')
+        if (target) enter(target)
+        else finish()
+      })
+    }
+  }
+
+  function enter(el: Element, done?: () => void) {
+    if (!busy.value) return done?.()
     release = done
     arriving = el as HTMLElement
     // 翻页时只保留布局上的跳过入口，防止下层按钮和弹窗穿透正在翻动的书页。
@@ -117,7 +168,7 @@ export function useBookPassage() {
     }
     const deadline = performance.now() + 450
     function seekPage() {
-      const view = el.querySelector<HTMLElement>(returning ? '.journey-viewport' : '[data-yearbook-page]')
+      const view = el.querySelector<HTMLElement>(returning ? '.journey-viewport' : toIndex ? '[data-book-index]' : '[data-yearbook-page]')
       const printing = view?.hasAttribute('data-printing') || view?.querySelector('.day-leaf:first-of-type[data-printing]')
       const ready = !returning || (view?.querySelector('.node-dot') &&
         Array.from(view.querySelectorAll<HTMLImageElement | HTMLCanvasElement>('[data-paper-layer]'))
@@ -132,7 +183,7 @@ export function useBookPassage() {
     frame = requestAnimationFrame(seekPage)
   }
 
-  const props = computed(() => swapping.value
+  const props = computed(() => indexTurn.value ? { css: false } : swapping.value
     ? { css: false, mode: sealing.value ? 'default' as const : 'out-in' as const,
       onEnter: enter, onEnterCancelled: finish }
     : { mode: 'out-in' as const })

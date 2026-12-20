@@ -102,6 +102,10 @@
   --ambient-3: rgba(157, 195, 173, 0.05);
 }
 :root.dark[data-night="warm"] {
+  --cover-light: #80563d;
+  --cover-dark: #42271e;
+  --cover-spine: #231511;
+  --cover-foil: #ffdfab;
   --accent: #f2caa2;
   --accent-deep: #f8dcb5;
   --accent-soft: #372c25;
@@ -121,6 +125,10 @@
   --line-strong: #b2a695;
 }
 :root.dark[data-night="neutral"] {
+  --cover-light: #525e70;
+  --cover-dark: #232b39;
+  --cover-spine: #131924;
+  --cover-foil: #e1eafa;
   --accent: #cad7ee;
   --accent-deep: #dbe6f7;
   --accent-soft: #2b2e36;

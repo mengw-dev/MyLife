@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useReadingModes } from '@/modules/yearbook/readingModes'
+import { isCatalogView } from '@/modules/library/catalog'
 import ReadingLight from '@/shared/components/ReadingLight.vue'
 import '@/styles/workspace.css'
 import { computed, onScopeDispose, provide, ref, shallowRef, watch, type ComputedRef } from 'vue'
@@ -27,6 +29,8 @@ railQuery.addEventListener('change', resizePreview)
 onScopeDispose(() => railQuery.removeEventListener('change', resizePreview))
 const previewOpen = ref(false)
 provide(openDiaryPreviewKey, () => { if (!wide.value && edit.value) previewOpen.value = true })
+const reading = useReadingModes()
+const catalog = computed(() => route.name === 'library' && isCatalogView(route.query, reading.modes.library))
 const library = computed(() => route.path.startsWith('/manage/library'))
 const diaryEditor = computed(() => ['library-new','library-edit'].includes(String(route.name)))
 const organizeList = computed(() => ['manage-events','manage-study'].includes(String(route.name)))
@@ -57,13 +61,14 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
 </script>
 
 <template>
-  <div class="manage-shell">
+  <div class="manage-shell" :class="{ 'catalog-shell': catalog }">
     <ReadingLight />
     <AppHeader managing />
-    <div class="manage-layout" :class="{ organizing:organizeList }">
+    <div :class="catalog ? 'yearbook-frame' : ['manage-layout', { organizing:organizeList }]">
       <nav v-show="route.name === 'library' || route.name === 'diary-drafts' || reviewing" class="workspace-nav" aria-label="记录库工作区">
         <RouterLink v-for="item in destinations" :key="item.name" :to="workspaceDestination(item.name)"
           :aria-current="item.name === section ? 'page' : undefined">{{ item.name === 'library' && reviewing ? '返回记录库' : item.label }}</RouterLink>
+        <div v-if="route.name === 'library'" v-show="catalog" id="catalog-tools"></div>
         <div v-if="route.name === 'library'" id="catalog-actions"></div>
       </nav>
       <div class="manage-columns" :class="{ 'review-editing': edit && wide && edit.level !== 'day' }">
@@ -203,5 +208,32 @@ watch(() => !!edit.value, active => { if (!active) previewOpen.value = false })
     padding:20px;
     border-radius:var(--radius-card);
   }
+}
+.catalog-shell {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  height:100dvh;
+  min-height:calc(var(--header-height) + 515px);
+}
+.yearbook-frame .workspace-nav { margin-bottom:var(--book-gap); gap:clamp(10px,1.5vw,24px); }
+.yearbook-frame .workspace-nav > a { white-space:nowrap; }
+#catalog-tools { flex:1; min-width:0; }
+@media(max-width:899px) { #catalog-tools { display:none; } }
+@media(min-width:900px) and (max-width:1100px) {
+  .yearbook-frame .workspace-nav, .yearbook-frame #catalog-actions { gap:8px; }
+  .yearbook-frame #catalog-actions :deep(.primary-link) { padding-inline:8px; }
+}
+.yearbook-frame .manage-columns {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:subgrid;
+  grid-row:2 / 4;
+  gap:0;
+}
+.yearbook-frame .manage-main { display:contents; }
+@media(max-width:720px) {
+  .yearbook-frame .workspace-nav { gap:12px; }
+  .yearbook-frame #catalog-actions { display:flex; }
+  .yearbook-frame #catalog-actions :deep(.primary-link) { display:none; }
 }
 </style>

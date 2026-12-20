@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
-import { Picture } from '@element-plus/icons-vue'
+import { EditPen, Picture } from '@element-plus/icons-vue'
 import AppDialog from '@/shared/components/AppDialog.vue'
 import ResourceState from '@/shared/components/ResourceState.vue'
 import AppImage from '@/shared/components/AppImage.vue'
@@ -22,6 +22,7 @@ const props = defineProps<{
   row: TimelineEntrySummary
   bookmarks: ReturnType<typeof useBookmarks>
   singleLink: { path: string; query: Record<string, string> }
+  book: boolean
   simple: boolean
   focused: boolean
 }>()
@@ -66,11 +67,13 @@ const photo = ref<(typeof images.value)[number]>()
 </script>
 
 <template>
-  <article ref="leaf" :data-printing="(!nearby || loading) || undefined" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused, simple, 'with-album': data && data.date === row.date && images.length }">
+  <article ref="leaf" :data-printing="(!nearby || loading) || undefined" :data-reading-id="focusKey(row)" tabindex="-1" class="day-leaf" :class="{ focused, book, simple, 'with-album': data && data.date === row.date && images.length }">
     <header>
       <RecordKind :type="row.type" />
       <WeatherLabel v-if="data?.weatherCode" :code="data.weatherCode" />
-      <button class="edit" type="button" :disabled="later?.editing || later?.busy || hasUnsavedChanges()" :aria-label="'编辑' + title" @click="$emit('edit')">编辑</button>
+      <button class="edit" type="button" :disabled="later?.editing || later?.busy || hasUnsavedChanges()" :aria-label="'编辑' + title" @click="$emit('edit')">
+        <EditPen v-if="book" aria-hidden="true" width="16" height="16" />编辑
+      </button>
       <PageCorner inline :type="row.type" :id="row.id" :bookmarks="bookmarks" />
     </header>
     <h2>
@@ -110,6 +113,19 @@ const photo = ref<(typeof images.value)[number]>()
 .day-leaf.focused h2::before { content:''; position:absolute; left:-14px; height:1.4em; width:3px; background:var(--warm); }
 .day-leaf header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding-right:0; }
 .day-leaf header .edit { min-height:40px; padding-inline:8px; margin-left:auto; font:var(--type-meta); color:var(--muted); border:0; background:none; }
+.day-leaf.book header .edit {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px; padding-inline:12px;
+  border:1px solid var(--line-strong); border-radius:24px; color:var(--accent-deep);
+  background:color-mix(in srgb,var(--accent) 8%,transparent); font-weight:600;
+}
+.day-leaf.book header .edit:enabled:is(:hover,:focus-visible) {
+  background:var(--accent); color:var(--on-accent); border-color:var(--accent);
+}
+@media (pointer:coarse) { .day-leaf.book header .edit { min-height:44px; } }
+@media (max-width:420px) {
+  .day-leaf.book header { gap:6px; }
+  .day-leaf.book header .edit { padding-inline:8px; }
+}
 .day-leaf header button:hover, .day-leaf a:hover { color:var(--accent-deep); }
 .day-leaf h2 { margin:6px 0 18px; font:600 clamp(22px,2.15vw,30px)/1.48 var(--font-serif); text-wrap:pretty; }
 .day-leaf h2 a { color:inherit; }

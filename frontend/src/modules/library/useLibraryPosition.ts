@@ -1,3 +1,4 @@
+import { focusReadingRow } from '@/modules/yearbook/turnState'
 import { nextTick, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -91,7 +92,7 @@ export function useLibraryPosition(list: Ref<HTMLElement | undefined>, closed: R
         window.scrollTo({ top: position.pageTop })
         const row = [...list.value.querySelectorAll<HTMLElement>('[data-key]')]
           .find(element => element.dataset.key === position.current)
-        row?.focus({ preventScroll: true })
+        focusReadingRow(row)
       })
     })
     return true

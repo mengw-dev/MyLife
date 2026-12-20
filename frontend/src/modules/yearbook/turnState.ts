@@ -1,6 +1,14 @@
-import { onScopeDispose, ref } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 
 export const bookInMotion = ref(false)
+
+// 返回时先恢复滚动位置，等翻页结束、目标解除 inert 后再恢复键盘焦点。
+export function focusReadingRow(row?: HTMLElement) {
+  if (!row) return
+  const focus = () => { if (row.isConnected) row.focus({ preventScroll: true }) }
+  if (bookInMotion.value) watch(bookInMotion, focus, { once: true })
+  else focus()
+}
 
 // 仅持有当前视图的页码查询，卸载后不缓存任何账号的日期。
 let getDates: (() => string[]) | undefined

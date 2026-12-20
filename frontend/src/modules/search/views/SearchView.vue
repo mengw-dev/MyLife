@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusReadingRow } from '@/modules/yearbook/turnState'
 import { Calendar, Notebook, Picture, Search } from '@element-plus/icons-vue'
 /**
  * 搜索页：跨日记/笔记/学习/事件的关键词检索，支持类型筛选与命中片段高亮。
@@ -8,6 +9,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import { search } from '../api/search.api'
 import type { SearchItem, SearchType } from '../api/search.api'
+import IndexPager from '@/modules/yearbook/components/IndexPager.vue'
+import { useIndexPages, useWideIndex } from '@/modules/yearbook/indexLeaves'
 import { usePageIndex } from '@/modules/yearbook/pageIndex'
 import DayContents from '@/modules/yearbook/components/DayContents.vue'
 import ReadingMode from '@/modules/yearbook/components/ReadingMode.vue'
@@ -56,8 +59,9 @@ const type = ref<'' | SearchType>('')
 const page = computed(() => readPageNumber(route.query.page))
 // 旧版分页链接省略了每页 10 条的参数，翻回旧链接时保留原范围。
 const pageSize = computed(() => readPageNumber(route.query.pageSize, page.value > 1 ? 10 : 20, 100))
-const list = ref<HTMLUListElement>()
-const { asIndex, changeMode } = useSearchMode(list)
+const list = ref<HTMLElement>()
+const wideIndex = useWideIndex()
+const { asIndex, changeMode } = useSearchMode(list, position => reveal(position))
 const { pageOf, error: pageError, retry: retryPages } = usePageIndex(undefined, () => asIndex.value)
 const photo = ref<SearchItem>()
 function imageFor(item: SearchItem) {
@@ -109,6 +113,17 @@ const total = ref(0)
 const loading = ref(false)
 const error = ref(false)
 const appliedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 200) : '')
+const { spread: leaves, style: indexStyle, first, end, reveal, navigate } = useIndexPages(
+  list, records, asIndex, wideIndex, item => dayRows(item)[0] === item || expanded.value.has(item.date), appliedKeyword,
+)
+function toggleDate(item: SearchItem) {
+  reveal(records.value.indexOf(item))
+  if (expanded.value.has(item.date)) expanded.value.delete(item.date)
+  else expanded.value.add(item.date)
+}
+function turnResults(position: number) {
+  navigate(position, page.value, pageSize.value, target => onPageChange({ page: target, pageSize: pageSize.value }))
+}
 const appliedType = computed(() => typeOptions.find(option => option.value === route.query.types)?.value || '')
 const appliedScope = computed(() => readScope(route.query))
 const hasQuery = computed(() => !!(appliedKeyword.value || appliedType.value || Object.values(appliedScope.value).some(Boolean)))
@@ -212,8 +227,9 @@ async function runSearch(p: number) {
       notice.value ||= '这条内容已不在当前结果中，原搜索条件仍保留。'
     }
     const selected = records.value.find(item => item.type + '-' + item.id === saved.hit)
-    if (selected && dayRows(selected)[0] !== selected) {
-      expanded.value.add(selected.date)
+    if (selected) {
+      if (dayRows(selected)[0] !== selected) expanded.value.add(selected.date)
+      reveal(records.value.indexOf(selected))
       await nextTick()
       if (version !== requestVersion) return
     }
@@ -222,7 +238,7 @@ async function runSearch(p: number) {
     const hits = list.value?.querySelectorAll<HTMLButtonElement>('.result-hit')
     const row = Array.from(hits || []).find(hit => hit.dataset.hit === saved.hit)
     if (row) {
-      row.focus({ preventScroll: true })
+      focusReadingRow(row)
       if (saved.relocated || records.value.find(item => item.type === kind && item.id === id)?.date !== saved.date) {
         row.scrollIntoView({ block: 'nearest' })
       }
@@ -335,115 +351,128 @@ function openSearchResult(item: SearchItem, album = false) {
 </script>
 
 <template>
-  <div class="app-page search-page scroll-page">
+  <div class="search-page" :class="asIndex ? 'yearbook-frame' : 'app-page scroll-page'">
     <CatalogToolHeader :title="asIndex ? '年鉴索引' : '搜索年鉴'">
+      <div id="search-tools" v-show="asIndex && wideIndex"></div>
       <ReadingMode :model-value="asIndex" label="搜索" @update:model-value="changeMode" />
     </CatalogToolHeader>
     <IndexPhoto v-if="photo" :item="photo" :page-of="pageOf" @close="photo = undefined" @read="readPage" @album="openSearchResult(photo, true)" />
 
-    <form @submit.prevent="submitSearch">
-      <div class="search-bar">
-      <ElInput
-        v-model="q"
-        :prefix-icon="Search"
-        size="large"
-        clearable
-        maxlength="200"
-        :placeholder="!type ? '搜索日记、笔记、学习、事件和照片' : type === 'media' ? '文件名或描述' : type === 'note' ? '搜索知识笔记的标题或正文' : '搜索标题或正文'"
-        aria-label="搜索关键词"
-        @clear="submitSearch"
-      />
-      <button type="button" class="quiet-button scope-trigger" :class="{ active: !!scopeLabel }" :title="scopeLabel" @click="filtersOpen = true">
-        {{ scopeLabel ? '已筛选' : '日期与阶段' }}
-      </button>
-      <ElButton type="primary" size="large" native-type="submit">搜索</ElButton>
-      </div>
-    </form>
-    <p v-if="scopeLabel" class="scope-caption">{{ scopeLabel }}</p>
-    <AppDialog :icon="Calendar" :visible="filtersOpen" width="480px" title="日期与阶段" @close="closeFilters">
-      <form id="search-scope" @submit.prevent="submitSearch">
-        <div class="scope-fields">
-          <SearchDateRange ref="dates" @collapsed="stagePicker?.reposition()" v-model:from="from" v-model:to="to" />
-          <LifeStageSelect v-if="filtersOpen" ref="stagePicker" @open="dates?.close()" v-model="stageId" empty-label="全部阶段" />
-          <small>人生阶段筛选只适用于日记、学习和事件。</small>
-          <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
-        </div>
-      </form>
-      <template #footer>
-        <button type="button" class="quiet-button" @click="resetScope">重置</button>
-        <button type="submit" form="search-scope" class="primary-link">应用筛选</button>
-      </template>
-    </AppDialog>
-
-    <div ref="categoryStrip" class="type-filter" :style="{ '--category-index': categoryIndex }" role="radiogroup" aria-label="搜索内容类型">
-      <label v-for="t in typeOptions" :key="t.value">
-        <input v-model="type" type="radio" :aria-label="t.value === 'note' ? '知识笔记' : t.label" name="searchType" :value="t.value" @change="changeType">
-        <span>{{ t.label }}</span>
-      </label>
-      <i class="category-line" aria-hidden="true" />
-    </div>
-
-    <div class="results-bar">
-      <h2 class="results-heading" aria-live="polite">
-        {{ appliedKeyword ? '搜索结果' : '按日期翻阅' }}<small v-if="!loading && !error">{{ total }} 条</small>
-      </h2>
-      <button v-if="asIndex && pageError" type="button" class="quiet-button index-retry" @click="retryPages">重试读取书页</button>
-    </div>
-    <p v-if="notice" role="status" class="scope-caption">{{ notice }}</p>
-    <AppLoading v-if="loading" text="正在读取记录…" />
-    <div v-else-if="error" class="result-empty">
-      <p role="alert">搜索失败，请稍后重试</p>
-      <ElButton @click="runSearch(page)">重试</ElButton>
-    </div>
-    <CollectionEmpty v-else-if="!records.length && appliedType === 'note' && !appliedKeyword && !scopeLabel"
-      compact title="还没有知识笔记" description="笔记用来整理知识和想法。学习记录可以关联笔记，记下每次学习的体会。"
-      action="写第一篇笔记" @action="router.push(PATHS.noteNew)" />
-    <CollectionEmpty v-else-if="!records.length && appliedType && startEntry"
-      :title="'还没有' + typeLabel[appliedType]" description="添加后就能在这里找到它。"
-      :action="startEntry.label" @action="router.push(startEntry!.to)" />
-    <CollectionEmpty v-else-if="!records.length && hasQuery" compact filtered
-      :title="appliedKeyword ? '没有找到「' + appliedKeyword + '」相关的记录' : '没有符合条件的记录'"
-      description="换个关键词，或清除筛选查看全部内容。" action="清除筛选"
-      @action="navigateSearch('', '', 1, pageSize, { from: undefined, to: undefined, stageId: undefined })" />
-    <CollectionEmpty v-else-if="!records.length" compact title="年鉴里还没有记录"
-      description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new', query: { back: route.fullPath } })" />
-    <ul v-else ref="list" :class="{ indexed: asIndex, querying: appliedKeyword }" class="result-list book-paper scroll-content" tabindex="0" aria-label="搜索结果">
-      <li v-for="(item, position) in records" v-show="dayRows(item)[0] === item || expanded.has(item.date)" :key="`${item.type}-${item.id}`">
-        <h3 v-if="asIndex && item.date.slice(0, 7) !== records[position - 1]?.date.slice(0, 7)" class="month-heading">
-          {{ item.date.slice(0, 4) }} 年 {{ Number(item.date.slice(5, 7)) }} 月
-        </h3>
-        <div class="hit-row">
-          <button type="button" class="result-hit reading-row" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
-            <time :datetime="item.date" :class="{ compact: !asIndex }" class="day-number" :aria-label="item.date">
-              <strong>{{ asIndex ? item.date.slice(8) : item.date.slice(5) }}</strong><span>{{ !asIndex ? item.date.slice(0,4) : item.type === 'note' ? '创建' : '日' }}</span>
-            </time>
-            <img v-if="resultImage(item, position)" class="hit-photo"
-              :src="resultImage(item, position)" alt="" loading="lazy">
-            <div class="result-line">
-              <span v-if="item.type === 'note'" class="note-kind"><Notebook aria-hidden="true" />知识笔记</span>
-              <span v-else-if="item.type === 'media'" class="note-kind"><Picture aria-hidden="true" />照片</span>
-              <RecordKind v-else :type="item.type" />
-              <span class="result-title" :title="displayTitle(item)"><template v-for="(part, index) in splitTextAtKeyword(displayTitle(item), appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
+    <div :class="asIndex ? 'yearbook-spread yearbook-index search-paper' : 'search-body'"
+      :data-book-index="asIndex ? 'search' : undefined" :data-printing="asIndex && loading || undefined">
+      <Teleport defer to="#search-tools" :disabled="!asIndex || !wideIndex">
+        <div :class="asIndex ? 'index-tools' : 'search-controls'">
+          <form @submit.prevent="submitSearch">
+            <div class="search-bar">
+              <ElInput
+                v-model="q"
+                :prefix-icon="Search"
+                size="large"
+                clearable
+                maxlength="200"
+                :placeholder="asIndex && !type ? '搜索年鉴' : !type ? '搜索日记、笔记、学习、事件和照片' : type === 'media' ? '文件名或描述' : type === 'note' ? '搜索知识笔记的标题或正文' : '搜索标题或正文'"
+                aria-label="搜索关键词"
+                @clear="submitSearch"
+              />
+              <button type="button" class="quiet-button scope-trigger" :class="{ active: !!scopeLabel }" :title="scopeLabel" @click="filtersOpen = true">
+                {{ scopeLabel ? '已筛选' : '日期与阶段' }}
+              </button>
+              <ElButton type="primary" size="large" native-type="submit">搜索</ElButton>
             </div>
-            <p v-if="item.snippet && item.snippet.trim() !== displayTitle(item) && (!asIndex || appliedKeyword)" class="result-snippet">
-              <template v-for="(part, index) in splitTextAtKeyword(item.snippet, appliedKeyword)" :key="index">
-                <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
-              </template>
-            </p>
-          </button>
-          <DayContents v-if="dayRows(item)[0] === item" :date="item.date" :rows="dayRows(item)"
-            :expanded="expanded.has(item.date)" @toggle="expanded.has(item.date) ? expanded.delete(item.date) : expanded.add(item.date)" />
-          <span v-if="folios[position]" class="folio" :aria-label="'年鉴第 ' + folios[position] + ' 页'">{{ folios[position] }}<small> 页</small></span>
-        </div>
-      </li>
-    </ul>
+          </form>
+          <AppDialog :icon="Calendar" :visible="filtersOpen" width="480px" title="日期与阶段" @close="closeFilters">
+            <form id="search-scope" @submit.prevent="submitSearch">
+              <div class="scope-fields">
+                <SearchDateRange ref="dates" @collapsed="stagePicker?.reposition()" v-model:from="from" v-model:to="to" />
+                <LifeStageSelect v-if="filtersOpen" ref="stagePicker" @open="dates?.close()" v-model="stageId" empty-label="全部阶段" />
+                <small>人生阶段筛选只适用于日记、学习和事件。</small>
+                <p v-if="filterError" class="filter-error" role="alert">{{ filterError }}</p>
+              </div>
+            </form>
+            <template #footer>
+              <button type="button" class="quiet-button" @click="resetScope">重置</button>
+              <button type="submit" form="search-scope" class="primary-link">应用筛选</button>
+            </template>
+          </AppDialog>
 
-    <AppPagination reading v-if="!loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+          <div ref="categoryStrip" class="type-filter" :style="{ '--category-index': categoryIndex }" role="radiogroup" aria-label="搜索内容类型">
+            <label v-for="t in typeOptions" :key="t.value">
+              <input v-model="type" type="radio" :aria-label="t.value === 'note' ? '知识笔记' : t.label" name="searchType" :value="t.value" @change="changeType">
+              <span>{{ t.label }}</span>
+            </label>
+            <i class="category-line" aria-hidden="true" />
+          </div>
+        </div>
+      </Teleport>
+      <div class="search-results">
+        <p v-if="scopeLabel" class="scope-caption">{{ scopeLabel }}</p>
+        <div class="results-bar">
+          <h2 class="results-heading" aria-live="polite">
+            {{ appliedKeyword ? '搜索结果' : '按日期翻阅' }}<small v-if="!loading && !error">{{ total }} 条</small>
+          </h2>
+          <button v-if="asIndex && pageError" type="button" class="quiet-button index-retry" @click="retryPages">重试读取书页</button>
+        </div>
+        <p v-if="notice" role="status" class="scope-caption">{{ notice }}</p>
+        <AppLoading v-if="loading" text="正在读取记录…" />
+        <div v-else-if="error" class="result-empty">
+          <p role="alert">搜索失败，请稍后重试</p>
+          <ElButton @click="runSearch(page)">重试</ElButton>
+        </div>
+        <CollectionEmpty v-else-if="!records.length && appliedType === 'note' && !appliedKeyword && !scopeLabel"
+          compact title="还没有知识笔记" description="笔记用来整理知识和想法。学习记录可以关联笔记，记下每次学习的体会。"
+          action="写第一篇笔记" @action="router.push(PATHS.noteNew)" />
+        <CollectionEmpty v-else-if="!records.length && appliedType && startEntry"
+          :title="'还没有' + typeLabel[appliedType]" description="添加后就能在这里找到它。"
+          :action="startEntry.label" @action="router.push(startEntry!.to)" />
+        <CollectionEmpty v-else-if="!records.length && hasQuery" compact filtered
+          :title="appliedKeyword ? '没有找到「' + appliedKeyword + '」相关的记录' : '没有符合条件的记录'"
+          description="换个关键词，或清除筛选查看全部内容。" action="清除筛选"
+          @action="navigateSearch('', '', 1, pageSize, { from: undefined, to: undefined, stageId: undefined })" />
+        <CollectionEmpty v-else-if="!records.length" compact title="年鉴里还没有记录"
+          description="写下第一篇日记，以后可以在这里找到它。" action="写日记" @action="router.push({ name: 'library-new', query: { back: route.fullPath } })" />
+        <div v-else ref="list" :style="indexStyle" class="result-container scroll-content" role="region" aria-label="搜索结果" tabindex="0"
+          :class="{ indexed: asIndex, 'index-scroll': asIndex, 'index-leaves': asIndex, 'book-paper': !asIndex }">
+          <ul v-for="leaf in leaves" :key="leaf.start" :class="asIndex ? 'index-leaf' : 'result-list'">
+            <li v-for="(item, position) in leaf.rows" v-show="dayRows(item)[0] === item || expanded.has(item.date)" :key="`${item.type}-${item.id}`">
+              <h3 v-if="asIndex && item.date.slice(0, 7) !== leaf.rows[position - 1]?.date.slice(0, 7)" class="month-heading">
+                {{ item.date.slice(0, 4) }} 年 {{ Number(item.date.slice(5, 7)) }} 月
+              </h3>
+              <div class="hit-row">
+                <button type="button" class="result-hit reading-row" :data-position="leaf.start + position" :data-hit="item.type + '-' + item.id" @click="openSearchResult(item)">
+                  <time :datetime="item.date" :class="{ compact: !asIndex }" class="day-number" :aria-label="item.date">
+                    <strong>{{ asIndex ? item.date.slice(8) : item.date.slice(5) }}</strong><span>{{ !asIndex ? item.date.slice(0,4) : item.type === 'note' ? '创建' : '日' }}</span>
+                  </time>
+                  <img v-if="resultImage(item, leaf.start + position)" class="hit-photo"
+                    :src="resultImage(item, leaf.start + position)" alt="" loading="lazy">
+                  <div class="result-line">
+                    <span v-if="item.type === 'note'" class="note-kind"><Notebook aria-hidden="true" />知识笔记</span>
+                    <span v-else-if="item.type === 'media'" class="note-kind"><Picture aria-hidden="true" />照片</span>
+                    <RecordKind v-else :type="item.type" />
+                    <span class="result-title" :title="displayTitle(item)"><template v-for="(part, index) in splitTextAtKeyword(displayTitle(item), appliedKeyword)" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></span>
+                  </div>
+                  <p v-if="item.snippet && item.snippet.trim() !== displayTitle(item) && (!asIndex || appliedKeyword)" class="result-snippet">
+                    <template v-for="(part, index) in splitTextAtKeyword(item.snippet, appliedKeyword)" :key="index">
+                      <mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template>
+                    </template>
+                  </p>
+                </button>
+                <DayContents v-if="dayRows(item)[0] === item" :date="item.date" :rows="dayRows(item)"
+                  :expanded="expanded.has(item.date)" @toggle="toggleDate(item)" />
+                <span v-if="folios[leaf.start + position]" class="folio" :aria-label="'年鉴第 ' + folios[leaf.start + position] + ' 页'">{{ folios[leaf.start + position] }}<small> 页</small></span>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <IndexPager v-if="asIndex && !loading && !error && records.length" :page="page" :size="pageSize"
+      :first="first" :end="end" :total="total" @go="turnResults" />
+    <AppPagination reading v-else-if="!asIndex && !loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
   </div>
 </template>
 
 <style scoped>
-.search-page {
+.search-page:not(.yearbook-frame) {
   max-width: 1100px;
   padding-top:clamp(10px,1.6vh,16px);
 }
@@ -478,12 +507,12 @@ function openSearchResult(item: SearchItem, album = false) {
 }
 .type-filter label { position:relative; flex:0 0 var(--slot); }
 .type-filter input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
-.type-filter span {
+.type-filter label > span {
   display:grid; place-items:center; height:44px; border-radius:10px; color:var(--ink-2);
   font-size:15px; transition:color .17s, background-color .17s;
 }
 @media (hover:hover) {
-  .type-filter label:hover span { color:var(--accent-deep); background:color-mix(in srgb,var(--accent) 5%,transparent); }
+  .type-filter label:hover > span { color:var(--accent-deep); background:color-mix(in srgb,var(--accent) 5%,transparent); }
 }
 .type-filter :checked + span { color:var(--accent-deep); font-weight:650; }
 .type-filter input:focus-visible + span { outline:2px solid var(--accent); outline-offset:-2px; }
@@ -499,7 +528,7 @@ function openSearchResult(item: SearchItem, album = false) {
   align-items: center;
   gap: 12px;
 }
-.result-list {
+.result-container {
   margin-top:8px; padding:4px clamp(20px,3vw,46px) 10px;
   background:var(--paper-background); box-shadow:var(--paper-shadow),var(--shadow-card);
   border:1px solid var(--line); border-radius:12px var(--radius-card) var(--radius-card) 12px;
@@ -510,7 +539,7 @@ function openSearchResult(item: SearchItem, album = false) {
   color:var(--warm); font:600 17px/1.6 var(--font-serif);
 }
 .month-heading::after { content:''; flex:1; height:1px; background:var(--line); }
-.result-list li + li:not(:has(.month-heading)) { border-top:1px solid var(--line); }
+.result-container li + li:not(:has(.month-heading)) { border-top:1px solid var(--line); }
 .hit-row { display:flex; align-items:center; position:relative; gap:8px; }
 .result-hit {
   display:grid; grid-template-columns:54px minmax(0,1fr) auto; align-items:center; text-align:left;
@@ -528,8 +557,7 @@ function openSearchResult(item: SearchItem, album = false) {
 .result-snippet { grid-column:2; margin:0; font:14px/1.6 var(--font-sans); color:var(--ink-2); }
 .result-hit mark { background:color-mix(in srgb,var(--warm) 14%,transparent); color:var(--warm); border-radius:2px; }
 .hit-photo { grid-area:1 / 3 / 3; width:54px; height:36px; object-fit:cover; border-radius:6px; }
-.indexed .result-hit { grid-template-columns:42px minmax(0,1fr) auto; min-height:48px; padding-block:5px; }
-.indexed.querying .result-hit { min-height:62px; }
+.indexed .result-hit { grid-template-columns:42px minmax(0,1fr) auto; min-height:0; height:100%; padding-block:0; }
 .indexed .day-number { display:flex; align-items:baseline; gap:2px; }
 .indexed .day-number strong { font-size:21px; }
 .indexed .hit-row:has(.folio) .result-line::after { content:''; flex:1; border-bottom:1px dotted var(--line-strong); }
@@ -538,10 +566,10 @@ function openSearchResult(item: SearchItem, album = false) {
 @media(max-width:650px) {
   .search-bar { gap:6px; }
   .search-bar :is(.quiet-button,.el-button) { padding-inline:10px; }
-  .result-list { padding-inline:15px 8px; }
+  .result-container { padding-inline:15px 8px; }
   .hit-row { gap:4px; }
-  .result-list .result-hit { grid-template-columns:40px minmax(0,1fr) auto; gap:0 4px; padding-inline:0; }
-  .result-list.indexed .result-hit { grid-template-columns:32px minmax(0,1fr) auto; }
+  .result-container .result-hit { grid-template-columns:40px minmax(0,1fr) auto; gap:0 4px; padding-inline:0; }
+  .result-container.indexed .result-hit { grid-template-columns:32px minmax(0,1fr) auto; }
   .day-number.compact strong { font-size:12px; }
   .indexed .day-number strong { font-size:17px; }
   .result-title { font-size:16px; }
@@ -551,4 +579,55 @@ function openSearchResult(item: SearchItem, album = false) {
   .folio { font-size:13px; min-width:46px; }
 }
 @media(max-width:420px) { .hit-row:has(.day-contents) .hit-photo { display:none; } }
+
+.search-body,.search-controls,.search-body .search-results { display:contents; }
+.search-controls > *, .search-body .search-results > :not(.scroll-content) { flex-shrink:0; }
+.yearbook-frame :deep(.tool-heading) { margin-bottom:var(--book-gap); }
+.yearbook-frame .index-pager { grid-row:3; }
+.search-paper .search-results { display:flex; flex-direction:column; min-height:0; }
+.search-paper .search-results:not(:has(.result-container)) { overflow:auto; }
+.search-paper .results-bar { flex:none; padding-inline:4px; }
+.search-paper .results-heading { margin:0; color:var(--muted); font:var(--type-meta); }
+.search-paper .index-leaf { padding-inline:3px; }
+.search-paper .month-heading { padding:0; height:var(--index-month); font-size:19px; }
+.indexed .hit-row { height:var(--index-line); }
+.indexed .hit-photo { max-height:calc(var(--index-line) - 4px); }
+.result-container.indexed li + li:not(:has(.month-heading)) { border:0; box-shadow:inset 0 1px var(--line); }
+.search-paper .scope-caption { margin:0 0 4px; overflow-wrap:anywhere; }
+.search-paper .result-container:focus-visible { outline-offset:-2px; }
+.search-paper .search-results:has(.collection-empty,.result-empty) { justify-content:safe center; }
+@media(min-width:900px) {
+  .search-paper .search-results:has(.collection-empty,.result-empty) { width:45%; }
+  .search-paper .results-bar { min-height:28px; align-items:center; }
+}
+.search-paper .result-container {
+  min-height:0; flex:1; padding:0; margin:0; overflow:clip; scrollbar-gutter:auto; border:none;
+  border-radius:0; background:none; box-shadow:none;
+}
+
+.search-paper .hit-row :deep(.types) { display:none; }
+#search-tools { flex:1; min-width:0; }
+#search-tools .index-tools { display:flex; align-items:center; justify-content:center; gap:clamp(8px,2vw,32px); }
+#search-tools form { flex:1; min-width:0; max-width:540px; }
+#search-tools .type-filter { margin:0; --slot:clamp(42px,4vw,60px); }
+#search-tools .search-bar > button { white-space:nowrap; }
+@media(min-width:900px) { .yearbook-frame :deep(.heading-text) { flex:none; } }
+@media(min-width:900px) and (max-width:1100px) {
+  #search-tools .search-bar { gap:6px; }
+  #search-tools .search-bar > button { padding-inline:10px; }
+  .yearbook-frame :deep(.tool-heading) { gap:8px; }
+  .yearbook-frame :deep(h1) { font-size:21px; }
+}
+@media(min-width:900px) and (max-width:1250px) {
+  .search-paper .result-hit { padding-inline:0; gap:0 4px; }
+  .search-paper .result-line { gap:5px; }
+  .search-paper .result-line :is(.kind,.note-kind) { font-size:0; gap:0; }
+  .search-paper .hit-photo { width:36px; height:28px; }
+  .search-paper .folio { min-width:48px; }
+}
+@media(max-width:899px) {
+  .search-paper .results-heading { font-size:16px; }
+  .search-paper .type-filter { margin-top:2px; --slot:calc(100% / 6); }
+  .search-paper .result-container { padding-inline:2px; }
+}
 </style>

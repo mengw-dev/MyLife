@@ -21,12 +21,15 @@ export function copyPage(view: HTMLElement, parent: HTMLElement, width: number, 
   })
   const images = view.querySelectorAll('img')
   clone.querySelectorAll('img').forEach((img, i) => {
-    if (!images[i]?.complete || !images[i]?.naturalWidth) img.remove()
+    if (!images[i]?.complete || !images[i]?.naturalWidth) img.style.visibility = 'hidden'
     else img.loading = 'eager'
   })
   clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'))
   clone.removeAttribute('id')
   clone.removeAttribute('data-yearbook-page')
+  clone.removeAttribute('data-book-index')
+  // 副本和原页同时存在时，不能让同名分类单选框互相取消选中。
+  clone.querySelectorAll('input[type="radio"]').forEach(input => input.removeAttribute('name'))
   Object.assign(clone.style, { position: 'absolute', inset: '0 auto auto ' + left + 'px',
     width: width + 'px', height: height + 'px',
     minHeight: '0', maxHeight: 'none', margin: '0', isolation: 'isolate', overflow: 'hidden' })
