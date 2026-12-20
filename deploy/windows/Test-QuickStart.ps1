@@ -52,6 +52,9 @@ try {
             Get-Content -LiteralPath "$state\portable\mysql.log" -Tail 40 -ErrorAction SilentlyContinue |
                 Where-Object { $_ -match '\[ERROR\]' } |
                 ForEach-Object { Write-Host ($_ -replace '(?i)[0-9a-f]{48}', '[redacted]') }
+            Get-Content -LiteralPath "$state\portable\app.log" -Tail 100 -ErrorAction SilentlyContinue |
+                Where-Object { $_ -match 'Caused by:| ERROR ' } |
+                ForEach-Object { Write-Host ($_ -replace '(?i)[0-9a-f]{48}', '[redacted]') }
             throw '免安装版启动失败'
         }
         $run = Get-Content -LiteralPath "$state\portable\processes.json" -Raw | ConvertFrom-Json

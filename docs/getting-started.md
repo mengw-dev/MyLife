@@ -18,7 +18,7 @@
 
 - Docker 版使用专用的 Compose 项目和两个持久卷，项目名及随机密码保存在 `%LOCALAPPDATA%\MyLife\QuickStart\docker.json`。不要删除该文件或数据卷。
 - 免安装版的数据库、照片、密码和日志位于 `%LOCALAPPDATA%\MyLife\QuickStart\portable`。请勿分享整个目录，备份前先正常停止。运行包缓存位于相邻的 `package` 目录。
-- Docker 无法启动时请检查 Docker Desktop 的 Linux 容器与虚拟化设置。免安装版启动失败时查看 `app.log` 和 `mysql.log`，确认已完整解压并具备 Microsoft VC++ x64 运行库。两种方式都只用于本机体验。
+- Docker 无法启动时请检查 Docker Desktop 的 Linux 容器与虚拟化设置。免安装版启动失败时查看 `app.log` 和 `mysql.log`，确认已完整解压并具备 Microsoft VC++ x64 运行库。若路径包含系统代码页无法表示的字符，启动器会尝试 NTFS 短路径和临时目录联接。若磁盘不支持短路径，请解压到较短的英文目录。两种方式都只用于本机体验。
 
 **构建与发布**　[Windows 发布工作流](../.github/workflows/windows-release.yml)支持手动运行，生成经过解压、登录、停止与重启测试的 Actions 构件。推送如 `v1.0.0` 的版本标签时，验证通过后自动创建 Release，附上免安装 ZIP、校验文件和运行环境源码。带连字符的标签作为预发布，不供启动器默认下载。手动运行工作流不会创建公开发布。
 

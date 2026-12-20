@@ -58,17 +58,23 @@ function Stop-Portable {
         } finally { $env:MYSQL_PWD = $null }
         if (!$db.WaitForExit(30000)) { throw "数据库未退出，请检查 $portable\mysql.log 后重试。" }
     }
+    # 只移除本次启动创建的目录联接。Directory.Delete 不递归，也不会删除目标文件。
+    if ($run.javaLink -and [IO.Path]::GetDirectoryName($run.javaLink) -eq $env:TEMP -and
+        [IO.Path]::GetFileName($run.javaLink) -match '^MyLife-java-[a-f0-9]{32}$' -and
+        (Get-Item -LiteralPath $run.javaLink -ErrorAction SilentlyContinue).LinkType -eq 'Junction') {
+        [IO.Directory]::Delete($run.javaLink)
+    }
     Remove-Item -LiteralPath $runtimeFile
 }
 
-function Get-MySqlDirectory([string]$Directory) {
-    # Windows MySQL 使用系统代码页解析参数。非本地文字优先使用同一目录的 NTFS 短路径。
+function Get-RuntimeDirectory([string]$Directory) {
+    # Windows 下 MySQL 和 Java 启动程序使用系统代码页解析参数。非本地文字优先使用同一目录的 NTFS 短路径。
     $encoding = [Text.Encoding]::Default
     if ($encoding.GetString($encoding.GetBytes($Directory)) -ceq $Directory) { return $Directory }
     $fs = New-Object -ComObject Scripting.FileSystemObject
     $short = $fs.GetFolder($Directory).ShortPath
     if ($short -and $encoding.GetString($encoding.GetBytes($short)) -ceq $short) { return $short }
-    throw "MySQL 无法识别该路径，请使用仅含英文字母及数字的本机目录：$Directory"
+    throw "运行环境无法识别该路径，请使用仅含英文字母及数字的本机目录：$Directory"
 }
 
 function Initialize-PortableDatabase($Server, $Options, $DatabaseHome) {
@@ -118,7 +124,8 @@ function Wait-PortableDatabase($Process, $Package, $Port, $Password) {
 
 function Start-Portable {
     if (![Environment]::Is64BitOperatingSystem) { throw '免安装版需要 64 位 Windows。' }
-    $package = Get-PortablePackage
+    $originalPackage = Get-PortablePackage
+    $package = Get-RuntimeDirectory $originalPackage
     Write-Host "使用 Windows 免安装版 $([IO.File]::ReadAllText("$package\version.txt").Trim())"
     [void][IO.Directory]::CreateDirectory("$portable\media")
     # 不继承其他项目或生产环境的数据库、迁移及上传配置。仅修改启动脚本的子进程环境。
@@ -135,10 +142,9 @@ function Start-Portable {
         }
         Stop-Portable
     }
-    $mysqlPackage = Get-MySqlDirectory $package
-    $dbHome = Get-MySqlDirectory $portable
-    $server = "$mysqlPackage\mysql\bin\mysqld.exe"
-    $options = @('--no-defaults', "--basedir=""$mysqlPackage\mysql""", "--log-error=""$dbHome\mysql.log""",
+    $dbHome = Get-RuntimeDirectory $portable
+    $server = "$package\mysql\bin\mysqld.exe"
+    $options = @('--no-defaults', "--basedir=""$package\mysql""", "--log-error=""$dbHome\mysql.log""",
         '--bind-address=127.0.0.1', '--mysqlx=OFF', '--skip-log-bin', '--no-monitor')
     Initialize-PortableDatabase $server $options $dbHome
     $keys = [IO.File]::ReadAllText($passwordFile) | ConvertFrom-Json
@@ -152,7 +158,7 @@ function Start-Portable {
     $run.db = Get-ProcessRecord $db
     Save-PortableRuntime $run
     try {
-        Wait-PortableDatabase $db $mysqlPackage $run.dbPort $keys.password
+        Wait-PortableDatabase $db $package $run.dbPort $keys.password
         $run.port = Find-LocalPort 8088
         $env:DB_HOST = '127.0.0.1'
         $env:DB_PORT = $run.dbPort
@@ -162,7 +168,15 @@ function Start-Portable {
         $env:LOGGING_FILE_NAME = "$portable\app.log"
         $argsList = @('-Dfile.encoding=UTF-8', '-jar', 'mylife.jar', '--spring.profiles.active=quickstart',
             '--spring.config.location=classpath:/', '--server.address=127.0.0.1', "--server.port=$($run.port)")
-        $app = Start-Process -FilePath "$package\java\bin\java.exe" -ArgumentList $argsList -WorkingDirectory "$package\app" -WindowStyle Hidden -PassThru
+        # JVM 加载本地 DLL 时会把短路径展开成长路径。仅跨代码页时用临时联接提供可识别路径。
+        $javaPackage = $package
+        if ($package -ne $originalPackage) {
+            $run.javaLink = Join-Path $env:TEMP "MyLife-java-$([guid]::NewGuid().ToString('N'))"
+            [void](New-Item -ItemType Junction -Path $run.javaLink -Target $originalPackage)
+            $javaPackage = $run.javaLink
+            Save-PortableRuntime $run
+        }
+        $app = Start-Process -FilePath "$javaPackage\java\bin\java.exe" -ArgumentList $argsList -WorkingDirectory "$javaPackage\app" -WindowStyle Hidden -PassThru
         $env:DB_PASSWORD = $null
         $run.app = Get-ProcessRecord $app
         Save-PortableRuntime $run
