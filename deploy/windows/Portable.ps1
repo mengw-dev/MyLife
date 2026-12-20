@@ -61,7 +61,17 @@ function Stop-Portable {
     Remove-Item -LiteralPath $runtimeFile
 }
 
-function Initialize-PortableDatabase($Server, $Options) {
+function Get-MySqlDirectory([string]$Directory) {
+    # Windows MySQL 使用系统代码页解析参数。非本地文字优先使用同一目录的 NTFS 短路径。
+    $encoding = [Text.Encoding]::Default
+    if ($encoding.GetString($encoding.GetBytes($Directory)) -ceq $Directory) { return $Directory }
+    $fs = New-Object -ComObject Scripting.FileSystemObject
+    $short = $fs.GetFolder($Directory).ShortPath
+    if ($short -and $encoding.GetString($encoding.GetBytes($short)) -ceq $short) { return $short }
+    throw "MySQL 无法识别该路径，请使用仅含英文字母及数字的本机目录：$Directory"
+}
+
+function Initialize-PortableDatabase($Server, $Options, $DatabaseHome) {
     if (Test-Path -LiteralPath "$portable\data\mysql.ibd") {
         if (!(Test-Path -LiteralPath $passwordFile)) {
             throw '数据目录已有数据库但缺少密码文件，请从备份恢复。不会重建数据库。'
@@ -71,7 +81,7 @@ function Initialize-PortableDatabase($Server, $Options) {
     if (Test-Path -LiteralPath "$portable\data") { throw '发现不完整的数据库，已停止以保护原文件。' }
     Write-Host '正在初始化免安装版的独立数据库…'
     $keys = @{ rootPassword = New-LocalPassword; password = New-LocalPassword }
-    $init = "$portable\init.sql"
+    $init = "$DatabaseHome\init.sql"
     # 初始化不监听网络。两组密码只含随机十六进制字符，SQL 文件用完即删除。
     $sql = @"
 ALTER USER 'root'@'localhost' IDENTIFIED BY '$($keys.rootPassword)';
@@ -79,12 +89,12 @@ CREATE DATABASE mylife CHARACTER SET utf8mb4;
 CREATE USER 'mylife_app'@'127.0.0.1' IDENTIFIED BY '$($keys.password)';
 GRANT ALL ON mylife.* TO 'mylife_app'@'127.0.0.1';
 "@
-    $fresh = "$portable\init-$([guid]::NewGuid().ToString('N'))"
+    $fresh = "$DatabaseHome\init-$([guid]::NewGuid().ToString('N'))"
     [IO.File]::WriteAllText($init, $sql, [Text.Encoding]::ASCII)
     try {
         $argsList = $Options + @('--initialize-insecure', "--datadir=""$fresh""", "--init-file=""$init""")
-        $process = Start-Process -FilePath $Server -ArgumentList $argsList -WorkingDirectory $portable -WindowStyle Hidden -Wait -PassThru
-        if ($process.ExitCode -ne 0) { throw "数据库初始化失败，请检查 $portable\mysql.log 和系统 VC++ x64 运行库。" }
+        $process = Start-Process -FilePath $Server -ArgumentList $argsList -WorkingDirectory $DatabaseHome -WindowStyle Hidden -Wait -PassThru
+        if ($process.ExitCode -ne 0) { throw "数据库初始化失败（$($process.ExitCode)），请检查 $portable\mysql.log 和系统 VC++ x64 运行库。" }
         [IO.File]::WriteAllText($passwordFile, ($keys | ConvertTo-Json))
         [IO.Directory]::Move($fresh, "$portable\data")
     } finally {
@@ -125,22 +135,24 @@ function Start-Portable {
         }
         Stop-Portable
     }
-    $server = "$package\mysql\bin\mysqld.exe"
-    $options = @('--no-defaults', "--basedir=""$package\mysql""", "--log-error=""$portable\mysql.log""",
+    $mysqlPackage = Get-MySqlDirectory $package
+    $dbHome = Get-MySqlDirectory $portable
+    $server = "$mysqlPackage\mysql\bin\mysqld.exe"
+    $options = @('--no-defaults', "--basedir=""$mysqlPackage\mysql""", "--log-error=""$dbHome\mysql.log""",
         '--bind-address=127.0.0.1', '--mysqlx=OFF', '--skip-log-bin', '--no-monitor')
-    Initialize-PortableDatabase $server $options
+    Initialize-PortableDatabase $server $options $dbHome
     $keys = [IO.File]::ReadAllText($passwordFile) | ConvertFrom-Json
     $run = @{
         dbPort = Find-LocalPort 13306
         stopFile = "$portable\$([guid]::NewGuid().ToString('N')).stop"
     }
     Write-Host '正在启动免安装版数据库…'
-    $argsList = $options + @("--datadir=""$portable\data""", "--port=$($run.dbPort)")
-    $db = Start-Process -FilePath $server -ArgumentList $argsList -WorkingDirectory $portable -WindowStyle Hidden -PassThru
+    $argsList = $options + @("--datadir=""$dbHome\data""", "--port=$($run.dbPort)")
+    $db = Start-Process -FilePath $server -ArgumentList $argsList -WorkingDirectory $dbHome -WindowStyle Hidden -PassThru
     $run.db = Get-ProcessRecord $db
     Save-PortableRuntime $run
     try {
-        Wait-PortableDatabase $db $package $run.dbPort $keys.password
+        Wait-PortableDatabase $db $mysqlPackage $run.dbPort $keys.password
         $run.port = Find-LocalPort 8088
         $env:DB_HOST = '127.0.0.1'
         $env:DB_PORT = $run.dbPort

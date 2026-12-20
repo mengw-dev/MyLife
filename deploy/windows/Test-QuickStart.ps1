@@ -48,7 +48,12 @@ try {
     foreach ($attempt in 1,2) {
         $started = $true
         powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher -StateDirectory $state -NoBrowser
-        if ($LASTEXITCODE) { throw '免安装版启动失败' }
+        if ($LASTEXITCODE) {
+            Get-Content -LiteralPath "$state\portable\mysql.log" -Tail 40 -ErrorAction SilentlyContinue |
+                Where-Object { $_ -match '\[ERROR\]' } |
+                ForEach-Object { Write-Host ($_ -replace '(?i)[0-9a-f]{48}', '[redacted]') }
+            throw '免安装版启动失败'
+        }
         $run = Get-Content -LiteralPath "$state\portable\processes.json" -Raw | ConvertFrom-Json
         Test-LocalYearbook $run.port
         $dbId = (Get-FileHash "$state\portable\data\auto.cnf").Hash

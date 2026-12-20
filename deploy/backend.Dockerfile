@@ -2,6 +2,8 @@ ARG JDK_IMAGE=eclipse-temurin:21-jdk
 ARG JRE_IMAGE=eclipse-temurin:21-jre
 
 FROM ${JDK_IMAGE} AS build
+# Without unzip, mvnw switches to a tarball that does not match the pinned ZIP checksum.
+COPY --from=busybox:1.37.0 /bin/busybox /usr/local/bin/unzip
 WORKDIR /src
 COPY backend/.mvn .mvn
 COPY backend/mvnw backend/pom.xml backend/checkstyle.xml ./
