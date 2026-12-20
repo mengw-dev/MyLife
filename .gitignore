@@ -46,6 +46,11 @@ Thumbs.db
 !/docs/screenshots/timeline.png
 !/docs/screenshots/library.png
 !/docs/screenshots/diary.png
+!/docs/screenshots/search.png
+!/docs/screenshots/settings.png
+!/docs/screenshots/mobile-timeline.png
+!/docs/screenshots/mobile-diary.png
+!/docs/screenshots/mobile-search.png
 
 # 仅供本地挑选的头像与登录页旧稿
 /backend/src/main/resources/trial/temp-avatar/

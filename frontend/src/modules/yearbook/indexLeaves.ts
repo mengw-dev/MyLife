@@ -1,6 +1,5 @@
-import { computed, inject, onScopeDispose, ref, watch, type InjectionKey, type Ref } from 'vue'
-
-export const indexTurnKey: InjectionKey<(delta: number) => void> = Symbol('index-turn')
+import { computed, inject, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { inPlaceTurnKey } from './turnState'
 
 type Dated = { date: string }
 export type IndexLeaf<T> = { start: number; rows: T[] }
@@ -45,7 +44,7 @@ export function indexLeaves<T extends Dated>(rows: T[], height: number, rowHeigh
 // 服务端分页仍用于查询与定位，纸面只排当前批次。换尺寸时保留正在看的记录。
 export function useIndexPages<T extends Dated>(list: Ref<HTMLElement | undefined>, rows: Ref<T[]>,
   enabled: Ref<boolean>, wide: Ref<boolean>, visible: (row: T) => boolean, query?: Ref<string>) {
-  const turn = inject(indexTurnKey, undefined)
+  const turn = inject(inPlaceTurnKey, undefined)
   const anchor = ref(0)
   const height = ref(0)
   const rowMin = ref(38)
@@ -109,7 +108,7 @@ export function useIndexPages<T extends Dated>(list: Ref<HTMLElement | undefined
       pending = position % size
       load(target)
     } else {
-      turn?.(position % size < first.value ? -1 : 1)
+      turn?.(position % size < first.value ? -1 : 1, 'index')
       reveal(position % size)
     }
   }

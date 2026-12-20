@@ -3,7 +3,7 @@
 @media (max-width:680px), (max-height:700px) {
   :root { --book-radius: 20px; }
 }
-/* 长卷、扉页和正文按相同的三行排版。长文在窄屏自然撑高正文行。 */
+/* 长卷、扉页和正文按相同的三行排版。正文在纸面内续排。 */
 .yearbook-frame {
   --book-heading: clamp(56px, calc(23px + 3.6vw), 71px);
   --book-footer: 66px;

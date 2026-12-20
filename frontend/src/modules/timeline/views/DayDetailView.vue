@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onScopeDispose, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Filter, Reading } from '@element-plus/icons-vue'
+import { bookInMotion } from '@/modules/yearbook/turnState'
+import { useDayPagination } from '../composables/useDayPagination'
 import { ElMessage } from 'element-plus'
 import { parseDateKey, todayKey } from '@/shared/utils/date'
 import { hasUnsavedChanges } from '@/shared/composables/useUnsavedGuard'
@@ -46,6 +49,21 @@ const {
   date, timeline, origin, index, page, temporary, resume, adjacent, jump, requested, outside, surface,
   data, loading, previewing, error, retry, focused, visit, select, goBack, singleLink, filter, swipeStart, swipeEnd,
 } = useDayBook()
+const { reader, paper, part, parts, writing, turnPart, onFocus, resetPosition } = useDayPagination(book, focused, inlineId)
+const hasPreviousPart = computed(() => part.value > 0)
+const hasNextPart = computed(() => part.value + 1 < parts.value)
+
+function turn(delta: number) {
+  if (!delta || bookInMotion.value || composing.value || writing.value) return
+  if (turnPart(delta)) return
+  const target = delta < 0 ? adjacent.value.prev : adjacent.value.next
+  if (target) void select(target, false, undefined, book.value && delta < 0)
+}
+
+async function filterBook(types?: string, clearStage = false) {
+  if (!await filter(types, clearStage)) resetPosition()
+}
+
 const day = parseDateKey(date)
 const weekday = day.toLocaleDateString('zh-CN', { weekday: 'long' })
 const monthDay = (day.getMonth() + 1) + '月' + day.getDate() + '日'
@@ -110,18 +128,29 @@ function jumpToPage() {
       <div class="calendar-nav">
         <DateField label="选择日期" required inline :model-value="date" @update:model-value="select($event)" />
       </div>
-      <button v-if="book" type="button" class="close-yearbook" @click="closeBook">{{ animateJourney ? '合上年鉴' : '查看封面' }}</button>
+      <div v-if="book" class="book-actions">
+        <AppPopover v-if="!temporary" title="按记录类型筛选" :width="352" :class="{ filtered }">
+          <template #trigger><Filter width="16" height="16" aria-hidden="true" /><span>{{ filtered ? '已筛选' : '筛选' }}</span></template>
+          <template #default="{ close }">
+            <TimelineFilter :types="timeline.types.value" @change="close(); filterBook($event)" />
+            <button v-if="timeline.stageId.value" type="button" @click="close(); filterBook(timeline.types.value, true)">查看全部阶段</button>
+          </template>
+        </AppPopover>
+        <button type="button" class="close-yearbook" :aria-label="animateJourney ? '合上年鉴' : '查看封面'" @click="closeBook">
+          <Reading width="18" height="18" aria-hidden="true" /><span>{{ animateJourney ? '合上年鉴' : '查看封面' }}</span>
+        </button>
+      </div>
     </nav>
     <section ref="surface" class="day-spread" :class="{ 'yearbook-spread': book }" :style="thickness" :data-page="page" :data-total="total"
-      aria-label="正文书页" data-yearbook-page :data-printing="loading || undefined" @touchstart.passive="!composing && swipeStart($event)" @touchend.passive="!composing && swipeEnd($event)"
+      aria-label="正文书页" data-yearbook-page :data-printing="loading || undefined" @touchstart.passive="!composing && swipeStart($event)" @touchend.passive="!composing && turn(swipeEnd($event) ?? 0)"
       @touchcancel.passive="swipeEnd">
-      <div data-reading-list class="day-scroll" role="region" aria-label="当日记录" tabindex="0">
+      <div ref="reader" data-reading-list class="day-scroll" role="region" aria-label="当日记录" tabindex="0">
         <header class="day-heading" :inert="!!inlineId">
           <h1>
             <time :datetime="date" :aria-label="monthDay">{{ date.slice(-2) }}</time>
             <span>{{ day.getFullYear() }} 年 {{ day.getMonth() + 1 }} 月<small>{{ weekday }}{{ date > todayKey() ? ' · 未来日期' : '' }}</small></span>
           </h1>
-          <TimelineFilter v-if="showFilter && !timeline.stageId.value" :types="timeline.types.value" @change="filter($event)" />
+          <TimelineFilter v-if="!book && showFilter && !timeline.stageId.value" :types="timeline.types.value" @change="filter($event)" />
           <AppPopover title="添加记录" :width="210">
             <template #trigger>＋ 添加记录</template>
             <template #default="{ close }">
@@ -136,7 +165,7 @@ function jumpToPage() {
           正在临时查看全书
           <button type="button" class="quiet-button" @click="select(resume)">返回原筛选</button>
         </div>
-        <div v-else-if="showFilter && timeline.stageId.value" class="scope" :inert="!!inlineId">
+        <div v-else-if="!book && showFilter && timeline.stageId.value" class="scope" :inert="!!inlineId">
           <TimelineFilter :types="timeline.types.value" @change="filter($event)" />
           <button v-if="timeline.stageId.value" type="button" class="quiet-button" @click="filter(timeline.types.value, true)">查看全部阶段</button>
         </div>
@@ -147,27 +176,29 @@ function jumpToPage() {
               <CollectionEmpty v-if="filtered && !temporary" compact filtered title="当前筛选下没有记录" />
               <CollectionEmpty v-else compact illustration="house" title="这一天还没有记录" />
             </template>
-            <div v-if="data.entries.length" :inert="previewing" :class="{ single: data.entries.length === 1, paired: spread && data.entries.length === 2 }">
-              <template v-for="entry in data.entries" :key="focusKey(entry)">
-                <DiaryEditor v-if="inlineId && entry.type === 'diary' && inlineId === entry.id"
-                  :inline-id="inlineId" :spread="spread && data.entries.length !== 2"
-                  @ready="editorReady = true" @close="closeEditor" @saved="onSaved" />
-                <DayLeaf v-show="!editorReady || entry.type !== 'diary' || inlineId !== entry.id"
-                  :inert="!!inlineId" :row="entry" :book="book" :simple="!spread" :focused="focused === focusKey(entry)"
-                  :bookmarks="bookmarks" :single-link="singleLink(entry)" @remember="visit.remember(focusKey(entry))"
-                  @edit="openEditor(entry.type, entry.id)" @reload="retry" />
-              </template>
+            <div v-if="data.entries.length" ref="paper" class="day-window" @focusin="onFocus">
+              <div class="day-content" :inert="previewing" :class="{ single: data.entries.length === 1, paired: spread && data.entries.length === 2 }">
+                <template v-for="(entry, position) in data.entries" :key="focusKey(entry)">
+                  <DiaryEditor v-if="inlineId && entry.type === 'diary' && inlineId === entry.id"
+                    :inline-id="inlineId" :spread="spread && data.entries.length !== 2"
+                    @ready="editorReady = true" @close="closeEditor" @saved="onSaved" />
+                  <DayLeaf v-show="!editorReady || entry.type !== 'diary' || inlineId !== entry.id"
+                    :inert="!!inlineId" :row="entry" :preload="position < 2" :book="book" :simple="!spread" :focused="focused === focusKey(entry)"
+                    :bookmarks="bookmarks" :single-link="singleLink(entry)" @remember="visit.remember(focusKey(entry))"
+                    @edit="openEditor(entry.type, entry.id)" @reload="retry" />
+                </template>
+              </div>
             </div>
             <p v-if="previewing" role="status">正在展开当天其余记录…</p>
           </template>
         </ResourceState>
       </div>
     </section>
-    <footer :inert="!!inlineId" class="page-nav" aria-label="翻阅有记录的日期">
-      <button class="page-turn previous" type="button" :disabled="!adjacent.prev"
-        title="翻到前一个有记录的日期" @click="select(adjacent.prev)">
+    <footer :inert="!!inlineId || writing" class="page-nav" aria-label="翻阅有记录的日期">
+      <button class="page-turn previous" type="button" :disabled="!hasPreviousPart && !adjacent.prev"
+        :title="hasPreviousPart ? '翻阅当天记录' : '翻到前一个有记录的日期'" @click="turn(-1)">
         <span class="page-chevron" aria-hidden="true">‹</span>
-        <span>{{ book ? '上一页' : '上个记录日' }}<time v-if="adjacent.prev" :datetime="adjacent.prev" :title="adjacent.prev">{{ previewDate(adjacent.prev) }}</time></span>
+        <span>{{ book ? '上一页' : '上个记录日' }}<small v-if="hasPreviousPart">当天</small><time v-else-if="adjacent.prev" :datetime="adjacent.prev" :title="adjacent.prev">{{ previewDate(adjacent.prev) }}</time></span>
       </button>
       <div class="folio-number">
         <span v-if="!book && !index.error.value">{{ monthDay }}</span>
@@ -182,7 +213,8 @@ function jumpToPage() {
             <span v-else>空白日</span>
           </div>
           <div class="folio-tools">
-            <small v-if="page === total">末页</small>
+            <small v-if="parts > 1" class="part" aria-live="polite">当日 {{ part + 1 }}/{{ parts }}</small>
+            <small v-else-if="page === total">末页</small>
             <small v-else>共 {{ total }} 页</small>
             <button v-if="total > 1 || !page" class="folio-action folio-entry" type="button" aria-haspopup="dialog"
               aria-label="跳至年鉴页码" :aria-expanded="pageNumberOpen" @click="showPageNumber">跳页</button>
@@ -190,9 +222,9 @@ function jumpToPage() {
         </template>
         <span v-else>年鉴还没有正文</span>
       </div>
-      <button class="page-turn next" type="button" :disabled="!adjacent.next"
-        title="翻到下一个有记录的日期" @click="select(adjacent.next)">
-        <span>{{ book ? '下一页' : '下个记录日' }}<time v-if="adjacent.next" :datetime="adjacent.next" :title="adjacent.next">{{ previewDate(adjacent.next) }}</time></span>
+      <button class="page-turn next" type="button" :disabled="!hasNextPart && !adjacent.next"
+        :title="hasNextPart ? '翻阅当天记录' : '翻到下一个有记录的日期'" @click="turn(1)">
+        <span>{{ book ? '下一页' : '下个记录日' }}<small v-if="hasNextPart">当天</small><time v-else-if="adjacent.next" :datetime="adjacent.next" :title="adjacent.next">{{ previewDate(adjacent.next) }}</time></span>
         <span class="page-chevron" aria-hidden="true">›</span>
       </button>
     </footer>
@@ -259,7 +291,7 @@ button:disabled { opacity:.45; }
 .page-turn { display:flex; align-items:center; gap:8px; justify-self:start; text-align:left; white-space:nowrap; }
 .page-turn.next { justify-self:end; text-align:right; }
 .page-chevron { font:22px/1 var(--font-serif); color:var(--warm); }
-.page-turn time { display:block; font:11px/1.4 var(--font-sans); font-variant-numeric:tabular-nums; color:var(--muted); }
+.page-turn time,.page-turn small { display:block; font:11px/1.4 var(--font-sans); font-variant-numeric:tabular-nums; color:var(--muted); }
 .folio-number { display:flex; align-items:center; justify-content:center; gap:14px; text-align:center; font-variant-numeric:tabular-nums; }
 .folio-label { display:flex; align-items:center; gap:7px; white-space:nowrap; }
 .folio-label span { color:var(--warm); font:15px/1.5 var(--font-serif); }
@@ -331,7 +363,6 @@ button:disabled { opacity:.45; }
   .day-scroll :deep(.day-leaf:last-child) { padding-bottom:12px; }
 }
 @media (max-width:680px), (max-height:619px) {
-  .day-page.yearbook-frame { --book-min-height:auto; }
   .day-spread { min-width:0; }
 }
 @media (max-width:352px) {
@@ -344,5 +375,44 @@ button:disabled { opacity:.45; }
 .day-page.simple .day-spread { position:relative; isolation:isolate; border:1px solid var(--line); box-shadow:0 14px 38px #180e231a, inset 0 1px 0 var(--line); background:var(--sheet); border-radius:var(--radius); }
 .simple .day-scroll { background:none; }
 .simple .day-scroll > :deep(.resource-state) { max-width:none; }
-.day-spread:has(.inline-editor) + .page-nav .page-turn { opacity:.55; }
+.page-nav[inert] .page-turn { opacity:.55; }
+
+.yearbook-frame .book-nav { display:grid; grid-template-columns:1fr auto 1fr; }
+.yearbook-frame .book-nav > button { justify-self:start; }
+.book-actions,.book-actions :deep(.popover-trigger),.book-nav .close-yearbook {
+  display:flex; align-items:center; justify-content:flex-end; gap:6px; font:var(--type-meta);
+}
+.book-actions :deep(.popover-trigger) { border:0; background:transparent; }
+.book-actions :deep(.filtered .popover-trigger) { color:var(--warm); background:var(--bg-soft); }
+.book-actions :deep(.popover-trigger:hover) { color:var(--accent-deep); }
+.book-actions :deep(.timeline-filter) { display:grid; grid-template-columns:1fr 1fr; }
+.day-window { display:contents; }
+.day-spread.yearbook-spread { display:flex; flex-direction:column; min-height:0; }
+.yearbook-spread .day-scroll {
+  display:flex; flex-direction:column; container-type:size; flex:1; min-height:0; overflow:clip;
+}
+.yearbook-spread .day-scroll > * { flex:none; }
+.yearbook-spread .day-scroll:has(.inline-editor, .afterthoughts form, .collection-empty) { overflow:auto; }
+.day-scroll .day-window[data-paginated] { display:block; margin-top:8px; overflow:clip; min-height:0; flex:1 1 0; }
+.day-window[data-paginated] .day-content {
+  display:block; height:100%; column-fill:auto; column-count:1; column-gap:var(--gutter);
+  transform:translateX(var(--offset-x,0px));
+}
+@media(min-width:900px) {
+  .day-window[data-paginated] .day-content { column-count:2; }
+}
+@media(max-width:560px) {
+  .book-nav > button { white-space:nowrap; }
+  .book-nav .close-yearbook span { display:none; }
+  .book-nav .close-yearbook { justify-content:center; width:36px; }
+  .book-actions { gap:0; }
+  .book-actions :deep(.popover-trigger) { padding-inline:4px; gap:3px; font-size:12px; }
+  .folio-tools .part { display:block; font-size:11px; }
+  .folio-number:has(.part) { display:grid; grid-template-columns:auto auto; gap:0 6px; }
+  .folio-number:has(.part) .folio-entry { grid-column:2; grid-row:1/3; }
+}
+@media(max-width:360px) {
+  .book-actions :deep(.popover-trigger span) { position:absolute; clip-path:inset(50%); }
+  .book-actions :deep(.popover-trigger) { width:34px; justify-content:center; }
+}
 </style>

@@ -2,10 +2,9 @@ import { computed, nextTick, provide, onScopeDispose, ref, watch, type Injection
 import { useRouter } from 'vue-router'
 import { reducedMotion } from '@/shared/composables/useMotionPreference'
 import { useAuthStore } from '@/stores/auth'
-import { bookInMotion, bookPage, isCoverRequested } from './turnState'
+import { inPlaceTurnKey, bookInMotion, bookPage, isCoverRequested } from './turnState'
 import { captureSpread } from './stackTurn'
 import { useJourneyMotion } from '@/modules/timeline/composables/useJourneyPreferences'
-import { indexTurnKey } from './indexLeaves'
 import { isCatalogView } from '@/modules/library/catalog'
 import { useReadingModes } from './readingModes'
 import { turnPlan } from './turnGeometry'
@@ -67,19 +66,19 @@ export function useBookPassage() {
     frame = requestAnimationFrame(draw)
   }
 
-  function turnIndex(delta: number) {
+  function turnInPlace(delta: number, target: 'day' | 'index') {
     finish()
     if (!reading.animate || document.hidden || reducedMotion.value) return
-    const current = document.querySelector<HTMLElement>('[data-book-index]')
+    const current = document.querySelector<HTMLElement>(target === 'day' ? '[data-yearbook-page]' : '[data-book-index]')
     if (!current || current.hasAttribute('data-printing')) return
     plan = turnPlan(delta)
     spread = captureSpread(current, plan)
     if (!spread) return
     returning = sealing.value = false
-    toIndex = true
+    toIndex = target === 'index'
     begin(true)
   }
-  provide(indexTurnKey, turnIndex)
+  provide(inPlaceTurnKey, turnInPlace)
 
   const off = router.afterEach((to, from, failure) => {
     if (failure) return
@@ -87,7 +86,7 @@ export function useBookPassage() {
       const delta = Number(to.query.page || 1) - Number(from.query.page || 1)
       if (delta && (to.name === 'library' || to.name === 'search') &&
           ['q', 'types', 'chapter', 'from', 'to', 'stageId'].every(key => from.query[key] === to.query[key])) {
-        turnIndex(delta)
+        turnInPlace(delta, 'index')
       }
       return
     }

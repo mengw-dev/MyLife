@@ -40,14 +40,14 @@ export function useDayBook() {
     cancelAnimationFrame(frame)
   })
 
-  function select(target: string, wholeBook = false, anchor?: DayFocus) {
+  function select(target: string, wholeBook = false, anchor?: DayFocus, dayEnd = false) {
     if (!validDateKey(target) || route.path !== path || auth.generation !== generation) return
     const query = { ...route.query,
       focusType: anchor?.type, focusId: anchor?.id,
       temporary: wholeBook ? '1' : undefined, resumeDate: wholeBook ? resume.value : undefined,
       diaryPage: undefined, studyPage: undefined, eventPage: undefined,
     }
-    return router.replace({ path: '/timeline/day/' + target, query })
+    return router.replace({ path: '/timeline/day/' + target, query, state: { dayEnd } })
   }
 
   const prefix = shallowRef<TimelineEntrySummary[]>()
@@ -97,7 +97,7 @@ export function useDayBook() {
       if (leaf && !list.contains(document.activeElement)) {
         leaf.focus({ preventScroll: true })
         // 定位首篇仍保留上方日期；只对同日后续篇目滚动。
-        if (leaf !== list.querySelector('[data-reading-id]')) {
+        if (!list.classList.contains('yearbook-spread') && leaf !== list.querySelector('[data-reading-id]')) {
           leaf.scrollIntoView({ block: 'start', inline: 'nearest' })
         }
       }
@@ -115,7 +115,7 @@ export function useDayBook() {
   }
 
   function filter(types?: string, clearStage = false) {
-    return router.replace({ path, query: { ...route.query, types,
+    return router.replace({ path, state: { dayEnd: false }, query: { ...route.query, types,
       stageId: clearStage ? undefined : timeline.stageId.value,
       temporary: undefined, resumeDate: undefined, focusId: undefined, focusType: undefined,
     } })
@@ -135,9 +135,7 @@ export function useDayBook() {
     start = undefined
     if (!anchor || event.touches.length || event.type !== 'touchend' || window.getSelection()?.toString()) return
     const touch = event.changedTouches[0]
-    const step = swipeStep(touch.clientX - anchor.x, touch.clientY - anchor.y, event.timeStamp - anchor.at)
-    if (step === 1 && adjacent.value.next) void select(adjacent.value.next)
-    if (step === -1 && adjacent.value.prev) void select(adjacent.value.prev)
+    return swipeStep(touch.clientX - anchor.x, touch.clientY - anchor.y, event.timeStamp - anchor.at)
   }
 
   return { date, timeline, origin, index, page, temporary, resume, adjacent, jump, requested, outside, surface,

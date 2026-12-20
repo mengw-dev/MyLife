@@ -144,3 +144,12 @@ test('跨月和同日展开按剩余高度分页，单日超长仍逐条可达',
   assert.deepEqual(leaves.map(leaf => leaf.start), [0, 3, 6])
   assert.deepEqual(leaves.flatMap(leaf => leaf.rows), day)
 })
+
+test('正文续页按整幅纸张计数，半幅留白、分栏间距和小数像素不产生空白页', () => {
+  assert.equal(book.daySpreadCount(0, 0, 60), 1)
+  assert.equal(book.daySpreadCount(1001, 1000.6, 60), 1)
+  assert.equal(book.daySpreadCount(1530, 1000, 60), 2)
+  assert.equal(book.daySpreadCount(2060, 1000, 60), 2)
+  assert.equal(book.daySpreadCount(2590, 1000, 60), 3)
+  assert.equal(book.daySpreadCount(1220, 368, 58), 3)
+})

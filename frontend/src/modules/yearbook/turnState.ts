@@ -1,5 +1,6 @@
-import { onScopeDispose, ref, watch } from 'vue'
+import { onScopeDispose, ref, watch, type InjectionKey } from 'vue'
 
+export const inPlaceTurnKey: InjectionKey<(delta: number, target: 'day' | 'index') => void> = Symbol('in-place-turn')
 export const bookInMotion = ref(false)
 
 // 返回时先恢复滚动位置，等翻页结束、目标解除 inert 后再恢复键盘焦点。

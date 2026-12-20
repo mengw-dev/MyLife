@@ -25,16 +25,19 @@ const props = defineProps<{
   book: boolean
   simple: boolean
   focused: boolean
+  preload: boolean
 }>()
 defineEmits<{ edit: []; remember: []; reload: [] }>()
 const leaf = ref<HTMLElement>()
-const nearby = ref(props.focused)
+// 先展开前两篇，单页和双页切换时都能在第一次翻页前算出它们的续页。
+const nearby = ref(props.focused || (props.book && props.preload))
 watch(() => props.focused, focused => { if (focused) nearby.value = true })
 const later = ref<InstanceType<typeof DiaryAfterthoughts>>()
 let observer: IntersectionObserver | undefined
 
 // 一天有很多篇时，仅请求目标和视口附近的记录。展开后一直保留，避免丢失正在写的「后来」。
 onMounted(() => {
+  if (nearby.value) return
   if (!leaf.value || !window.IntersectionObserver) { nearby.value = true; return }
   observer = new IntersectionObserver(entries => {
     if (!entries.some(item => item.isIntersecting)) return
@@ -90,7 +93,7 @@ const photo = ref<(typeof images.value)[number]>()
           </div>
           <div v-if="images.length" class="album" :class="{ 'single-print': images.length === 1 }">
             <button v-for="(image, i) in images" :key="image.src" type="button" :aria-label="'查看原图 ' + (i + 1)" @click="photo = image">
-              <AppImage natural :src="image.thumb" :alt="title + ' 配图 ' + (i + 1)" />
+              <AppImage natural :loading="book ? 'eager' : 'lazy'" :src="image.thumb" :alt="title + ' 配图 ' + (i + 1)" />
             </button>
           </div>
         </div>
@@ -221,5 +224,43 @@ const photo = ref<(typeof images.value)[number]>()
     flex:none; margin-top:6px; padding:0; border:0;
   }
   .single .day-leaf.simple .prose :deep(p:last-child) { margin-bottom:0; }
+}
+
+/* 续页由外层统一分栏，解除短篇的网格和嵌套分栏，正文可跨页，照片和工具栏整块移动。 */
+.day-window[data-paginated] .day-leaf.book {
+  display:block; position:static; padding:6px 0 0; border:0; break-before:column;
+}
+.day-window[data-paginated] .day-leaf.focused h2 { position:relative; }
+.day-window[data-paginated] .day-leaf.book:first-child { break-before:auto; }
+.day-window[data-paginated] .day-leaf.book :is(header,h2) { width:auto; break-after:avoid; }
+.day-window[data-paginated] .day-leaf.book header { break-inside:avoid; }
+.day-window[data-paginated] .day-leaf.book .spread-content { display:contents; }
+.day-window[data-paginated] .day-leaf.book .spread-content .prose {
+  width:auto; columns:auto; orphans:2; widows:2;
+}
+.day-window[data-paginated] .text :deep(:is(pre,table)) { overflow:visible; break-inside:auto; white-space:pre-wrap; }
+.day-window[data-paginated] .text :deep(table) { display:table; width:100%; table-layout:fixed; }
+.day-window[data-paginated] .day-leaf.book :deep(.afterthoughts) { display:block; width:auto; }
+.day-window[data-paginated] .day-leaf.book .album {
+  display:block; container-type:normal; width:auto; margin:8px auto;
+}
+.day-window[data-paginated] .day-leaf.book .album button {
+  display:block; width:fit-content; max-width:100%; margin:0 auto 10px; break-inside:avoid;
+  --reading-photo-height:min(360px, calc(var(--leaf-height) * .45 - 12px));
+}
+.day-window[data-paginated] .day-leaf.book .album.single-print { break-inside:avoid; break-after:avoid; }
+.day-window[data-paginated] .day-leaf.book .album.single-print button {
+  --reading-photo-height:min(390px, calc(var(--leaf-height) - 128px));
+}
+
+.day-window[data-paginated] .day-leaf.book :deep(.afterthoughts:not(:has(article))) {
+  break-before:avoid; padding:0; border:0; margin-top:6px;
+}
+.day-window[data-paginated] .day-leaf.book .album :deep(.natural) { max-height:var(--reading-photo-height); }
+@media(max-width:680px) {
+  .day-leaf.book.simple :deep(.afterthoughts:not(:has(article))) { padding:0; border:0; margin-top:6px; }
+  .day-leaf.book.simple .album { margin-block:6px; }
+  .day-leaf.book.simple .text :deep(p:last-child) { margin-bottom:6px; }
+  .day-leaf.book.simple h2 { margin-bottom:10px; }
 }
 </style>

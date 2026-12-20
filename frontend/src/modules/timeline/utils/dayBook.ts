@@ -77,3 +77,8 @@ export function swipeStep(x: number, y: number, duration: number) {
   if (duration > 700 || Math.abs(x) < 65 || Math.abs(x) < Math.abs(y) * 2) return 0
   return x > 0 ? -1 : 1
 }
+
+// 分栏间距在最后一栏之后不占宽度。scrollWidth 为整像素，容许取整误差。
+export function daySpreadCount(contentWidth: number, width: number, gap: number) {
+  return width > 0 ? Math.max(1, Math.ceil((contentWidth + gap - 1) / (width + gap))) : 1
+}
