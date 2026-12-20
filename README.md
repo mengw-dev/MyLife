@@ -13,7 +13,7 @@ MyLife 把生活日记、学习记录和重要事件串成一条可以缩放的�
 - **已安装 Docker Desktop**　默认用当前源码构建并运行。请使用 Linux 容器模式。
 - **没有 Docker**　按 `1` 安装 Docker Desktop 并启动，或按 `2` 下载 Windows x64 免安装版。免安装版运行已发布的版本，包含 Java 和 MySQL，不包含本地源码改动。
 
-也可以直接从 [GitHub Releases](https://github.com/mengw-dev/MyLife/releases) 下载 `MyLife-Windows-x64.zip`，完整解压后双击启动。若尚无该附件，请先用 Docker 或按下方指南手动启动。
+只想体验，可以直接[下载 Windows x64 免安装包](https://github.com/mengw-dev/MyLife/releases/latest/download/MyLife-Windows-x64.zip)，完整解压后双击启动。[发布页](https://github.com/mengw-dev/MyLife/releases)提供版本说明和 SHA-256 校验文件。
 
 用完双击 **[停止MyLife.bat](停止MyLife.bat)**。源码目录会记住上次成功的选择，双击 **[选择启动方式.bat](选择启动方式.bat)** 可切换。两种方式的数据分开保存。
 

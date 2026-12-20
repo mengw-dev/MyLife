@@ -62,17 +62,14 @@ try {
         $dbId = (Get-FileHash "$state\portable\data\auto.cnf").Hash
         if ($attempt -eq 1) {
             $first = $dbId
-            # 已下载过的源码入口应能复用同一个实例，不访问 GitHub 或重启数据库。
-            $originalPath = $env:Path
-            $shell = (Get-Command powershell.exe).Source
-            try {
-                $env:Path = "$env:WINDIR\System32;$env:WINDIR"
-                '0' | & $shell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\MyLife.ps1" -StateDirectory $state -NoBrowser
-                if ($LASTEXITCODE -or (Test-Path -LiteralPath "$state\mode.txt")) { throw '取消启动失败' }
-                '2' | & $shell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\MyLife.ps1" -StateDirectory $state -NoBrowser
-                if ($LASTEXITCODE -or [IO.File]::ReadAllText("$state\mode.txt") -ne 'Portable' -or
-                    !(Get-Process -Id $run.app.id -ErrorAction SilentlyContinue)) { throw '免安装分支未复用应用' }
-            } finally { $env:Path = $originalPath }
+            # 用「选择启动方式」测试菜单，避免运行器预装的 Windows 容器引擎接管自动选择。
+            $menu = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\MyLife.ps1",
+                '-StateDirectory', $state, '-Action', 'Choose', '-NoBrowser')
+            '0' | powershell.exe @menu
+            if ($LASTEXITCODE -or (Test-Path -LiteralPath "$state\mode.txt")) { throw '取消启动失败' }
+            '2' | powershell.exe @menu
+            if ($LASTEXITCODE -or [IO.File]::ReadAllText("$state\mode.txt") -ne 'Portable' -or
+                !(Get-Process -Id $run.app.id -ErrorAction SilentlyContinue)) { throw '免安装分支未复用应用' }
         } elseif ($dbId -ne $first) { throw '重启时数据库被替换' }
         powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher -StateDirectory $state -Action Stop
         if ($LASTEXITCODE -or (Get-Process -Id $run.app.id,$run.db.id -ErrorAction SilentlyContinue)) {
