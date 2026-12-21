@@ -100,7 +100,7 @@ function openRecordEditor() {
 
 .library-reading {
   --page-inset: clamp(18px, 2.6vw, 36px);
-  --page-width: min(720px, 38 * var(--reading-font-size));
+  --page-width: min(720px, 40 * var(--reading-font-size));
   --page-edge: color-mix(in srgb, var(--bg) 28%, var(--surface));
   --paper-wash: color-mix(in srgb, var(--surface) 55%, transparent);
   position: relative;
@@ -225,13 +225,12 @@ function openRecordEditor() {
     scroll-padding-block: 26px;
     outline-offset: -3px;
   }
-  /* 短篇的补写入口靠近页脚，长文仍按正文顺序自然排布。 */
+  /* 补写入口紧随正文，翻篇导航仍然靠近页脚。 */
   .library-reading :deep(.afterthoughts:has(> .write:only-child)) {
-    margin-top:auto;
+    margin-top:0;
     padding-top:16px;
     margin-bottom:16px;
   }
-  .library-reading :deep(.afterthoughts:has(> .write:only-child) + .reading-next) { margin-top:0; }
   .library-reading:has(> .reading-photos) {
     --photo-gap: clamp(12px, 2dvh, 20px);
     --page-inset: clamp(18px, 2.8dvh, 32px);
@@ -268,6 +267,18 @@ function openRecordEditor() {
       margin-top: -22px;
       background: linear-gradient(transparent, var(--page-edge));
     }
+  }
+}
+@media (min-width: 1280px) and (min-height: 620px) and (max-height: 760px) {
+  .library-reading:has(> .reading-photos) {
+    --photo-gap: 10px;
+    --page-inset: 14px;
+  }
+  .library-reading:has(> .reading-photos) h2 { font-size: 30px; }
+  .library-reading:has(> .reading-photos) .reading-next { padding-top: 6px; }
+  .library-reading:has(> .reading-photos) :deep(.afterthoughts:has(> .write:only-child)) {
+    padding-top: 10px;
+    margin-bottom: 10px;
   }
 }
 </style>

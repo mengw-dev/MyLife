@@ -80,13 +80,13 @@ test('横向短促滑动可以翻页，纵向阅读、慢选文字和轻触不�
   assert.equal(book.swipeStep(120, 5, 820), 0)
 })
 
-test('目录使用整本书的匹配日期，按年统计天数并定位每月最新一天', async () => {
+test('书页目录按年月升序统计天数并定位每月第一天', async () => {
   const { catalogChapters } = await server.ssrLoadModule('/src/modules/library/catalog.ts')
   const chapters = catalogChapters(['2022-01-03', '2024-02-28', '2024-02-29', '2024-06-02', '2026-06-24'])
-  assert.deepEqual([...chapters.keys()], ['2026', '2024', '2022'])
+  assert.deepEqual([...chapters.keys()], ['2022', '2024', '2026'])
   assert.equal(chapters.get('2024').days, 3)
   assert.equal(chapters.get('2024').latest, '2024-06-02')
-  assert.equal(chapters.get('2024').months.get('2024-02'), '2024-02-29')
+  assert.equal(chapters.get('2024').months.get('2024-02'), '2024-02-28')
   assert.equal(catalogChapters([]).size, 0)
 })
 
@@ -152,4 +152,57 @@ test('正文续页按整幅纸张计数，半幅留白、分栏间距和小数�
   assert.equal(book.daySpreadCount(2060, 1000, 60), 2)
   assert.equal(book.daySpreadCount(2590, 1000, 60), 3)
   assert.equal(book.daySpreadCount(1220, 368, 58), 3)
+})
+
+test('书页正序跨批排满，保留同日篇目顺序，向前和向后翻都不遗漏', async () => {
+  const { readCatalogWindow, recentBatches } = await server.ssrLoadModule('/src/modules/library/catalogWindow.ts')
+  const { indexLeaves, previousLeaves } = await server.ssrLoadModule('/src/modules/yearbook/indexLeaves.ts')
+  const groups = Array.from({ length: 155 }, (_, i) => {
+    const date = new Date(Date.UTC(2025, 10, 1 + i)).toISOString().slice(0, 10)
+    const count = i === 39 ? 43 : i % 6 ? 1 : 2
+    return Array.from({ length: count }, (_, n) => ({ date, id: date + '-' + n }))
+  })
+  const ascending = groups.flat()
+  const descending = [...groups].reverse().flat()
+  const read = recentBatches(async page => ({
+    page, pageSize: 20, total: descending.length, pages: Math.ceil(descending.length / 20),
+    records: descending.slice((page - 1) * 20, page * 20),
+  }))
+  const jump = await readCatalogWindow(read, 1, ascending.findIndex(row => row.id.endsWith('-41')) + 1, false, 20)
+  assert.deepEqual(jump.records.slice(0, 43), groups[39])
+  const oldPage = await readCatalogWindow(read, 6, undefined, false, 20)
+  assert.ok(oldPage.records.includes(descending[119]))
+  assert.ok(oldPage.records.length > 20)
+  for (const backward of [false, true]) {
+    let position = backward ? ascending.length : 1
+    let seen = []
+    for (let i = 0; i < 40 && seen.length < ascending.length; i++) {
+      const { offset, records } = await readCatalogWindow(read, 1, position, backward, 24)
+      const visible = row => row.id.endsWith('-0')
+      const leaves = (backward ? previousLeaves : indexLeaves)(records, 400, 38, 32, visible)
+      const spread = backward ? leaves.slice(-2) : leaves.slice(0, 2)
+      const rows = spread.flatMap(leaf => leaf.rows)
+      assert.equal(offset + spread[0].start, backward ? position - rows.length : position - 1)
+      assert.deepEqual(rows, ascending.slice(offset + spread[0].start, offset + spread[0].start + rows.length))
+      seen = backward ? rows.concat(seen) : seen.concat(rows)
+      position += backward ? -rows.length : rows.length
+      if (seen.length < ascending.length) assert.ok(rows.filter(visible).length >= 16)
+    }
+    assert.deepEqual(seen, ascending)
+  }
+})
+
+test('目录重试不会复用失败请求，也不会改写简洁版的倒序批次', async () => {
+  const { readCatalogWindow, recentBatches } = await server.ssrLoadModule('/src/modules/library/catalogWindow.ts')
+  let calls = 0
+  const records = [{ date: '2026-03-06' }, { date: '2026-03-05' }]
+  const read = recentBatches(async () => {
+    if (!calls++) throw new Error('请求失败')
+    return { page: 1, pageSize: 20, total: 2, pages: 1, records }
+  })
+  await assert.rejects(read(1))
+  const spread = await readCatalogWindow(read, 1, 1, false, 12)
+  assert.equal(spread.records[0].date, '2026-03-05')
+  assert.equal((await read(1)).records[0].date, '2026-03-06')
+  assert.equal(calls, 2)
 })

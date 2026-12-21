@@ -86,8 +86,8 @@ test('动态背景读取已存选择并尊重全局减少动效', async t => {
 test('禁止本地存储时仍可在本次访问切换场景与光影', async t => {
   function deny() { throw new Error('存储不可用') }
   const { timeline, reading } = await loadPreferences(t, { getItem: deny, setItem: deny })
-  assert.equal(timeline.timelineScene.value, 'plain')
-  assert.equal(reading.readingLight.value, 'auto')
+  assert.equal(timeline.timelineScene.value, 'steps')
+  assert.equal(reading.readingLight.value, 'off')
   assert.equal(timeline.takeSceneMotionHint(), true)
   assert.equal(timeline.takeSceneMotionHint(), false)
   timeline.setSceneMotion(false)

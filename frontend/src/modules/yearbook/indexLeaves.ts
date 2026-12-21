@@ -41,9 +41,18 @@ export function indexLeaves<T extends Dated>(rows: T[], height: number, rowHeigh
   return leaves
 }
 
-// 服务端分页仍用于查询与定位，纸面只排当前批次。换尺寸时保留正在看的记录。
+// 上一页从右下角往回排，使跨月标题和同日折叠占用的空间也参与计算。
+export function previousLeaves<T extends Dated>(rows: T[], height: number, line: number,
+  month: number, visible: (row: T) => boolean) {
+  const reversed = indexLeaves([...rows].reverse(), height, line, month, visible)
+  return reversed.reverse().map(leaf => ({
+    start: rows.length - leaf.start - leaf.rows.length, rows: leaf.rows.reverse(),
+  }))
+}
+
+// 换尺寸时保留正在看的记录。
 export function useIndexPages<T extends Dated>(list: Ref<HTMLElement | undefined>, rows: Ref<T[]>,
-  enabled: Ref<boolean>, wide: Ref<boolean>, visible: (row: T) => boolean, query?: Ref<string>) {
+  enabled: Ref<boolean>, wide: Ref<boolean>, visible: (row: T) => boolean, query?: Ref<string>, backward?: Ref<boolean>) {
   const turn = inject(inPlaceTurnKey, undefined)
   const anchor = ref(0)
   const height = ref(0)
@@ -71,10 +80,11 @@ export function useIndexPages<T extends Dated>(list: Ref<HTMLElement | undefined
     const month = space < 420 ? 32 : 40
     const regular = query?.value ? 64 : Math.min(49, Math.max(min, Math.floor((space - month) / 10)))
     const arrange = (line: number, title: number) => ({
-      line, month: title, leaves: indexLeaves(rows.value, space, line, title, visible),
+      line, month: title, leaves: (backward?.value ? previousLeaves : indexLeaves)(rows.value, space, line, title, visible),
     })
     // 跨月标题可能将最后一两条挤到下一面。只有能省下一次翻页时才略收紧行距。
     const normal = arrange(regular, month)
+    if (backward) return normal
     const spreads = Math.ceil(normal.leaves.length / count.value)
     if (spreads <= 1) return normal
     for (let line = regular; line >= min; line--) {
@@ -90,27 +100,29 @@ export function useIndexPages<T extends Dated>(list: Ref<HTMLElement | undefined
   const side = computed(() => {
     const next = leaves.value.findIndex(leaf => leaf.start > anchor.value)
     const current = (next < 0 ? leaves.value.length : next) - 1
+    if (backward?.value) return current - (current + leaves.value.length) % count.value
     return Math.max(0, current - current % count.value)
   })
-  const spread = computed(() => leaves.value.slice(side.value, side.value + count.value))
+  const spread = computed(() => leaves.value.slice(Math.max(0, side.value), side.value + count.value))
   const first = computed(() => spread.value[0]?.start ?? 0)
   const end = computed(() => leaves.value[side.value + count.value]?.start ?? rows.value.length)
   function reveal(position: number) { anchor.value = Math.max(0, position) }
   let pending: number | undefined
   watch(rows, entries => {
     if (!entries.length) return
-    reveal(Math.min(pending ?? 0, entries.length - 1))
+    reveal(backward?.value ? entries.length - 1 : Math.min(pending ?? 0, entries.length - 1))
     pending = undefined
   }, { flush: 'sync' })
+  function turnTo(position: number) {
+    turn?.(position < first.value ? -1 : 1, 'index')
+    reveal(position)
+  }
   function navigate(position: number, page: number, size: number, load: (page: number) => void) {
     const target = Math.floor(position / size) + 1
     if (target !== page) {
       pending = position % size
       load(target)
-    } else {
-      turn?.(position % size < first.value ? -1 : 1, 'index')
-      reveal(position % size)
-    }
+    } else turnTo(position % size)
   }
-  return { spread, style, first, end, reveal, navigate }
+  return { spread, style, first, end, reveal, navigate, turnTo }
 }

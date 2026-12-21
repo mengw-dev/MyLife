@@ -23,8 +23,11 @@ const reading = useReadingModes()
       </div>
     </template>
     <p v-if="!reading.unified">开启统一设置时沿用年鉴模式，之后切换任一处都会同步。</p>
-    <label><input type="checkbox" :checked="reading.animate" @change="reading.setAnimation(!reading.animate)"> 开合与翻页动画</label>
-    <p>简洁模式或开启「减少动效」时自动停用。</p>
+    <div>
+      <label><input type="checkbox" :checked="reading.animate" @change="reading.setAnimation(!reading.animate)"> 年鉴开合动画</label>
+      <label><input type="checkbox" :checked="reading.animateTurns" @change="reading.setTurnAnimation(!reading.animateTurns)"> 翻页动画</label>
+    </div>
+    <p>关闭翻页动画后，目录和正文直接切换。简洁模式或开启「减少动效」时自动停用动画。</p>
     <p v-if="reading.storageFailed" role="status">当前浏览器无法保存阅读偏好。</p>
   </section>
 </template>

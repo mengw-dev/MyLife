@@ -31,9 +31,9 @@ export function useLibraryLocator(rows: Ref<LibraryItem[]>, restored: Ref<string
           await router.replace({ name: 'library', query: {
             ...route.query, cursor: undefined, item: undefined, focusDate: undefined,
           } })
-        } else if (page !== Number(route.query.page || 1)) {
+        } else if (route.query.at || route.query.until || page !== Number(route.query.page || 1)) {
           await router.replace({ name: 'library', query: {
-            ...route.query, item: itemKey(target), cursor: undefined, page,
+            ...route.query, at: undefined, until: undefined, item: itemKey(target), cursor: undefined, page,
           } })
         }
         return
@@ -44,13 +44,13 @@ export function useLibraryLocator(rows: Ref<LibraryItem[]>, restored: Ref<string
       const { count, offset } = await readLibraryPosition(...args, entry.date)
       const last = Math.ceil((offset + count) / libraryPageSize)
       for (let page = Math.floor(offset / libraryPageSize) + 1; count && active && page <= last; page++) {
-        if (!route.query.chapter && page === Number(route.query.page || 1)) continue
+        if (!route.query.at && !route.query.until && !route.query.chapter && page === Number(route.query.page || 1)) continue
         const result = await readLibrary(...args, page)
         if (!active) return
         if (!result.records.some(row => itemKey(row) === itemKey(target))) continue
         await router.replace({ name: 'library', query: {
-          ...route.query, chapter: undefined, cursor: undefined, item: itemKey(target), focusDate: entry.date,
-          page: page > 1 ? page : undefined,
+          ...route.query, at: undefined, until: undefined, chapter: undefined, cursor: undefined, item: itemKey(target), focusDate: entry.date,
+          page,
         } })
         return
       }

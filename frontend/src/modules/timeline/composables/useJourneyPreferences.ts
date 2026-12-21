@@ -17,10 +17,10 @@ export const timelineScenes = [
 
 export type TimelineScene = typeof timelineScenes[number]['value']
 const storageKey = 'mylife.timeline.scene'
-const scene = ref<TimelineScene>('plain')
+const scene = ref<TimelineScene>('steps')
 try {
   const saved = localStorage.getItem(storageKey)
-  scene.value = timelineScenes.find(option => option.value === saved)?.value ?? 'plain'
+  scene.value = timelineScenes.find(option => option.value === saved)?.value ?? 'steps'
 } catch { /* Storage may be unavailable in private browsing. */ }
 
 export const timelineScene = readonly(scene)

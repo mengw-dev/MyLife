@@ -465,7 +465,7 @@ function openSearchResult(item: SearchItem, album = false) {
         </div>
       </div>
     </div>
-    <IndexPager v-if="asIndex && !loading && !error && records.length" :page="page" :size="pageSize"
+    <IndexPager v-if="asIndex && !loading && !error && records.length" :offset="(page - 1) * pageSize"
       :first="first" :end="end" :total="total" @go="turnResults" />
     <AppPagination reading v-else-if="!asIndex && !loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
   </div>

@@ -10,14 +10,14 @@ const system = matchMedia('(prefers-color-scheme: dark)')
 const preference = ref<ThemePreference>('system')
 const isDark = ref(false)
 const night = ref<NightTint>('plum')
-const paper = ref<PaperFeel>('grain')
+const paper = ref<PaperFeel>('linen')
 try {
   const saved = localStorage.getItem(key)
   if (saved === 'light' || saved === 'dark') preference.value = saved
   const savedNight = localStorage.getItem(nightKey)
   if (savedNight === 'warm' || savedNight === 'neutral') night.value = savedNight
   const savedPaper = localStorage.getItem(paperKey)
-  if (savedPaper === 'plain' || savedPaper === 'linen' || savedPaper === 'velvet' || savedPaper === 'xuan') paper.value = savedPaper
+  if (savedPaper === 'grain' || savedPaper === 'plain' || savedPaper === 'linen' || savedPaper === 'velvet' || savedPaper === 'xuan') paper.value = savedPaper
 } catch { /* Use the system preference. */ }
 
 const nightBackground: Record<NightTint, string> = { plum: '#2d283b', warm: '#3e362c', neutral: '#343438' }

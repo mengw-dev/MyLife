@@ -12,7 +12,7 @@
 
 **停止与切换**　关闭浏览器不会结束服务。请先双击 [停止MyLife.bat](../停止MyLife.bat)，再从源码目录双击 [选择启动方式.bat](../选择启动方式.bat)。启动器按 Windows 用户记住上一次成功选择。源码目录的停止脚本会停止该用户的两种体验服务，独立 ZIP 的停止脚本仅停止免安装版。它们不会关闭 Docker Desktop 或系统已有的 MySQL。
 
-**版本与下载**　源码方式会构建当前代码。选项 `2` 首次从[官方发布页](https://github.com/mengw-dev/MyLife/releases)下载最新稳定版的 `MyLife-Windows-x64.zip`，核对 GitHub 提供的 SHA-256 后解压，之后复用本机缓存。没有正式发布、网络受限或校验失败时不会运行下载文件。也可手动下载该 ZIP 和同名 `.sha256`，用 `Get-FileHash .\MyLife-Windows-x64.zip` 核对后完整解压。GitHub 自动生成的 Source code ZIP 只有源码。升级前先停止并备份，使用新版独立包时请避免再从旧缓存启动。
+**版本与下载**　源码方式会构建当前代码。选项 `2` 在 Git 检出稳定版标签时使用对应的发布包，按版本分别缓存。未检出标签时优先使用已有缓存，首次从[官方发布页](https://github.com/mengw-dev/MyLife/releases)下载最新稳定版的 `MyLife-Windows-x64.zip`，核对 GitHub 提供的 SHA-256 后解压，之后复用本机缓存。没有正式发布、网络受限或校验失败时不会运行下载文件。也可手动下载该 ZIP 和同名 `.sha256`，用 `Get-FileHash .\MyLife-Windows-x64.zip` 核对后完整解压。GitHub 自动生成的 Source code ZIP 只有源码。升级前先停止并备份，使用新版独立包时请避免再从旧缓存启动。
 
 **本机数据**　网页仅监听本机，默认打开 `http://127.0.0.1:8088/login`。端口被占用时使用窗口显示的新地址。两种方式分别保存数据，切换不会自动迁移。体验账号的变更只在临时会话里可见。需要长期保存时请参阅下文的个人账号配置。
 

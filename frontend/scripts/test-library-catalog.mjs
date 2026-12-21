@@ -40,7 +40,7 @@ test('新旧账号与体验会话独立记住视图，无持久化时仍保留�
   const recent = { id: '2', createdAt: '2026-12-16T16:00:00Z' }
   const trial = { ...old, trial: true }
   assert.equal(defaultCatalog(null), false)
-  assert.equal(defaultCatalog(old), false)
+  assert.equal(defaultCatalog(old), true)
   assert.equal(defaultCatalog(recent), true)
   assert.equal(defaultCatalog(trial), true)
   const storage = () => {
@@ -56,7 +56,7 @@ test('新旧账号与体验会话独立记住视图，无持久化时仍保留�
   assert.equal(catalogPreference(recent), true)
   assert.equal(catalogPreference(trial), false)
   Object.defineProperty(globalThis, 'localStorage', { get() { throw Error() } })
-  assert.equal(catalogPreference(old), false)
+  assert.equal(catalogPreference(old), true)
 })
 
 test('书页布局与目录内容使用同一个模式判断，旧单条链接优先简洁模式', () => {

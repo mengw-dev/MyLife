@@ -138,6 +138,7 @@ function Start-Portable {
     if (Test-Path -LiteralPath $runtimeFile) {
         $old = [IO.File]::ReadAllText($runtimeFile) | ConvertFrom-Json
         if ((Get-OwnedProcess $old.app) -and (Get-OwnedProcess $old.db)) {
+            Write-Host '已有免安装版正在运行，将打开现有页面。如需切换版本，请先双击「停止MyLife.bat」再启动新版。'
             return Wait-MyLife $old.port {}
         }
         Stop-Portable

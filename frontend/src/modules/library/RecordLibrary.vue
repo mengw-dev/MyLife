@@ -4,7 +4,7 @@ import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { ElSelect, ElOption, ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
-import { useResource } from '@/shared/composables/useResource'
+import { useLibraryRows } from './useLibraryRows'
 import { Calendar } from '@element-plus/icons-vue'
 import LibraryDateDialog from './LibraryDateDialog.vue'
 import { useReadingModes } from '@/modules/yearbook/readingModes'
@@ -23,7 +23,7 @@ import { todayKey, validDateKey } from '@/shared/utils/date'
 import { readPageNumber } from '@/shared/utils/pagination'
 import { readScope, type SearchScope } from '@/modules/search/scope'
 import LibraryScope from './LibraryScope.vue'
-import { chapterRange, itemKey, readLibrary, readLibraryTarget, type LibraryItem } from './library'
+import { chapterRange, itemKey, readLibraryTarget, type LibraryItem } from './library'
 import { ENTRY_LABELS, ENTRY_TYPES } from '@/modules/timeline/types/timeline'
 import RecordKind from '@/shared/components/RecordKind.vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
@@ -41,11 +41,13 @@ const newDiary = computed(() => ({
 }))
 const keyword = computed(() => String(route.query.q || ''))
 const type = computed(() => String(route.query.types || ''))
-const scope = computed(() => {
+const scope = computed<SearchScope | undefined>(previous => {
   const range = readScope(route.query)
+  if (previous && previous.from === range.from && previous.to === range.to && previous.stageId === range.stageId) return previous
   return Object.values(range).some(Boolean) ? range : undefined
 })
-const chapter = computed(() => !keyword.value && !scope.value ? chapterRange(route.query.chapter) : undefined)
+const chapterKey = computed(() => !keyword.value && !scope.value ? route.query.chapter : undefined)
+const chapter = computed(() => chapterRange(chapterKey.value))
 const page = computed(() => readPageNumber(route.query.page))
 const term = ref(keyword.value)
 const globalSearch = computed(() => searchAll(keyword.value, route.fullPath))
@@ -83,17 +85,14 @@ async function returnToCatalog() {
   await navigateToCatalog({ ...route.query, cursor, item: undefined, focusDate: undefined })
 }
 const filterActive = computed(() => !!keyword.value || !!type.value || !!chapter.value || !!scope.value)
-const { data, loading, error, retry } = useResource(() => {
-  void auth.generation
-  void timeline.revision
-  return readLibrary(keyword.value, type.value, page.value, chapter.value, scope.value)
-})
-const rows = computed(() => data.value?.records || [])
+const catalogRecords = ref<HTMLElement>()
+const { data, loading, error, retry, rows, backward, closedMonths, lastPage, moreError, moreRetry } =
+  useLibraryRows(catalogRecords, catalog, page, keyword, type, chapter, scope)
 watch(data, result => {
   if (!result || route.name !== 'library') return
-  const lastPage = Math.max(1, result.pages)
-  if (page.value > lastPage) {
-    void router.replace({ name: 'library', query: { ...route.query, page: lastPage > 1 ? lastPage : undefined } })
+  const finalPage = Math.max(1, result.pages)
+  if (page.value > finalPage) {
+    void router.replace({ name: 'library', query: { ...route.query, page: finalPage > 1 ? finalPage : undefined } })
   }
 })
 const months = computed(() => {
@@ -106,12 +105,10 @@ const months = computed(() => {
   }
   return groups
 })
-const closedMonths = ref(new Set<string>())
 function toggleMonthGroup(key: string) {
   if (closedMonths.value.has(key)) closedMonths.value.delete(key)
   else closedMonths.value.add(key)
 }
-watch([keyword, type, scope], () => closedMonths.value.clear())
 const bookmarksOpen = ref(false)
 const requested = computed(() => readLibraryTarget(route.query.item)
   ?? readLibraryTarget(highlighted.value || route.query.cursor))
@@ -131,7 +128,6 @@ const nextItem = computed(() => currentIndex.value >= 0 && currentIndex.value < 
 // 编辑即跨页：进入编辑收起目录让出手稿空间，回到目录恢复展开。
 watch(editor, value => { collapsed.value = value }, { immediate: true })
 const storageKey = 'mylife.library.' + auth.user?.id
-const catalogRecords = ref<HTMLElement>()
 const { scrolling, onScroll } = useScrollActivity()
 const { remember, restore, highlighted, manuscript, prepareSwitch, restoreSwitch } = useLibraryPosition(
   catalogRecords, closedMonths, collapsed, term, () => selected.value && itemKey(selected.value),
@@ -148,9 +144,10 @@ const firstOfDay = computed(() => {
   for (const row of rows.value) if (!first.has(row.date)) first.set(row.date, row)
   return first
 })
-const { spread, style: indexStyle, first, end, reveal, navigate } = useIndexPages(
+const { spread, style: indexStyle, first, end, reveal, turnTo } = useIndexPages(
   catalogRecords, rows, showCatalog, wideIndex,
   row => expanded.value.has(row.date) || firstOfDay.value.get(row.date) === row,
+  undefined, backward,
 )
 watch(rows, () => expanded.value.clear(), { flush: 'sync' })
 watch([currentIndex, showCatalog, rows, highlighted], ([index, book, entries]) => {
@@ -174,13 +171,28 @@ function openChapter(date?: string) {
 
 async function changeView(value: boolean) {
   if (value === catalog.value || removing.value) return
-  const key = catalog.value && rows.value[first.value] &&
+  const explicit = route.query.item || route.query.cursor || highlighted.value
+  const key = !explicit && !route.query.at && !route.query.until && page.value === 1 ? undefined
+    : catalog.value && rows.value[first.value] &&
     (currentIndex.value < first.value || currentIndex.value >= end.value)
     ? itemKey(rows.value[first.value]) : current.value
+  // 视图切换按记录标识落位。初次直接切换时，各自从默认的一端开始。
+  const rowIndex = rows.value.findIndex(row => itemKey(row) === key)
+  const result = data.value
+  let targetPage: number | undefined
+  if (key && result && rowIndex >= 0) {
+    if (catalog.value) {
+      const day = rows.value[rowIndex].date
+      const sameDay = rows.value.filter(row => row.date === day)
+      const afterDay = rows.value.findIndex(row => row.date === day) + sameDay.length
+      const offset = result.total - result.offset - afterDay + sameDay.indexOf(rows.value[rowIndex])
+      targetPage = Math.floor(offset / result.pageSize) + 1
+    } else targetPage = page.value + Math.floor(rowIndex / result.pageSize)
+  }
   const target = router.resolve({
     name: 'library',
     query: {
-      ...route.query, view: value ? 'catalog' : 'split',
+      ...route.query, view: value ? 'catalog' : 'split', page: targetPage, at: undefined, until: undefined,
       cursor: !route.query.item ? key : undefined,
       item: route.query.item ? key : undefined,
     },
@@ -209,11 +221,31 @@ async function selectRecord(item: LibraryItem) {
   const failure = await navigateToCatalog({...route.query,focusDate:undefined,item:itemKey(item)})
   if (!failure && matchMedia('(max-width:720px)').matches) window.scrollTo({top:0})
 }
+function turnCatalog(position: number) {
+  const result = data.value
+  if (!result) return
+  const local = position - result.offset
+  const previous = local === first.value - 1
+  const neighbor = previous ? first.value : end.value - 1
+  // 单日展开超过一面时，先在当前窗口内翻完当天，保留展开状态。
+  if (rows.value[local]?.date === rows.value[neighbor]?.date) {
+    turnTo(local)
+    return
+  }
+  void navigateToCatalog({
+    ...route.query, page: undefined, cursor: undefined, item: undefined, focusDate: undefined,
+    at: previous ? undefined : position + 1, until: previous ? position + 1 : undefined,
+  })
+}
+const previousPages = new Map<number, number>()
+watch([keyword, type, scope, chapter, catalog], () => previousPages.clear())
 function changePage(value: number, edge?: 'first' | 'last') {
+  if (value > page.value) previousPages.set(value, page.value)
   void navigateToCatalog({ ...route.query, page: String(value), cursor: undefined, item: undefined, focusDate: undefined, edge })
 }
 
-const readingDate = computed(() => rows.value[currentIndex.value]?.date ||
+const readingDate = computed(() => (showCatalog.value && (currentIndex.value < first.value || currentIndex.value >= end.value)
+  ? rows.value[first.value]?.date : rows.value[currentIndex.value]?.date) ||
   (typeof route.query.focusDate === 'string' && validDateKey(route.query.focusDate) ? route.query.focusDate : ''))
 
 function closeCalendar() {
@@ -225,7 +257,7 @@ async function locateDate(date: string, targetPage: number, clear: boolean) {
   if (clear) term.value = ''
   const query = clear ? {} : { q: keyword.value || undefined, types: type.value || undefined }
   if (!chapter.value && page.value === targetPage && !(clear && filterActive.value)) retry()
-  await navigateToCatalog({ ...query, page: targetPage > 1 ? targetPage : undefined, locate: date })
+  await navigateToCatalog({ ...query, page: targetPage, locate: date })
 }
 
 // 分页只读一次；用实际返回的同日首条记录落定 URL，避免并发增删后误开其他日期。
@@ -279,7 +311,7 @@ onMounted(() => {
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey) || '{}')
     if (saved && typeof saved === 'object' && Object.keys(saved).length) void router.replace({name:'library',query:saved})
-  } catch { /* Start from the newest records. */ }
+  } catch { /* 使用当前阅读模式的默认起点。 */ }
 })
 </script>
 <template>
@@ -380,6 +412,7 @@ onMounted(() => {
                   </button>
                 </div>
               </section>
+              <button v-if="moreError" class="quiet-button" type="button" @click="moreRetry++">继续加载后面的月份</button>
             </template>
             <div v-if="!rows.length" class="empty"><CollectionEmpty compact :filtered="!!filterActive" :title="filterActive ? (keyword ? '没有找到“' + keyword + '”' : '没有符合条件的记录') : page > 1 ? '这一页已没有记录' : '还没有记录'" />
               <button v-if="filterActive || page>1" class="quiet-button catalog-reset" @click="resetFilters()">{{ filterActive ? '清除筛选' : '回到首页' }}</button>
@@ -390,12 +423,12 @@ onMounted(() => {
         </ResourceState>
       </div>
       <IndexPager v-if="showCatalog && !loading && !error && data && rows.length"
-        :page="page" :size="data.pageSize" :total="data.total" :first="first" :end="end"
-        @go="navigate($event, page, data!.pageSize, changePage)" />
+        :offset="data.offset" :total="data.total" :first="first" :end="end"
+        @go="turnCatalog" />
       <nav v-else-if="!showCatalog && !loading && !error && data && data.pages > 1" class="pages" aria-label="记录列表分页">
-        <button type="button" :disabled="page <= 1" @click="changePage(page - 1)">‹ 上一页</button>
+        <button type="button" :disabled="page <= 1" @click="changePage(previousPages.get(page) ?? page - 1)">‹ 上一页</button>
         <span aria-live="polite" class="batch-number"><b>{{ (page - 1) * data.pageSize + 1 }}–{{ (page - 1) * data.pageSize + rows.length }}</b> / {{ data.total }} 条</span>
-        <button type="button" :disabled="page >= data.pages" @click="changePage(page + 1)">下一页 ›</button>
+        <button type="button" :disabled="lastPage >= data.pages" @click="changePage(lastPage + 1)">下一页 ›</button>
       </nav>
     </aside>
     <div v-if="!showCatalog" class="sheet">
@@ -420,8 +453,8 @@ onMounted(() => {
         <RouterLink class="primary-link" :to="newDiary">写下第一篇日记</RouterLink>
       </section>
       <RouterView v-else v-slot="{Component}"><component :is="Component" :key="editor ? route.path + ':' + (route.name === 'library-new' ? route.query.draft : '') : 'reader'" v-bind="editor ? {} : { item:selected, pageOf, manuscript, onEdit:edit, onRemove:remove, busy:removing, prev:prevItem, next:nextItem,
-        previousPage:currentIndex === 0 && page > 1, nextPage:currentIndex >= 0 && currentIndex === rows.length - 1 && page < (data?.pages || 1),
-        onPreviousPage:() => changePage(page - 1, 'last'), onNextPage:() => changePage(page + 1, 'first') }">
+        previousPage:currentIndex === 0 && page > 1, nextPage:currentIndex >= 0 && currentIndex === rows.length - 1 && lastPage < (data?.pages || 1),
+        onPreviousPage:() => changePage(page - 1, 'last'), onNextPage:() => changePage(lastPage + 1, 'first') }">
         <template v-if="editor" #tools>
           <button v-if="collapsed" ref="showCatalogButton" type="button" class="expand-catalog"
             aria-controls="record-catalog" :aria-expanded="false" @click="toggleCatalog">展开目录 ›</button>
@@ -437,6 +470,13 @@ onMounted(() => {
   initial-value: transparent;
 }
 .library { display:grid; grid-template-columns:clamp(290px,29%,380px) minmax(0,1fr); align-items:start; gap:clamp(18px,2.2vw,34px); }
+/* 宽屏保留左右留白，目录和正文按同一比例伸缩。 */
+@media(min-width:1280px) {
+  .library:not(.collapsed, .book, .editing) {
+    grid-template-columns:28.1% minmax(0,1fr);
+    gap:min(2vw, 34px);
+  }
+}
 .library.collapsed { grid-template-columns:minmax(0,1fr); }
 .collapsed .catalog { display:none; }
 .catalog { min-width:0; position:sticky; top:calc(var(--header-height) + 16px); max-height:max(320px,calc(100dvh - var(--header-height) - 116px)); overflow:auto; scrollbar-width:thin; border:1px solid var(--line); border-radius:16px; background:var(--sheet); box-shadow:var(--shadow-card); padding:16px; }
@@ -604,22 +644,6 @@ button:disabled { opacity:.5; }
 }
 @media (max-height:619px) {
   .catalog { position:static; max-height:none; overflow:visible; }
-}
-/* 矮桌面窗口：压缩目录 chrome 与行高，隐藏次要摘要，保证一屏可见 6 条以上 */
-@media (min-width:721px) and (max-height:760px) {
-  .catalog-eyebrow { display:none; }
-  h1 { font-size:20px; }
-  .catalog-heading { margin-bottom:8px; }
-  .tools,.pages { margin:8px 0; }
-  .row { padding:5px 8px; }
-  .row > span { display:flex; align-items:center; gap:6px; min-width:0; }
-  .row b { flex:1; min-width:0; margin-bottom:0; }
-  .row small { flex:none; }
-  .row small :deep(.kind) { font-size:0; gap:0; }
-  .row small :deep(.kind svg) { width:14px; height:14px; }
-  .row-snippet { display:none; }
-  .month { padding:2px 0; }
-  .month-toggle { min-height:28px; }
 }
 @media(max-width:720px) {
   .library,.library.collapsed { display:block; }

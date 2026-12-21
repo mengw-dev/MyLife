@@ -9,9 +9,10 @@ type Modes = Record<ReadingSection, boolean>
 
 export const useReadingModes = defineStore('readingModes', () => {
   const auth = useAuthStore()
-  const modes = ref<Modes>({ journey: true, library: false, search: false })
+  const modes = ref<Modes>({ journey: true, library: true, search: true })
   const unified = ref(false)
   const animate = ref(true)
+  const animateTurns = ref(true)
   const storageFailed = ref(false)
   const key = computed(() => 'mylife.reading.' + auth.user?.id)
   const storage = () => auth.user?.trial ? sessionStorage : localStorage
@@ -20,7 +21,8 @@ export const useReadingModes = defineStore('readingModes', () => {
     storageFailed.value = false
     unified.value = false
     animate.value = true
-    modes.value = { journey: true, library: catalogPreference(auth.user), search: false }
+    animateTurns.value = true
+    modes.value = { journey: true, library: catalogPreference(auth.user), search: true }
     if (!auth.user) return
     try {
       const saved = JSON.parse(storage().getItem(key.value) || 'null')
@@ -28,8 +30,10 @@ export const useReadingModes = defineStore('readingModes', () => {
         modes.value = saved.modes
         unified.value = saved.unified === true
         animate.value = saved.animate !== false
+        animateTurns.value = saved.animateTurns ?? animate.value
       } else {
-        modes.value.search = storage().getItem('mylife.indexMode.' + auth.user.id) === 'index'
+        const previous = storage().getItem('mylife.indexMode.' + auth.user.id)
+        if (previous) modes.value.search = previous === 'index'
       }
     } catch { storageFailed.value = true }
   }, { immediate: true })
@@ -37,7 +41,9 @@ export const useReadingModes = defineStore('readingModes', () => {
   function save() {
     if (!auth.user) return
     try {
-      storage().setItem(key.value, JSON.stringify({ modes: modes.value, unified: unified.value, animate: animate.value }))
+      storage().setItem(key.value, JSON.stringify({
+        modes: modes.value, unified: unified.value, animate: animate.value, animateTurns: animateTurns.value,
+      }))
       storageFailed.value = false
     } catch { storageFailed.value = true }
   }
@@ -58,11 +64,16 @@ export const useReadingModes = defineStore('readingModes', () => {
     save()
   }
 
+  function setTurnAnimation(value: boolean) {
+    animateTurns.value = value
+    save()
+  }
+
   function bookFor(source: unknown) {
     if (source === 'review' || source === 'diaries') return modes.value.library
     if (source === 'catalog') return true
     if (source === 'library') return false
     return source === 'search' ? modes.value.search : modes.value.journey
   }
-  return { unified, modes, animate, storageFailed, sync, change, setAnimation, bookFor }
+  return { unified, modes, animate, animateTurns, storageFailed, sync, change, setAnimation, setTurnAnimation, bookFor }
 })

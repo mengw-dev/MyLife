@@ -179,5 +179,12 @@
   --el-button-active-text-color: var(--on-accent);
 }
 
+/* 简洁记录库的页眉与正文共同居中，避免宽屏下因缩放突然铺满。 */
+@media (min-width:1280px) {
+  :root:has(.manage-layout .library:not(.editing)) {
+    --journey-width: calc(clamp(1180px, 79.6vw, 1352px) + 2 * var(--journey-gutter));
+  }
+}
+
 :root[data-reading-size="large"] { --reading-font-size: 19px; }
 :root[data-reading-size="extra-large"] { --reading-font-size: 22px; }

@@ -2,10 +2,10 @@
 import { computed, ref } from 'vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
 
-const props = defineProps<{ page: number; size: number; first: number; end: number; total: number }>()
+const props = defineProps<{ offset: number; first: number; end: number; total: number }>()
 const emit = defineEmits<{ go: [position: number] }>()
-const start = computed(() => (props.page - 1) * props.size + props.first)
-const stop = computed(() => (props.page - 1) * props.size + props.end)
+const start = computed(() => props.offset + props.first)
+const stop = computed(() => props.offset + props.end)
 const open = ref(false)
 const position = ref(1)
 function jump() {

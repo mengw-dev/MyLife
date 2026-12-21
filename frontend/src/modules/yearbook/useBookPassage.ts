@@ -37,7 +37,7 @@ export function useBookPassage() {
   function finish() {
     cancelAnimationFrame(frame)
     clearTimeout(fallback)
-    const focus = seal && (document.activeElement === document.body || document.activeElement?.matches('.skip-passage'))
+    const focus = seal && document.activeElement === document.body
     const cover = arriving?.querySelector<HTMLButtonElement>('.cover')
     spread?.remove()
     spread = undefined
@@ -68,7 +68,7 @@ export function useBookPassage() {
 
   function turnInPlace(delta: number, target: 'day' | 'index') {
     finish()
-    if (!reading.animate || document.hidden || reducedMotion.value) return
+    if (!reading.animateTurns || document.hidden || reducedMotion.value) return
     const current = document.querySelector<HTMLElement>(target === 'day' ? '[data-yearbook-page]' : '[data-book-index]')
     if (!current || current.hasAttribute('data-printing')) return
     plan = turnPlan(delta)
@@ -83,7 +83,10 @@ export function useBookPassage() {
   const off = router.afterEach((to, from, failure) => {
     if (failure) return
     if (to.path === from.path) {
-      const delta = Number(to.query.page || 1) - Number(from.query.page || 1)
+      if (to.name === 'library' && !isCatalogView(to.query, reading.modes.library)) return
+      const delta = to.name === 'library' && (to.query.at || to.query.until)
+        ? to.query.until ? -1 : Math.sign(Number(to.query.at) - Number(from.query.at || from.query.until || 1))
+        : Number(to.query.page || 1) - Number(from.query.page || 1)
       if (delta && (to.name === 'library' || to.name === 'search') &&
           ['q', 'types', 'chapter', 'from', 'to', 'stageId'].every(key => from.query[key] === to.query[key])) {
         turnInPlace(delta, 'index')
@@ -102,8 +105,9 @@ export function useBookPassage() {
     sealing.value = returning && isCoverRequested(to.fullPath, auth.generation)
     swapping.value = indexTurn.value || departing || returning || (fromDay && toDay)
     if (!swapping.value || document.hidden || reducedMotion.value) return
-    if (!reading.animate || (fromDay && !reading.bookFor(from.query.source)) ||
-        (toDay && !reading.bookFor(to.query.source)) || ((departing || returning) && !animateJourney.value)) return
+    const motion = departing || returning ? animateJourney.value : reading.animateTurns
+    if (!motion || (fromDay && !reading.bookFor(from.query.source)) ||
+        (toDay && !reading.bookFor(to.query.source))) return
     if (indexTurn.value) {
       plan = turnPlan(fromIndex ? 1 : -1, 'journey')
     } else {
@@ -147,7 +151,7 @@ export function useBookPassage() {
     if (!busy.value) return done?.()
     release = done
     arriving = el as HTMLElement
-    // 翻页时只保留布局上的跳过入口，防止下层按钮和弹窗穿透正在翻动的书页。
+    // 翻页时阻止下层按钮和弹窗穿透，仍可按 Esc 结束动画。
     arriving.setAttribute('inert', '')
     if (sealing.value) {
       // 两版挂在同一个渲染帧内。前盖用目标路由的真实封面，落处也取它的实际位置。
@@ -200,5 +204,5 @@ export function useBookPassage() {
     window.removeEventListener('keydown', escape)
     document.removeEventListener('visibilitychange', finish)
   })
-  return { busy, props, finish }
+  return { props }
 }
