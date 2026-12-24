@@ -342,8 +342,8 @@ onMounted(() => {
                 <CatalogChapters :dates="matchingDates" :active-date="readingDate || rows[0]?.date || ''" @locate="openChapter" />
               </AppPopover>
               <button v-else-if="!editor && chapter" type="button" class="all-months quiet-button" @click="openChapter()">全部月份</button>
-              <button v-if="!editor && !scope && (rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
-                type="button" aria-label="按日期定位" aria-haspopup="dialog" title="按日期定位" @click="calendarOpen = true">
+              <button v-if="!editor && !scope && (loading || rows.length || filterActive)" ref="calendarButton" class="catalog-calendar"
+                type="button" :disabled="loading" aria-label="按日期定位" aria-haspopup="dialog" title="按日期定位" @click="calendarOpen = true">
                 <Calendar aria-hidden="true" width="17" height="17" />
                 <span v-if="showCatalog" class="calendar-label">按日期定位</span>
               </button>
