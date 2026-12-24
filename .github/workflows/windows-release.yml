@@ -2,6 +2,12 @@ name: Windows 免安装版
 
 on:
   workflow_dispatch:
+    inputs:
+      replace_version:
+        description: '留空仅构建测试。填写当前正式版号（如 v1.0.2）将用 main 更新同名下载和标签'
+        type: string
+        required: false
+        default: ''
   push:
     tags: ['v[0-9]*']
 
@@ -12,7 +18,21 @@ jobs:
   build:
     runs-on: windows-2025
     timeout-minutes: 45
+    env:
+      REPLACE_VERSION: ${{ inputs.replace_version }}
     steps:
+      - name: 检查要覆盖的正式版本
+        if: inputs.replace_version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/main' -or $env:REPLACE_VERSION -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw '请从 main 运行并填写正式版本号，例如 v1.0.2'
+          }
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $release.tag_name -cne $env:REPLACE_VERSION -or $release.immutable) {
+            throw '只能覆盖当前可修改的最新正式版'
+          }
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -38,7 +58,8 @@ jobs:
         run: .\mvnw.cmd -B -ntp -DskipTests package
       - name: 打包和验证首次启动、登录、关闭与重启
         run: |
-          ./deploy/windows/Build-Windows.ps1 -Version "$env:GITHUB_REF_NAME ($env:GITHUB_SHA)"
+          $version = if ($env:REPLACE_VERSION) { $env:REPLACE_VERSION } else { $env:GITHUB_REF_NAME }
+          ./deploy/windows/Build-Windows.ps1 -Version "$version ($env:GITHUB_SHA)"
           ./deploy/windows/Test-QuickStart.ps1 -Archive target/windows/MyLife-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
@@ -51,7 +72,7 @@ jobs:
             target/windows/MyLife-Windows-x64.zip.sha256
 
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -82,3 +103,27 @@ jobs:
             --title "MyLife $GITHUB_REF_NAME" \
             --notes 'Windows x64 用户下载 MyLife-Windows-x64.zip，完整解压后双击「启动MyLife.bat」。使用完毕请双击「停止MyLife.bat」。另附 SHA-256 校验文件及运行环境对应源码。' \
             MyLife-Windows-x64.zip MyLife-Windows-x64.zip.sha256 ./*.tar.gz
+
+  replace:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.replace_version != ''
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: windows-release-replace
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyLife-Windows-x64
+          path: target/windows
+      - name: 校验并替换同版本安装包、校验文件和标签
+        working-directory: target/windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REPLACE_VERSION: ${{ inputs.replace_version }}
+        run: |
+          sha256sum -c MyLife-Windows-x64.zip.sha256
+          python3 ../../deploy/windows/replace_release.py "$REPLACE_VERSION"
