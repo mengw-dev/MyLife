@@ -190,14 +190,14 @@ onMounted(async () => {
       暂时无法打开要编辑的事件。
       <ElButton :disabled="opening || dialogOpen" @click="openLinkedRecord(route.query.edit)">重试打开</ElButton>
     </div>
-    <AppLoading v-if="loading" text="正在加载事件…" />
+    <AppLoading v-if="loading && !events.length" text="正在加载事件…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
       <ElButton @click="loadEventPage">重试</ElButton>
     </div>
     <CollectionEmpty v-else-if="!events.length" illustration="flag" title="标记第一个重要时刻"
       description="一次出发，一场告别，或一个终于实现的愿望。" action="新建事件" @action="openCreate()" />
-    <div v-else data-reading-list class="event-list scroll-content" tabindex="0" aria-label="重要事件列表">
+    <div :inert="loading" :aria-busy="loading" v-else data-reading-list class="event-list scroll-content" tabindex="0" aria-label="重要事件列表">
       <template v-for="(r, i) in events" :key="r.id">
         <h2 v-if="!i || r.eventDate.slice(0,4) !== events[i-1]?.eventDate.slice(0,4)" class="period">
           {{ r.eventDate.slice(0,4) }} 年
@@ -217,7 +217,7 @@ onMounted(async () => {
       </template>
     </div>
 
-    <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+    <AppPagination :inert="loading" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
 
     <AppDialog :icon="Flag" :visible="dialogOpen" :busy="submitting || uploading" :title="dialogMode === 'edit' ? '编辑重要事件' : '新建重要事件'" width="620px" :before-close="closeDialog">
       <div v-if="creationUncertain" role="alert" class="verification-notice">

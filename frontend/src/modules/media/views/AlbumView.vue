@@ -16,15 +16,27 @@ import AlbumPhotoDetail from '../components/AlbumPhotoDetail.vue'
 import MediaCard from '../components/MediaCard.vue'
 import { validDateKey } from '@/shared/utils/date'
 import { ApiError } from '@/shared/api/http'
+import { readPageNumber } from '@/shared/utils/pagination'
 import { useUnsavedGuard } from '@/shared/composables/useUnsavedGuard'
 
 const route = useRoute()
 const router = useRouter()
 const { records, total, loading, failed: error, loadPage } = useLatestPage<MediaFile>()
-const page = ref(1)
-const pageSize = ref(12)
-const keyword = ref('')
-const appliedKeyword = ref('')
+const sizes = [10, 12, 20, 50, 100]
+const initialSize = readPageNumber(route.query.pageSize, 12, 100)
+const page = ref(readPageNumber(route.query.page))
+const pageSize = ref(sizes.includes(initialSize) ? initialSize : 12)
+const keyword = ref(typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 100) : '')
+const appliedKeyword = ref(keyword.value)
+
+function syncAlbumQuery() {
+  if (route.name !== 'manage-albums') return
+  void router.replace({ name: 'manage-albums', query: {
+    ...route.query, q: appliedKeyword.value || undefined,
+    page: page.value > 1 ? page.value : undefined,
+    pageSize: pageSize.value !== 12 ? pageSize.value : undefined,
+  } })
+}
 const firstPhoto = computed(() => !loading.value && !error.value && total.value === 0 && !appliedKeyword.value)
 
 const uploadOpen = ref(false)
@@ -49,6 +61,7 @@ async function loadMediaPage() {
   const lastPage = Math.max(1, Math.ceil(total.value / pageSize.value))
   if (requested > lastPage) {
     page.value = lastPage
+    syncAlbumQuery()
     if (total.value > 0) await loadMediaPage()
   }
 }
@@ -56,6 +69,7 @@ async function loadMediaPage() {
 function searchAlbum() {
   appliedKeyword.value = keyword.value.trim()
   page.value = 1
+  syncAlbumQuery()
   void loadMediaPage()
 }
 
@@ -86,6 +100,7 @@ watch(() => route.query.photo, async (id, _previous, onCleanup) => {
 function onPageChange(payload: { page: number; pageSize: number }) {
   page.value = payload.page
   pageSize.value = payload.pageSize
+  syncAlbumQuery()
   loadMediaPage()
 }
 
@@ -183,7 +198,7 @@ onBeforeUnmount(() => {
       <ElButton v-if="!firstPhoto" type="primary" @click="openUpload">上传照片</ElButton>
     </header>
 
-    <AppLoading v-if="loading" text="正在加载照片…" />
+    <AppLoading v-if="loading && !records.length" text="正在加载照片…" />
     <div v-else-if="error" class="album-message">
       <p role="alert">暂时无法读取照片</p>
       <ElButton @click="loadMediaPage">重新加载</ElButton>
@@ -193,10 +208,10 @@ onBeforeUnmount(() => {
     <CollectionEmpty v-else-if="records.length === 0" filtered :title="'没有找到「' + appliedKeyword + '」相关的照片'"
       description="试试文件名或照片描述中的其他词。" action="查看全部照片" @action="keyword = ''; searchAlbum()" />
     <template v-else>
-      <div class="album-grid scroll-content" tabindex="0" aria-label="相册照片">
+      <div :inert="loading" :aria-busy="loading" class="album-grid scroll-content" tabindex="0" aria-label="相册照片">
         <MediaCard v-for="m in records" :key="m.id" :media="m" @select="detail = $event" />
       </div>
-      <AppPagination :page="page" :page-size="pageSize" :page-sizes="[10, 12, 20, 50, 100]" :total="total" @change="onPageChange" />
+      <AppPagination :inert="loading" :page="page" :page-size="pageSize" :page-sizes="sizes" :total="total" @change="onPageChange" />
     </template>
 
     <AlbumPhotoDetail

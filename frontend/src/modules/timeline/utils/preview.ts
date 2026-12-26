@@ -8,6 +8,7 @@ interface EditorFields {
   content: string
   coverMediaId?: string
   dirty: boolean
+  uncertain?: boolean
 }
 export type TimelineEdit = EditorFields & (
   | {

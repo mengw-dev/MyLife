@@ -88,7 +88,7 @@ const scrollKey = computed(() => 'mylife.searchPosition.' + auth.user?.id)
 const records = ref<SearchItem[]>([])
 // 只合并当前批次中属于同一天的命中，不合并按创建日期显示的独立笔记。
 const expanded = ref(new Set<string>())
-watch(records, () => { expanded.value.clear() })
+watch(records, () => { expanded.value.clear() }, { flush: 'sync' })
 const dayGroups = computed(() => {
   const groups = new Map<string, SearchItem[]>()
   for (const row of records.value) {
@@ -113,7 +113,7 @@ const total = ref(0)
 const loading = ref(false)
 const error = ref(false)
 const appliedKeyword = computed(() => typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 200) : '')
-const { spread: leaves, style: indexStyle, first, end, reveal, navigate } = useIndexPages(
+const { spread: leaves, style: indexStyle, first, end, reveal, turnTo } = useIndexPages(
   list, records, asIndex, wideIndex, item => dayRows(item)[0] === item || expanded.value.has(item.date), appliedKeyword,
 )
 function toggleDate(item: SearchItem) {
@@ -121,9 +121,39 @@ function toggleDate(item: SearchItem) {
   if (expanded.value.has(item.date)) expanded.value.delete(item.date)
   else expanded.value.add(item.date)
 }
-function turnResults(position: number) {
-  navigate(position, page.value, pageSize.value, target => onPageChange({ page: target, pageSize: pageSize.value }))
+// A single server page can occupy several spreads. Keep the position on its history entry.
+function showPosition(index: number, exact: boolean, turning = false) {
+  const item = records.value[index]
+  if (!item) return
+  if (exact && dayRows(item)[0] !== item) expanded.value.add(item.date)
+  if (turning && (index < first.value || index >= end.value)) turnTo(index)
+  else reveal(index)
+  if (exact) void nextTick(() => {
+    const row = list.value?.querySelector<HTMLButtonElement>(`[data-position="${index}"]`)
+    if (row) {
+      focusReadingRow(row)
+      row.scrollIntoView({ block: 'nearest' })
+    }
+  })
 }
+
+function turnResults(position: number, exact = false) {
+  if (loading.value) return
+  const target = Math.floor(position / pageSize.value) + 1
+  const searchPosition = { index: position % pageSize.value, exact, owner: auth.user?.id }
+  if (target !== page.value) {
+    navigateSearch(appliedKeyword.value, appliedType.value, target, pageSize.value, appliedScope.value, searchPosition)
+    return
+  }
+  window.history.replaceState({ ...window.history.state, searchPosition }, '')
+  showPosition(searchPosition.index, exact, true)
+}
+
+const pager = computed<{ page: number; size: number; first: number; end: number; total: number } | undefined>(previous => {
+  if (loading.value) return previous
+  if (error.value || !records.value.length) return
+  return { page: page.value, size: pageSize.value, first: first.value, end: end.value, total: total.value }
+})
 const appliedType = computed(() => typeOptions.find(option => option.value === route.query.types)?.value || '')
 const appliedScope = computed(() => readScope(route.query))
 const hasQuery = computed(() => !!(appliedKeyword.value || appliedType.value || Object.values(appliedScope.value).some(Boolean)))
@@ -196,6 +226,8 @@ async function runSearch(p: number) {
     }
     records.value = res.records
     total.value = res.total
+    const position = window.history.state?.searchPosition
+    if (asIndex.value && position && position.owner === auth.user?.id) showPosition(position.index, position.exact)
   } catch {
     if (version === requestVersion) error.value = true
   } finally {
@@ -259,11 +291,12 @@ async function replacePage(p: number, relocated = false) {
   await router.replace(target)
 }
 
-function navigateSearch(keyword: string, selected: string, p: number, size: number, scope = appliedScope.value) {
+function navigateSearch(keyword: string, selected: string, p: number, size: number,
+  scope = appliedScope.value, searchPosition?: { index: number; exact: boolean; owner?: string }) {
   const query = { fromCatalog: route.query.fromCatalog, q: keyword || undefined, types: selected || undefined, page: p > 1 ? p : undefined,
     pageSize: p === 1 && size === 20 ? undefined : size, ...scope }
   const libraryOrigin = window.history.state?.libraryOrigin
-  const target = { name: 'search', query, state: { libraryOrigin } }
+  const target = { name: 'search', query, state: { libraryOrigin, searchPosition } }
   if (router.resolve(target).fullPath === route.fullPath) void runSearch(page.value)
   else void router.push(target)
 }
@@ -465,9 +498,9 @@ function openSearchResult(item: SearchItem, album = false) {
         </div>
       </div>
     </div>
-    <IndexPager v-if="asIndex && !loading && !error && records.length" :offset="(page - 1) * pageSize"
-      :first="first" :end="end" :total="total" @go="turnResults" />
-    <AppPagination reading v-else-if="!asIndex && !loading && !error && total > 0" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+    <IndexPager v-if="asIndex && pager" :inert="loading" :offset="(pager.page - 1) * pager.size"
+      :first="pager.first" :end="pager.end" :total="pager.total" @go="turnResults" />
+    <AppPagination reading v-else-if="!asIndex && pager" :inert="loading" :page="pager.page" :page-size="pager.size" :total="pager.total" @change="onPageChange" />
   </div>
 </template>
 

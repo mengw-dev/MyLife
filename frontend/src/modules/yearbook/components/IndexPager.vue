@@ -3,14 +3,14 @@ import { computed, ref } from 'vue'
 import AppPopover from '@/shared/components/AppPopover.vue'
 
 const props = defineProps<{ offset: number; first: number; end: number; total: number }>()
-const emit = defineEmits<{ go: [position: number] }>()
+const emit = defineEmits<{ go: [position: number, exact?: boolean] }>()
 const start = computed(() => props.offset + props.first)
 const stop = computed(() => props.offset + props.end)
 const open = ref(false)
 const position = ref(1)
 function jump() {
   open.value = false
-  if (position.value <= start.value || position.value > stop.value) emit('go', position.value - 1)
+  emit('go', position.value - 1, true)
 }
 </script>
 

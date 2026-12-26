@@ -100,12 +100,13 @@ public class KnowledgeNoteServiceImpl implements KnowledgeNoteService {
         if (!categoryIds.isEmpty()) {
             query.in(KnowledgeNote::getCategoryId, categoryIds);
         }
-        if (from != null) {
-            query.ge(KnowledgeNote::getCreatedAt, from.atStartOfDay());
+        // created_at is UTC. Match the UTC+08:00 day used by the timeline search.
+        if (from != null && from.isAfter(LocalDate.of(1000, 1, 1))) {
+            query.ge(KnowledgeNote::getCreatedAt, from.atStartOfDay().minusHours(8));
         }
         // The maximum supported date ends the MySQL DATETIME range.
         if (to != null && !to.equals(LocalDate.of(9999, 12, 31))) {
-            query.lt(KnowledgeNote::getCreatedAt, to.plusDays(1).atStartOfDay());
+            query.lt(KnowledgeNote::getCreatedAt, to.plusDays(1).atStartOfDay().minusHours(8));
         }
         query.orderByDesc(KnowledgeNote::getCreatedAt).orderByDesc(KnowledgeNote::getId);
         return readNotePage(pageNo, pageSize, query);

@@ -50,7 +50,9 @@ async function discard(draft: DiaryDraftSummary) {
     </header>
     <p v-if="notice" role="status">{{ notice }}</p>
     <ResourceState :loading="loading" :error="error" @retry="retry">
-      <CollectionEmpty v-if="!drafts?.length" illustration="cloud" title="暂无日记云草稿" description="同步到云端的日记草稿会显示在这里。" />
+      <CollectionEmpty v-if="auth.user?.trial" illustration="cloud" title="体验模式不提供日记云草稿"
+        description="登录正式账号后，可在这里查看同步到云端的日记草稿。" />
+      <CollectionEmpty v-else-if="!drafts?.length" illustration="cloud" title="暂无日记云草稿" description="同步到云端的日记草稿会显示在这里。" />
       <ul v-else class="draft-list">
         <DraftListItem
           v-for="draft in drafts"

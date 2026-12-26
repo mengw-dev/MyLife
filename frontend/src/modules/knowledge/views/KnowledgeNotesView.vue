@@ -182,7 +182,7 @@ function formatNoteDate(iso: string): string {
           <ElButton @click="applyNoteFilters">搜索</ElButton>
         </div>
 
-        <AppLoading v-if="loading" />
+        <AppLoading v-if="loading && !notes.length" />
         <div v-else-if="failed" class="state">
           <p role="alert">暂时无法读取笔记</p>
           <ElButton class="state-btn" @click="loadNotePage">重试</ElButton>
@@ -190,7 +190,7 @@ function formatNoteDate(iso: string): string {
         <CollectionEmpty v-else-if="notes.length === 0" filtered
           :title="applied.keyword ? '没找到与「' + applied.keyword + '」相关的笔记' : '这个分类下还没有笔记'"
           description="换个关键词，或回到全部笔记。" action="清除筛选" @action="clearNoteFilters" />
-        <ul v-else data-reading-list class="note-list scroll-content" tabindex="0" aria-label="知识笔记列表">
+        <ul :inert="loading" :aria-busy="loading" v-else data-reading-list class="note-list scroll-content" tabindex="0" aria-label="知识笔记列表">
           <li v-for="(note, index) in notes" :key="note.id" class="note-item">
             <RouterLink class="note-main" :data-reading-id="note.id" @click="visit.remember(note.id)"
               :to="{ path: PATHS.noteRead(note.id), query: { fromList: visit.route.fullPath } }">
@@ -205,8 +205,8 @@ function formatNoteDate(iso: string): string {
           </li>
         </ul>
 
-        <AppPagination
-          v-if="!loading && !failed && total > 0"
+        <AppPagination :inert="loading"
+          v-if="!failed && total > 0"
           :page="query.page"
           :page-size="query.pageSize"
           :total="total"

@@ -221,11 +221,30 @@ async function selectRecord(item: LibraryItem) {
   const failure = await navigateToCatalog({...route.query,focusDate:undefined,item:itemKey(item)})
   if (!failure && matchMedia('(max-width:720px)').matches) window.scrollTo({top:0})
 }
-function turnCatalog(position: number) {
+const pager = computed<{
+  offset: number; first: number; end: number; total: number
+  page: number; size: number; pages: number; last: number; count: number
+} | undefined>(previous => {
+  if (loading.value) return previous
+  const result = data.value
+  if (error.value || !result || !rows.value.length) return
+  return {
+    offset: result.offset, first: first.value, end: end.value, total: result.total,
+    page: page.value, size: result.pageSize, pages: result.pages, last: lastPage.value, count: rows.value.length,
+  }
+})
+function turnCatalog(position: number, exact = false) {
   const result = data.value
   if (!result) return
   const local = position - result.offset
-  const previous = local === first.value - 1
+  if (exact && rows.value[local]) {
+    const row = rows.value[local]
+    if (firstOfDay.value.get(row.date) !== row) expanded.value.add(row.date)
+    reveal(local)
+    void nextTick(() => catalogRecords.value?.querySelector<HTMLElement>(`[data-key="${itemKey(row)}"]`)?.focus())
+    return
+  }
+  const previous = !exact && local === first.value - 1
   const neighbor = previous ? first.value : end.value - 1
   // 单日展开超过一面时，先在当前窗口内翻完当天，保留展开状态。
   if (rows.value[local]?.date === rows.value[neighbor]?.date) {
@@ -422,13 +441,13 @@ onMounted(() => {
           </div>
         </ResourceState>
       </div>
-      <IndexPager v-if="showCatalog && !loading && !error && data && rows.length"
-        :offset="data.offset" :total="data.total" :first="first" :end="end"
+      <IndexPager v-if="showCatalog && pager" :inert="loading"
+        :offset="pager.offset" :total="pager.total" :first="pager.first" :end="pager.end"
         @go="turnCatalog" />
-      <nav v-else-if="!showCatalog && !loading && !error && data && data.pages > 1" class="pages" aria-label="记录列表分页">
+      <nav v-else-if="!showCatalog && pager && pager.pages > 1" :inert="loading" class="pages" aria-label="记录列表分页">
         <button type="button" :disabled="page <= 1" @click="changePage(previousPages.get(page) ?? page - 1)">‹ 上一页</button>
-        <span aria-live="polite" class="batch-number"><b>{{ (page - 1) * data.pageSize + 1 }}–{{ (page - 1) * data.pageSize + rows.length }}</b> / {{ data.total }} 条</span>
-        <button type="button" :disabled="lastPage >= data.pages" @click="changePage(lastPage + 1)">下一页 ›</button>
+        <span aria-live="polite" class="batch-number"><b>{{ (pager.page - 1) * pager.size + 1 }}–{{ (pager.page - 1) * pager.size + pager.count }}</b> / {{ pager.total }} 条</span>
+        <button type="button" :disabled="pager.last >= pager.pages" @click="changePage(lastPage + 1)">下一页 ›</button>
       </nav>
     </aside>
     <div v-if="!showCatalog" class="sheet">

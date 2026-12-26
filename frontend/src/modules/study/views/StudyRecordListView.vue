@@ -193,14 +193,14 @@ onMounted(async () => {
       暂时无法打开要编辑的学习记录。
       <ElButton :disabled="opening || dialogOpen" @click="openLinkedRecord(route.query.edit)">重试打开</ElButton>
     </div>
-    <AppLoading v-if="loading" text="正在加载学习记录…" />
+    <AppLoading v-if="loading && !list.length" text="正在加载学习记录…" />
     <div v-else-if="error" class="state-error" role="status">
       <p>加载失败，请稍后重试</p>
       <ElButton @click="loadStudyRecordPage">重试</ElButton>
     </div>
     <CollectionEmpty v-else-if="!list.length" title="今天学到了什么？"
       description="从一个刚刚弄懂的知识点写起。" action="新建学习记录" @action="openCreate()" />
-    <div v-else data-reading-list class="record-list scroll-content" tabindex="0" aria-label="学习记录列表">
+    <div :inert="loading" :aria-busy="loading" v-else data-reading-list class="record-list scroll-content" tabindex="0" aria-label="学习记录列表">
       <template v-for="(r, i) in list" :key="r.id">
         <h2 v-if="!i || r.studyDate.slice(0,7) !== list[i-1]?.studyDate.slice(0,7)" class="period">
           {{ r.studyDate.slice(0,4) }} 年 {{ Number(r.studyDate.slice(5,7)) }} 月
@@ -220,7 +220,7 @@ onMounted(async () => {
       </template>
     </div>
 
-    <AppPagination :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
+    <AppPagination :inert="loading" :page="page" :page-size="pageSize" :total="total" @change="onPageChange" />
 
     <AppDialog :icon="Reading" :visible="dialogOpen" :busy="submitting" :title="dialogMode === 'edit' ? '编辑学习记录' : '新建学习记录'" width="620px" :before-close="closeDialog">
       <div v-if="creationUncertain" role="alert" class="verification-notice">

@@ -97,7 +97,8 @@ const showBackdrop = computed(() => weather.value && focused.value?.weatherCode 
       </div>
       <div class="preview-date">
         <span>{{ focused?.label ?? '请选择有效日期' }}</span>
-        <small v-if="edit.dirty">未保存</small>
+        <small v-if="edit.uncertain">保存结果待确认</small>
+        <small v-else-if="edit.dirty">未保存</small>
       </div>
     </figcaption>
     <div v-if="focused" role="img" :aria-label="focused.label + '，' + focused.title">

@@ -68,7 +68,7 @@
             <when test='type == "diary"'>source_record.record_date</when>
             <when test='type == "study"'>source_record.study_date</when>
             <when test='type == "event"'>source_record.event_date</when>
-            <when test='type == "note"'>DATE(source_record.created_at)</when>
+            <when test='type == "note"'>DATE(DATE_ADD(source_record.created_at, INTERVAL 8 HOUR))</when>
             <when test='type == "media"'>source_record.record_date</when>
         </choose>
     </sql>
@@ -163,7 +163,7 @@
                                    </when>
                                    <otherwise>media.taken_date</otherwise>
                                </choose>,
-                               DATE(media.created_at)
+                               DATE(DATE_ADD(media.created_at, INTERVAL 8 HOUR))
                            ) AS record_date,
                            NULL AS stage_id, media.created_at, media.created_at AS updated_at
                     FROM media_file AS media

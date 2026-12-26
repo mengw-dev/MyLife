@@ -8,12 +8,14 @@ import { ApiError } from '@/shared/api/http'
 import AppPagination from '@/shared/components/AppPagination.vue'
 import CollectionEmpty from '@/shared/components/CollectionEmpty.vue'
 import AppLoading from '@/shared/components/AppLoading.vue'
+import { useAuthStore } from '@/stores/auth'
 import CatalogToolHeader from '@/shared/components/CatalogToolHeader.vue'
 import { useLatestPage } from '@/shared/composables/useLatestPage'
 import { useTimelineStore } from '@/modules/timeline/stores/timeline'
 import { deletedRecordApi, type DeletedRecord } from '../api/deleted-record.api'
 
 const labels = { diary: '日记', study: '学习记录', event: '重要事件', note: '知识笔记' }
+const auth = useAuthStore()
 const timeline = useTimelineStore()
 const { records, total, loading, failed, loadPage } = useLatestPage<DeletedRecord>()
 const page = ref(1)
@@ -60,18 +62,20 @@ async function act(record: DeletedRecord, restore: boolean) {
     busy.value = false
   }
 }
-onMounted(load)
+onMounted(() => { if (!auth.user?.trial) void load() })
 </script>
 
 <template>
   <section class="trash-page scroll-page">
     <CatalogToolHeader title="最近删除" :count="total ? total + ' 条记录' : undefined" />
     <p v-if="records.length" class="retention">删除后保留 30 天，到期自动清理。</p>
-    <AppLoading v-if="loading" text="正在读取最近删除的记录…" />
+    <CollectionEmpty v-if="auth.user?.trial" illustration="clock" title="体验模式不保留已删除的记录"
+      description="在体验模式下删除的记录无法恢复。" />
+    <AppLoading v-else-if="loading && !records.length" text="正在读取最近删除的记录…" />
     <div v-else-if="failed" role="alert">暂时无法读取记录。<button class="quiet-button" @click="load">重试</button></div>
     <CollectionEmpty v-else-if="!records.length" illustration="clock" title="最近没有删除的记录"
       description="删除的记录会在这里保留 30 天，到期自动清理。" />
-    <ul v-else class="trash-list scroll-content">
+    <ul :inert="loading" :aria-busy="loading" v-else class="trash-list scroll-content">
       <li v-for="row in records" :key="row.id">
         <div><span v-if="row.recordType === 'note'" class="kind">知识笔记</span>
           <RecordKind v-else :type="row.recordType" />
@@ -89,7 +93,7 @@ onMounted(load)
         </div>
       </li>
     </ul>
-    <AppPagination :page="page" :page-size="pageSize" :total="total" @change="changePage" />
+    <AppPagination :inert="loading" :page="page" :page-size="pageSize" :total="total" @change="changePage" />
   </section>
 </template>
 

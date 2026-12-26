@@ -348,7 +348,7 @@ function retryCreation() {
         <p v-if="cloudMessage" role="status">{{ cloudMessage }}</p>
       </div>
       <DiaryForm :inline="!!inlineId" :spread="spread" :class="{ 'scroll-content': !inlineId }" v-if="initial && state !== 'saved'" :key="editorVersion" :draft-key="key" :initial="initial" :mode="isEdit ? 'edit' : 'create'"
-        :submitting="state === 'saving'" :locked="locked || cancelling || cloudAction" :version-conflict="versionConflict"
+        :submitting="state === 'saving'" :locked="locked || cancelling || cloudAction" :uncertain="state === 'uncertain'" :version-conflict="versionConflict"
         :cloud-conflict="cloud.status.value === 'conflict'" :restored-cloud="restoredCloud" @uploading="uploading = $event" @draft-changed="cloud.setFields"
         @reviewed-version="finishVersionReview" @submit="saveDiary" @cancel="cancel" />
     </ResourceState>

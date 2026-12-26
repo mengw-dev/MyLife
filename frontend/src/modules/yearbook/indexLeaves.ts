@@ -107,22 +107,13 @@ export function useIndexPages<T extends Dated>(list: Ref<HTMLElement | undefined
   const first = computed(() => spread.value[0]?.start ?? 0)
   const end = computed(() => leaves.value[side.value + count.value]?.start ?? rows.value.length)
   function reveal(position: number) { anchor.value = Math.max(0, position) }
-  let pending: number | undefined
   watch(rows, entries => {
     if (!entries.length) return
-    reveal(backward?.value ? entries.length - 1 : Math.min(pending ?? 0, entries.length - 1))
-    pending = undefined
+    reveal(backward?.value ? entries.length - 1 : 0)
   }, { flush: 'sync' })
   function turnTo(position: number) {
     turn?.(position < first.value ? -1 : 1, 'index')
     reveal(position)
   }
-  function navigate(position: number, page: number, size: number, load: (page: number) => void) {
-    const target = Math.floor(position / size) + 1
-    if (target !== page) {
-      pending = position % size
-      load(target)
-    } else turnTo(position % size)
-  }
-  return { spread, style, first, end, reveal, navigate, turnTo }
+  return { spread, style, first, end, reveal, turnTo }
 }
